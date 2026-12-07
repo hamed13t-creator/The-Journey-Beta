@@ -1,0 +1,29 @@
+name = "journey-voice"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Only the game's own site may call this proxy.
+ALLOWED_ORIGINS = "https://hamed13t-creator.github.io"
+GROQ_MODEL = "llama-3.1-8b-instant"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+# Keys are NOT here. Set them once with:
+#   npx wrangler secret put GROQ_API_KEY
+#   npx wrangler secret put GEMINI_API_KEY
+
+# 20 lines per minute per player connection
+[[ratelimits]]
+name = "PER_CLIENT_LIMIT"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+# 300 lines per minute for everyone together (protects the free API quotas)
+[[ratelimits]]
+name = "GLOBAL_LIMIT"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 300
+  period = 60
