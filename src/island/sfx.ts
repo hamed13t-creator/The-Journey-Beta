@@ -1,0 +1,46 @@
+/**
+ * Phase 1, M5: small sound effects made in code with the Web Audio API (no sound files, so they work offline
+ * and add nothing to the download). Quiet, short and friendly: a wrong answer gets a soft "hmm", never a buzzer.
+ */
+let ctx: AudioContext | null = null;
+export const sound = { on: true };
+
+function ac(): AudioContext | null {
+  if (!sound.on) return null;
+  try {
+    const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!A) return null;
+    ctx ??= new A();
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch { return null; }
+}
+
+function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', vol = 0.12, slideTo?: number) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + start, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+
+function noise(start: number, dur: number, freq: number, vol = 0.08) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + start, n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.destination); src.start(t);
+}
+
+export const sfx = {
+  tap: () => tone(660, 0, 0.06, 'triangle', 0.05),
+  place: () => { tone(140, 0, 0.18, 'sine', 0.2, 70); noise(0, 0.12, 400, 0.06); },
+  right: () => { tone(660, 0, 0.12, 'triangle', 0.1); tone(880, 0.1, 0.18, 'triangle', 0.1); },
+  hmm: () => tone(330, 0, 0.25, 'sine', 0.07, 280),
+  pour: () => { for (let i = 0; i < 6; i++) noise(i * 0.12, 0.2, 900 + i * 120, 0.05); },
+  creak: () => tone(110, 0, 0.6, 'sawtooth', 0.03, 90),
+  badge: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.25, 'triangle', 0.09)),
+  rain: () => { for (let i = 0; i < 10; i++) noise(i * 0.08, 0.1, 2500, 0.03); },
+};

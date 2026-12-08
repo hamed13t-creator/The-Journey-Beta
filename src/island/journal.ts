@@ -1,0 +1,116 @@
+/**
+ * Phase 1, M4: the Field Journal. Every rule or fact the child meets becomes a card. Older cards come back as
+ * short quizzes at the start of later sessions, spaced out further each time they are remembered (Leitner boxes:
+ * 1, 2, 4, 8, 16 days). Facts are real-world figures, rounded, with the source in a comment.
+ */
+import { h } from '../game/dom';
+import type { Mentor, Who } from './mentor';
+import type { Farm, Card } from './farm';
+
+export interface CardInfo {
+  id: string;
+  emoji: string;
+  title: string;
+  text: string;
+  who: Who;
+  quiz: { q: string; choices: string[]; answer: number; why: string };
+}
+
+export const CARDS: CardInfo[] = [
+  { id: 'downhill', emoji: '⛰️', who: 'tamo', title: 'Water flows downhill',
+    text: 'Water in a pipe only reaches places lower than the water in the tank. It never climbs by itself.',
+    quiz: { q: 'The water in the tank is 2 m high. Can a pipe bring it to a field 3 m high?', choices: ['Yes', 'No'], answer: 1, why: '3 m is higher than 2 m, and water only flows down.' } },
+  { id: 'capacity', emoji: '🛢️', who: 'tamo', title: 'A tank holds a fixed amount',
+    text: 'A 100 L tank holds 100 L. Pour in more and the rest spills over.',
+    quiz: { q: 'A 100 L tank has 90 L in it. 30 L of rain fall in. How much spills?', choices: ['10 L', '20 L', '30 L'], answer: 1, why: 'Only 10 L more fit (100 − 90), so 30 − 10 = 20 L spill.' } },
+  { id: 'weight', emoji: '⚖️', who: 'tamo', title: '1 litre of water weighs 1 kg',
+    text: 'A full 100 L tank carries 100 kg of water, plus the tank itself. A stand must hold all of it.',
+    quiz: { q: 'How much do 5 litres of water weigh?', choices: ['1 kg', '5 kg', '50 kg'], answer: 1, why: '1 L weighs 1 kg, so 5 L weigh 5 kg.' } },
+  { id: 'pressure', emoji: '🗼', who: 'tamo', title: 'Higher tank, more pressure',
+    text: 'Every 10 m of height gives about 1 bar of pressure. A tall stand sends water to higher ground and makes it flow faster.',
+    quiz: { q: 'Which tank can send water to higher ground?', choices: ['A tank on a tall stand', 'A tank on the ground'], answer: 0, why: 'The higher the water starts, the higher it can reach.' } },
+  { id: 'roofrain', emoji: '🌧️', who: 'tamo', title: '1 mm of rain on 1 m² gives 1 litre',
+    text: 'Rain on a roof runs into the gutter. Litres = roof area in m² × rain in mm. Gutters lose a little, about 1 litre in 5.',
+    quiz: { q: '1 mm of rain falls on 1 m² of roof. About how much water is that?', choices: ['1 litre', '10 litres', '100 litres'], answer: 0, why: '1 mm deep over 1 m² is 1 litre.' } },
+  { id: 'goat', emoji: '🐐', who: 'mira', title: 'A goat drinks 4 to 11 L a day',
+    text: 'More when it is hot, and more when she gives milk. Ours drink about 5 L, and 8 L in the dry season.',
+    quiz: { q: 'About how much does a goat drink in a day?', choices: ['Half a litre', 'About 5 litres', 'About 50 litres'], answer: 1, why: 'A goat drinks about 4 to 11 litres a day.' } },
+  { id: 'hen', emoji: '🐔', who: 'mira', title: 'A hen drinks about ¼ litre a day',
+    text: 'About a glass of water, and up to half as much again when it is very hot.',
+    quiz: { q: 'About how much does a hen drink in a day?', choices: ['About ¼ litre', 'About 5 litres', 'About 20 litres'], answer: 0, why: 'A laying hen drinks about 0.2 to 0.3 L a day.' } },
+  { id: 'veg', emoji: '🥕', who: 'mira', title: 'Vegetables need about 4 L per m² on a hot day',
+    text: 'A vegetable bed needs about 25 mm of water a week. In hot, dry weather that is about 4 litres for each square metre every day.',
+    quiz: { q: 'Our carrot bed is 6 m². About how much water does it need on a hot, dry day?', choices: ['About 4 L', 'About 24 L', 'About 240 L'], answer: 1, why: '6 m² × 4 L = 24 L.' } },
+  { id: 'gear', emoji: '🥽', who: 'tamo', title: 'Gear before tools',
+    text: 'Gloves, goggles and closed shoes go on before any tool. Saw only on the bench with the wood clamped. Tools go back on the wall.',
+    quiz: { q: 'In the workshop, what comes first?', choices: ['Pick up the saw', 'Put on gloves and goggles'], answer: 1, why: 'Gear first, always. Tools wait until you are ready.' } },
+  { id: 'valve', emoji: '🚰', who: 'oki', title: 'Close the valve first',
+    text: 'Before any plumbing job, stop the water: close the valve. Children always ask an adult first.',
+    quiz: { q: 'A pipe is leaking. What is the first step?', choices: ['Unscrew the pipe', 'Close the valve (and tell an adult)', 'Wait and see'], answer: 1, why: 'Stopping the water makes everything else safe and dry.' } },
+  { id: 'drips', emoji: '💧', who: 'oki', title: 'About 4,000 drips make 1 litre',
+    text: 'One drip is about ¼ millilitre. A tap dripping once a second loses about 20 litres a day.',
+    quiz: { q: 'About how many drips make 1 litre?', choices: ['40', '4,000', '4 million'], answer: 1, why: 'A drip is about ¼ mL, so 4,000 drips make 1,000 mL = 1 L.' } },
+];
+export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
+export const BOX_DAYS = [1, 2, 4, 8, 16];
+
+/** Add a day count to a local date string (YYYY-MM-DD). */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+
+/** A new card goes in box 0 and comes back tomorrow. Already known: nothing changes. */
+export function learn(f: Farm, id: string, today: string): { farm: Farm; isNew: boolean } {
+  if (!CARD[id] || f.journal[id]) return { farm: f, isNew: false };
+  return { farm: { ...f, journal: { ...f.journal, [id]: { got: today, box: 0, due: addDays(today, BOX_DAYS[0]) } } }, isNew: true };
+}
+
+/** Cards due for a quiz today, the most overdue first. */
+export function dueCards(f: Farm, today: string): string[] {
+  return Object.entries(f.journal).filter(([, c]) => c.due <= today).sort((a, b) => (a[1].due < b[1].due ? -1 : 1)).map(([id]) => id);
+}
+
+/** Remembered: up one box, back later. Forgotten: back to box 0, back tomorrow. */
+export function review(c: Card, right: boolean, today: string): Card {
+  const box = right ? Math.min(BOX_DAYS.length - 1, c.box + 1) : 0;
+  return { ...c, box, due: addDays(today, BOX_DAYS[box]) };
+}
+
+/* ---------------------------------------------------------------- the quiz (start of a later session) */
+export async function journalQuiz(m: Mentor, f: Farm, today: string, save: (f: Farm) => void, max = 2): Promise<Farm> {
+  const ids = dueCards(f, today).slice(0, max);
+  if (!ids.length || f.lastQuiz === today) return f;
+  await m.say(CARD[ids[0]].who, `Welcome back! Before we start, ${ids.length === 1 ? 'one question' : 'two questions'} from your Field Journal.`, ['Ask me ▸']);
+  for (const id of ids) {
+    const c = CARD[id];
+    const box = h('div.mt-extra.col');
+    const pick = await new Promise<number>((done) => {
+      const ch = h('div.task-choices.wide');
+      c.quiz.choices.forEach((x, i) => ch.append(h('button.task-choice', { type: 'button', 'data-choice': i, onclick: () => done(i) }, x)));
+      box.append(ch);
+      m.say(c.who, `${c.emoji} ${c.quiz.q}`, [], box);
+    });
+    const right = pick === c.quiz.answer;
+    f = { ...f, journal: { ...f.journal, [id]: review(f.journal[id], right, today) } };
+    save(f);
+    await m.say(c.who, right ? `Yes! ${c.quiz.why}` : `Not quite: ${c.quiz.why} This card comes back tomorrow.`, ['Next ▸']);
+  }
+  f = { ...f, lastQuiz: today };
+  save(f);
+  return f;
+}
+
+/* ---------------------------------------------------------------- the journal page */
+export function journalPage(f: Farm, onClose: () => void, openLibrary: () => void): HTMLElement {
+  const got = CARDS.filter((c) => f.journal[c.id]);
+  const page = h('div.ob-page.jr-page', h('div.ob-card',
+    h('div.row.between', h('h1', '📔 Field Journal'), h('button.ob-btn', { type: 'button', onclick: () => { page.remove(); onClose(); } }, 'Close')),
+    h('p.muted', `${got.length} of ${CARDS.length} cards. New cards come from what happens on your island.`),
+    h('div.jr-grid', ...[...CARDS].sort((a, b) => Number(!f.journal[a.id]) - Number(!f.journal[b.id])).map((c) => f.journal[c.id]
+      ? h('div.jr-card', { 'data-card': c.id }, h('div.jr-emoji', c.emoji), h('strong', c.title), h('p', c.text))
+      : h('div.jr-card.locked', h('div.jr-emoji', '❔'), h('strong', 'Not found yet')))),
+    h('button.ob-btn.go', { type: 'button', onclick: () => { page.remove(); openLibrary(); } }, `📚 Library${f.trails.length ? ` (${f.trails.length} of 3 trails)` : ''}`)));
+  return page;
+}

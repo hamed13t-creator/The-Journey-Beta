@@ -1,5 +1,12 @@
 # The Journey (beta)
 
+> **Branch `claude/project-thread-ennf0x`: Living Island, phase 1 (water slice) in progress.**
+> `index.html` is now the 3D island (three.js, code-built models ported from MyShop: fixed-angle camera,
+> pan and pinch zoom, Auto/Light look, free placement with Turn, Move, Put away and Undo, saved on the device).
+> The first beta below moved to `classic.html`. Code: `src/island/` (`world.ts` = rules and terrain, no 3D;
+> `kit.ts` + `models.ts` = 3D models; `view.ts` = renderer, camera, picking; `game.ts` = the screen).
+> Checks: `npm test` (unit) and `npm run e2e` (Playwright, software WebGL, portrait and landscape, screenshots in `e2e/shots/`).
+
 A small island where children aged 6 to 10 help friendly creatures by solving maths "orders".
 Correct deliveries grow the island's buildings. It is an installable, offline-first web app (PWA)
 built for cheap Android phones (about 20 KB of code, no downloads during play).
