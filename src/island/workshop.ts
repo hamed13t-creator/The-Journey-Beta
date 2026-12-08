@@ -9,6 +9,7 @@ import type { Stage } from './placement';
 import { STAND, BUCKET_L, pipesFree, type StandKind, type Stock } from './farm';
 import { choiceSet, check, tierOf, nextTier, type Problem } from './problems';
 import { ask, why, type WaterCtx } from './water';
+import { sfx } from './sfx';
 
 export const POLE_M = 4, PLANK_M = 2;
 export const STAND_PLANKS: Record<StandKind, number> = { short: 4, tall: 6 };
@@ -94,6 +95,7 @@ export async function safetyLesson(c: WaterCtx): Promise<void> {
     }
   }
   c.saveFarm({ ...c.farm(), safety: true });
+  sfx.badge();
   c.learn('gear');
   await m.say('tamo', '🦺 You earned the Safety badge! The workshop is yours now. In real life, use real tools only with a grown-up next to you.', ['Great ▸']);
 }

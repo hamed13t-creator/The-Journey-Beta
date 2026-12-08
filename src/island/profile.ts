@@ -21,6 +21,7 @@ export interface Profile {
   look?: Look;
   interests: string[];
   voice: boolean;
+  sound: boolean;
   runs: Partial<Record<TaskId, TaskRun>>;
   start?: StartPoint;
   sessions: number;
@@ -28,7 +29,7 @@ export interface Profile {
 }
 
 const KEY = 'journey.profile.v1';
-export const blank = (): Profile => ({ v: 1, step: 'parent', limitMin: 20, interests: [], voice: true, runs: {}, sessions: 0, today: { date: '', ms: 0, extraMin: 0 } });
+export const blank = (): Profile => ({ v: 1, step: 'parent', limitMin: 20, interests: [], voice: true, sound: true, runs: {}, sessions: 0, today: { date: '', ms: 0, extraMin: 0 } });
 
 export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profile {
   try {
@@ -67,4 +68,4 @@ export function grownUpQuestion(r = Math.random): { text: string; answer: number
   return { text: `${WORDS[a]} times ${WORDS[b]}`, answer: a * b };
 }
 
-export const KEYS_TO_DELETE = [KEY, 'journey.island.v1', 'journey.look'];
+export const KEYS_TO_DELETE = [KEY, 'journey.island.v1', 'journey.look', 'journey.farm.v1', 'journey.island.log'];

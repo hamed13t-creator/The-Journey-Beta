@@ -226,7 +226,7 @@ export class IslandView {
     if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
     if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
       if (e) this.scene.remove(e.p);
-      const p = buildPerson(look); p.scale.setScalar(0.24);
+      const p = buildPerson(look); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
       e = { p, wave: 0 }; this.people.set(id, e); this.scene.add(p);
     }
     const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
@@ -334,6 +334,7 @@ export class IslandView {
     this.kick();
   }
   camState() { return { x: this.target.x, z: this.target.y, dist: this.dist }; }
+  setCam(c: { x: number; z: number; dist: number }) { this.fly = null; this.target.set(c.x, c.z); this.dist = c.dist; this.kick(); }
 
   /** The tile under a screen point: test the top of each height, highest first. */
   pick(clientX: number, clientY: number): [number, number] | null {
@@ -416,6 +417,7 @@ export class IslandView {
     };
     const wheel = (e: WheelEvent) => { e.preventDefault(); this.zoomBy(e.deltaY > 0 ? 1.1 : 1 / 1.1); };
     el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerdown', () => this.kick());
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -424,13 +426,15 @@ export class IslandView {
   }
 
   /* ---------- drawing ---------- */
-  kick() { this.need = Math.max(this.need, 2); if (!this.raf) this.raf = requestAnimationFrame((n) => this.loop(n)); }
+  /** Last time anything changed or the child touched the island; gentle idle life sleeps 20 s after it (battery). */
+  private woke = performance.now();
+  kick() { this.woke = performance.now(); this.need = Math.max(this.need, 2); if (!this.raf) this.raf = requestAnimationFrame((n) => this.loop(n)); }
 
   private loop(now: number) {
     this.raf = 0;
     if (!this.visible) return;
     const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const idle = !reduce && (!look.light || this.people.size > 0);                       // gentle life: water shimmer, animals (full look only)
+    const idle = !reduce && (!look.light || this.people.size > 0) && now - this.woke < 20000;   // gentle life, then sleep to save battery
     const gap = this.need > 0 ? 0 : 66;
     if (idle && this.need <= 0 && now - this.lastFrame < gap) { this.raf = requestAnimationFrame((n) => this.loop(n)); return; }
     if (this.need > 0 && this.lastFrame && now - this.lastFrame < 200) this.measure(now - this.lastFrame);
@@ -491,7 +495,11 @@ export class IslandView {
     }
   }
 
-  info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light }; }
+  info() {
+    const by: Record<string, number> = {};
+    this.scene.children.forEach((c, i) => { let n = 0; c.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++; }); if (n) by[c.name || c.type + i] = n; });
+    return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light, meshes: by };
+  }
 
   destroy() {
     cancelAnimationFrame(this.raf); this.raf = 0;

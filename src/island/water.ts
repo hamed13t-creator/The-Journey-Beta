@@ -4,6 +4,8 @@
  * (full trough, empty trough, overflow, a leaning stand) -> Why? demo -> fix -> stamp -> a planning question.
  */
 import { h } from '../game/dom';
+import { sfx } from './sfx';
+import { logAnswer } from './log';
 import { SeededRandom } from '../core/rng';
 import type { Mentor, Who } from './mentor';
 import { wait } from './mentor';
@@ -31,7 +33,14 @@ export interface WaterCtx {
 /* ---------------------------------------------------------------- asking */
 /** Ask a problem; resolves with the given answer (a number for the pad, an index for choices). */
 export function ask(m: Mentor, who: Who, p: Problem): Promise<number> {
-  return new Promise((done) => {
+  const t0 = performance.now();
+  return new Promise<number>((resolve) => {
+    const done = (g: number) => {
+      const ok = g === p.answer;
+      if (ok) sfx.right(); else sfx.hmm();
+      if (p.explain) logAnswer({ t: new Date().toISOString(), fam: p.family, lvl: p.level, ok, s: Math.round((performance.now() - t0) / 1000) });
+      resolve(g);
+    };
     const box = h('div.mt-extra.col');
     if (p.pictures?.length) box.append(h('div.task-pics', ...p.pictures.map((x) => h('span', x))));
     if (p.input === 'choice') {
@@ -125,6 +134,7 @@ export async function waterDay(c: WaterCtx): Promise<void> {
     const tk = { ...farm.tanks[tapTank.id] }, give = Math.min(tk.L, litres);
     tk.L -= give; farm.tanks = { ...farm.tanks, [tapTank.id]: tk };
     await m.say('tamo', `The tap is open… water runs down the pipe to the trough.`, [], undefined);
+    sfx.pour();
     await wait(1400);
     applyWater(farm, n, give / n.total);
     if (give < litres) { c.saveFarm(farm); c.refresh(); await m.say('tamo', `The tank ran dry after ${give} L! Rule 2: a tank only holds what was put in. We carry the rest from the river.`, ['OK ▸']); applyWater(farm, n, frac); }
@@ -133,6 +143,7 @@ export async function waterDay(c: WaterCtx): Promise<void> {
     const nb = c.farm().stock.buckets >= 2 ? 2 : 1, trips = young ? Math.ceil(amount / nb) : Math.ceil(amount / (nb * BUCKET_L));
     m.say('mira', young ? `Carrying ${amount} buckets, ${nb === 2 ? '2 at a time on the yoke' : 'one at a time'}…` : `Carrying ${amount} L, ${trips} trips with ${nb === 2 ? `2 buckets of ${BUCKET_L} L on the yoke` : `a ${BUCKET_L} L bucket`}…`, [], undefined, { quiet: true });
     await c.walk(from, [pen.x + 1, pen.z + 1], Math.min(trips, 4));
+    sfx.pour();
     applyWater(farm, n, frac);
   }
   farm.doneToday = true;
@@ -244,7 +255,8 @@ export async function endTheDay(c: WaterCtx): Promise<DayReport> {
   for (const id of report.cracked) { void id; lines.push(['tamo', 'Crack! A stand broke under the weight and the water ran out. Nobody was hurt. Tap the tank to build a stronger stand.', 'weight']); }
   if (report.seasonTurned) lines.push(['mira', 'The dry season has begun. No rain for a while, and in this heat the goats, the hens and the carrots all need more water. Plan your water well!', 'season']);
   if (report.droughtStarted) lines.push(['tamo', `A drought: the river is low and the well gives only ${wellYield(farm.day, true)} L a day. It's hard, but we can plan our way through it together.`, 'season']);
-  for (const [who, text, demo] of lines) await m.say(who, text, ['Next ▸'], demo ? demoEl(demo) : undefined);
+  if (report.rain) sfx.rain();
+  for (const [who, text, demo] of lines) { if (/Creak|Crack/.test(text)) sfx.creak(); await m.say(who, text, ['Next ▸'], demo ? demoEl(demo) : undefined); }
   if (report.rain) c.learn('roofrain');
   if (report.spilled) c.learn('capacity');
   if (report.leaning.length || report.cracked.length) c.learn('weight');

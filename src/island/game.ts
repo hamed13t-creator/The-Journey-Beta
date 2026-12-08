@@ -16,6 +16,8 @@ import { nextCall, runCall, CALL_ORDER } from './fixits';
 import { learn, journalQuiz, journalPage, dueCards, CARD, CARDS } from './journal';
 import { libraryPage, nextTrail } from './library';
 import { localDate } from './profile';
+import { sfx, sound } from './sfx';
+import { readLog, summary } from './log';
 import { waterDay, endTheDay, tankSetup, drainTank, type WaterCtx } from './water';
 import { FAMILY_NAME, type Family } from './problems';
 import { stageForAge } from './placement';
@@ -45,6 +47,7 @@ export function islandGame(root: HTMLElement): () => void {
   saveProfile(profile);
   const mentor = new Mentor();
   mentor.voice = profile.voice;
+  sound.on = profile.sound;
   const pages = h('div.ob-layer');
   let farm: Farm = loadFarm();
   let busy = false;
@@ -59,9 +62,10 @@ export function islandGame(root: HTMLElement): () => void {
   const jobBtn = h('button.is-job', { type: 'button', onclick: () => job() }) as HTMLButtonElement;
   const rain = h('div.is-rain', { 'aria-hidden': 'true' });
   const voiceBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Voice on or off', onclick: () => {
-    profile = { ...profile, voice: !profile.voice }; saveProfile(profile); mentor.voice = profile.voice; if (!profile.voice) mentor.hush();
-    voiceBtn.textContent = profile.voice ? '🔊' : '🔇';
-  } }, profile.voice ? '🔊' : '🔇');
+    const on = !(profile.voice || profile.sound);
+    profile = { ...profile, voice: on, sound: on }; saveProfile(profile); mentor.voice = on; sound.on = on; if (!on) mentor.hush();
+    voiceBtn.textContent = on ? '🔊' : '🔇';
+  } }, profile.voice || profile.sound ? '🔊' : '🔇');
   const undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => doUndo() }, '↶ Undo') as HTMLButtonElement;
   const top = h('div.is-top',
     title,
@@ -89,6 +93,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   let view: IslandView | null = null;
   const makeView = () => {
+    const cam = view?.camState();      // a look change keeps the camera where the child left it
     view?.destroy();
     const pref = getPref();
     const light = pref === 'light' || (pref === 'auto' && (weakPhone() || autoLight));
@@ -99,7 +104,8 @@ export function islandGame(root: HTMLElement): () => void {
     view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r).some(([a, b]) => a === x && b === z);
     view.setItems(items, modelOpts());
     view.setGhost(ghost);
-    view.overview();
+    if (cam) { view.setCam(cam); if (profile.step === 'free') { placeFriends(); view.setBadges(badges()); } }
+    else view.overview();
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   };
 
@@ -235,6 +241,7 @@ export function islandGame(root: HTMLElement): () => void {
       : [...items, { id: newId(g.kind, items), kind: g.kind, x: g.x, z: g.z, r: g.r }];
     ghost = null; view?.setGhost(null);
     commit(next);
+    sfx.place();
     say(`${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
     if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(() => tankSetup(wctx, id)); }
     if (g.kind === 'shed' && !g.id) run(() => workshop(wctx));
@@ -250,7 +257,7 @@ export function islandGame(root: HTMLElement): () => void {
       if (pipesFree(farm, items) <= 0) { say('No pipe pieces left. Make more from bamboo in the workshop 🛠️.'); return; }
       const why = whyNot(terrain, items, { kind: 'pipe', x, z, r: 0 });
       if (why) { say(WHY_TEXT[why]); return; }
-      commit([...items, { id: newId('pipe', items), kind: 'pipe', x, z, r: 0 }]);
+      commit([...items, { id: newId('pipe', items), kind: 'pipe', x, z, r: 0 }]); sfx.tap();
       return;
     }
     const hit = items.find((p) => footprint(p.kind, p.x, p.z, p.r).some(([a, b]) => a === x && b === z));
@@ -422,11 +429,35 @@ export function islandGame(root: HTMLElement): () => void {
         Object.keys(farm.tiers).length ? h('table.ob-table', h('tbody', ...Object.entries(farm.tiers).map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', `level ${v} of 5`))))) : null,
         h('p', `Safety badge: ${farm.safety ? 'earned 🦺' : 'not yet'}. Oki's fix-it calls: ${farm.calls.length} of ${CALL_ORDER.length}. Field Journal: ${Object.keys(farm.journal).length} of ${CARDS.length} cards. Library trails: ${farm.trails.length} of 3.`),
         h('p.small.muted', 'Fix-its teach the safety order (close the valve first). Children under 12 are always told to stop and ask an adult in real life.'),
+        ...practice(),
         h('label.ob-field', 'Play time ', mins),
+        h('label.ob-check', toggle(profile.voice, (v) => { profile = { ...profile, voice: v }; mentor.voice = v; if (!v) mentor.hush(); }), ' Mentors speak aloud (the phone\'s own voice)'),
+        h('label.ob-check', toggle(profile.sound, (v) => { profile = { ...profile, sound: v }; sound.on = v; }), ' Sound effects'),
+        h('button.ob-btn', { type: 'button', onclick: () => downloadLog() }, '⬇ Download the answer log (JSON)'),
         h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),
         del));
       pages.append(page);
     });
+  }
+
+  function toggle(on: boolean, set: (v: boolean) => void) {
+    const box = h('input', { type: 'checkbox', checked: on }) as HTMLInputElement;
+    box.addEventListener('change', () => { set(box.checked); saveProfile(profile); voiceBtn.textContent = profile.voice || profile.sound ? '🔊' : '🔇'; });
+    return box;
+  }
+  /** What the child practised in the last 7 days, by kind of problem. */
+  function practice(): HTMLElement[] {
+    const sm = summary(readLog(), 7), rows = Object.entries(sm).sort((a, b) => b[1].n - a[1].n);
+    if (!rows.length) return [h('h2', 'This week'), h('p.muted', 'No problems solved yet this week.')];
+    return [h('h2', 'This week'), h('table.ob-table', h('tbody',
+      h('tr', h('th', 'Practised'), h('th', 'Problems'), h('th', 'Right')),
+      ...rows.map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', String(v.n)), h('td', `${Math.round((100 * v.right) / v.n)}%`))))),
+      h('p.small.muted', 'Mistakes are part of learning here: each one shows a consequence and a Why?, then the child tries the fix.')];
+  }
+  function downloadLog() {
+    const blob = new Blob([JSON.stringify({ app: 'The Journey phase 1', exported: new Date().toISOString(), note: 'Answers only: no name, age or device id.', answers: readLog() }, null, 1)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `journey-answers-${localDate()}.json` }) as HTMLAnchorElement;
+    document.body.append(a); a.click(); a.remove();
   }
 
   // test and debug hook (no child data in it)

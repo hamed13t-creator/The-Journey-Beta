@@ -129,3 +129,22 @@ describe('Library', () => {
     expect(nextTrail(['plants', 'tower', 'sea'])).toBeNull();
   });
 });
+
+import { logAnswer, readLog, summary } from '../src/island/log';
+import { KEYS_TO_DELETE } from '../src/island/profile';
+describe('answer log (M5)', () => {
+  const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  it('keeps answers without any name or age, and sums the last 7 days', () => {
+    const st = mem(), now = new Date('2026-12-08T12:00:00Z');
+    logAnswer({ t: '2026-12-08T10:00:00Z', fam: 'water', lvl: 2, ok: true, s: 12 }, st);
+    logAnswer({ t: '2026-12-07T10:00:00Z', fam: 'water', lvl: 2, ok: false, s: 30 }, st);
+    logAnswer({ t: '2026-11-20T10:00:00Z', fam: 'load', lvl: 3, ok: true, s: 9 }, st);
+    const log = readLog(st);
+    expect(Object.keys(log[0]).sort()).toEqual(['fam', 'lvl', 'ok', 's', 't']);
+    expect(summary(log, 7, now)).toEqual({ water: { n: 2, right: 1 } });
+  });
+  it('is wiped by "delete all data"', () => {
+    expect(KEYS_TO_DELETE).toContain('journey.island.log');
+    expect(KEYS_TO_DELETE).toContain('journey.farm.v1');
+  });
+});

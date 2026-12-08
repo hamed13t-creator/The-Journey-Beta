@@ -451,6 +451,31 @@ async function m4Run(name, viewport, age) {
   await ctx.close();
 }
 
+// M5: offline. Load once (the service worker caches the game), then cut the network and reload.
+async function offlineRun(name) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(1500);
+  await page.click('[data-kind=hut]'); await page.click('text=✓ Place');
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 }).catch(() => {});
+  const frames = await page.evaluate(() => window.__island?.view()?.frames ?? 0).catch(() => 0);
+  ok(frames > 0, `${name}: the island opens with no network`);
+  ok((await page.evaluate(() => window.__island.items().length)) === 1, `${name}: the saved island is still there offline`);
+  await page.screenshot({ path: `${OUT}/${name}-offline.png` });
+  ok(errors.length === 0, `${name}: no JS errors offline ${errors.slice(0, 3).join(' | ')}`);
+  await ctx.close();
+}
+
 try {
   const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null, want = (n) => !only || only.test(n);
   if (want('portrait')) await run('portrait', { width: 360, height: 740 });
@@ -461,6 +486,7 @@ try {
   if (want('farm12')) await farmRun('farm12', { width: 740, height: 400 }, 12);
   if (want('m4a')) await m4Run('m4a', { width: 360, height: 740 }, 9);
   if (want('m4b')) await m4Run('m4b', { width: 740, height: 400 }, 13);
+  if (want('offline')) await offlineRun('offline');
 } finally {
   await browser.close();
   server.kill();

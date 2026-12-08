@@ -65,7 +65,7 @@ export function bake(root: THREE.Object3D, shadow = true): THREE.Object3D {
     const mesh = c as THREE.Mesh;
     if (mesh.isMesh) {
       const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (mat.isMeshStandardMaterial && !mat.map && !mat.transparent && !mat.vertexColors && !mat.userData.keep) {
+      if (mat.isMeshStandardMaterial && !mat.map && !mat.transparent && !mat.vertexColors && !mat.userData.keep && mat.side === THREE.FrontSide) {
         list.push([mesh.geometry, mat.color, inv.clone().multiply(mesh.matrixWorld)]); dead.push(mesh);
       }
     }
