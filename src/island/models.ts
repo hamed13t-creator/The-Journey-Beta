@@ -6,6 +6,15 @@ import * as THREE from 'three';
 import { RB, BOX, SPH, CYL, CONE, TOR, M, grp, add, part, bake, hash } from './kit';
 import type { Kind } from './world';
 
+/** How a placed thing looks today (water levels, the stand, pipe joints). */
+export interface ModelOpts {
+  trough?: number;                                    // pen: 0..1 full
+  dry?: number;                                       // field: 0 green .. 1 yellow and dry
+  tank?: { cap: number; tall: boolean; fill: number; lean: number; broken: boolean };
+  arms?: [boolean, boolean, boolean, boolean];        // pipe: joins to +x, -x, +z, -z
+  wet?: boolean;                                      // pipe: water flows in it
+}
+
 const C = {
   log: '#A86A3A', logD: '#7A4A26', plank: '#D2A06A', thatch: '#E2B85C', thatchD: '#C99A3E',
   stone: '#A9A9A2', stoneD: '#8C8C86', soil: '#7B5232', leaf: '#4E9A3C', leafD: '#3B7F2E', carrot: '#F08A24',
@@ -52,7 +61,7 @@ export function hen(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-export function pen(): THREE.Group {
+export function pen(o: ModelOpts = {}): THREE.Group {
   const g = grp(), still = grp(0, 0, 0, g);
   add(BOX(2.9, 0.03, 2.9), M('#B9A36B'), 0, 0.015, 0, still);                       // packed earth
   for (let i = 0; i <= 6; i++) {                                                     // fence posts all round
@@ -69,8 +78,11 @@ export function pen(): THREE.Group {
   add(RB(0.8, 0.5, 0.6, 0.04), M(C.plank), -0.85, 0.25, -0.95, still);
   add(BOX(0.95, 0.06, 0.75), M(C.thatch), -0.85, 0.54, -0.95, still).rotation.z = 0.12;
   add(RB(0.7, 0.16, 0.24, 0.03), M(C.logD), 0.75, 0.08, -1.1, still);
-  const trough = add(BOX(0.6, 0.02, 0.16), new THREE.MeshStandardMaterial({ color: C.soil, roughness: 1 }), 0.75, 0.15, -1.1, g);
-  trough.name = 'trough'; trough.material.userData.keep = true;
+  const fill = Math.max(0, Math.min(1, o.trough ?? 0));
+  const water = new THREE.MeshStandardMaterial({ color: fill > 0 ? C.water : C.soil, roughness: fill > 0 ? 0.2 : 1, emissive: fill > 0 ? '#1E6F99' : '#000000', emissiveIntensity: 0.2 });
+  water.userData.keep = true;
+  const trough = add(BOX(0.6, 0.02, 0.16), water, 0.75, 0.07 + 0.09 * Math.max(fill, 0.05), -1.1, g);
+  trough.name = 'trough';
   add(BOX(0.4, 0.12, 0.3), M(C.thatch), 0.9, 0.06, 0.6, still);                      // hay
   bake(still);
   const animals = grp(0, 0, 0, g); animals.name = 'animals';
@@ -79,15 +91,17 @@ export function pen(): THREE.Group {
   return g;
 }
 
-export function field(): THREE.Group {
-  const g = grp();
-  add(BOX(2.8, 0.08, 1.8), M(C.soil), 0, 0.04, 0, g);
+export function field(o: ModelOpts = {}): THREE.Group {
+  const g = grp(), dry = Math.max(0, Math.min(1, o.dry ?? 0));
+  const leaf = '#' + new THREE.Color(C.leaf).lerp(new THREE.Color('#C9B24A'), dry).getHexString();
+  const soil = '#' + new THREE.Color(C.soil).lerp(new THREE.Color('#B89870'), dry).getHexString();
+  add(BOX(2.8, 0.08, 1.8), M(soil), 0, 0.04, 0, g);
   for (let r = 0; r < 4; r++) {
     const z = -0.66 + r * 0.44;
     add(BOX(2.6, 0.05, 0.16), M('#6A4428'), 0, 0.1, z, g);
     for (let i = 0; i < 7; i++) {
       const x = -1.15 + i * 0.38;
-      add(CONE(0.07, 0.18, 4), M(C.leaf), x, 0.2, z, g);
+      add(CONE(0.07, 0.18 - dry * 0.07, 4), M(leaf), x, 0.2 - dry * 0.035, z, g);
       add(CONE(0.03, 0.06, 4), M(C.carrot), x, 0.11, z, g).rotation.x = Math.PI;
     }
   }
@@ -109,19 +123,42 @@ export function well(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-export function tank(): THREE.Group {
-  const g = grp();
-  [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].forEach(([x, z]) => add(BOX(0.07, 0.6, 0.07), M(C.logD), x, 0.3, z, g));
-  add(BOX(0.6, 0.05, 0.05), M(C.log), 0, 0.3, 0.25, g); add(BOX(0.6, 0.05, 0.05), M(C.log), 0, 0.3, -0.25, g);
-  add(RB(0.66, 0.06, 0.66, 0.02), M(C.plank), 0, 0.62, 0, g);
-  add(CYL(0.29, 0.29, 0.6, 14), M(C.barrel), 0, 0.95, 0, g);
-  [0.75, 1.15].forEach((y) => add(CYL(0.3, 0.3, 0.04, 14), M(C.metal), 0, y, 0, g));
-  add(CYL(0.25, 0.27, 0.04, 14), M('#4A7350'), 0, 1.27, 0, g);
-  add(CYL(0.03, 0.03, 0.2, 6), M(C.metal), 0.3, 0.72, 0, g).rotation.z = Math.PI / 2;  // tap
+export function tank(o: ModelOpts = {}): THREE.Group {
+  const t = o.tank ?? { cap: 100, tall: false, fill: 0, lean: 0, broken: false };
+  const g = grp(), sh = t.broken ? 0 : t.tall ? 1.2 : 0.6, big = t.cap > 100 ? 1.25 : 1, r = 0.29 * big, hgt = 0.6 * big;
+  const stand = grp(0, 0, 0, g);
+  if (t.broken) {                                    // a cracked stand: broken legs on the ground
+    [[-0.3, 0.1, 0.9], [0.25, -0.2, -0.6], [0.05, 0.3, 1.3]].forEach(([x, z, ry]) => { const l = add(BOX(0.07, 0.07, 0.6), M(C.logD), x, 0.04, z, stand); l.rotation.y = ry; });
+  } else {
+    [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].forEach(([x, z]) => add(BOX(0.07, sh, 0.07), M(C.logD), x, sh / 2, z, stand));
+    for (let y = 0.3; y < sh; y += 0.45) { add(BOX(0.6, 0.05, 0.05), M(C.log), 0, y, 0.25, stand); add(BOX(0.6, 0.05, 0.05), M(C.log), 0, y, -0.25, stand); }
+    add(RB(0.66 * big, 0.06, 0.66 * big, 0.02), M(C.plank), 0, sh + 0.02, 0, stand);
+  }
+  const top = part(grp(0, sh + 0.05, 0, g));
+  top.rotation.z = (t.lean ?? 0) * 0.18;
+  add(CYL(r, r, hgt, 14, true), M(C.barrel, { side: THREE.DoubleSide }), 0, hgt / 2, 0, top);
+  add(CYL(r, r, 0.02, 14), M('#4A7350'), 0, 0.01, 0, top);
+  [hgt * 0.25, hgt * 0.8].forEach((y) => add(CYL(r + 0.01, r + 0.01, 0.04, 14), M(C.metal), 0, y, 0, top));
+  const f = Math.max(0, Math.min(1, t.fill));
+  if (f > 0) { const wm = new THREE.MeshStandardMaterial({ color: C.water, roughness: 0.2, emissive: '#1E6F99', emissiveIntensity: 0.25 }); wm.userData.keep = true; add(CYL(r - 0.02, r - 0.02, hgt * f, 14), wm, 0, (hgt * f) / 2 + 0.02, 0, top); }
+  add(CYL(0.03, 0.03, 0.2, 6), M(C.metal), r + 0.02, 0.12, 0, top).rotation.z = Math.PI / 2;  // tap
   return bake(g) as THREE.Group;
 }
 
-export const BUILD: Record<Kind, () => THREE.Group> = { hut, pen, field, well, tank };
+/** A pipe tile: a joint in the middle and an arm toward each joined neighbour; blue tint when water flows. */
+export function pipe(o: ModelOpts = {}): THREE.Group {
+  const g = grp(), m = M(o.wet ? '#5FA8C8' : '#9AA3A8'), arms = o.arms ?? [false, false, false, false];
+  add(SPH(0.1, 8, 6), m, 0, 0.1, 0, g);
+  ([[0.25, 0, 'x'], [-0.25, 0, 'x'], [0, 0.25, 'z'], [0, -0.25, 'z']] as [number, number, string][]).forEach(([x, z, a], i) => {
+    if (!arms[i]) return;
+    const c = add(CYL(0.065, 0.065, 0.5, 8), m, x, 0.1, z, g);
+    if (a === 'x') c.rotation.z = Math.PI / 2; else c.rotation.x = Math.PI / 2;
+  });
+  if (!arms.some(Boolean)) add(CYL(0.065, 0.065, 0.6, 8), m, 0, 0.1, 0, g).rotation.z = Math.PI / 2;
+  return bake(g) as THREE.Group;
+}
+
+export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe };
 
 /* ---------- decoration ---------- */
 export function tree(seed: number, hill: boolean): THREE.Group {

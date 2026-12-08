@@ -29,7 +29,7 @@ async function run(name, viewport) {
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}-1-island.png` });
-  ok((await page.locator('.is-card').count()) === 5, `${name}: build tray shows 5 things`);
+  ok((await page.locator('.is-card').count()) === 6, `${name}: build tray shows 6 things`);
 
   // place the hut: the ghost starts on a good spot, so Place works straight away
   await page.click('[data-kind=hut]');
@@ -205,11 +205,144 @@ async function onboarding(name, viewport, age) {
   await ctx.close();
 }
 
+// M3: the water and the farm
+const mtOn = (page) => page.locator('.mt.on').isVisible();
+const mtText = (page) => page.locator('.mt.on .mt-text').innerText();
+async function waitSay(page, re, timeout = 15000) {
+  await page.waitForFunction((src) => { const el = document.querySelector('.mt.on .mt-text'); return !!el && new RegExp(src, 'i').test(el.textContent); }, re.source, { timeout });
+}
+async function padType(page, n) { for (const k of String(n)) await page.click(`.pad-key[data-key="${k}"]`); await page.click('.pad-key[data-key="✓"]'); }
+/** Click through the mentor until it goes away (first choice, pad 1, or the main button). */
+async function drive(page, max = 25) {
+  for (let i = 0; i < max && await mtOn(page); i++) {
+    await page.waitForTimeout(250);
+    if (await page.locator('.mt.on .task-choice').count()) await page.locator('.mt.on .task-choice').first().click();
+    else if (await page.locator('.mt.on .pad').count()) await padType(page, 1);
+    else if (await page.locator('.mt.on .mt-btn.go').count()) await page.locator('.mt.on .mt-btn.go').click();
+  }
+}
+async function farmRun(name, viewport, age) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript((a) => {
+    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+  }, age);
+  await page.goto(url);
+  await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
+  ok(await page.locator('.is-job').isHidden(), `${name}: no water job before there is a pen`);
+  for (const k of ['hut', 'pen', 'field']) { await page.click(`[data-kind=${k}]`); await page.click('text=✓ Place'); }
+  ok(await page.locator('.is-job').innerText().then((s) => /water the farm/i.test(s)), `${name}: the water job appears with the pen`);
+  ok(await page.locator('.is-sub').innerText().then((s) => /Day 1.*rainy/i.test(s)), `${name}: day and season shown`);
+
+  // a rain tank: its stand is chosen (and for 11+ the load is checked)
+  await page.click('[data-kind=tank]'); await page.click('text=✓ Place');
+  await page.waitForSelector('.mt.on');
+  if (age >= 11) {
+    await page.locator('.mt.on .mt-btn', { hasText: '200 L' }).click();
+    await page.locator('.mt.on .mt-btn', { hasText: 'Short stand' }).click();
+    await waitSay(page, /full 200 L tank safe/);
+    await page.screenshot({ path: `${OUT}/${name}-1-load-question.png` });
+    await page.locator('.mt.on .task-choice', { hasText: 'No, too heavy' }).click();
+    await waitSay(page, /Right/);
+  }
+  await page.screenshot({ path: `${OUT}/${name}-2-tank-setup.png` });
+  await drive(page);
+  const tank = (await page.evaluate(() => window.__island.items())).find((i) => i.kind === 'tank');
+  const tk0 = (await page.evaluate(() => window.__island.farm())).tanks[tank.id];
+  ok(!!tk0 && tk0.cap === (age >= 11 ? 200 : 100), `${name}: tank set up (${tk0?.cap} L, ${tk0?.stand} stand)`);
+
+  // pipes: tap tiles next to the tank
+  await page.click('[data-kind=pipe]');
+  ok(await page.locator('text=✓ Done').isVisible(), `${name}: pipe mode opens`);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const p = await page.evaluate(([x, z]) => window.__island.tileToScreen(x, z), [tank.x + dx, tank.z + dz]);
+    await page.mouse.click(p.x, p.y); await page.waitForTimeout(120);
+  }
+  const nPipes = (await page.evaluate(() => window.__island.items())).filter((i) => i.kind === 'pipe').length;
+  ok(nPipes >= 1, `${name}: pipes laid (${nPipes})`);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-3-pipes.png` });
+  await page.click('text=✓ Done');
+
+  // the day's water job
+  await page.click('.is-job');
+  await waitSay(page, /Day 1, rainy season/); await next(page);
+  await waitSay(page, /Blueprint first/);
+  if (await page.locator('.mt.on .pad').count()) await padType(page, 20); else await page.locator('.mt.on .mt-btn').nth(1).click();
+  await waitSay(page, /How many (litres|buckets)/);
+  await page.screenshot({ path: `${OUT}/${name}-4-problem.png` });
+  const need = age >= 8 ? 19 : 6;
+  // answer short on purpose: the world shows the consequence, then the Why? demo
+  if (await page.locator('.mt.on .task-choice').count()) {
+    const vals = await page.locator('.mt.on .task-choice').allInnerTexts();
+    const low = vals.map(Number).filter((v) => v < need).sort((a, b) => a - b)[0];
+    await page.locator('.mt.on .task-choice', { hasText: new RegExp(`^${low ?? need}$`) }).click();
+  } else await padType(page, need - 5);
+  await waitSay(page, /(empty by noon|trough is full)/, 30000);
+  const shortDay = /empty by noon/.test(await mtText(page));
+  ok(shortDay, `${name}: a short delivery shows the empty trough`);
+  await page.screenshot({ path: `${OUT}/${name}-5-consequence.png` });
+  if (shortDay) {
+    await page.locator('.mt.on .mt-btn', { hasText: 'Why?' }).click();
+    ok(await page.locator('.mt.on .demo svg').isVisible(), `${name}: Why? shows a picture demo`);
+    await page.screenshot({ path: `${OUT}/${name}-6-why.png` });
+    await next(page);
+    await waitSay(page, /How many more/);
+    const t = await mtText(page); const [, a, b] = t.match(/need (\d+) \w+ and brought (\d+)/);
+    await padType(page, Number(a) - Number(b));
+    await waitSay(page, /more, yes/);
+  }
+  await drive(page);
+  const f1 = await page.evaluate(() => window.__island.farm());
+  ok(f1.doneToday && f1.trough === 9, `${name}: the trough gets its 9 L (${f1.trough})`);
+  ok(await page.locator('.badge', { hasText: '😊' }).count() === 1, `${name}: the pen badge shows happy animals`);
+  ok(await page.locator('.is-job').innerText().then((s) => /End day 1/.test(s)), `${name}: the job turns into End day`);
+  await page.screenshot({ path: `${OUT}/${name}-7-watered.png` });
+
+  // end the day: produce, rain, tomorrow
+  await page.click('.is-job');
+  await waitSay(page, /Good night/);
+  await drive(page);
+  const f2 = await page.evaluate(() => window.__island.farm());
+  ok(f2.day === 2 && f2.eggs === 4 && f2.happyDays === 1, `${name}: day 2 begins, 4 eggs, 1 happy day`);
+  ok(f2.tanks[tank.id].L > 0, `${name}: rain filled the tank (${f2.tanks[tank.id].L} L)`);
+
+  // rule 3: an overloaded tank leans and can be drained (11+ chose 200 L on a short stand)
+  if (age >= 11) {
+    await page.evaluate((id) => { const f = JSON.parse(localStorage.getItem('journey.farm.v1')); f.tanks[id].L = 180; localStorage.setItem('journey.farm.v1', JSON.stringify(f)); }, tank.id);
+    await page.reload();
+    await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
+    ok(await page.locator('.badge', { hasText: '⚠️' }).count() === 1, `${name}: the heavy tank shows a warning`);
+    await page.locator(`.anchor[data-id="${tank.id}"]`).click({ force: true });
+    await page.click('text=💧 Let water out');
+    await waitSay(page, /let out to be safe/);
+    await padType(page, 30);
+    await waitSay(page, /stands straight again/);
+    await drive(page);
+    ok((await page.evaluate((id) => window.__island.farm().tanks[id].L, tank.id)) === 150, `${name}: draining 30 L makes it safe`);
+  }
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-8-day2.png` });
+
+  // parents see the farm
+  await page.click('[aria-label=Parents]'); await grownUp(page); await page.click('text=Open');
+  ok(await page.locator('h2', { hasText: 'Farm' }).isVisible(), `${name}: parent area shows the farm`);
+  await page.click('text=Close');
+  ok(errors.length === 0, `${name}: no JS errors ${errors.slice(0, 3).join(' | ')}`);
+  await ctx.close();
+}
+
 try {
-  await run('portrait', { width: 360, height: 740 });
-  await run('landscape', { width: 740, height: 360 });
-  await onboarding('onboard6', { width: 360, height: 740 }, 6);
-  await onboarding('onboard12', { width: 740, height: 400 }, 12);
+  const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null, want = (n) => !only || only.test(n);
+  if (want('portrait')) await run('portrait', { width: 360, height: 740 });
+  if (want('landscape')) await run('landscape', { width: 740, height: 360 });
+  if (want('onboard6')) await onboarding('onboard6', { width: 360, height: 740 }, 6);
+  if (want('onboard12')) await onboarding('onboard12', { width: 740, height: 400 }, 12);
+  if (want('farm9')) await farmRun('farm9', { width: 360, height: 740 }, 9);
+  if (want('farm12')) await farmRun('farm12', { width: 740, height: 400 }, 12);
 } finally {
   await browser.close();
   server.kill();

@@ -1,0 +1,159 @@
+/**
+ * Phase 1, M3: the farm and its water, as pure rules (no 3D) so they can be tested.
+ *
+ * The 5 water rules (stated the same way in the game and checked by a teacher before release):
+ * 1. Water flows downhill: through pipes only to ground no higher than the water's height.
+ * 2. Tanks hold a fixed amount: more makes them overflow and the extra is lost.
+ * 3. 1 litre of water weighs 1 kg: a stand has a load rating; above it, it leans, then cracks after a day.
+ * 4. Higher tank, stronger flow: a tall stand pushes water one level higher and twice as far.
+ * 5. Rain fills, sun dries: rain fills tanks in the rainy season; in the dry season the field needs twice as much.
+ * Animals never die: thirsty animals are sad and give less. Needs only change while the child plays (a day ends when they say so).
+ */
+import { N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
+
+export type Season = 'rainy' | 'dry';
+export const RAINY_DAYS = 5;
+export const BUCKET_L = 4;
+export const NEED = { goat: 4, hen: 0.25, fieldRainy: 10, fieldDry: 20 };
+export const GOATS = 2, HENS = 4;
+
+export type StandKind = 'short' | 'tall';
+export const STAND = { short: { levels: 1, kg: 150, reach: 8 }, tall: { levels: 2, kg: 250, reach: 16 } } as const;
+export const TANK_SIZES = [100, 200] as const;
+
+export interface Tank { cap: number; stand: StandKind; L: number; over: number; broken: boolean }
+export interface Farm {
+  v: 1;
+  day: number;
+  tanks: Record<string, Tank>;
+  trough: number;                 // litres in the goat trough today
+  field: Record<string, number>;  // litres given to each field today
+  happyDays: number;
+  eggs: number;
+  milk: number;
+  stamps: number;                 // Master planner stamps
+  doneToday: boolean;
+  tiers: Record<string, number>;  // problem family -> difficulty level 1..5
+  seen: string[];                 // Why? demos and rules already met
+  drought: boolean;
+}
+export const newFarm = (): Farm => ({ v: 1, day: 1, tanks: {}, trough: 0, field: {}, happyDays: 0, eggs: 0, milk: 0, stamps: 0, doneToday: false, tiers: {}, seen: [], drought: false });
+
+export const seasonOf = (day: number): Season => (day <= RAINY_DAYS ? 'rainy' : 'dry');
+export const fieldNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.fieldRainy : NEED.fieldDry);
+
+export interface Needs { goats: number; hens: number; fields: { id: string; L: number }[]; total: number }
+/** Today's water need in litres, from what is built. Animals only once the pen exists. */
+export function needs(items: Placed[], day: number): Needs {
+  const pen = items.some((p) => p.kind === 'pen');
+  const goats = pen ? GOATS * NEED.goat : 0, hens = pen ? HENS * NEED.hen : 0;
+  const fields = items.filter((p) => p.kind === 'field').map((p) => ({ id: p.id, L: fieldNeed(day) }));
+  return { goats, hens, fields, total: goats + hens + fields.reduce((a, f) => a + f.L, 0) };
+}
+/** The same need in buckets (for the youngest): a goat 1 bucket, the hens together 1, a field 3 or 5. */
+export const bucketsFor = (L: number) => Math.ceil(L / BUCKET_L);
+export function needsInBuckets(n: Needs): number {
+  return bucketsFor(n.goats / GOATS) * (n.goats ? GOATS : 0) + (n.hens ? 1 : 0) + n.fields.reduce((a, f) => a + bucketsFor(f.L), 0);
+}
+
+/** Steps from the pen to the nearest river tile, and to the well (both by the shortest straight walk). */
+export function distances(t: Terrain, items: Placed[]): { river: number; well: number | null } {
+  const pen = items.find((p) => p.kind === 'pen'), from = pen ? footprint(pen.kind, pen.x, pen.z, pen.r) : [[12, 12] as [number, number]];
+  let river = Infinity;
+  for (let i = 0; i < N * N; i++) if (t.river[i] && t.h[i] > 0) for (const [x, z] of from) river = Math.min(river, Math.abs((i % N) - x) + Math.abs(((i / N) | 0) - z));
+  const well = items.find((p) => p.kind === 'well');
+  const wd = well ? Math.min(...from.map(([x, z]) => Math.abs(well.x - x) + Math.abs(well.z - z))) : null;
+  return { river: river === Infinity ? 20 : river, well: wd };
+}
+/** A well gives this many litres a day (less in the dry season, much less in a drought). */
+export const wellYield = (day: number, drought: boolean) => (drought ? 12 : seasonOf(day) === 'rainy' ? 40 : 25);
+
+/* ---------- rules 1 and 4: pipes ---------- */
+export interface PipeNet { reaches: Set<string>; wet: Set<number>; dry: Set<number>; why: Map<number, 'uphill' | 'far'> }
+/**
+ * Water leaves a tank at its head height (ground level + stand levels) and runs through connected pipe tiles.
+ * A pipe tile gets water if its ground is lower than the head (rule 1) and it is within the stand's reach (rule 4).
+ * A pen or field is reached if a wet pipe (or the tank) touches it.
+ */
+export function pipeNet(t: Terrain, items: Placed[], farm: Farm): PipeNet {
+  const pipes = new Set(items.filter((p) => p.kind === 'pipe').map((p) => idx(p.x, p.z)));
+  const wet = new Set<number>(), dry = new Set<number>(), why = new Map<number, 'uphill' | 'far'>(), reaches = new Set<string>();
+  const wetTanks: number[] = [];
+  for (const tank of items.filter((p) => p.kind === 'tank')) {
+    const tk = farm.tanks[tank.id]; if (!tk || tk.broken) continue;
+    const st = STAND[tk.stand], head = levelOf(t, tank) + st.levels, start = idx(tank.x, tank.z);
+    wetTanks.push(start);
+    const dist = new Map([[start, 0]]), todo = [start];
+    while (todo.length) {
+      const i = todo.shift()!, x = i % N, z = (i / N) | 0;
+      for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + ax, nz = z + az, j = idx(nx, nz);
+        if (!inside(nx, nz) || !pipes.has(j) || dist.has(j)) continue;
+        const d = dist.get(i)! + 1;
+        if (t.h[j] >= head) { if (!wet.has(j)) { dry.add(j); why.set(j, 'uphill'); } continue; }
+        if (d > st.reach) { if (!wet.has(j)) { dry.add(j); why.set(j, 'far'); } continue; }
+        dist.set(j, d); wet.add(j); dry.delete(j); why.delete(j); todo.push(j);
+      }
+    }
+  }
+  for (const p of pipes) if (!wet.has(p) && !dry.has(p)) dry.add(p);         // not joined to any tank
+  const sources = [...wet, ...wetTanks];
+  for (const it of items.filter((p) => p.kind === 'pen' || p.kind === 'field')) {
+    const cells = footprint(it.kind, it.x, it.z, it.r);
+    if (sources.some((s) => cells.some(([x, z]) => Math.abs(x - (s % N)) + Math.abs(z - ((s / N) | 0)) === 1))) reaches.add(it.id);
+  }
+  return { reaches, wet, dry, why };
+}
+
+/* ---------- rule 3: stand load ---------- */
+export const tankKg = (tk: Tank) => tk.L;                       // 1 L = 1 kg (the tank's own weight is left out on purpose)
+export const overloaded = (tk: Tank) => !tk.broken && tankKg(tk) > STAND[tk.stand].kg;
+export const safeLitres = (tk: Tank) => Math.min(tk.cap, STAND[tk.stand].kg);
+
+/* ---------- rule 2 and 5: rain into tanks, a new day ---------- */
+/** Rain per day into a tank: 30 L when it sits next to the hut's gutter, 8 L into an open tank. None in the dry season. */
+export function rainFor(t: Terrain, items: Placed[], tank: Placed, day: number): number {
+  if (seasonOf(day) !== 'rainy') return 0;
+  const hut = items.find((p) => p.kind === 'hut');
+  if (!hut) return 8;
+  const near = footprint('hut', hut.x, hut.z, hut.r).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
+  void t;
+  return near ? 30 : 8;
+}
+
+export interface DayReport { happy: boolean; troughShort: number; fieldsShort: number; rain: number; spilled: number; cracked: string[]; leaning: string[]; seasonTurned: boolean; droughtStarted: boolean; eggs: number; milk: number }
+
+/** End the day: animals and fields judged, produce collected, then tomorrow's rain, stand stress and season. */
+export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { farm: Farm; report: DayReport } {
+  const n = needs(items, f.day);
+  const troughShort = Math.max(0, n.goats + n.hens - f.trough);
+  const fieldsShort = n.fields.reduce((a, fl) => a + Math.max(0, fl.L - (f.field[fl.id] ?? 0)), 0);
+  const happy = (n.goats + n.hens > 0) && troughShort === 0;
+  const eggs = n.hens ? (troughShort === 0 ? HENS : 1) : 0, milk = n.goats ? (troughShort === 0 ? 2 : 0) : 0;
+  const day = f.day + 1, tanks: Record<string, Tank> = {};
+  let rain = 0, spilled = 0;
+  const cracked: string[] = [], leaning: string[] = [];
+  for (const tank of items.filter((p) => p.kind === 'tank')) {
+    const tk = { ...(f.tanks[tank.id] ?? { cap: 100, stand: 'short' as StandKind, L: 0, over: 0, broken: false }) };
+    if (overloaded(tk)) { tk.over += 1; if (tk.over >= 2) { tk.broken = true; tk.L = 0; cracked.push(tank.id); } }
+    else tk.over = 0;
+    const r = rainFor(t, items, tank, day);
+    if (r && !tk.broken) { const room = tk.cap - tk.L; spilled += Math.max(0, r - room); tk.L = Math.min(tk.cap, tk.L + r); rain += r; }
+    if (overloaded(tk)) leaning.push(tank.id);
+    tanks[tank.id] = tk;
+  }
+  const seasonTurned = seasonOf(day) !== seasonOf(f.day);
+  const droughtStarted = !f.drought && age >= 11 && day >= RAINY_DAYS + 3;
+  return {
+    farm: { ...f, day, tanks, trough: 0, field: {}, doneToday: false, happyDays: f.happyDays + (happy ? 1 : 0), eggs: f.eggs + eggs, milk: f.milk + milk, drought: f.drought || droughtStarted },
+    report: { happy, troughShort, fieldsShort, rain, spilled, cracked, leaning, seasonTurned, droughtStarted, eggs, milk },
+  };
+}
+
+/* ---------- saving ---------- */
+const KEY = 'journey.farm.v1';
+export function loadFarm(st: Pick<Storage, 'getItem'> = localStorage): Farm {
+  try { const f = JSON.parse(st.getItem(KEY) || 'null') as Farm | null; return f && f.v === 1 ? { ...newFarm(), ...f } : newFarm(); } catch { return newFarm(); }
+}
+export function saveFarm(f: Farm, st: Pick<Storage, 'setItem'> = localStorage) { try { st.setItem(KEY, JSON.stringify(f)); } catch { /* ignore */ } }
+export const FARM_KEY = KEY;

@@ -100,3 +100,36 @@
 @media (prefers-reduced-motion: reduce) { .rain { animation: none; } }
 
 @media (max-width: 520px) { .is-toast { top: calc(env(safe-area-inset-top) + 118px); } .is-tools { max-width: 250px; } }
+
+/* ---------- M3: water and farm ---------- */
+.badge { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); white-space: nowrap; background: #fffdf6ee; color: #2d3142; font-size: .8rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; box-shadow: 0 2px 6px #0002; pointer-events: none; }
+.is-job { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; border: none; border-radius: 22px; min-height: 54px; padding: 0 22px; font-size: 1.05rem; font-weight: 900; background: #1e88e5; color: #fff; box-shadow: 0 4px 0 #1565c0, 0 6px 16px #0003; white-space: nowrap; }
+.is-job[hidden] { display: none; }
+.is-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1s; z-index: 1; }
+.is-rain.on { opacity: .55; }
+.is-rain::before { content: ''; position: absolute; inset: -50% -10%; background-image: repeating-linear-gradient(105deg, transparent 0 22px, #ffffff40 22px 23px); animation: rain .7s linear infinite; }
+.task-choices.wide { grid-template-columns: 1fr; }
+.task-choices.wide .task-choice { font-size: 1.1rem; min-height: 54px; }
+.pad-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.pad-out { min-width: 160px; text-align: center; font-size: 2rem; font-weight: 900; background: #fff; border: 3px solid #4fb3d9; border-radius: 14px; padding: 4px 14px; }
+.pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; }
+.pad-key { border: none; border-radius: 14px; height: 52px; font-size: 1.4rem; font-weight: 900; background: #eef1f4; box-shadow: 0 3px 0 #0002; }
+.pad-key.go { background: #43a047; color: #fff; }
+.demo { background: #f4fbfe; border-radius: 14px; padding: 6px; }
+.demo svg { width: 100%; max-height: 150px; font-family: inherit; font-weight: 700; font-size: 13px; fill: #2d3142; }
+.demo .grow { transform-box: fill-box; transform-origin: left; animation: grow 1.6s ease-out infinite alternate; }
+.demo .fill { transform-box: fill-box; transform-origin: bottom; animation: fillup 2s ease-in-out infinite alternate; }
+.demo .drip { animation: drip 1s ease-in infinite; } .demo .d2 { animation-delay: .5s; }
+.demo .lean { transform-box: fill-box; transform-origin: bottom left; animation: lean 2s ease-in-out infinite alternate; }
+.demo .roll { animation: roll 2s ease-in infinite; }
+.demo .jet { stroke-dasharray: 80; animation: jet 1.4s linear infinite; }
+@keyframes grow { from { transform: scaleX(.1); } }
+@keyframes fillup { from { transform: scaleY(.2); } }
+@keyframes drip { to { transform: translateY(50px); opacity: 0; } }
+@keyframes lean { to { transform: rotate(8deg); } }
+@keyframes roll { 50% { transform: translate(90px, 46px); } 100% { transform: translate(180px, 46px); } }
+@keyframes jet { from { stroke-dashoffset: 80; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .demo * { animation: none !important; } .is-rain::before { animation: none; } }
+.piping .anchor { pointer-events: none; }
+.demo-cap { margin: 4px 2px 0; font-size: .9rem; font-weight: 700; text-align: center; }
+@media (max-height: 500px) { .demo svg { max-height: 84px; } .demo-cap { font-size: .8rem; } }

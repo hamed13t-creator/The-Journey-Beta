@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
-import { BUILD, tree, palm, rock, boat, springRock, shelter } from './models';
+import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
 import { N, idx, inside, footprint, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
 
@@ -36,6 +36,7 @@ export class IslandView {
   private shelterG: THREE.Object3D | null = null;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
   private sky = 0;
+  private walks: { id: string; a: THREE.Vector3; b: THREE.Vector3; t0: number; leg: number; trips: number }[] = [];
   private target = new THREE.Vector2(0, 1.5);
   private dist = 17;
   private itemsG = grp();
@@ -168,13 +169,15 @@ export class IslandView {
   }
 
   /* ---------- placed things ---------- */
-  setItems(items: Placed[]) {
+  private opts: Record<string, ModelOpts> = {};
+  setItems(items: Placed[], opts: Record<string, ModelOpts> = this.opts) {
+    this.opts = opts;
     drop(this.itemsG); this.itemsG = grp(); this.scene.add(this.itemsG);
     this.animals = [];
     for (const a of this.anchors.values()) a.el.remove();
     this.anchors.clear();
     for (const p of items) {
-      const o = this.model(p.kind, p.x, p.z, p.r);
+      const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id]);
       o.name = p.id;
       this.itemsG.add(o);
       o.traverse((c) => { if (c.parent?.name === 'animals') this.animals.push(c); });
@@ -184,15 +187,15 @@ export class IslandView {
       el.setAttribute('aria-label', KINDS[p.kind].name);
       el.addEventListener('click', (e) => { e.stopPropagation(); this.ev.tapItem(p.id); });
       this.layer.append(el);
-      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 : p.kind === 'tank' ? 0.9 : 0.4 });
+      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
     }
     this.buildDecor(items);
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
 
-  private model(kind: Kind, x: number, z: number, r: Turn): THREE.Group {
-    const o = BUILD[kind](), k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d;
+  private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts): THREE.Group {
+    const o = BUILD[kind](mo), k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d;
     const c = tileCenter(x, z);
     o.position.set(c.x - 0.5 + w / 2, TOP[this.t.h[idx(x, z)]] ?? 0, c.z - 0.5 + d / 2);
     o.rotation.y = r * (Math.PI / 2);
@@ -233,6 +236,27 @@ export class IslandView {
     e.p.rotation.y = toCam + Math.atan2(Math.sin(toFace - toCam), Math.cos(toFace - toCam)) * 0.35;
     this.kick();
   }
+  /** Walk a person from one tile to another and back, `trips` times. Resolves when they are home again. */
+  walkPerson(id: string, from: [number, number], to: [number, number], trips: number, leg = 800): Promise<void> {
+    const e = this.people.get(id);
+    if (!e || trips <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+    const at = (x: number, z: number) => { const c = tileCenter(x, z); c.y = TOP[(inside(x, z) ? this.t.h[idx(x, z)] : 1) as Level]; return c; };
+    const home = e.p.position.clone();
+    this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips });
+    this.kick();
+    return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.kick(); r(); }, trips * leg * 2 + 60));
+  }
+  /** Small labels over placed things (water levels, moods). */
+  setBadges(b: Record<string, string>) {
+    for (const [id, a] of this.anchors) {
+      let s = a.el.querySelector('span');
+      const txt = b[id];
+      if (!txt) { s?.remove(); continue; }
+      if (!s) { s = document.createElement('span'); s.className = 'badge'; a.el.append(s); }
+      s.textContent = txt;
+    }
+  }
+
   /** Wave an arm for about two seconds. */
   wave(id: string) { const e = this.people.get(id); if (e) { e.wave = performance.now() + 2200; this.kick(); } }
 
@@ -422,6 +446,16 @@ export class IslandView {
       this.target.set(v.x, v.z); this.dist = v.y;
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
+    this.walks = this.walks.filter((w) => {
+      const e = this.people.get(w.id); if (!e) return false;
+      const t = (now - w.t0) / w.leg, k = Math.floor(t);
+      if (k >= w.trips * 2) return false;
+      const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
+      e.p.position.lerpVectors(p, q, f);
+      e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      this.need = Math.max(this.need, 2);
+      return true;
+    });
     for (const [, e] of this.people) {
       const u = e.p.userData, waving = now < e.wave;
       u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;

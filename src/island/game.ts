@@ -10,6 +10,11 @@ import { Mentor } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
 import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, type Profile } from './profile';
 import { SKILL_NAME, STAGE_NAME, type Skill } from './placement';
+import { loadFarm, saveFarm, needs, pipeNet, seasonOf, overloaded, STAND, FARM_KEY, type Farm } from './farm';
+import { waterDay, endTheDay, tankSetup, drainTank, type WaterCtx } from './water';
+import { FAMILY_NAME, type Family } from './problems';
+import { stageForAge } from './placement';
+import type { ModelOpts } from './models';
 import { parentSetup, profileSetup, stormOpening, shelterBuild, placementTasks, nightScene, reportScene, type StoryCtx } from './story';
 
 type LookPref = 'auto' | 'light' | 'full';
@@ -36,19 +41,25 @@ export function islandGame(root: HTMLElement): () => void {
   const mentor = new Mentor();
   mentor.voice = profile.voice;
   const pages = h('div.ob-layer');
+  let farm: Farm = loadFarm();
+  let busy = false;
+  let pipeMode = false;
 
   const stage = h('div.is-stage');
   const layer = h('div.is-anchors');
   stage.append(layer);
   const toast = h('div.is-toast', { role: 'status', 'aria-live': 'polite' });
   const lookBtn = h('button.is-chip', { type: 'button', onclick: () => cycleLook() });
+  const title = h('div.is-title', h('strong', 'My island'), h('span.is-sub', 'Phase 1 preview'));
+  const jobBtn = h('button.is-job', { type: 'button', onclick: () => job() }) as HTMLButtonElement;
+  const rain = h('div.is-rain', { 'aria-hidden': 'true' });
   const voiceBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Voice on or off', onclick: () => {
     profile = { ...profile, voice: !profile.voice }; saveProfile(profile); mentor.voice = profile.voice; if (!profile.voice) mentor.hush();
     voiceBtn.textContent = profile.voice ? '🔊' : '🔇';
   } }, profile.voice ? '🔊' : '🔇');
   const undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => doUndo() }, '↶ Undo') as HTMLButtonElement;
   const top = h('div.is-top',
-    h('div.is-title', h('strong', 'My island'), h('span.is-sub', 'Phase 1 preview')),
+    title,
     h('div.is-tools',
       undoBtn,
       h('button.is-chip', { type: 'button', 'aria-label': 'Zoom in', onclick: () => view?.zoomBy(0.8) }, '＋'),
@@ -60,6 +71,7 @@ export function islandGame(root: HTMLElement): () => void {
   const tray = h('div.is-tray');
   const bar = h('div.is-bar');
   const screen = h('div.is-screen', top, stage, toast, mentor.el, bar, tray, pages);
+  stage.append(rain, jobBtn);
   root.append(screen);
 
   if (!hasWebGL()) {
@@ -79,7 +91,7 @@ export function islandGame(root: HTMLElement): () => void {
       slow: () => { if (getPref() === 'auto' && !autoLight) { autoLight = true; makeView(); say('Switched to the light look so the island moves smoothly.'); } },
     }, light);
     view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r).some(([a, b]) => a === x && b === z);
-    view.setItems(items);
+    view.setItems(items, modelOpts());
     view.setGhost(ghost);
     view.overview();
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
@@ -100,11 +112,59 @@ export function islandGame(root: HTMLElement): () => void {
 
   function commit(next: Placed[]) {
     undo.push(items.map((p) => ({ ...p }))); if (undo.length > 30) undo.shift();
-    items = next; saveItems(items); view?.setItems(items); render();
+    items = next; saveItems(items); refresh();
   }
   function doUndo() {
     const prev = undo.pop(); if (!prev) return;
-    items = prev; saveItems(items); ghost = null; selected = null; view?.setItems(items); view?.setGhost(null); render();
+    items = prev; saveItems(items); ghost = null; selected = null; view?.setGhost(null); refresh();
+  }
+
+  /* ---------- the farm: how things look, badges, the day's job ---------- */
+  function modelOpts(): Record<string, ModelOpts> {
+    const n = needs(items, farm.day), net = pipeNet(terrain, items, farm), o: Record<string, ModelOpts> = {};
+    const at = new Map<number, string>();
+    for (const q of items) for (const [x, z] of footprint(q.kind, q.x, q.z, q.r)) at.set(idx(x, z), q.kind);
+    const joins = (x: number, z: number) => { const k = at.get(idx(x, z)); return k === 'pipe' || k === 'tank' || k === 'pen' || k === 'field'; };
+    for (const q of items) {
+      if (q.kind === 'pen') o[q.id] = { trough: n.goats + n.hens ? farm.trough / (n.goats + n.hens) : 0 };
+      if (q.kind === 'field') { const need = n.fields.find((f) => f.id === q.id)?.L ?? 10; o[q.id] = { dry: farm.doneToday ? 1 - (farm.field[q.id] ?? 0) / need : seasonOf(farm.day) === 'dry' ? 0.55 : 0.2 }; }
+      if (q.kind === 'tank') { const tk = farm.tanks[q.id] ?? { cap: 100, stand: 'short', L: 0, over: 0, broken: false }; o[q.id] = { tank: { cap: tk.cap, tall: tk.stand === 'tall', fill: tk.L / tk.cap, lean: overloaded(tk) ? 1 : 0, broken: tk.broken } }; }
+      if (q.kind === 'pipe') o[q.id] = { wet: net.wet.has(idx(q.x, q.z)), arms: [joins(q.x + 1, q.z), joins(q.x - 1, q.z), joins(q.x, q.z + 1), joins(q.x, q.z - 1)] };
+    }
+    return o;
+  }
+  function badges(): Record<string, string> {
+    if (profile.step !== 'free') return {};
+    const n = needs(items, farm.day), net = pipeNet(terrain, items, farm), b: Record<string, string> = {};
+    for (const q of items) {
+      if (q.kind === 'pen') b[q.id] = !farm.doneToday ? '🐐 thirsty' : farm.trough >= n.goats + n.hens ? '🐐 😊' : '🐐 😟';
+      if (q.kind === 'tank') { const tk = farm.tanks[q.id]; if (tk) b[q.id] = tk.broken ? '💥 broken stand' : `${overloaded(tk) ? '⚠️ ' : ''}${tk.L}/${tk.cap} L`; }
+      if (q.kind === 'pipe' && pipeMode) { const i = idx(q.x, q.z); b[q.id] = net.wet.has(i) ? '💧' : net.why.get(i) === 'uphill' ? '⬆️✖' : net.why.get(i) === 'far' ? '↔️✖' : '·'; }
+    }
+    return b;
+  }
+  function refresh() {
+    view?.setItems(items, modelOpts());
+    view?.setBadges(badges());
+    const season = seasonOf(farm.day);
+    title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Phase 1 preview'));
+    rain.classList.toggle('on', profile.step === 'free' && season === 'rainy');
+    render();
+  }
+  const wctx: WaterCtx = {
+    mentor, terrain, items: () => items, farm: () => farm, saveFarm: (f) => { farm = f; saveFarm(f); },
+    stage: () => profile.start?.stage ?? stageForAge(profile.age ?? 8), age: () => profile.age ?? 8, nick: () => profile.nickname ?? 'explorer',
+    walk: (from, to, trips) => view ? view.walkPerson('kid', from, to, trips) : Promise.resolve(),
+    refresh: () => refresh(),
+  };
+  async function run(task: () => Promise<unknown>) {
+    if (busy) return;
+    busy = true; ghost = null; selected = null; pipeMode = false; view?.setGhost(null); render();
+    try { await task(); } finally { busy = false; mentor.hide(); refresh(); }
+  }
+  function job() {
+    if (!farm.doneToday) run(() => waterDay(wctx));
+    else run(() => endTheDay(wctx));
   }
 
   /* ---------- placement ---------- */
@@ -116,6 +176,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   function startPlacing(kind: Kind, id?: string) {
     selected = null;
+    if (kind === 'pipe' && !id) { pipeMode = true; say('Tap the ground to lay a pipe. Tap a pipe to take it away.'); refresh(); return; }
     if (!id && items.filter((p) => p.kind === kind).length >= KINDS[kind].max) { say(WHY_TEXT.limit); render(); return; }
     const from = id ? items.find((p) => p.id === id) : undefined;
     let g: Ghost | null = from ? check({ kind, x: from.x, z: from.z, r: from.r, id }) : null;
@@ -154,19 +215,29 @@ export function islandGame(root: HTMLElement): () => void {
     ghost = null; view?.setGhost(null);
     commit(next);
     say(`${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
+    if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(() => tankSetup(wctx, id)); }
   }
   function cancel() { ghost = null; selected = null; view?.setGhost(null); render(); }
 
   function tapTile(x: number, z: number) {
-    if (profile.step !== 'free') return;
+    if (profile.step !== 'free' || busy) return;
     if (ghost) { moveGhost(x, z); return; }
+    if (pipeMode) {
+      const there = items.find((q) => q.kind === 'pipe' && q.x === x && q.z === z);
+      if (there) { commit(items.filter((q) => q !== there)); return; }
+      const why = whyNot(terrain, items, { kind: 'pipe', x, z, r: 0 });
+      if (why) { say(WHY_TEXT[why]); return; }
+      commit([...items, { id: newId('pipe', items), kind: 'pipe', x, z, r: 0 }]);
+      return;
+    }
     const hit = items.find((p) => footprint(p.kind, p.x, p.z, p.r).some(([a, b]) => a === x && b === z));
     if (hit) select(hit.id);
     else if (selected) { selected = null; render(); }
     else if (terrain.h[idx(x, z)] && terrain.river[idx(x, z)]) say('The river. Its water comes from the spring on the hill.');
   }
   function select(id: string) {
-    if (ghost) return;
+    if (ghost || busy) return;
+    if (pipeMode) { const q = items.find((p) => p.id === id); if (q) tapTile(q.x, q.z); return; }
     selected = selected === id ? null : id; render();
   }
   function turnSelected() {
@@ -186,7 +257,17 @@ export function islandGame(root: HTMLElement): () => void {
     undoBtn.disabled = !undo.length;
     undoBtn.hidden = profile.step !== 'free';
     clear(bar); clear(tray);
-    if (profile.step !== 'free') { bar.classList.remove('on'); tray.classList.add('off'); return; }
+    const free = profile.step === 'free' && !busy;
+    stage.classList.toggle('piping', pipeMode);
+    jobBtn.hidden = !free || !!ghost || pipeMode || !!selected || !items.some((q) => q.kind === 'pen');
+    jobBtn.textContent = farm.doneToday ? `🌙 End day ${farm.day}` : `💧 Water the farm · day ${farm.day}`;
+    if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }
+    if (pipeMode) {
+      bar.classList.add('on'); tray.classList.add('off');
+      bar.append(h('span.is-what', '🔧 Pipes', h('small', 'Water flows only downhill from a tank. 💧 = water arrives, ⬆️✖ = uphill, ↔️✖ = too far.')),
+        h('button.is-btn.ok', { type: 'button', onclick: () => { pipeMode = false; refresh(); } }, '✓ Done'));
+      return;
+    }
     bar.classList.toggle('on', !!(ghost || selected));
     tray.classList.toggle('off', !!(ghost || selected));
     if (ghost) {
@@ -199,8 +280,12 @@ export function islandGame(root: HTMLElement): () => void {
     }
     const sel = items.find((p) => p.id === selected);
     if (sel) {
+      const tk = sel.kind === 'tank' ? farm.tanks[sel.id] : undefined;
+      const info = tk ? `${tk.L}/${tk.cap} L on a ${tk.stand} stand (holds ${STAND[tk.stand].kg} kg)${tk.broken ? ', stand broken' : ''}` : KINDS[sel.kind].hint;
       bar.append(
-        h('span.is-what', `${KINDS[sel.kind].emoji} ${KINDS[sel.kind].name}`, h('small', KINDS[sel.kind].hint)),
+        h('span.is-what', `${KINDS[sel.kind].emoji} ${KINDS[sel.kind].name}`, h('small', info)),
+        ...(tk && overloaded(tk) ? [h('button.is-btn.ok', { type: 'button', onclick: () => run(() => drainTank(wctx, sel.id)) }, '💧 Let water out')] : []),
+        ...(tk?.broken || (sel.kind === 'tank' && !tk) ? [h('button.is-btn.ok', { type: 'button', onclick: () => run(() => tankSetup(wctx, sel.id)) }, '🔨 New stand')] : []),
         h('button.is-btn', { type: 'button', onclick: () => startPlacing(sel.kind, sel.id) }, '✥ Move'),
         h('button.is-btn', { type: 'button', onclick: turnSelected }, '⟳ Turn'),
         h('button.is-btn', { type: 'button', onclick: remove }, '⤓ Put away'),
@@ -245,7 +330,7 @@ export function islandGame(root: HTMLElement): () => void {
     }
     mentor.hide();
     placeFriends();
-    render();
+    refresh();
     say(items.length > 1 ? `Welcome back, ${profile.nickname}!` : 'Pick something to build, then choose its place on the island.');
   }
   function placeFriends() {
@@ -295,7 +380,7 @@ export function islandGame(root: HTMLElement): () => void {
       let sure = false;
       const del = h('button.ob-btn.danger', { type: 'button', onclick: () => {
         if (!sure) { sure = true; del.textContent = 'Tap again to delete everything'; return; }
-        for (const k of KEYS_TO_DELETE) try { localStorage.removeItem(k); } catch { /* ignore */ }
+        for (const k of [...KEYS_TO_DELETE, FARM_KEY]) try { localStorage.removeItem(k); } catch { /* ignore */ }
         profile = blank(); location.reload();
       } }, 'Delete all data on this phone');
       const page = h('div.ob-page', h('div.ob-card',
@@ -307,6 +392,9 @@ export function islandGame(root: HTMLElement): () => void {
           h('table.ob-table', h('tbody', ...lv)),
           h('p.small.muted', 'Measured quietly during the story (labels, counting, patterns, remembering a route). Levels run from 1 to 5. Your child never sees a score.'))
           : h('p.muted', 'The starting level appears after the first story (about 20 minutes of play).'),
+        h('h2', 'Farm'),
+        h('p', `Day ${farm.day}. Days the animals had enough water: ${farm.happyDays}. Master planner stamps: ${farm.stamps}. Eggs ${farm.eggs}, milk ${farm.milk}.`),
+        Object.keys(farm.tiers).length ? h('table.ob-table', h('tbody', ...Object.entries(farm.tiers).map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', `level ${v} of 5`))))) : null,
         h('label.ob-field', 'Play time ', mins),
         h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),
         del));
@@ -316,7 +404,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   // test and debug hook (no child data in it)
   (window as unknown as { __island: unknown }).__island = {
-    items: () => items.map((p) => ({ ...p })), profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
+    items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
     tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
   return () => { clearInterval(tick); mentor.hush(); view?.destroy(); };
