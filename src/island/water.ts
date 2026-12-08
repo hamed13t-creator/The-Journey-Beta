@@ -8,7 +8,7 @@ import { SeededRandom } from '../core/rng';
 import type { Mentor, Who } from './mentor';
 import { wait } from './mentor';
 import type { Stage } from './placement';
-import { needs, needsInBuckets, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
+import { emptyKg, tankKg, safeLitres, HUT_ROOF_M2, ROOF_LOSS, needs, needsInBuckets, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
 import { deliveryProblem, rateProblem, loadProblem, routeProblem, droughtProblem, optimiseProblem, OPTIMISE, check, amountOf, tierOf, nextTier, type Problem, type Demo, type Family } from './problems';
 import { levelOf, type Terrain, type Placed } from './world';
 
@@ -58,7 +58,7 @@ export function pad(done: (v: number) => void, unit?: string): HTMLElement {
 const DEMO_SVG: Record<Demo, string> = {
   short: `<svg viewBox="0 0 220 95"><text x="8" y="16">needed</text><rect x="70" y="5" width="140" height="18" rx="5" fill="#4FB3D9"/><text x="8" y="50">carried</text><rect class="grow" x="70" y="39" width="95" height="18" rx="5" fill="#F0A030"/><rect x="165" y="39" width="45" height="18" rx="5" fill="none" stroke="#E53935" stroke-dasharray="4 3"/><text x="150" y="80" fill="#E53935">missing</text></svg>`,
   capacity: `<svg viewBox="0 0 220 95"><path d="M40 30 v50 h100 v-50" fill="none" stroke="#7A4A26" stroke-width="6"/><rect class="fill" x="43" y="34" width="94" height="44" fill="#4FB3D9"/><circle class="drip" cx="144" cy="40" r="5" fill="#4FB3D9"/><circle class="drip d2" cx="150" cy="40" r="4" fill="#4FB3D9"/></svg>`,
-  weight: `<svg viewBox="0 0 220 95"><g class="lean"><rect x="70" y="10" width="60" height="44" rx="6" fill="#5E8C61"/><text x="78" y="38" fill="#fff" font-size="13">200 kg</text></g><path d="M78 56 l-6 34 M122 56 l6 34" stroke="#7A4A26" stroke-width="6"/><text x="140" y="84" font-size="12">holds 150 kg</text></svg>`,
+  weight: `<svg viewBox="0 0 220 95"><g class="lean"><rect x="70" y="10" width="60" height="44" rx="6" fill="#5E8C61"/><text x="78" y="38" fill="#fff" font-size="13">215 kg</text></g><path d="M78 56 l-6 34 M122 56 l6 34" stroke="#7A4A26" stroke-width="6"/><text x="140" y="84" font-size="12">holds 150 kg</text></svg>`,
   downhill: `<svg viewBox="0 0 220 95"><path d="M10 30 L110 80 L210 80" fill="none" stroke="#8B5A2B" stroke-width="5"/><circle class="roll" cx="20" cy="28" r="7" fill="#4FB3D9"/><path d="M120 80 L200 30" stroke="#9AA3A8" stroke-width="6"/><text x="160" y="24" font-size="11">dry</text></svg>`,
   height: `<svg viewBox="0 0 220 95"><rect x="20" y="50" width="30" height="30" fill="#5E8C61"/><path class="jet" d="M50 70 q20 0 30 20" stroke="#4FB3D9" stroke-width="4" fill="none"/><rect x="120" y="10" width="30" height="30" fill="#5E8C61"/><path d="M135 40 v50" stroke="#7A4A26" stroke-width="4"/><path class="jet" d="M150 30 q40 0 55 60" stroke="#4FB3D9" stroke-width="4" fill="none"/></svg>`,
   season: `<svg viewBox="0 0 220 95"><text x="20" y="30" font-size="22">🌧️</text><rect x="60" y="14" width="120" height="16" rx="4" fill="#4FB3D9"/><text x="20" y="72" font-size="22">☀️</text><rect class="grow" x="60" y="56" width="50" height="16" rx="4" fill="#4FB3D9"/></svg>`,
@@ -68,7 +68,7 @@ const DEMO_CAP: Record<Demo, string> = {
   capacity: 'A trough or tank holds a fixed amount. The rest spills.',
   weight: '1 litre of water weighs 1 kg. Too heavy: the stand leans.',
   downhill: 'Water runs downhill. It never climbs up a pipe by itself.',
-  height: 'A higher tank pushes water harder and further.',
+  height: 'A higher tank gives more pressure: water flows faster and reaches higher ground.',
   season: 'Rain fills the tank. In the dry season it only goes down.',
 };
 export const demoEl = (d: Demo) => h('div.demo', h('div', { html: DEMO_SVG[d] }), h('p.demo-cap', DEMO_CAP[d]));
@@ -202,10 +202,10 @@ export async function tankSetup(c: WaterCtx, id: string): Promise<void> {
   const m = c.mentor, stage = c.stage();
   let cap = 100, stand: StandKind = 'short';
   if (stage === 'helper' || stage === 'builder') {
-    await m.say('tamo', `I'll put your tank on a short stand. It holds ${STAND.short.kg} kg. A full ${cap} L tank weighs ${cap} kg, so it is safe. Rain from the hut's roof fills it if it stands close to the hut.`, ['Great ▸']);
+    await m.say('tamo', `I'll put your tank on a short stand. It holds ${STAND.short.kg} kg. When full, the ${cap} L tank weighs ${cap} kg of water plus ${emptyKg(cap)} kg of tank: ${cap + emptyKg(cap)} kg, so it is safe. Rain from the hut's roof fills it if it stands close to the hut.`, ['Great ▸']);
   } else if (stage === 'engineer') {
     cap = TANK_SIZES[await m.say('tamo', 'Which tank? A bigger one keeps more rain.', TANK_SIZES.map((s) => `${s} L tank`))];
-    stand = (['short', 'tall'] as const)[await m.say('tamo', `Which stand? Short holds ${STAND.short.kg} kg. Tall holds ${STAND.tall.kg} kg and pushes water one level higher.`, ['Short stand', 'Tall stand'])];
+    stand = (['short', 'tall'] as const)[await m.say('tamo', `Which stand? Short holds ${STAND.short.kg} kg. Tall holds ${STAND.tall.kg} kg and lifts the water 1 m higher, so it reaches higher ground and flows faster.`, ['Short stand', 'Tall stand'])];
     const p = loadProblem(tierOf(c.farm().tiers, 'load', stage), { cap, stand, L: 0, over: 0, broken: false });
     const g = await ask(m, 'tamo', p), ok = check(p, g);
     c.saveFarm({ ...c.farm(), tiers: { ...c.farm().tiers, load: nextTier(p.level, ok) } });
@@ -230,12 +230,12 @@ export async function endTheDay(c: WaterCtx): Promise<DayReport> {
   const { farm, report } = endDay(c.terrain, c.items(), before, c.age());
   c.saveFarm(farm); c.refresh();
   const lines: [Who, string, Demo?][] = [];
-  if (report.happy) lines.push(['mira', `Good night! The animals drank well: ${report.eggs} eggs and ${report.milk} cups of milk today.`]);
+  if (report.happy) lines.push(['mira', `Good night! The animals drank well: ${report.eggs} eggs and ${report.milk} L of milk today.`]);
   else if (needs(c.items(), before.day).goats) lines.push(['mira', `The goats went to sleep thirsty and gave no milk today. Tomorrow we bring enough water.`]);
-  if (report.rain) lines.push(['tamo', `It rained in the night: ${report.rain} L went into the tanks.${report.spilled ? ` ${report.spilled} L overflowed: a full tank can't hold more (rule 2).` : ''}`, report.spilled ? 'capacity' : undefined]);
-  for (const id of report.leaning) { const tk = farm.tanks[id]; lines.push(['tamo', `Creak… the tank stand leans! ${tk.L} L weigh ${tk.L} kg, but the stand holds ${STAND[tk.stand].kg} kg. Let some water out today, or it may crack.`, 'weight']); }
+  if (report.rain) lines.push(['tamo', `It rained ${report.mm} mm in the night: ${report.rain} L went into the tanks.${c.stage() !== 'helper' ? ` Each mm of rain on 1 m² of roof gives 1 L, and the gutter catches about ${Math.round(ROOF_LOSS * 100)}% of it from the ${HUT_ROOF_M2} m² hut roof.` : ''}${report.spilled ? ` ${report.spilled} L overflowed: a full tank can't hold more (rule 2).` : ''}`, report.spilled ? 'capacity' : undefined]);
+  for (const id of report.leaning) { const tk = farm.tanks[id]; lines.push(['tamo', `Creak… the tank stand leans! ${tk.L} L of water weigh ${tk.L} kg, plus ${emptyKg(tk.cap)} kg of tank: ${tankKg(tk)} kg, but the stand holds ${STAND[tk.stand].kg} kg. Let some water out today, or it may crack.`, 'weight']); }
   for (const id of report.cracked) { void id; lines.push(['tamo', 'Crack! A stand broke under the weight and the water ran out. Nobody was hurt. Tap the tank to build a stronger stand.', 'weight']); }
-  if (report.seasonTurned) lines.push(['mira', 'The dry season has begun. No more rain for a while, and the field needs twice as much water. Plan your water well!', 'season']);
+  if (report.seasonTurned) lines.push(['mira', 'The dry season has begun. No rain for a while, and in this heat the goats, the hens and the carrots all need more water. Plan your water well!', 'season']);
   if (report.droughtStarted) lines.push(['tamo', `A drought: the river is low and the well gives only ${wellYield(farm.day, true)} L a day. It's hard, but we can plan our way through it together.`, 'season']);
   for (const [who, text, demo] of lines) await m.say(who, text, ['Next ▸'], demo ? demoEl(demo) : undefined);
   return report;
@@ -245,13 +245,13 @@ export async function endTheDay(c: WaterCtx): Promise<DayReport> {
 export async function drainTank(c: WaterCtx, id: string): Promise<void> {
   const m = c.mentor, f = c.farm(), tk = f.tanks[id];
   if (!tk || !overloaded(tk)) { await m.say('tamo', 'This tank is safe on its stand.', ['OK ▸']); return; }
-  const out = tk.L - STAND[tk.stand].kg;
-  const p: Problem = { family: 'load', level: 3, input: 'pad', unit: 'L', answer: out, text: `The tank has ${tk.L} L. The stand holds ${STAND[tk.stand].kg} kg. How many litres must we let out to be safe?`, explain: `${tk.L} − ${STAND[tk.stand].kg} = ${out} L.`, demo: 'weight' };
+  const kg = STAND[tk.stand].kg, out = tk.L - safeLitres(tk);
+  const p: Problem = { family: 'load', level: 3, input: 'pad', unit: 'L', answer: out, text: `The tank has ${tk.L} L of water and weighs ${emptyKg(tk.cap)} kg empty. The stand holds ${kg} kg. How many litres must we let out to be safe?`, explain: `${tk.L} + ${emptyKg(tk.cap)} = ${tankKg(tk)} kg. ${tankKg(tk)} − ${kg} = ${out} kg too much, and 1 L weighs 1 kg: ${out} L.`, demo: 'weight' };
   const g = await ask(m, 'tamo', p);
   const L = g >= out ? Math.max(0, tk.L - g) : tk.L - g;
-  const nt: Tank = { ...tk, L, over: L > STAND[tk.stand].kg ? tk.over : 0 };
+  const nt: Tank = { ...tk, L, over: L > safeLitres(tk) ? tk.over : 0 };
   c.saveFarm({ ...c.farm(), tanks: { ...c.farm().tanks, [id]: nt } }); c.refresh();
-  await m.say('tamo', g === out ? `Exactly ${out} L. The stand stands straight again.` : g > out ? `Safe now, but we let out ${g - out} L more than needed. ${p.explain}` : `Still too heavy: ${L} L on a stand for ${STAND[tk.stand].kg} kg. ${p.explain}`, ['OK ▸'], g === out ? undefined : demoEl('weight'));
+  await m.say('tamo', g === out ? `Exactly ${out} L. The stand stands straight again.` : g > out ? `Safe now, but we let out ${g - out} L more than needed. ${p.explain}` : `Still too heavy: ${L} L on a stand for ${kg} kg. ${p.explain}`, ['OK ▸'], g === out ? undefined : demoEl('weight'));
 }
 
 export { GOATS };

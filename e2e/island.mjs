@@ -243,7 +243,7 @@ async function farmRun(name, viewport, age) {
   if (age >= 11) {
     await page.locator('.mt.on .mt-btn', { hasText: '200 L' }).click();
     await page.locator('.mt.on .mt-btn', { hasText: 'Short stand' }).click();
-    await waitSay(page, /full 200 L tank safe/);
+    await waitSay(page, /safe on it when full/);
     await page.screenshot({ path: `${OUT}/${name}-1-load-question.png` });
     await page.locator('.mt.on .task-choice', { hasText: 'No, too heavy' }).click();
     await waitSay(page, /Right/);
@@ -274,7 +274,7 @@ async function farmRun(name, viewport, age) {
   if (await page.locator('.mt.on .pad').count()) await padType(page, 20); else await page.locator('.mt.on .mt-btn').nth(1).click();
   await waitSay(page, /How many (litres|buckets)/);
   await page.screenshot({ path: `${OUT}/${name}-4-problem.png` });
-  const need = age >= 8 ? 19 : 6;
+  const need = age >= 8 ? 23 : 7;
   // answer short on purpose: the world shows the consequence, then the Why? demo
   if (await page.locator('.mt.on .task-choice').count()) {
     const vals = await page.locator('.mt.on .task-choice').allInnerTexts();
@@ -297,7 +297,7 @@ async function farmRun(name, viewport, age) {
   }
   await drive(page);
   const f1 = await page.evaluate(() => window.__island.farm());
-  ok(f1.doneToday && f1.trough === 9, `${name}: the trough gets its 9 L (${f1.trough})`);
+  ok(f1.doneToday && f1.trough === 11, `${name}: the trough gets its 11 L (${f1.trough})`);
   ok(await page.locator('.badge', { hasText: '😊' }).count() === 1, `${name}: the pen badge shows happy animals`);
   ok(await page.locator('.is-job').innerText().then((s) => /End day 1/.test(s)), `${name}: the job turns into End day`);
   await page.screenshot({ path: `${OUT}/${name}-7-watered.png` });
@@ -307,7 +307,7 @@ async function farmRun(name, viewport, age) {
   await waitSay(page, /Good night/);
   await drive(page);
   const f2 = await page.evaluate(() => window.__island.farm());
-  ok(f2.day === 2 && f2.eggs === 4 && f2.happyDays === 1, `${name}: day 2 begins, 4 eggs, 1 happy day`);
+  ok(f2.day === 2 && f2.eggs === 3 && f2.happyDays === 1, `${name}: day 2 begins, 3 eggs, 1 happy day`);
   ok(f2.tanks[tank.id].L > 0, `${name}: rain filled the tank (${f2.tanks[tank.id].L} L)`);
 
   // rule 3: an overloaded tank leans and can be drained (11+ chose 200 L on a short stand)
@@ -319,10 +319,10 @@ async function farmRun(name, viewport, age) {
     await page.locator(`.anchor[data-id="${tank.id}"]`).click({ force: true });
     await page.click('text=💧 Let water out');
     await waitSay(page, /let out to be safe/);
-    await padType(page, 30);
+    await padType(page, 45);
     await waitSay(page, /stands straight again/);
     await drive(page);
-    ok((await page.evaluate((id) => window.__island.farm().tanks[id].L, tank.id)) === 150, `${name}: draining 30 L makes it safe`);
+    ok((await page.evaluate((id) => window.__island.farm().tanks[id].L, tank.id)) === 135, `${name}: draining 45 L makes it safe`);
   }
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${name}-8-day2.png` });

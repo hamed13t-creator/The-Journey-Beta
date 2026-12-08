@@ -139,7 +139,7 @@ export function islandGame(root: HTMLElement): () => void {
     for (const q of items) {
       if (q.kind === 'pen') b[q.id] = !farm.doneToday ? '🐐 thirsty' : farm.trough >= n.goats + n.hens ? '🐐 😊' : '🐐 😟';
       if (q.kind === 'tank') { const tk = farm.tanks[q.id]; if (tk) b[q.id] = tk.broken ? '💥 broken stand' : `${overloaded(tk) ? '⚠️ ' : ''}${tk.L}/${tk.cap} L`; }
-      if (q.kind === 'pipe' && pipeMode) { const i = idx(q.x, q.z); b[q.id] = net.wet.has(i) ? '💧' : net.why.get(i) === 'uphill' ? '⬆️✖' : net.why.get(i) === 'far' ? '↔️✖' : '·'; }
+      if (q.kind === 'pipe' && pipeMode) { const i = idx(q.x, q.z); b[q.id] = net.wet.has(i) ? '💧' : net.why.get(i) === 'uphill' ? '⬆️✖' : '·'; }
     }
     return b;
   }
@@ -264,7 +264,7 @@ export function islandGame(root: HTMLElement): () => void {
     if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }
     if (pipeMode) {
       bar.classList.add('on'); tray.classList.add('off');
-      bar.append(h('span.is-what', '🔧 Pipes', h('small', 'Water flows only downhill from a tank. 💧 = water arrives, ⬆️✖ = uphill, ↔️✖ = too far.')),
+      bar.append(h('span.is-what', '🔧 Pipes', h('small', 'Water flows only to ground lower than the water in the tank. 💧 = water arrives, ⬆️✖ = too high, · = not joined to a tank.')),
         h('button.is-btn.ok', { type: 'button', onclick: () => { pipeMode = false; refresh(); } }, '✓ Done'));
       return;
     }
@@ -393,7 +393,7 @@ export function islandGame(root: HTMLElement): () => void {
           h('p.small.muted', 'Measured quietly during the story (labels, counting, patterns, remembering a route). Levels run from 1 to 5. Your child never sees a score.'))
           : h('p.muted', 'The starting level appears after the first story (about 20 minutes of play).'),
         h('h2', 'Farm'),
-        h('p', `Day ${farm.day}. Days the animals had enough water: ${farm.happyDays}. Master planner stamps: ${farm.stamps}. Eggs ${farm.eggs}, milk ${farm.milk}.`),
+        h('p', `Day ${farm.day}. Days the animals had enough water: ${farm.happyDays}. Master planner stamps: ${farm.stamps}. Eggs ${farm.eggs}, milk ${farm.milk} L.`),
         Object.keys(farm.tiers).length ? h('table.ob-table', h('tbody', ...Object.entries(farm.tiers).map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', `level ${v} of 5`))))) : null,
         h('label.ob-field', 'Play time ', mins),
         h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),

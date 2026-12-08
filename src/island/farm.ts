@@ -2,24 +2,37 @@
  * Phase 1, M3: the farm and its water, as pure rules (no 3D) so they can be tested.
  *
  * The 5 water rules (stated the same way in the game and checked by a teacher before release):
- * 1. Water flows downhill: through pipes only to ground no higher than the water's height.
+ * 1. Water flows downhill: through a pipe it reaches only ground lower than the water's surface.
  * 2. Tanks hold a fixed amount: more makes them overflow and the extra is lost.
  * 3. 1 litre of water weighs 1 kg: a stand has a load rating; above it, it leans, then cracks after a day.
- * 4. Higher tank, stronger flow: a tall stand pushes water one level higher and twice as far.
- * 5. Rain fills, sun dries: rain fills tanks in the rainy season; in the dry season the field needs twice as much.
+ * 4. Higher tank, more pressure: a tall stand lifts the water's surface 1 m higher, so it reaches higher ground and flows faster.
+ * 5. Rain fills, sun dries: rain on the roof fills the tank (1 mm on 1 m² = 1 L); in the hot dry season everything needs more.
  * Animals never die: thirsty animals are sad and give less. Needs only change while the child plays (a day ends when they say so).
+ *
+ * The numbers are real-world figures, rounded (checked 2026-12-08):
+ * - a goat drinks 4 to 11 L a day, more in hot weather (goats.extension.org): 5 L rainy, 8 L hot dry season.
+ * - a laying hen drinks 0.18 to 0.32 L a day, up to 50% more above 30 °C (Ontario OMAFRA): 0.25 L, 0.5 L when hot.
+ * - a vegetable bed needs about 25 mm of water a week = about 4 L per m² a day when hot and dry (UMN Extension).
+ *   The carrot bed is 3 m x 2 m = 6 m²: 24 L in the dry season, a 12 L top-up in the rainy season (damp soil).
+ * - roof rain: litres = roof m² x rain mm x 0.8 (some is lost; roofs give 0.5 to 0.9, Warwick DTU).
+ * - a child carries a 5 L bucket; a watering can holds 10 L. A 100 L plastic tank weighs about 8 kg empty, 200 L about 15 kg.
  */
 import { N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
 
 export type Season = 'rainy' | 'dry';
 export const RAINY_DAYS = 5;
-export const BUCKET_L = 4;
-export const NEED = { goat: 4, hen: 0.25, fieldRainy: 10, fieldDry: 20 };
+export const BUCKET_L = 5;
+export const FIELD_M2 = 6;
+export const NEED = { goatRainy: 5, goatDry: 8, henRainy: 0.25, henDry: 0.5, fieldRainy: 12, fieldDry: 24 };
 export const GOATS = 2, HENS = 4;
 
 export type StandKind = 'short' | 'tall';
-export const STAND = { short: { levels: 1, kg: 150, reach: 8 }, tall: { levels: 2, kg: 250, reach: 16 } } as const;
+export const STAND = { short: { levels: 1, kg: 150 }, tall: { levels: 2, kg: 250 } } as const;  // 1 level = 1 m
 export const TANK_SIZES = [100, 200] as const;
+export const TANK_KG: Record<number, number> = { 100: 8, 200: 15 };
+export const HUT_ROOF_M2 = 6, TANK_TOP_M2 = 0.5, ROOF_LOSS = 0.8;
+/** Rain in mm on each night of the rainy season (night after day 1, 2, ...). */
+export const RAIN_MM = [10, 6, 14, 8, 12];
 
 export interface Tank { cap: number; stand: StandKind; L: number; over: number; broken: boolean }
 export interface Farm {
@@ -41,16 +54,18 @@ export const newFarm = (): Farm => ({ v: 1, day: 1, tanks: {}, trough: 0, field:
 
 export const seasonOf = (day: number): Season => (day <= RAINY_DAYS ? 'rainy' : 'dry');
 export const fieldNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.fieldRainy : NEED.fieldDry);
+export const goatNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.goatRainy : NEED.goatDry);
+export const henNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.henRainy : NEED.henDry);
 
 export interface Needs { goats: number; hens: number; fields: { id: string; L: number }[]; total: number }
 /** Today's water need in litres, from what is built. Animals only once the pen exists. */
 export function needs(items: Placed[], day: number): Needs {
   const pen = items.some((p) => p.kind === 'pen');
-  const goats = pen ? GOATS * NEED.goat : 0, hens = pen ? HENS * NEED.hen : 0;
+  const goats = pen ? GOATS * goatNeed(day) : 0, hens = pen ? HENS * henNeed(day) : 0;
   const fields = items.filter((p) => p.kind === 'field').map((p) => ({ id: p.id, L: fieldNeed(day) }));
   return { goats, hens, fields, total: goats + hens + fields.reduce((a, f) => a + f.L, 0) };
 }
-/** The same need in buckets (for the youngest): a goat 1 bucket, the hens together 1, a field 3 or 5. */
+/** The same need in 5 L buckets (for the youngest): a goat 1 or 2, the hens together 1, a field 3 or 5. */
 export const bucketsFor = (L: number) => Math.ceil(L / BUCKET_L);
 export function needsInBuckets(n: Needs): number {
   return bucketsFor(n.goats / GOATS) * (n.goats ? GOATS : 0) + (n.hens ? 1 : 0) + n.fields.reduce((a, f) => a + bucketsFor(f.L), 0);
@@ -66,18 +81,18 @@ export function distances(t: Terrain, items: Placed[]): { river: number; well: n
   return { river: river === Infinity ? 20 : river, well: wd };
 }
 /** A well gives this many litres a day (less in the dry season, much less in a drought). */
-export const wellYield = (day: number, drought: boolean) => (drought ? 12 : seasonOf(day) === 'rainy' ? 40 : 25);
+export const wellYield = (day: number, drought: boolean) => (drought ? 30 : seasonOf(day) === 'rainy' ? 500 : 300);
 
 /* ---------- rules 1 and 4: pipes ---------- */
-export interface PipeNet { reaches: Set<string>; wet: Set<number>; dry: Set<number>; why: Map<number, 'uphill' | 'far'> }
+export interface PipeNet { reaches: Set<string>; wet: Set<number>; dry: Set<number>; why: Map<number, 'uphill'> }
 /**
  * Water leaves a tank at its head height (ground level + stand levels) and runs through connected pipe tiles.
- * A pipe tile gets water if its ground is lower than the head (rule 1) and it is within the stand's reach (rule 4).
+ * A pipe tile gets water if its ground is lower than the head (rules 1 and 4). Length does not stop water, it only slows it.
  * A pen or field is reached if a wet pipe (or the tank) touches it.
  */
 export function pipeNet(t: Terrain, items: Placed[], farm: Farm): PipeNet {
   const pipes = new Set(items.filter((p) => p.kind === 'pipe').map((p) => idx(p.x, p.z)));
-  const wet = new Set<number>(), dry = new Set<number>(), why = new Map<number, 'uphill' | 'far'>(), reaches = new Set<string>();
+  const wet = new Set<number>(), dry = new Set<number>(), why = new Map<number, 'uphill'>(), reaches = new Set<string>();
   const wetTanks: number[] = [];
   for (const tank of items.filter((p) => p.kind === 'tank')) {
     const tk = farm.tanks[tank.id]; if (!tk || tk.broken) continue;
@@ -91,7 +106,6 @@ export function pipeNet(t: Terrain, items: Placed[], farm: Farm): PipeNet {
         if (!inside(nx, nz) || !pipes.has(j) || dist.has(j)) continue;
         const d = dist.get(i)! + 1;
         if (t.h[j] >= head) { if (!wet.has(j)) { dry.add(j); why.set(j, 'uphill'); } continue; }
-        if (d > st.reach) { if (!wet.has(j)) { dry.add(j); why.set(j, 'far'); } continue; }
         dist.set(j, d); wet.add(j); dry.delete(j); why.delete(j); todo.push(j);
       }
     }
@@ -106,22 +120,27 @@ export function pipeNet(t: Terrain, items: Placed[], farm: Farm): PipeNet {
 }
 
 /* ---------- rule 3: stand load ---------- */
-export const tankKg = (tk: Tank) => tk.L;                       // 1 L = 1 kg (the tank's own weight is left out on purpose)
+export const emptyKg = (cap: number) => TANK_KG[cap] ?? Math.round(cap * 0.08);
+export const tankKg = (tk: Tank) => tk.L + emptyKg(tk.cap);     // water (1 L = 1 kg) + the tank itself
 export const overloaded = (tk: Tank) => !tk.broken && tankKg(tk) > STAND[tk.stand].kg;
-export const safeLitres = (tk: Tank) => Math.min(tk.cap, STAND[tk.stand].kg);
+export const safeLitres = (tk: Tank) => Math.min(tk.cap, STAND[tk.stand].kg - emptyKg(tk.cap));
 
 /* ---------- rule 2 and 5: rain into tanks, a new day ---------- */
-/** Rain per day into a tank: 30 L when it sits next to the hut's gutter, 8 L into an open tank. None in the dry season. */
-export function rainFor(t: Terrain, items: Placed[], tank: Placed, day: number): number {
-  if (seasonOf(day) !== 'rainy') return 0;
+/** Rain in mm on the night after `day` (none in the dry season). */
+export const rainMm = (day: number) => (seasonOf(day) === 'rainy' ? RAIN_MM[(day - 1) % RAIN_MM.length] : 0);
+/** Is the tank close enough to the hut for the roof gutter to feed it? */
+export function byHut(items: Placed[], tank: Placed): boolean {
   const hut = items.find((p) => p.kind === 'hut');
-  if (!hut) return 8;
-  const near = footprint('hut', hut.x, hut.z, hut.r).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
+  return !!hut && footprint('hut', hut.x, hut.z, hut.r).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
+}
+/** Rain into a tank on the night after `day`: its own open top, plus the hut roof through the gutter if it stands by the hut. */
+export function rainFor(t: Terrain, items: Placed[], tank: Placed, day: number): number {
   void t;
-  return near ? 30 : 8;
+  const mm = rainMm(day);
+  return Math.round(mm * (TANK_TOP_M2 + (byHut(items, tank) ? HUT_ROOF_M2 * ROOF_LOSS : 0)));
 }
 
-export interface DayReport { happy: boolean; troughShort: number; fieldsShort: number; rain: number; spilled: number; cracked: string[]; leaning: string[]; seasonTurned: boolean; droughtStarted: boolean; eggs: number; milk: number }
+export interface DayReport { happy: boolean; troughShort: number; fieldsShort: number; rain: number; spilled: number; cracked: string[]; leaning: string[]; seasonTurned: boolean; droughtStarted: boolean; eggs: number; milk: number; mm: number }
 
 /** End the day: animals and fields judged, produce collected, then tomorrow's rain, stand stress and season. */
 export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { farm: Farm; report: DayReport } {
@@ -129,7 +148,8 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
   const troughShort = Math.max(0, n.goats + n.hens - f.trough);
   const fieldsShort = n.fields.reduce((a, fl) => a + Math.max(0, fl.L - (f.field[fl.id] ?? 0)), 0);
   const happy = (n.goats + n.hens > 0) && troughShort === 0;
-  const eggs = n.hens ? (troughShort === 0 ? HENS : 1) : 0, milk = n.goats ? (troughShort === 0 ? 2 : 0) : 0;
+  // a laying hen gives about 5 eggs a week, a milk goat 1 to 3 L a day; thirst cuts both sharply
+  const eggs = n.hens ? (troughShort === 0 ? 3 : 1) : 0, milk = n.goats ? (troughShort === 0 ? 3 : 1) : 0;
   const day = f.day + 1, tanks: Record<string, Tank> = {};
   let rain = 0, spilled = 0;
   const cracked: string[] = [], leaning: string[] = [];
@@ -137,7 +157,7 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
     const tk = { ...(f.tanks[tank.id] ?? { cap: 100, stand: 'short' as StandKind, L: 0, over: 0, broken: false }) };
     if (overloaded(tk)) { tk.over += 1; if (tk.over >= 2) { tk.broken = true; tk.L = 0; cracked.push(tank.id); } }
     else tk.over = 0;
-    const r = rainFor(t, items, tank, day);
+    const r = rainFor(t, items, tank, f.day);
     if (r && !tk.broken) { const room = tk.cap - tk.L; spilled += Math.max(0, r - room); tk.L = Math.min(tk.cap, tk.L + r); rain += r; }
     if (overloaded(tk)) leaning.push(tank.id);
     tanks[tank.id] = tk;
@@ -146,7 +166,7 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
   const droughtStarted = !f.drought && age >= 11 && day >= RAINY_DAYS + 3;
   return {
     farm: { ...f, day, tanks, trough: 0, field: {}, doneToday: false, happyDays: f.happyDays + (happy ? 1 : 0), eggs: f.eggs + eggs, milk: f.milk + milk, drought: f.drought || droughtStarted },
-    report: { happy, troughShort, fieldsShort, rain, spilled, cracked, leaning, seasonTurned, droughtStarted, eggs, milk },
+    report: { happy, troughShort, fieldsShort, rain, spilled, cracked, leaning, seasonTurned, droughtStarted, eggs, milk, mm: rainMm(f.day) },
   };
 }
 

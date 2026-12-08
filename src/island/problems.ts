@@ -6,7 +6,7 @@
  */
 import { SeededRandom } from '../core/rng';
 import type { Stage } from './placement';
-import { NEED, GOATS, HENS, BUCKET_L, STAND, seasonOf, type Needs, type Tank } from './farm';
+import { GOATS, HENS, BUCKET_L, STAND, seasonOf, goatNeed, henNeed, emptyKg, tankKg, safeLitres, type Needs, type Tank } from './farm';
 
 export type Family = 'count' | 'water' | 'rate' | 'load' | 'route' | 'drought' | 'optimise';
 export const FAMILY_NAME: Record<Family, string> = {
@@ -35,7 +35,8 @@ export function tierOf(tiers: Record<string, number>, f: Family, stage: Stage) {
 export function nextTier(level: number, firstTryRight: boolean) { return Math.max(1, Math.min(5, level + (firstTryRight ? 1 : -1))); }
 
 const pics = (n: number, e: string) => Array(Math.max(0, Math.min(n, 30))).fill(e);
-const VISITORS: [string, string, number][] = [['sheep', '🐑', 3], ['ducks', '🦆', 1], ['donkeys', '🫏', 6]];
+// litres a day, rounded real figures: sheep 4 to 6.5 L (OMAFRA), a duck about 1 L, a donkey about 20 L
+const VISITORS: [string, string, number][] = [['sheep', '🐑', 5], ['ducks', '🦆', 1], ['donkeys', '🫏', 20]];
 
 /* ---------- the day's water: how much do we carry? ---------- */
 export function deliveryProblem(stage: Stage, level: number, n: Needs, day: number, rng: SeededRandom): Problem {
@@ -44,13 +45,14 @@ export function deliveryProblem(stage: Stage, level: number, n: Needs, day: numb
   const visitor = level >= 4 ? VISITORS[rng.range(0, VISITORS.length - 1)] : null, vCount = visitor ? rng.range(2, 3) : 0;
   const words = level >= 5 || stage === 'engineer' || stage === 'planner';
   if (stage === 'helper') {
-    const goatsB = GOATS, hensB = 1, fieldB = hasField ? Math.ceil(fieldL / BUCKET_L) * nf : 0, vB = vCount;
+    const gB = Math.ceil(goatNeed(day) / BUCKET_L), goatsB = GOATS * gB, hensB = 1, fieldB = hasField ? Math.ceil(fieldL / BUCKET_L) * nf : 0, vB = visitor ? 1 : 0;
     const inTrough = level >= 3 ? rng.range(1, 2) : 0;
     const total = goatsB + hensB + (level >= 2 ? fieldB : 0) + vB - inTrough;
-    const parts = [`The ${GOATS} goats need 1 bucket each`, 'the hens need 1 bucket together'];
+    const parts = [`The ${GOATS} goats need ${gB === 1 ? '1 bucket' : `${gB} buckets`} each`, 'the hens need 1 bucket together'];
     if (level >= 2 && fieldB) parts.push(`the field needs ${fieldB} buckets`);
-    if (visitor) parts.push(`and Oki's ${vCount} ${visitor[0]} need 1 bucket each`);
-    const pictures = words ? undefined : [...pics(goatsB, '🐐'), '🐔', ...(level >= 2 ? pics(fieldB, '🥕') : []), ...pics(vB, visitor?.[1] ?? '')].filter(Boolean);
+    if (visitor) parts.push(`and Oki's ${vCount} ducks need 1 bucket together`);
+    const B = (n: number) => '🪣'.repeat(n);
+    const pictures = words ? undefined : [...pics(GOATS, '🐐' + B(gB)), '🐔' + B(1), ...(level >= 2 && fieldB ? ['🥕' + B(fieldB)] : []), ...(vB ? ['🦆'.repeat(vCount) + B(1)] : [])];
     return {
       family: 'count', level, input: 'choice', unit: 'buckets', deliver: true, extra: inTrough,
       text: `${parts.join(', ')}.${inTrough ? ` There are already ${inTrough} buckets in the trough.` : ''} How many buckets do we carry?`,
@@ -60,9 +62,9 @@ export function deliveryProblem(stage: Stage, level: number, n: Needs, day: numb
     };
   }
   // builder and up: litres
-  const goatsL = GOATS * NEED.goat, hensL = HENS * NEED.hen, fieldsL = fieldL * nf, vL = vCount * (visitor?.[2] ?? 0);
+  const gL = goatNeed(day), goatsL = GOATS * gL, hensL = HENS * henNeed(day), fieldsL = fieldL * nf, vL = vCount * (visitor?.[2] ?? 0);
   const inTrough = level >= 4 ? rng.range(2, 5) : 0;
-  const steps: string[] = [`${GOATS} goats drink ${NEED.goat} L each`, `the ${HENS} hens drink ${hensL} L together`];
+  const steps: string[] = [`${GOATS} goats drink ${gL} L each${season === 'dry' ? ' in this heat' : ''}`, `the ${HENS} hens drink ${hensL} L together`];
   if (level >= 2 && fieldsL) steps.push(nf > 1 ? `each of the ${nf} fields needs ${fieldL} L` : `the field needs ${fieldL} L${season === 'dry' ? ' (dry season)' : ''}`);
   if (visitor) steps.push(`Oki's ${vCount} ${visitor[0]} drink ${visitor[2]} L each`);
   const total = goatsL + hensL + (level >= 2 ? fieldsL : 0) + vL - inTrough;
@@ -80,7 +82,7 @@ export function deliveryProblem(stage: Stage, level: number, n: Needs, day: numb
     text: `${steps.join(', ')}.${inTrough ? ` ${inTrough} L are already in the trough.` : ''} How many litres do we bring today?`,
     pictures: words ? undefined : [...pics(GOATS, '🐐'), '🐔', ...(level >= 2 ? pics(nf, '🥕') : []), ...pics(vCount, visitor?.[1] ?? '')].filter(Boolean),
     ...(stage === 'builder' && level <= 2 ? choiceSet(total, rng, 6) : { answer: total }),
-    explain: `${GOATS} × ${NEED.goat} = ${goatsL} L, + ${hensL} L${level >= 2 && fieldsL ? ` + ${fieldsL} L` : ''}${vL ? ` + ${vCount} × ${visitor![2]} = ${vL} L` : ''}${inTrough ? ` − ${inTrough} L` : ''} = ${total} L.`,
+    explain: `${GOATS} × ${gL} = ${goatsL} L, + ${hensL} L${level >= 2 && fieldsL ? ` + ${fieldsL} L` : ''}${vL ? ` + ${vCount} × ${visitor![2]} = ${vL} L` : ''}${inTrough ? ` − ${inTrough} L` : ''} = ${total} L.`,
     demo: 'short',
   };
 }
@@ -96,19 +98,20 @@ export function rateProblem(level: number, tankL: number, dailyL: number): Probl
 }
 
 export function loadProblem(level: number, tk: Tank): Problem {
+  const kg = STAND[tk.stand].kg, empty = emptyKg(tk.cap);
   if (level <= 3) {
-    const full = tk.cap, ok = full <= STAND[tk.stand].kg;
+    const full = tankKg({ ...tk, L: tk.cap }), ok = full <= kg;
     return {
       family: 'load', level, input: 'choice', choices: ['Yes, it is safe', 'No, too heavy'], answer: ok ? 0 : 1,
-      text: `Your stand holds ${STAND[tk.stand].kg} kg. 1 litre of water weighs 1 kg. Is a full ${full} L tank safe on it?`,
-      explain: `A full tank is ${full} L = ${full} kg. The stand holds ${STAND[tk.stand].kg} kg, so it is ${ok ? 'safe' : `${full - STAND[tk.stand].kg} kg too heavy`}.`, demo: 'weight',
+      text: `Your stand holds ${kg} kg. 1 litre of water weighs 1 kg, and the empty ${tk.cap} L tank weighs ${empty} kg. Is the tank safe on it when full?`,
+      explain: `Full: ${tk.cap} kg of water + ${empty} kg of tank = ${full} kg. The stand holds ${kg} kg, so it is ${ok ? 'safe' : `${full - kg} kg too heavy`}.`, demo: 'weight',
     };
   }
-  const safe = Math.min(tk.cap, STAND[tk.stand].kg);
+  const safe = safeLitres(tk);
   return {
     family: 'load', level, input: 'pad', unit: 'L',
-    text: `Your stand holds ${STAND[tk.stand].kg} kg and your tank can hold ${tk.cap} L. How many litres can it hold safely?`,
-    answer: safe, explain: `1 L weighs 1 kg. The stand holds ${STAND[tk.stand].kg} kg${tk.cap < STAND[tk.stand].kg ? `, but the tank is full at ${tk.cap} L` : ''}, so ${safe} L at most.`, demo: 'weight',
+    text: `Your stand holds ${kg} kg. The empty tank weighs ${empty} kg and can hold ${tk.cap} L. How many litres of water can it hold safely?`,
+    answer: safe, explain: `${kg} kg − ${empty} kg for the tank leaves ${kg - empty} kg for water, and 1 L weighs 1 kg${tk.cap < kg - empty ? `. But the tank is full at ${tk.cap} L` : ''}, so ${safe} L at most.`, demo: 'weight',
   };
 }
 
@@ -116,8 +119,8 @@ export function routeProblem(level: number, ground: number, stand: 'short' | 'ta
   const head = ground + STAND[stand].levels, ok = target < head;
   return {
     family: 'route', level, input: 'choice', choices: ['Yes, it flows there', 'No, it cannot'], answer: ok ? 0 : 1,
-    text: `The tank stands on ground at height ${ground}, on a ${stand} stand (+${STAND[stand].levels}). Its water starts at height ${head}. Can the water flow through a pipe to the ${targetName} at height ${target}?`,
-    explain: `Water flows only downhill. ${head} is ${ok ? 'higher than' : target === head ? 'the same as' : 'lower than'} ${target}, so ${ok ? 'yes, it flows' : 'no: raise the tank or move the ' + targetName}.`, demo: 'downhill',
+    text: `The tank stands on ground ${ground} m high, on a ${STAND[stand].levels} m ${stand} stand, so its water is at ${head} m. Can the water flow through a pipe to the ${targetName} at ${target} m?`,
+    explain: `Water flows only downhill. ${head} m is ${ok ? 'higher than' : target === head ? 'the same as' : 'lower than'} ${target} m, so ${ok ? 'yes, it flows' : 'no: raise the tank or move the ' + targetName}.`, demo: 'downhill',
   };
 }
 
@@ -139,7 +142,7 @@ export const OPTIMISE = {
     { label: '100 L tank + tall stand (45 planks)', cap: 100, stand: 'tall' as const, cost: 45 },
   ],
   reasons: [
-    'It holds the most water safely, reaches higher fields, and fits the 60 planks.',
+    'It holds the most water safely, reaches higher ground, and fits the 60 planks.',
     'It is the cheapest, so it must be the best.',
     'A bigger tank is always best, even if the stand is too weak.',
   ],
@@ -147,8 +150,8 @@ export const OPTIMISE = {
 export function optimiseProblem(level: number): Problem {
   return {
     family: 'optimise', level, input: 'choice', choices: OPTIMISE.options.map((o) => o.label), answer: 2,
-    text: `You have ${OPTIMISE.budget} planks for your rain tank. A short stand holds 150 kg, a tall stand 250 kg and reaches one level higher. Which setup is best?`,
-    explain: '200 L on a short stand is too heavy (200 kg > 150 kg). 200 L on a tall stand is safe (200 < 250), holds the most and uses exactly 60 planks.', demo: 'weight',
+    text: `You have ${OPTIMISE.budget} planks for your rain tank. A short stand (1 m) holds 150 kg, a tall stand (2 m) holds 250 kg. Empty tanks weigh 8 kg (100 L) and 15 kg (200 L). Which setup is best?`,
+    explain: 'A full 200 L tank weighs 200 + 15 = 215 kg: too heavy for a short stand (150 kg), safe on a tall one (250 kg). It holds the most, sends water 1 m higher and uses exactly 60 planks.', demo: 'weight',
   };
 }
 

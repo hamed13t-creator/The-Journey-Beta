@@ -14,11 +14,12 @@ describe('farm needs (what the island asks for)', () => {
   it('needs nothing before the pen and fields exist', () => {
     expect(needs([], 1).total).toBe(0);
   });
-  it('2 goats x 4 L + 4 hens x 0.25 L = 9 L; a field 10 L rainy, 20 L dry', () => {
+  it('uses real figures: goats 5 L (8 L in the heat), 4 hens 1 L (2 L), a 6 m² carrot bed 12 L (24 L)', () => {
     const items = [P('pen', 3, 3), P('field', 8, 3)];
-    expect(needs(items, 1).total).toBe(19);
-    expect(needs(items, RAINY_DAYS + 1).total).toBe(29);
+    expect(needs(items, 1).total).toBe(10 + 1 + 12);
+    expect(needs(items, RAINY_DAYS + 1).total).toBe(16 + 2 + 24);
     expect(needsInBuckets(needs(items, 1))).toBe(2 + 1 + 3);
+    expect(needsInBuckets(needs(items, RAINY_DAYS + 1))).toBe(4 + 1 + 5);
   });
   it('turns from rainy to dry after day 5, and the well gives less', () => {
     expect(seasonOf(RAINY_DAYS)).toBe('rainy');
@@ -44,15 +45,15 @@ describe('pipes (rules 1 and 4)', () => {
     expect(net.wet.has(idx(10, 5))).toBe(false);
     expect(net.why.get(idx(10, 5))).toBe('uphill');
   });
-  it('a tall stand pushes one level higher and twice as far', () => {
+  it('a tall stand lifts the water 1 m higher, so it reaches higher ground', () => {
     const t = flat();
     const items = [P('tank', 5, 5, 'T'), ...pipes(5, 6, 12)];
     expect(pipeNet(t, items, withTank('tall')).wet.has(idx(12, 5))).toBe(true);
+  });
+  it('a long pipe still carries water downhill (length only slows it)', () => {
+    const t = flat();
     const long = [P('tank', 0, 8, 'T'), ...pipes(8, 1, 9)];
-    const shortNet = pipeNet(t, long, withTank('short'));
-    expect(shortNet.wet.has(idx(8, 8))).toBe(true);
-    expect(shortNet.why.get(idx(9, 8))).toBe('far');
-    expect(pipeNet(t, long, withTank('tall')).wet.has(idx(9, 8))).toBe(true);
+    expect(pipeNet(t, long, withTank('short')).wet.has(idx(9, 8))).toBe(true);
   });
   it('a broken tank or a loose pipe gives no water', () => {
     const t = flat();
@@ -66,27 +67,30 @@ describe('a day ends (rules 2, 3 and 5)', () => {
   const t = flat();
   const farmItems = [P('hut', 2, 2), P('tank', 4, 2, 'T'), P('pen', 6, 6, 'pen')];
   it('happy animals give eggs and milk; thirsty ones give less but never die', () => {
-    const ok = endDay(t, farmItems, { ...withTank('short'), trough: 9 }, 8);
+    const ok = endDay(t, farmItems, { ...withTank('short'), trough: 11 }, 8);
     expect(ok.report.happy).toBe(true);
-    expect(ok.report.eggs).toBe(4);
+    expect(ok.report.eggs).toBe(3);
     const dry = endDay(t, farmItems, { ...withTank('short'), trough: 3 }, 8);
     expect(dry.report.happy).toBe(false);
-    expect(dry.report.troughShort).toBe(6);
-    expect(dry.report.eggs).toBeLessThan(4);
+    expect(dry.report.troughShort).toBe(8);
+    expect(dry.report.eggs).toBeLessThan(3);
     expect(dry.farm.day).toBe(2);
   });
   it('rain from the hut roof fills a tank next to it, and the extra spills', () => {
-    expect(rainFor(t, farmItems, farmItems[1], 2)).toBe(30);
-    expect(rainFor(t, [P('hut', 2, 2), P('tank', 15, 15, 'T')], P('tank', 15, 15, 'T'), 2)).toBe(8);
+    // 10 mm on day 1: roof 6 m² x 10 mm x 0.8 = 48 L, plus the tank's own 0.5 m² top = 5 L
+    expect(rainFor(t, farmItems, farmItems[1], 1)).toBe(53);
+    expect(rainFor(t, [P('hut', 2, 2), P('tank', 15, 15, 'T')], P('tank', 15, 15, 'T'), 1)).toBe(5);
     expect(rainFor(t, farmItems, farmItems[1], RAINY_DAYS + 1)).toBe(0);
-    const r = endDay(t, farmItems, withTank('tall', 90), 8);
+    const r = endDay(t, farmItems, withTank('tall', 80), 8);
     expect(r.farm.tanks.T.L).toBe(100);
-    expect(r.report.spilled).toBe(20);
+    expect(r.report.spilled).toBe(33);
+    expect(r.report.mm).toBe(10);
   });
-  it('1 L = 1 kg: too heavy leans, then cracks after the next day', () => {
+  it('1 L = 1 kg plus the tank itself: too heavy leans, then cracks after the next day', () => {
+    expect(overloaded(withTank('short', 100, 100).tanks.T)).toBe(false);   // 100 + 8 = 108 kg on 150 kg
     const f = withTank('short', 180, 200);
-    expect(overloaded(f.tanks.T)).toBe(true);
-    expect(safeLitres(f.tanks.T)).toBe(150);
+    expect(overloaded(f.tanks.T)).toBe(true);                               // 180 + 15 = 195 kg
+    expect(safeLitres(f.tanks.T)).toBe(135);
     const d1 = endDay(t, farmItems, { ...f, day: RAINY_DAYS + 1 }, 12);
     expect(d1.farm.tanks.T.broken).toBe(false);
     expect(d1.report.leaning).toContain('T');
@@ -126,20 +130,21 @@ describe('problems come from the island and are always right', () => {
     const p = deliveryProblem('helper', 1, needs(items, 1), 1, new SeededRandom(3));
     expect(p.unit).toBe('buckets');
     expect(p.pictures!.length).toBeGreaterThan(0);
-    expect(amountOf(p, p.answer)).toBe(3);
+    expect(amountOf(p, p.answer)).toBe(3);  // 2 goats x 1 bucket + hens 1 bucket
   });
   it('rate, drought, load, route and optimise answers follow the rules', () => {
-    expect(rateProblem(3, 100, 29).answer).toBe(3);
-    expect(droughtProblem(3, 100, 12, 29).answer).toBe(5);
+    expect(rateProblem(3, 100, 23).answer).toBe(4);
+    expect(droughtProblem(3, 100, 30, 42).answer).toBe(8);
     expect(loadProblem(2, { cap: 200, stand: 'short', L: 0, over: 0, broken: false }).answer).toBe(1);
     expect(loadProblem(2, { cap: 100, stand: 'short', L: 0, over: 0, broken: false }).answer).toBe(0);
-    expect(loadProblem(4, { cap: 200, stand: 'short', L: 0, over: 0, broken: false }).answer).toBe(150);
+    expect(loadProblem(4, { cap: 200, stand: 'short', L: 0, over: 0, broken: false }).answer).toBe(135);
+    expect(loadProblem(2, { cap: 200, stand: 'tall', L: 0, over: 0, broken: false }).answer).toBe(0);
     expect(routeProblem(3, 2, 'short', 3, 'field').answer).toBe(1);
     expect(routeProblem(3, 2, 'tall', 3, 'field').answer).toBe(0);
     expect(routeProblem(3, 1, 'short', 1, 'pen').answer).toBe(0);
     const o = OPTIMISE.options[optimiseProblem(4).answer];
     expect(o.cost).toBeLessThanOrEqual(OPTIMISE.budget);
-    expect(o.cap).toBeLessThanOrEqual(o.stand === 'tall' ? 250 : 150);
+    expect(o.cap + (o.cap === 200 ? 15 : 8)).toBeLessThanOrEqual(o.stand === 'tall' ? 250 : 150);
   });
   it('difficulty moves one step at a time, between 1 and 5, from the stage start', () => {
     expect(tierOf({}, 'water', 'engineer')).toBe(3);
