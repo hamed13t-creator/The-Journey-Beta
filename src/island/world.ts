@@ -151,3 +151,15 @@ export function loadItems(t: Terrain, storage: Pick<Storage, 'getItem'> = localS
 export function saveItems(items: Placed[], storage: Pick<Storage, 'setItem'> = localStorage): void {
   try { storage.setItem(KEY, JSON.stringify({ v: 1, items } satisfies IslandSave)); } catch { /* storage full or blocked: the island still works this visit */ }
 }
+
+/** Where the first shelter goes: the nearest good 2 x 2 spot to the boat, on the plain if one is close. */
+export function shelterSpot(t: Terrain): { x: number; z: number } {
+  const bx = t.boat % N, bz = (t.boat / N) | 0;
+  let best: { x: number; z: number } | null = null, bestD = Infinity;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    if (whyNot(t, [], { kind: 'hut', x, z, r: 0 }) !== null) continue;
+    const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz) + (t.h[idx(x, z)] === 1 ? 2 : 0);
+    if (d >= 2.5 && d < bestD) { bestD = d; best = { x, z }; }
+  }
+  return best ?? { x: 11, z: 12 };
+}

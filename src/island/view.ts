@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three';
 import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
-import { BUILD, tree, palm, rock, boat, springRock } from './models';
+import { BUILD, tree, palm, rock, boat, springRock, shelter } from './models';
+import { buildPerson, type Look, type Person } from './people';
 import { N, idx, inside, footprint, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
 
 export const TOP: Record<Level, number> = { 0: -0.35, 1: 0.18, 2: 0.48, 3: 0.88 };
@@ -29,6 +30,12 @@ export class IslandView {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(35, 1, 0.5, 160);
   private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private fire: THREE.PointLight;
+  private people = new Map<string, { p: Person; wave: number }>();
+  private shelterG: THREE.Object3D | null = null;
+  private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
+  private sky = 0;
   private target = new THREE.Vector2(0, 1.5);
   private dist = 17;
   private itemsG = grp();
@@ -62,7 +69,10 @@ export class IslandView {
 
     this.scene.background = new THREE.Color('#BFE9F7');
     this.scene.fog = new THREE.Fog('#BFE9F7', 30, 60);
-    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#6E9A5A', 1.7));
+    this.hemi = new THREE.HemisphereLight('#FFFFFF', '#6E9A5A', 1.7);
+    this.scene.add(this.hemi);
+    this.fire = new THREE.PointLight('#FFB060', 0, 6, 1.6);
+    this.scene.add(this.fire);
     this.sun = new THREE.DirectionalLight('#FFF1D6', 2.4);
     this.sun.position.set(-8, 14, 6);
     this.sun.castShadow = !light;
@@ -206,6 +216,66 @@ export class IslandView {
     this.kick();
   }
 
+  /* ---------- people, the shelter, time of day ---------- */
+  /** Put a person on a tile (about a quarter of a tile wide). `face` turns them toward another tile. */
+  setPerson(id: string, look: Partial<Look> | null, x: number, z: number, face?: [number, number]) {
+    let e = this.people.get(id);
+    if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
+    if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
+      if (e) this.scene.remove(e.p);
+      const p = buildPerson(look); p.scale.setScalar(0.24);
+      e = { p, wave: 0 }; this.people.set(id, e); this.scene.add(p);
+    }
+    const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
+    e.p.position.set(c.x, TOP[l as Level] ?? TOP[1], c.z);
+    // turn halfway between the thing they look at and the camera, so faces stay visible
+    const toCam = YAW, toFace = face ? (() => { const f = tileCenter(face[0], face[1]); return Math.atan2(f.x - c.x, f.z - c.z); })() : YAW;
+    e.p.rotation.y = toCam + Math.atan2(Math.sin(toFace - toCam), Math.cos(toFace - toCam)) * 0.35;
+    this.kick();
+  }
+  /** Wave an arm for about two seconds. */
+  wave(id: string) { const e = this.people.get(id); if (e) { e.wave = performance.now() + 2200; this.kick(); } }
+
+  /** The shelter under construction: logs placed per wall (4 walls), each wall full at `perWall` logs, then the roof. */
+  setShelter(at: { x: number; z: number } | null, logs: number[] = [], perWall = 1, roof = false) {
+    if (this.shelterG) drop(this.shelterG);
+    this.shelterG = null;
+    if (at) {
+      const o = shelter(logs.map((n) => Math.min(1, n / perWall)), roof), c = tileCenter(at.x, at.z);
+      o.position.set(c.x + 0.5, TOP[this.t.h[idx(at.x, at.z)]], c.z + 0.5);
+      this.shelterG = o; this.scene.add(o);
+    }
+    this.rn.shadowMap.needsUpdate = true;
+    this.kick();
+  }
+
+  /** 0 = day, 1 = night (sky, light and a campfire by the shelter). */
+  setSky(k: number, fireAt?: { x: number; z: number }) {
+    this.sky = Math.min(1, Math.max(0, k));
+    const day = new THREE.Color('#BFE9F7'), dusk = new THREE.Color('#F4A97A'), night = new THREE.Color('#1E2A5A');
+    const c = this.sky < 0.5 ? day.clone().lerp(dusk, this.sky * 2) : dusk.clone().lerp(night, (this.sky - 0.5) * 2);
+    (this.scene.background as THREE.Color).copy(c);
+    (this.scene.fog as THREE.Fog).color.copy(c);
+    this.hemi.intensity = 1.7 - this.sky * 1.25;
+    this.sun.intensity = 2.4 - this.sky * 2.2;
+    this.sun.color.set(this.sky > 0.3 ? '#FFC58A' : '#FFF1D6');
+    if (fireAt) { const f = tileCenter(fireAt.x, fireAt.z); this.fire.position.set(f.x, TOP[this.t.h[idx(fireAt.x, fireAt.z)]] + 0.4, f.z); }
+    this.fire.intensity = this.sky > 0.6 ? 6 * (this.sky - 0.5) : 0;
+    this.rn.shadowMap.needsUpdate = true;
+    this.kick();
+  }
+
+  /** Glide the camera to a tile and distance (ms = 0 jumps). */
+  flyTo(x: number, z: number, dist: number, ms = 1200) {
+    // portrait screens: further back, and the subject a little higher so the mentor bubble does not cover it
+    const tall = this.cam.aspect < 0.8;
+    if (tall) dist *= 1.55;
+    const c = tileCenter(x, z), to = new THREE.Vector3(c.x, dist, c.z + (tall ? dist * 0.12 : dist * 0.05));
+    if (ms <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.target.set(to.x, to.z); this.dist = dist; this.fly = null; this.kick(); return; }
+    this.fly = { from: new THREE.Vector3(this.target.x, this.dist, this.target.y), to, t0: performance.now(), ms };
+    this.kick();
+  }
+
   /* ---------- camera ---------- */
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
@@ -336,7 +406,7 @@ export class IslandView {
     this.raf = 0;
     if (!this.visible) return;
     const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const idle = !reduce && !look.light;                       // gentle life: water shimmer, animals (full look only)
+    const idle = !reduce && (!look.light || this.people.size > 0);                       // gentle life: water shimmer, animals (full look only)
     const gap = this.need > 0 ? 0 : 66;
     if (idle && this.need <= 0 && now - this.lastFrame < gap) { this.raf = requestAnimationFrame((n) => this.loop(n)); return; }
     if (this.need > 0 && this.lastFrame && now - this.lastFrame < 200) this.measure(now - this.lastFrame);
@@ -345,6 +415,19 @@ export class IslandView {
     if (idle) {
       this.water.forEach((m, i) => { m.emissiveIntensity = (i ? 0.25 : 0.1) + Math.sin(T * 1.3 + i) * 0.06; });
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
+    }
+    if (this.fly) {
+      const k = Math.min(1, (now - this.fly.t0) / this.fly.ms), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const v = this.fly.from.clone().lerp(this.fly.to, e);
+      this.target.set(v.x, v.z); this.dist = v.y;
+      if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
+    }
+    for (const [, e] of this.people) {
+      const u = e.p.userData, waving = now < e.wave;
+      u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
+      u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
+      u.head.rotation.y = Math.sin(T * 0.7 + e.p.position.x) * 0.2;
+      if (waving) this.need = Math.max(this.need, 2);
     }
     this.placeCam();
     this.rn.render(this.scene, this.cam);
