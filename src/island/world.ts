@@ -7,7 +7,7 @@
  */
 export const N = 24;
 export type Level = 0 | 1 | 2 | 3;
-export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe';
+export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed';
 export type Turn = 0 | 1 | 2 | 3;
 
 export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn }
@@ -19,9 +19,10 @@ export const KINDS: Record<Kind, KindInfo> = {
   field: { name: 'Field', w: 3, d: 2, max: 2, emoji: '🥕', hint: 'Carrots grow here' },
   well: { name: 'Well', w: 1, d: 1, max: 1, emoji: '🪣', hint: 'Water from under the ground' },
   tank: { name: 'Rain tank', w: 1, d: 1, max: 2, emoji: '🛢️', hint: 'Keeps rain water' },
-  pipe: { name: 'Pipe', w: 1, d: 1, max: 40, emoji: '🔧', hint: 'Carries water from a tank' },
+  pipe: { name: 'Pipe', w: 1, d: 1, max: 40, emoji: '🔧', hint: 'Bamboo pipe: carries water from a tank' },
+  shed: { name: 'Workshop', w: 2, d: 2, max: 1, emoji: '🛠️', hint: 'Make pipes, buckets and stands, safely' },
 };
-export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe'];
+export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
 export type Why = 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {

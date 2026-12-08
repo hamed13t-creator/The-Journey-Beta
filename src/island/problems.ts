@@ -8,10 +8,11 @@ import { SeededRandom } from '../core/rng';
 import type { Stage } from './placement';
 import { GOATS, HENS, BUCKET_L, STAND, seasonOf, goatNeed, henNeed, emptyKg, tankKg, safeLitres, type Needs, type Tank } from './farm';
 
-export type Family = 'count' | 'water' | 'rate' | 'load' | 'route' | 'drought' | 'optimise';
+export type Family = 'count' | 'water' | 'rate' | 'load' | 'route' | 'drought' | 'optimise' | 'craft' | 'fixit';
 export const FAMILY_NAME: Record<Family, string> = {
   count: 'Counting and adding buckets', water: 'Litres for the farm (groups and adding)', rate: 'How long a tank lasts',
   load: 'Weight on the stand', route: 'Height and pipes', drought: 'Planning for the drought', optimise: 'Best setup on a budget',
+  craft: 'Measuring in the workshop', fixit: 'Plumbing fix-its (reasoning)',
 };
 
 export interface Problem {
@@ -22,7 +23,7 @@ export interface Problem {
   input: 'pad' | 'choice';
   choices?: string[];
   answer: number;                  // the number (pad) or the index of the right choice
-  unit?: 'buckets' | 'L' | 'days' | 'kg';
+  unit?: string;
   explain: string;                 // the worked answer Tamo or Mira gives after a miss
   demo: Demo;                      // the Why? mini-experiment for this problem
   deliver?: boolean;               // the answer is the amount of water carried today
@@ -156,7 +157,7 @@ export function optimiseProblem(level: number): Problem {
 }
 
 /** Choices around the right number (for the youngest and for easy levels). */
-function choiceSet(right: number, rng: SeededRandom, spread: number): { choices: string[]; answer: number } {
+export function choiceSet(right: number, rng: SeededRandom, spread: number): { choices: string[]; answer: number } {
   const set = new Set([right]);
   for (let k = 0; set.size < 4 && k < 40; k++) { const w = right + (rng.range(0, 1) ? 1 : -1) * rng.range(1, spread); if (w > 0) set.add(w); }
   const all = [...set];

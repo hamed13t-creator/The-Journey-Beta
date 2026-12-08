@@ -1,5 +1,5 @@
 /**
- * Code-built low-poly models (no model files). 1 unit = 1 tile (about 2 m in the story).
+ * Code-built low-poly models (no model files). 1 unit = 1 tile (1 m in the story's numbers; height levels are 1 m too).
  * Each builder returns a group centred on its footprint, facing +z (the front) before it is turned.
  */
 import * as THREE from 'three';
@@ -158,7 +158,27 @@ export function pipe(o: ModelOpts = {}): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe };
+/** The workshop: a plank shed with an open front, a workbench with a clamp, tools hung on the back wall. */
+export function shed(): THREE.Group {
+  const g = grp();
+  add(RB(1.8, 0.1, 1.8, 0.03), M(C.plank), 0, 0.05, 0, g);                        // floor
+  add(RB(1.8, 0.9, 0.08, 0.02), M(C.log), 0, 0.55, -0.86, g);                      // back wall
+  [-0.86, 0.86].forEach((x) => add(RB(0.08, 0.9, 1.8, 0.02), M(C.logD), x, 0.55, 0, g));
+  const roof = add(RB(2.05, 0.08, 2.1, 0.02), M('#8E5B3A'), 0, 1.08, 0.02, g); roof.rotation.x = -0.18;
+  add(RB(1.0, 0.07, 0.4, 0.02), M(C.plank), 0.1, 0.45, -0.55, g);                  // workbench
+  [[-0.32, -0.38], [0.52, -0.38], [-0.32, -0.72], [0.52, -0.72]].forEach(([x, z]) => add(BOX(0.06, 0.4, 0.06), M(C.logD), x, 0.22, z, g));
+  add(BOX(0.12, 0.1, 0.1), M(C.metal), 0.45, 0.53, -0.45, g);                       // clamp
+  add(BOX(0.6, 0.04, 0.12), M('#E8C88E'), 0.0, 0.5, -0.5, g);                       // plank on the bench
+  add(BOX(0.28, 0.08, 0.02), M(C.metal), -0.35, 0.8, -0.8, g);                      // saw on the wall
+  add(BOX(0.04, 0.22, 0.02), M(C.logD), 0.05, 0.78, -0.8, g);                       // hammer handle
+  add(BOX(0.12, 0.05, 0.03), M(C.metal), 0.05, 0.89, -0.8, g);
+  add(SPH(0.07, 8, 6), M('#FFD54F'), 0.45, 0.82, -0.78, g);                         // goggles and gloves hook
+  add(BOX(0.1, 0.12, 0.03), M('#FF8A65'), 0.62, 0.78, -0.8, g);
+  [[-0.55, 0.45], [-0.45, 0.6]].forEach(([x, z]) => add(CYL(0.05, 0.05, 0.9, 6), M('#9CB85A'), x, 0.12, z, g).rotation.z = Math.PI / 2); // bamboo poles
+  return bake(g) as THREE.Group;
+}
+
+export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed };
 
 /* ---------- decoration ---------- */
 export function tree(seed: number, hill: boolean): THREE.Group {

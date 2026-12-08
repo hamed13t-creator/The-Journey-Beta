@@ -10,7 +10,12 @@ import { Mentor } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
 import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, type Profile } from './profile';
 import { SKILL_NAME, STAGE_NAME, type Skill } from './placement';
-import { loadFarm, saveFarm, needs, pipeNet, seasonOf, overloaded, STAND, FARM_KEY, type Farm } from './farm';
+import { loadFarm, saveFarm, needs, pipeNet, seasonOf, overloaded, pipesFree, STAND, FARM_KEY, type Farm } from './farm';
+import { workshop } from './workshop';
+import { nextCall, runCall, CALL_ORDER } from './fixits';
+import { learn, journalQuiz, journalPage, dueCards, CARD, CARDS } from './journal';
+import { libraryPage, nextTrail } from './library';
+import { localDate } from './profile';
 import { waterDay, endTheDay, tankSetup, drainTank, type WaterCtx } from './water';
 import { FAMILY_NAME, type Family } from './problems';
 import { stageForAge } from './placement';
@@ -66,6 +71,7 @@ export function islandGame(root: HTMLElement): () => void {
       h('button.is-chip', { type: 'button', 'aria-label': 'Zoom out', onclick: () => view?.zoomBy(1.25) }, '－'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Whole island', onclick: () => view?.overview() }, '⌂'),
       voiceBtn,
+      h('button.is-chip', { type: 'button', 'aria-label': 'Field Journal', onclick: () => openJournal() }, '📔'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Parents', onclick: () => parentArea() }, '👪'),
       lookBtn));
   const tray = h('div.is-tray');
@@ -156,15 +162,30 @@ export function islandGame(root: HTMLElement): () => void {
     stage: () => profile.start?.stage ?? stageForAge(profile.age ?? 8), age: () => profile.age ?? 8, nick: () => profile.nickname ?? 'explorer',
     walk: (from, to, trips) => view ? view.walkPerson('kid', from, to, trips) : Promise.resolve(),
     refresh: () => refresh(),
+    learn: (id) => { const r = learn(farm, id, localDate()); if (r.isNew) { farm = r.farm; saveFarm(farm); say(`📔 New Field Journal card: ${CARD[id].title}`); } },
   };
   async function run(task: () => Promise<unknown>) {
     if (busy) return;
     busy = true; ghost = null; selected = null; pipeMode = false; view?.setGhost(null); render();
     try { await task(); } finally { busy = false; mentor.hide(); refresh(); }
   }
+  const pendingCall = () => nextCall(farm.calls, farm.day, farm.callDay, farm.doneToday);
   function job() {
-    if (!farm.doneToday) run(() => waterDay(wctx));
-    else run(() => endTheDay(wctx));
+    if (!farm.doneToday) { run(() => waterDay(wctx)); return; }
+    const call = pendingCall();
+    if (call) { run(async () => { await runCall(wctx, call); await didYouKnow(); }); return; }
+    run(async () => { const r = await endTheDay(wctx); if (r.happy && !farm.trails.length) await didYouKnow(); });
+  }
+  /** After a success, never during a task: a "Did you know?" that opens the next Library trail. */
+  async function didYouKnow() {
+    const t = nextTrail(farm.trails); if (!t) return;
+    farm = { ...farm, trails: [...farm.trails, t.id] }; saveFarm(farm);
+    const i = await mentor.say('mira', `${t.emoji} ${t.teaser}`, ['Later', '📚 Open the Library']);
+    if (i === 1) { mentor.hide(); await new Promise<void>((done) => pages.append(libraryPage(farm.trails, mentor, done))); }
+  }
+  function openJournal() {
+    if (busy) return;
+    pages.append(journalPage(farm, () => {}, () => pages.append(libraryPage(farm.trails, mentor, () => {}))));
   }
 
   /* ---------- placement ---------- */
@@ -216,6 +237,7 @@ export function islandGame(root: HTMLElement): () => void {
     commit(next);
     say(`${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
     if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(() => tankSetup(wctx, id)); }
+    if (g.kind === 'shed' && !g.id) run(() => workshop(wctx));
   }
   function cancel() { ghost = null; selected = null; view?.setGhost(null); render(); }
 
@@ -225,6 +247,7 @@ export function islandGame(root: HTMLElement): () => void {
     if (pipeMode) {
       const there = items.find((q) => q.kind === 'pipe' && q.x === x && q.z === z);
       if (there) { commit(items.filter((q) => q !== there)); return; }
+      if (pipesFree(farm, items) <= 0) { say('No pipe pieces left. Make more from bamboo in the workshop 🛠️.'); return; }
       const why = whyNot(terrain, items, { kind: 'pipe', x, z, r: 0 });
       if (why) { say(WHY_TEXT[why]); return; }
       commit([...items, { id: newId('pipe', items), kind: 'pipe', x, z, r: 0 }]);
@@ -260,12 +283,12 @@ export function islandGame(root: HTMLElement): () => void {
     const free = profile.step === 'free' && !busy;
     stage.classList.toggle('piping', pipeMode);
     jobBtn.hidden = !free || !!ghost || pipeMode || !!selected || !items.some((q) => q.kind === 'pen');
-    jobBtn.textContent = farm.doneToday ? `🌙 End day ${farm.day}` : `💧 Water the farm · day ${farm.day}`;
+    jobBtn.textContent = !farm.doneToday ? `💧 Water the farm · day ${farm.day}` : pendingCall() ? '🔧 Oki needs help!' : `🌙 End day ${farm.day}`;
     if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }
     if (pipeMode) {
       bar.classList.add('on'); tray.classList.add('off');
-      bar.append(h('span.is-what', '🔧 Pipes', h('small', 'Water flows only to ground lower than the water in the tank. 💧 = water arrives, ⬆️✖ = too high, · = not joined to a tank.')),
-        h('button.is-btn.ok', { type: 'button', onclick: () => { pipeMode = false; refresh(); } }, '✓ Done'));
+      bar.append(h('span.is-what', `🔧 Pipes · ${pipesFree(farm, items)} pieces left`, h('small', 'Water flows only to ground lower than the water in the tank. 💧 = water arrives, ⬆️✖ = too high, · = not joined to a tank.')),
+        h('button.is-btn.ok', { type: 'button', onclick: () => { pipeMode = false; if (items.some((q) => q.kind === 'pipe')) wctx.learn('downhill'); refresh(); } }, '✓ Done'));
       return;
     }
     bar.classList.toggle('on', !!(ghost || selected));
@@ -285,6 +308,7 @@ export function islandGame(root: HTMLElement): () => void {
       bar.append(
         h('span.is-what', `${KINDS[sel.kind].emoji} ${KINDS[sel.kind].name}`, h('small', info)),
         ...(tk && overloaded(tk) ? [h('button.is-btn.ok', { type: 'button', onclick: () => run(() => drainTank(wctx, sel.id)) }, '💧 Let water out')] : []),
+        ...(sel.kind === 'shed' ? [h('button.is-btn.ok', { type: 'button', onclick: () => run(() => workshop(wctx)) }, '🛠️ Open workshop')] : []),
         ...(tk?.broken || (sel.kind === 'tank' && !tk) ? [h('button.is-btn.ok', { type: 'button', onclick: () => run(() => tankSetup(wctx, sel.id)) }, '🔨 New stand')] : []),
         h('button.is-btn', { type: 'button', onclick: () => startPlacing(sel.kind, sel.id) }, '✥ Move'),
         h('button.is-btn', { type: 'button', onclick: turnSelected }, '⟳ Turn'),
@@ -331,6 +355,7 @@ export function islandGame(root: HTMLElement): () => void {
     mentor.hide();
     placeFriends();
     refresh();
+    if (dueCards(farm, localDate()).length && farm.lastQuiz !== localDate()) run(() => journalQuiz(mentor, farm, localDate(), (f) => { farm = f; saveFarm(f); }));
     say(items.length > 1 ? `Welcome back, ${profile.nickname}!` : 'Pick something to build, then choose its place on the island.');
   }
   function placeFriends() {
@@ -395,6 +420,8 @@ export function islandGame(root: HTMLElement): () => void {
         h('h2', 'Farm'),
         h('p', `Day ${farm.day}. Days the animals had enough water: ${farm.happyDays}. Master planner stamps: ${farm.stamps}. Eggs ${farm.eggs}, milk ${farm.milk} L.`),
         Object.keys(farm.tiers).length ? h('table.ob-table', h('tbody', ...Object.entries(farm.tiers).map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', `level ${v} of 5`))))) : null,
+        h('p', `Safety badge: ${farm.safety ? 'earned 🦺' : 'not yet'}. Oki's fix-it calls: ${farm.calls.length} of ${CALL_ORDER.length}. Field Journal: ${Object.keys(farm.journal).length} of ${CARDS.length} cards. Library trails: ${farm.trails.length} of 3.`),
+        h('p.small.muted', 'Fix-its teach the safety order (close the valve first). Children under 12 are always told to stop and ask an adult in real life.'),
         h('label.ob-field', 'Play time ', mins),
         h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),
         del));

@@ -49,8 +49,23 @@ export interface Farm {
   tiers: Record<string, number>;  // problem family -> difficulty level 1..5
   seen: string[];                 // Why? demos and rules already met
   drought: boolean;
+  // M4
+  stock: Stock;
+  safety: boolean;                                  // Safety badge earned in the workshop
+  calls: string[];                                  // Oki's fix-it calls done, in order
+  callDay: number;                                  // the day of the last call (one a day)
+  journal: Record<string, Card>;                    // Field Journal cards and their review boxes
+  lastQuiz: string;                                 // local date of the last journal quiz
+  trails: string[];                                 // Library trails unlocked
 }
-export const newFarm = (): Farm => ({ v: 1, day: 1, tanks: {}, trough: 0, field: {}, happyDays: 0, eggs: 0, milk: 0, stamps: 0, doneToday: false, tiers: {}, seen: [], drought: false });
+export interface Stock { planks: number; bamboo: number; pipes: number; buckets: number }
+export interface Card { got: string; box: number; due: string }
+/** Pipe pieces not yet laid (stock.pipes counts all pieces ever made). */
+export const pipesFree = (f: Farm, items: Placed[]) => Math.max(0, f.stock.pipes - items.filter((p) => p.kind === 'pipe').length);
+export const newFarm = (): Farm => ({ v: 1, day: 1, tanks: {}, trough: 0, field: {}, happyDays: 0, eggs: 0, milk: 0, stamps: 0, doneToday: false, tiers: {}, seen: [], drought: false,
+  stock: { planks: 12, bamboo: 2, pipes: 6, buckets: 1 }, safety: false, calls: [], callDay: 0, journal: {}, lastQuiz: '', trails: [] });
+/** Each new day the forest and the river bank give this much (fallen wood, bamboo). */
+export const GATHER = { planks: 4, bamboo: 2 };
 
 export const seasonOf = (day: number): Season => (day <= RAINY_DAYS ? 'rainy' : 'dry');
 export const fieldNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.fieldRainy : NEED.fieldDry);
@@ -165,7 +180,7 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
   const seasonTurned = seasonOf(day) !== seasonOf(f.day);
   const droughtStarted = !f.drought && age >= 11 && day >= RAINY_DAYS + 3;
   return {
-    farm: { ...f, day, tanks, trough: 0, field: {}, doneToday: false, happyDays: f.happyDays + (happy ? 1 : 0), eggs: f.eggs + eggs, milk: f.milk + milk, drought: f.drought || droughtStarted },
+    farm: { ...f, day, tanks, trough: 0, field: {}, doneToday: false, stock: { ...f.stock, planks: f.stock.planks + GATHER.planks, bamboo: f.stock.bamboo + GATHER.bamboo }, happyDays: f.happyDays + (happy ? 1 : 0), eggs: f.eggs + eggs, milk: f.milk + milk, drought: f.drought || droughtStarted },
     report: { happy, troughShort, fieldsShort, rain, spilled, cracked, leaning, seasonTurned, droughtStarted, eggs, milk, mm: rainMm(f.day) },
   };
 }
@@ -173,7 +188,7 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
 /* ---------- saving ---------- */
 const KEY = 'journey.farm.v1';
 export function loadFarm(st: Pick<Storage, 'getItem'> = localStorage): Farm {
-  try { const f = JSON.parse(st.getItem(KEY) || 'null') as Farm | null; return f && f.v === 1 ? { ...newFarm(), ...f } : newFarm(); } catch { return newFarm(); }
+  try { const f = JSON.parse(st.getItem(KEY) || 'null') as Farm | null; return f && f.v === 1 ? { ...newFarm(), ...f, stock: { ...newFarm().stock, ...(f.stock ?? {}) } } : newFarm(); } catch { return newFarm(); }
 }
 export function saveFarm(f: Farm, st: Pick<Storage, 'setItem'> = localStorage) { try { st.setItem(KEY, JSON.stringify(f)); } catch { /* ignore */ } }
 export const FARM_KEY = KEY;
