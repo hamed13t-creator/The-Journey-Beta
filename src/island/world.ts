@@ -1,0 +1,153 @@
+/**
+ * The island as data: a 24 x 24 tile grid with heights, a river from a spring on the hill to the sea,
+ * and the things the child has placed. Pure TypeScript (no 3D), so the rules can be tested in Node.
+ *
+ * Heights: 0 = sea, 1 = shore (sand), 2 = plain (grass), 3 = hill.
+ * Water rule 1 ("water flows downhill") lives here too: water moves from a tile to a neighbour of the same or lower height.
+ */
+export const N = 24;
+export type Level = 0 | 1 | 2 | 3;
+export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank';
+export type Turn = 0 | 1 | 2 | 3;
+
+export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn }
+
+export interface KindInfo { name: string; w: number; d: number; max: number; emoji: string; hint: string }
+export const KINDS: Record<Kind, KindInfo> = {
+  hut: { name: 'Hut', w: 2, d: 2, max: 1, emoji: '🛖', hint: 'Your shelter' },
+  pen: { name: 'Goat pen', w: 3, d: 3, max: 1, emoji: '🐐', hint: 'For the goats and hens' },
+  field: { name: 'Field', w: 3, d: 2, max: 2, emoji: '🥕', hint: 'Carrots grow here' },
+  well: { name: 'Well', w: 1, d: 1, max: 1, emoji: '🪣', hint: 'Water from under the ground' },
+  tank: { name: 'Rain tank', w: 1, d: 1, max: 2, emoji: '🛢️', hint: 'Keeps rain water' },
+};
+export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank'];
+
+export type Why = 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
+export const WHY_TEXT: Record<Why, string> = {
+  edge: 'That is off the island.',
+  sea: 'That is in the sea. Build on land.',
+  river: 'That is the river. Water would flood it.',
+  slope: 'The ground is not flat there. Pick ground at one height.',
+  taken: 'Something is already there.',
+  boat: 'Your boat is there. Keep the beach free.',
+  limit: 'You already have enough of these for now.',
+};
+
+export interface Terrain { h: Level[]; river: boolean[]; spring: number; boat: number; riverPath: number[] }
+
+export const idx = (x: number, z: number) => z * N + x;
+export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
+const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/** The island is the same for every child in phase 1 (their placement makes it theirs). */
+export function makeTerrain(): Terrain {
+  const h: Level[] = new Array(N * N).fill(0);
+  const c = (N - 1) / 2;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const dx = x - c, dz = z - c - 2, a = Math.atan2(dz, dx);
+    const r = 9.9 * (1 + 0.1 * Math.sin(3 * a + 0.4) + 0.06 * Math.cos(5 * a + 1.3));
+    const d = Math.hypot(dx, dz) / r;
+    let l: Level = d > 1 ? 0 : d > 0.8 ? 1 : 2;
+    // the hill: an oval in the north-east
+    if (l === 2 && ((x - 15.5) / 4.2) ** 2 + ((z - 9.5) / 3.6) ** 2 < 1) l = 3;
+    h[idx(x, z)] = l;
+  }
+  const spring = idx(15, 9);
+  // the river: from the spring, step to the neighbour that is not higher and is closest to the south-west shore
+  const target: [number, number] = [0, 21];
+  const river: boolean[] = new Array(N * N).fill(false);
+  const path = [spring];
+  river[spring] = true;
+  let x = 15, z = 9;
+  for (let step = 0; step < 80 && h[idx(x, z)] > 0; step++) {
+    let best: [number, number] | null = null, bestScore = Infinity;
+    for (const [ax, az] of DIRS) {
+      const nx = x + ax, nz = z + az;
+      if (!inside(nx, nz) || river[idx(nx, nz)] || h[idx(nx, nz)] > h[idx(x, z)]) continue;
+      const score = Math.hypot(nx - target[0], nz - target[1]) + (step % 3 === 1 && ax !== 0 ? 0.6 : 0);
+      if (score < bestScore) { bestScore = score; best = [nx, nz]; }
+    }
+    if (!best) break;
+    [x, z] = best;
+    river[idx(x, z)] = true;
+    path.push(idx(x, z));
+  }
+  // the boat: the first shore tile south of the island centre
+  let boat = idx(12, N - 1);
+  for (let bz = 12; bz < N; bz++) if (h[idx(12, bz)] === 1 && !river[idx(12, bz)]) { boat = idx(12, bz); break; }
+  return { h, river, spring, boat, riverPath: path };
+}
+
+/** Tiles covered by a thing (width and depth swap when it is turned a quarter). */
+export function footprint(kind: Kind, x: number, z: number, r: Turn): [number, number][] {
+  const k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d, out: [number, number][] = [];
+  for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push([x + i, z + j]);
+  return out;
+}
+
+/** Can this thing go here? Returns null when it can, or the reason it cannot (shown to the child). */
+export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }): Why | null {
+  const others = items.filter((o) => o.id !== p.id);
+  if (!p.id && others.filter((o) => o.kind === p.kind).length >= KINDS[p.kind].max) return 'limit';
+  const tiles = footprint(p.kind, p.x, p.z, p.r);
+  if (tiles.some(([x, z]) => !inside(x, z))) return 'edge';
+  if (tiles.some(([x, z]) => t.h[idx(x, z)] === 0)) return 'sea';
+  if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
+  if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
+  const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
+  if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
+  const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r).map(([x, z]) => idx(x, z))));
+  if (tiles.some(([x, z]) => used.has(idx(x, z)))) return 'taken';
+  return null;
+}
+
+/** Height of the ground a placed thing stands on. */
+export const levelOf = (t: Terrain, p: Placed): Level => t.h[idx(p.x, p.z)];
+
+/** Water rule 1: can water run from tile a to the next tile b? Only to the same height or lower. */
+export const flowsTo = (t: Terrain, a: number, b: number): boolean => t.h[a] > 0 && t.h[b] > 0 && t.h[b] <= t.h[a];
+
+/** Tiles that water starting at `from` can reach by running downhill or along flat ground (4 directions). */
+export function wetFrom(t: Terrain, from: number, blocked: (i: number) => boolean = () => false): Set<number> {
+  const seen = new Set([from]), todo = [from];
+  while (todo.length) {
+    const i = todo.pop()!, x = i % N, z = (i / N) | 0;
+    for (const [ax, az] of DIRS) {
+      const nx = x + ax, nz = z + az, j = idx(nx, nz);
+      if (!inside(nx, nz) || seen.has(j) || blocked(j) || !flowsTo(t, i, j)) continue;
+      seen.add(j); todo.push(j);
+    }
+  }
+  return seen;
+}
+
+/* ---------- saving the layout on the device ---------- */
+const KEY = 'journey.island.v1';
+export interface IslandSave { v: 1; items: Placed[] }
+
+export function cleanItems(t: Terrain, raw: unknown): Placed[] {
+  const out: Placed[] = [];
+  if (!Array.isArray(raw)) return out;
+  for (const r of raw) {
+    if (!r || typeof r !== 'object') continue;
+    const o = r as Record<string, unknown>;
+    if (typeof o.kind !== 'string' || !(o.kind in KINDS)) continue;
+    const p: Placed = { id: String(o.id ?? ''), kind: o.kind as Kind, x: Number(o.x) | 0, z: Number(o.z) | 0, r: ((Number(o.r) | 0) & 3) as Turn };
+    if (!p.id || out.some((q) => q.id === p.id)) p.id = newId(p.kind, out);
+    if (whyNot(t, out, { ...p, id: undefined }) === null) out.push(p);
+  }
+  return out;
+}
+
+export function newId(kind: Kind, items: Placed[]): string {
+  let n = 1;
+  while (items.some((o) => o.id === kind + n)) n++;
+  return kind + n;
+}
+
+export function loadItems(t: Terrain, storage: Pick<Storage, 'getItem'> = localStorage): Placed[] {
+  try { const s = JSON.parse(storage.getItem(KEY) || 'null') as IslandSave | null; return cleanItems(t, s?.items); } catch { return []; }
+}
+export function saveItems(items: Placed[], storage: Pick<Storage, 'setItem'> = localStorage): void {
+  try { storage.setItem(KEY, JSON.stringify({ v: 1, items } satisfies IslandSave)); } catch { /* storage full or blocked: the island still works this visit */ }
+}

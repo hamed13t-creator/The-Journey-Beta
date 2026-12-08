@@ -20,7 +20,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return; // never cache the AI proxy
   if (req.mode === 'navigate') {
     // Network first for the page (to pick up new versions), cache when offline.
-    event.respondWith(fetch(req).catch(() => caches.match('./index.html', { ignoreSearch: true })));
+    event.respondWith(fetch(req).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html', { ignoreSearch: true }))));
     return;
   }
   event.respondWith(
