@@ -45,7 +45,7 @@ export function islandGame(root: HTMLElement): () => void {
   root.append(screen);
 
   if (!hasWebGL()) {
-    clear(stage);
+    clear(stage); top.querySelector('.is-tools')?.remove();
     stage.append(h('div.is-nogl', h('p', 'This phone can\'t show the 3D island.'), h('p.muted', 'Try another phone or a newer browser.'),
       h('a.btn', { href: './classic.html' }, 'Play the classic beta')));
     return () => {};
