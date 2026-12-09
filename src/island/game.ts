@@ -484,7 +484,7 @@ export function islandGame(root: HTMLElement): () => void {
     const free = profile.step === 'free' && !busy;
     stage.classList.toggle('piping', pipeMode || chanMode);
     const hs = hutState(), dir = director();
-    jobBtn.hidden = !free || !!ghost || pipeMode || chanMode || !!selected || (!hasPen() && !hs && !dir);
+    jobBtn.hidden = !free || !!ghost || pipeMode || chanMode || !!selected || (!hasPen() && !hs && !dir && !quest.house);
     jobBtn.textContent = dir ? dir.label : hs === 'logs' ? `🪵 Gather logs · day ${farm.day}` : hs === 'reeds' ? `🌾 Cut reeds · day ${farm.day}` : hs === 'storm' ? '🌧️ Is the roof dry?'
       : !hasPen() ? `🌙 End day ${farm.day}` : !farm.doneToday ? `💧 Water the farm · day ${farm.day}` : pendingCall() ? '🔧 Oki needs help!' : `🌙 End day ${farm.day}`;
     if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }

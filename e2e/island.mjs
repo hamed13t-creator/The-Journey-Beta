@@ -146,6 +146,7 @@ async function onboarding(name, viewport, age) {
   await page.screenshot({ path: `${OUT}/${name}-0-gate.png` });
   await grownUp(page); await page.click('text=Continue');
   await page.click(`[data-age="${age}"]`);
+  await page.selectOption('[aria-label="Daily play time"]', '0');   // the story now runs longer than a 20-minute day
   await page.check('#ob-agree');
   await page.screenshot({ path: `${OUT}/${name}-1-parent.png` });
   await page.click('text=Next: your child makes their explorer');
@@ -305,13 +306,20 @@ async function onboarding(name, viewport, age) {
   await page.screenshot({ path: `${OUT}/${name}-12b-board.png` });
   await page.click('text=Open my map');
   ok(await page.locator('.map-cv').isVisible(), `${name}: the map opens from the board`);
-  await page.click('[data-act=close-map]').catch(() => {});
+  for (let i = 0; i < 12 && await page.locator('.map-page').count(); i++) {   // a map question may come first in free play
+    if (await page.locator('[data-act=close-map]:visible').count()) { await page.click('[data-act=close-map]'); continue; }
+    const mq = page.locator('.map-page .mt.on');
+    if (await mq.locator('.mt-btn.go').count()) await mq.locator('.mt-btn.go').first().click();
+    else if (await mq.locator('.task-choice').count()) await mq.locator('.task-choice').first().click();
+    else if (await mq.locator('.pad-key').count()) { await mq.locator('.pad-key[data-key="1"]').click(); await mq.locator('.pad-key[data-key="✓"]').click(); }
+    await page.waitForTimeout(300);
+  }
   // parent area shows the starting level and exploring
   await page.click('[aria-label=Parents]'); await grownUp(page); await page.click('text=Open');
   ok(await page.locator('h2', { hasText: 'Starting level' }).isVisible(), `${name}: parent area shows the starting level`);
   ok(await page.locator('h2', { hasText: 'Exploring' }).isVisible(), `${name}: parent area shows exploring`);
   await page.screenshot({ path: `${OUT}/${name}-13-parents.png` });
-  await page.click('text=Close');
+  await page.locator('.ob-page').last().locator('button', { hasText: 'Close' }).click();
   ok(errors.length === 0, `${name}: no JS errors ${errors.slice(0, 3).join(' | ')}`);
   await ctx.close();
 }
