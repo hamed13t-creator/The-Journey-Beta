@@ -14,6 +14,7 @@ export interface ModelOpts {
   arms?: [boolean, boolean, boolean, boolean];        // pipe: joins to +x, -x, +z, -z
   wet?: boolean;                                      // pipe: water flows in it
   house?: HouseLook;                                  // hut: the child's own design, built in stages
+  crop?: 'beans' | 'wheat' | 'tomato';                // field: what grows (S4 Land path); carrots when unset
 }
 /** A drawn hut: size in m, roof slope in degrees, thatch layers, and how far the walls and the roof have come (0..1). */
 export interface HouseLook { w: number; d: number; pitch: number; layers: number; walls: number; roof: number }
@@ -105,6 +106,9 @@ export function field(o: ModelOpts = {}): THREE.Group {
     add(BOX(2.6, 0.05, 0.16), M('#6A4428'), 0, 0.1, z, g);
     for (let i = 0; i < 7; i++) {
       const x = -1.15 + i * 0.38;
+      if (o.crop === 'wheat') { add(CYL(0.012, 0.012, 0.3, 4), M('#C9B24A'), x - 0.06, 0.25, z, g); add(CYL(0.012, 0.012, 0.3, 4), M('#C9B24A'), x + 0.06, 0.25, z, g); add(CYL(0.03, 0.02, 0.08, 5), M('#E2C25C'), x, 0.42, z, g); continue; }
+      if (o.crop === 'beans') { add(SPH(0.1, 6, 4), M(leaf), x, 0.2, z, g).scale.set(1, 1.4, 1); add(CYL(0.012, 0.012, 0.08, 4), M('#7FB04F'), x + 0.06, 0.2, z + 0.04, g); continue; }
+      if (o.crop === 'tomato') { add(CYL(0.012, 0.012, 0.42, 4), M(C.logD), x, 0.26, z, g); add(SPH(0.09, 6, 4), M(leaf), x, 0.28, z, g); add(SPH(0.035, 6, 4), M('#E53935'), x + 0.06, 0.24, z + 0.05, g); continue; }
       add(CONE(0.07, 0.18 - dry * 0.07, 4), M(leaf), x, 0.2 - dry * 0.035, z, g);
       add(CONE(0.03, 0.06, 4), M(C.carrot), x, 0.11, z, g).rotation.x = Math.PI;
     }
@@ -255,7 +259,42 @@ export function leanto(parts: number[] = [1, 1, 1, 1], leaves = true, fire = tru
   return bake(g) as THREE.Group;
 }
 
-export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed, leanto: () => leanto([1, 1, 1, 1], true, false) };
+/** A channel tile: a ditch lined with stones, water in it when the stream reaches it; joins its neighbours. */
+export function channel(o: ModelOpts = {}): THREE.Group {
+  const g = grp(), arms = o.arms ?? [false, false, false, false], soil = M(C.soil), stone = M(C.stoneD), water = M(o.wet ? C.water : '#8A6A4A');
+  add(BOX(0.36, 0.04, 0.36), soil, 0, 0.02, 0, g);
+  add(BOX(0.26, 0.02, 0.26), water, 0, 0.045, 0, g);
+  ([[0.32, 0, 'x'], [-0.32, 0, 'x'], [0, 0.32, 'z'], [0, -0.32, 'z']] as [number, number, string][]).forEach(([x, z, a], i) => {
+    if (!arms[i]) return;
+    add(BOX(a === 'x' ? 0.36 : 0.36, 0.04, a === 'x' ? 0.36 : 0.36), soil, x, 0.02, z, g);
+    add(BOX(a === 'x' ? 0.4 : 0.26, 0.02, a === 'x' ? 0.26 : 0.4), water, x, 0.045, z, g);
+  });
+  [[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2], [-0.2, 0.2]].forEach(([x, z]) => add(SPH(0.05, 5, 4), stone, x, 0.04, z, g));
+  return bake(g) as THREE.Group;
+}
+
+/** The raft: five pine logs tied with rope, a short mast and a paddle. Centred on 1 x 2. */
+export function raft(): THREE.Group {
+  const g = grp();
+  for (let i = 0; i < 5; i++) add(CYL(0.08, 0.08, 1.6, 8), M(i % 2 ? C.log : C.logD), -0.32 + i * 0.16, 0.09, 0, g).rotation.x = Math.PI / 2;
+  [-0.55, 0.55].forEach((z) => add(BOX(0.82, 0.04, 0.06), M('#8A6A2E'), 0, 0.18, z, g));
+  add(CYL(0.025, 0.025, 0.8, 6), M(C.logD), 0, 0.55, -0.2, g);
+  add(BOX(0.02, 0.4, 0.36), M(C.sail), 0.02, 0.62, -0.05, g);
+  const p = add(BOX(0.05, 0.03, 0.7), M(C.plank), 0.3, 0.2, 0.3, g); p.rotation.y = 0.3;
+  return bake(g) as THREE.Group;
+}
+
+/** A small earth-and-stone dam across the stream (thick at the bottom, a low spillway notch) and its pond. */
+export function dam(): THREE.Group {
+  const g = grp();
+  add(BOX(1.1, 0.22, 0.34), M(C.stoneD), 0, 0.11, 0, g);
+  add(BOX(1.0, 0.14, 0.2), M(C.stone), 0, 0.29, 0, g);
+  add(BOX(0.22, 0.06, 0.36), M(C.water), 0, 0.37, 0, g);                       // the spillway notch
+  const pond = add(CYL(0.85, 0.85, 0.04, 16), M(C.water, { roughness: 0.3 }), 0, 0.12, -0.75, g); pond.scale.z = 0.8;
+  return bake(g) as THREE.Group;
+}
+
+export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed, channel, raft, leanto: () => leanto([1, 1, 1, 1], true, false) };
 
 /* ---------- decoration ---------- */
 export function tree(seed: number, pine: boolean): THREE.Group {

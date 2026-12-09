@@ -7,7 +7,7 @@
  */
 export const N = 24;
 export type Level = 0 | 1 | 2 | 3;
-export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto';
+export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
 
 /** A placed thing. A hut the child drew has its own size (w, d in tiles = metres); everything else uses KINDS. */
@@ -23,6 +23,8 @@ export const KINDS: Record<Kind, KindInfo> = {
   tank: { name: 'Rain tank', w: 1, d: 1, max: 2, emoji: '🛢️', hint: 'Keeps rain water' },
   pipe: { name: 'Pipe', w: 1, d: 1, max: 40, emoji: '🔧', hint: 'Bamboo pipe: carries water from a tank' },
   shed: { name: 'Workshop', w: 2, d: 2, max: 1, emoji: '🛠️', hint: 'Make pipes, buckets and stands, safely' },
+  channel: { name: 'Channel', w: 1, d: 1, max: 40, emoji: '🏞️', hint: 'A ditch that brings stream water, downhill all the way' },
+  raft: { name: 'Raft', w: 1, d: 2, max: 1, emoji: '🛶', hint: 'Logs tied with rope: it floats because wood is lighter than water' },
   leanto: { name: 'Lean-to', w: 2, d: 2, max: 1, emoji: '⛺', hint: 'Your first shelter, from night 1. Now it keeps the firewood dry' },
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];

@@ -124,7 +124,7 @@ export function blockedSet(t: Terrain, items: Placed[]): Set<number> {
   const b = new Set<number>(), used = new Set<number>(), keep = clearTiles(t);
   for (const p of items) for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) used.add(idx(x, z));
   for (let i = 0; i < N * N; i++) { const d = used.has(i) ? null : decorAt(t, i, keep); if (d && d !== 'rock') b.add(i); }
-  for (const p of items) if (p.kind !== 'pipe') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) b.add(idx(x, z));
+  for (const p of items) if (p.kind !== 'pipe' && p.kind !== 'channel') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) b.add(idx(x, z));
   b.add(t.boat);
   return b;
 }
@@ -299,6 +299,13 @@ export interface Quest {
   fedDay?: number;            // S3: the farm day of the last breakfast
   petJob?: boolean;           // S3: the animal friend found its farm job
   clothes?: string[];         // S3: weather clothes made ('sunhat')
+  water?: 'channel' | 'well' | 'tank' | 'dam';   // S4: the water plan the child chose
+  waterDone?: boolean;
+  path?: 'land' | 'sea';      // S4: the needs director's path
+  pathStep?: number;          // 0 chosen, 1 halfway (sea: fished), 2 done
+  crop?: 'beans' | 'wheat' | 'tomato';
+  dam?: number;               // the river tile with the dam
+  pathDay?: number;           // the farm day of the last path step (one a day)
 }
 const KEY = 'journey.quest.v1';
 export const QUEST_KEY = KEY;

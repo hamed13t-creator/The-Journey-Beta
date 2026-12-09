@@ -88,3 +88,24 @@ export function buildDonkey(): Animal {
   g.userData = { head, tail, legs, pet: 'goat' };
   return bake(g, false) as Animal;
 }
+
+/** An ox (S4, Land path): big, brown, short horns; two are yoked together to pull the plough. About 0.55 m at the back. */
+export function buildOx(dark = false): Animal {
+  const fur = M(dark ? '#6B4A33' : '#9A6B45'), pale = M('#E7DED3'), hoof = M('#3A302A'), horn = M('#EDE3C8'), eye = M('#2B2238', { roughness: 0.3 });
+  const g = grp(), legH = 0.24, hgt = 0.3, len = 0.6;
+  add(RB(0.3, hgt, len, 0.1), fur, 0, legH + hgt / 2, 0, g);
+  const legs = [[-0.09, len / 2 - 0.08], [0.09, len / 2 - 0.08], [-0.09, -len / 2 + 0.08], [0.09, -len / 2 + 0.08]].map(([x, z]) => {
+    const lg = part(grp(x, legH, z, g));
+    add(CYL(0.04, 0.035, legH, 6), fur, 0, -legH / 2, 0, lg); add(CYL(0.04, 0.04, 0.04, 6), hoof, 0, -legH + 0.02, 0, lg);
+    return lg;
+  });
+  const head = part(grp(0, legH + hgt * 0.75, len / 2 + 0.02, g));
+  add(RB(0.17, 0.16, 0.18, 0.06), fur, 0, 0.02, 0.06, head);
+  add(RB(0.14, 0.09, 0.08, 0.04), pale, 0, -0.02, 0.15, head);
+  add(SPH(0.013, 6, 4), eye, -0.07, 0.06, 0.12, head); add(SPH(0.013, 6, 4), eye, 0.07, 0.06, 0.12, head);
+  [-1, 1].forEach((s) => { const h2 = add(CONE(0.02, 0.09, 5), horn, s * 0.1, 0.11, 0.04, head); h2.rotation.z = s * -1.0; });
+  const tail = part(grp(0, legH + hgt * 0.9, -len / 2, g));
+  add(CYL(0.012, 0.01, 0.26, 5), fur, 0, -0.13, -0.01, tail); add(SPH(0.03, 6, 4), hoof, 0, -0.27, -0.01, tail);
+  g.userData = { head, tail, legs, pet: 'goat' };
+  return bake(g, false) as Animal;
+}

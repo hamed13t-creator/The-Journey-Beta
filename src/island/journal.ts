@@ -81,6 +81,21 @@ export const CARDS: CardInfo[] = [
   { id: 'sunhat', emoji: '👒', who: 'mira', title: 'Sun hats',
     text: 'In the dry season the sun is strong. A hat with a brim of about 6 cm shades a child\'s face, ears and neck (Cancer Council). Drink water often too.',
     quiz: { q: 'Which hat protects you best from the sun?', choices: ['A cap', 'A wide-brimmed hat', 'No hat, just a fringe'], answer: 1, why: 'A wide brim (about 6 cm) shades the face, ears and neck.' } },
+  { id: 'wells', emoji: '🪣', who: 'tamo', title: 'Wells and hand pumps',
+    text: 'A hand pump at the top of a well lifts water only about 7 m: air pressure can\'t push it higher. Deeper wells need a pump down below, or a rope and bucket. Near the sea, wells can turn salty.',
+    quiz: { q: 'The water is 9 m down. Will a hand pump at the top lift it?', choices: ['Yes', 'No, about 7 m is the limit'], answer: 1, why: 'Suction pumps lift water only about 7 m.' } },
+  { id: 'dam', emoji: '🧱', who: 'tamo', title: 'Dams and water pressure',
+    text: 'Water pressure grows with depth, about 1 bar more for every 10 m. So a dam wall is thickest at the bottom, and a spillway lets flood water pass safely.',
+    quiz: { q: 'Where is a dam wall thickest?', choices: ['At the top', 'At the bottom'], answer: 1, why: 'The deeper the water, the harder it pushes.' } },
+  { id: 'crops', emoji: '🌱', who: 'mira', title: 'Seeds and seasons',
+    text: 'Each crop has its season. Broad beans and wheat grow through the cool, rainy months; tomatoes need warmth. Rows have space between them so each plant gets light and water (RHS).',
+    quiz: { q: 'Which crop needs warm weather?', choices: ['Broad beans', 'Tomatoes', 'Wheat'], answer: 1, why: 'Tomatoes are planted out when the cold is over.' } },
+  { id: 'tides', emoji: '🌊', who: 'tamo', title: 'Tides',
+    text: 'The sea rises and falls twice a day: high tides come about 12 h 25 min apart (NOAA), so they are about 50 minutes later each day. In the Mediterranean the change is small, about 20 to 40 cm.',
+    quiz: { q: 'High tide at 06:00. About when is the next one?', choices: ['12:00', '18:25', '06:00 tomorrow'], answer: 1, why: '6:00 + 12 h 25 min = 18:25.' } },
+  { id: 'float', emoji: '🛶', who: 'tamo', title: 'Why wood floats',
+    text: 'Wood is lighter than the same amount of water (pine about 500 kg per m³, water 1000). The water pushes up with the weight of the water moved aside (Archimedes), so logs can carry a load.',
+    quiz: { q: 'Why does a log float?', choices: ['It is lighter than the same amount of water', 'It is long', 'It is brown'], answer: 0, why: 'Less dense than water: the water holds it up.' } },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
 export const BOX_DAYS = [1, 2, 4, 8, 16];

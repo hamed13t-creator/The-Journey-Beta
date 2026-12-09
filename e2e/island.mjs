@@ -278,6 +278,27 @@ async function onboarding(name, viewport, age) {
   ok(await page.evaluate(() => { const j = window.__island.farm().journal; return !!j.rope && !!j.donkey; }), `${name}: rope and donkey cards in the Field Journal`);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/${name}-16-hut.png` });
+  // S4: the water choice (6: a well, 12: a dam), then Land (6) or Sea (12)
+  const shot = new Set();
+  const snap = async (k) => { if (!shot.has(k)) { shot.add(k); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${name}-${k}.png` }); } };
+  for (let k = 0; k < 600; k++) {
+    const q = await page.evaluate(() => window.__island.quest());
+    if (q.pathStep >= 2) break;
+    if (await page.locator('[data-plan]').count()) { await snap('17-water'); await page.click(age <= 7 ? '[data-plan=well]' : '[data-plan=dam]'); continue; }
+    if (await page.locator('[data-path]').count()) { await snap('18-path'); await page.click(age <= 7 ? '[data-path=land]' : '[data-path=sea]'); continue; }
+    if (await page.locator('[data-crop]').count()) { await snap('19-seeds'); await page.click('[data-crop=beans]'); continue; }
+    if (await page.locator('.is-bar.on', { hasText: 'Place' }).count()) { await page.click('text=✓ Place'); continue; }
+    if (await page.locator('.mt.on .mt-text', { hasText: /oxen|raft|dam/i }).count()) await snap('20-' + (age <= 7 ? 'oxen' : 'sea'));
+    if (await drive1(page)) continue;
+    if (await page.locator('.is-job').isVisible()) await page.click('.is-job');
+  }
+  const q5 = await page.evaluate(() => window.__island.quest());
+  ok(q5.waterDone === true && q5.water === (age <= 7 ? 'well' : 'dam'), `${name}: S4 water plan done (${q5.water})`);
+  ok(q5.path === (age <= 7 ? 'land' : 'sea') && q5.pathStep === 2 && q5.food >= 2, `${name}: S4 ${q5.path} path done, food goal met`);
+  if (age <= 7) ok(q5.crop === 'beans' && (await page.evaluate(() => window.__island.items())).some((i) => i.kind === 'well'), `${name}: well dug and beans sown after the oxen ploughed`);
+  else ok((await page.evaluate(() => window.__island.items())).some((i) => i.kind === 'raft') && q5.dam !== undefined, `${name}: the dam and the raft are on the island`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/${name}-21-s4.png` });
   // the board and the map open
   await page.click('.is-goalchip >> nth=0');
   ok(await page.locator('h1', { hasText: 'Survival board' }).isVisible(), `${name}: the survival board opens`);

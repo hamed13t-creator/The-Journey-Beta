@@ -32,6 +32,9 @@ import { planHut, gatherScene, stormTest, type HutCtx } from './hutwork';
 import { progress, logsNeeded, type House } from './shelter';
 import { morning as campMorning, petJob, sunHat, type CampCtx } from './camp';
 import { tripRates, needOf, NEED_INFO } from './tools';
+import { waterIntro, wellDig, pathChoice, landStep, seaStep, type PathCtx } from './waterpaths';
+import { channelNet } from './paths';
+import { distances } from './farm';
 import type { DayReport } from './farm';
 
 type LookPref = 'auto' | 'light' | 'full';
@@ -65,6 +68,7 @@ export function islandGame(root: HTMLElement): () => void {
   let farm: Farm = loadFarm();
   let busy = false;
   let pipeMode = false;
+  let chanMode = false;
 
   const stage = h('div.is-stage');
   const layer = h('div.is-anchors');
@@ -122,6 +126,7 @@ export function islandGame(root: HTMLElement): () => void {
     view.setGhost(ghost);
     view.setFog(quest.fog);
     view.setFinds(quest.finds);
+    if (quest.dam !== undefined) view.setDam(quest.dam);
     if (cam) { view.setCam(cam); if (profile.step === 'free') { placeFriends(); view.setBadges(badges()); } }
     else view.overview();
     if (cam && profile.step !== 'free' && profile.step !== 'parent' && profile.step !== 'profile' && profile.step !== 'story') placeKid();
@@ -161,8 +166,10 @@ export function islandGame(root: HTMLElement): () => void {
         const hs = quest.house, pr = progress(hs);
         o[q.id] = { house: { w: hs.w, d: hs.d, pitch: hs.pitch, layers: hs.layers, walls: pr.walls, roof: pr.done ? 1 : pr.roof } };
       }
+      if (q.kind === 'channel') { const cn = channelNet(terrain, items), j = (x: number, z: number) => inside(x, z) && (terrain.river[idx(x, z)] || at.get(idx(x, z)) === 'channel'); o[q.id] = { wet: cn.wet.has(idx(q.x, q.z)), arms: [j(q.x + 1, q.z), j(q.x - 1, q.z), j(q.x, q.z + 1), j(q.x, q.z - 1)] }; }
+      if (q.kind === 'field' && quest.crop && q.id === items.find((f) => f.kind === 'field')?.id) o[q.id] = { crop: quest.crop };
       if (q.kind === 'pen') o[q.id] = { trough: n.goats + n.hens ? farm.trough / (n.goats + n.hens) : 0 };
-      if (q.kind === 'field') { const need = n.fields.find((f) => f.id === q.id)?.L ?? 10; o[q.id] = { dry: farm.doneToday ? 1 - (farm.field[q.id] ?? 0) / need : seasonOf(farm.day) === 'dry' ? 0.55 : 0.2 }; }
+      if (q.kind === 'field') { const need = n.fields.find((f) => f.id === q.id)?.L ?? 10; o[q.id] = { ...o[q.id], dry: farm.doneToday ? 1 - (farm.field[q.id] ?? 0) / need : seasonOf(farm.day) === 'dry' ? 0.55 : 0.2 }; }
       if (q.kind === 'tank') { const tk = farm.tanks[q.id] ?? { cap: 100, stand: 'short', L: 0, over: 0, broken: false }; o[q.id] = { tank: { cap: tk.cap, tall: tk.stand === 'tall', fill: tk.L / tk.cap, lean: overloaded(tk) ? 1 : 0, broken: tk.broken } }; }
       if (q.kind === 'pipe') o[q.id] = { wet: net.wet.has(idx(q.x, q.z)), arms: [joins(q.x + 1, q.z), joins(q.x - 1, q.z), joins(q.x, q.z + 1), joins(q.x, q.z - 1)] };
     }
@@ -174,6 +181,7 @@ export function islandGame(root: HTMLElement): () => void {
     for (const q of items) {
       if (q.kind === 'pen') b[q.id] = !farm.doneToday ? '🐐 thirsty' : farm.trough >= n.goats + n.hens ? '🐐 😊' : '🐐 😟';
       if (q.kind === 'tank') { const tk = farm.tanks[q.id]; if (tk) b[q.id] = tk.broken ? '💥 broken stand' : `${overloaded(tk) ? '⚠️ ' : ''}${tk.L}/${tk.cap} L`; }
+      if (q.kind === 'channel' && chanMode) { const i = idx(q.x, q.z), cn = channelNet(terrain, items); b[q.id] = cn.wet.has(i) ? '💧' : cn.uphill.has(i) ? '⬆️✖' : '·'; }
       if (q.kind === 'pipe' && pipeMode) { const i = idx(q.x, q.z); b[q.id] = net.wet.has(i) ? '💧' : net.why.get(i) === 'uphill' ? '⬆️✖' : '·'; }
     }
     return b;
@@ -184,6 +192,7 @@ export function islandGame(root: HTMLElement): () => void {
     const season = seasonOf(farm.day);
     title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Story beta'));
     renderBoard();
+    if (profile.step === 'free') goal(pending());
     rain.classList.toggle('on', rain.classList.contains('storm') || (profile.step === 'free' && season === 'rainy'));
     render();
   }
@@ -196,8 +205,11 @@ export function islandGame(root: HTMLElement): () => void {
   };
   async function run(task: () => Promise<unknown>) {
     if (busy) return;
-    busy = true; ghost = null; selected = null; pipeMode = false; view?.setGhost(null); render();
-    try { await task(); } finally { busy = false; mentor.hide(); refresh(); }
+    busy = true; ghost = null; selected = null; pipeMode = false; chanMode = false; view?.setGhost(null); render();
+    try { await task(); } finally {
+      busy = false; mentor.hide(); refresh();
+      if (pendingPlace) { const k = pendingPlace; pendingPlace = null; startPlacing(k); }
+    }
   }
   const pendingCall = () => nextCall(farm.calls, farm.day, farm.callDay, farm.doneToday);
   const hutState = () => {
@@ -207,6 +219,8 @@ export function islandGame(root: HTMLElement): () => void {
   };
   const hasPen = () => items.some((q) => q.kind === 'pen');
   function job() {
+    const dir = director();
+    if (dir) { run(dir.run); return; }
     const hs = hutState();
     if (hs === 'logs' || hs === 'reeds') { run(() => gatherScene(hctx)); return; }
     if (hs === 'storm') { run(() => stormTest(hctx)); return; }
@@ -243,6 +257,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   function startPlacing(kind: Kind, id?: string) {
     selected = null;
+    if (kind === 'channel' && !id) { chanMode = true; say('Tap next to the stream to start, then tile by tile toward the farm. Tap a channel to fill it in.'); refresh(); return; }
     if (kind === 'pipe' && !id) { pipeMode = true; say('Tap the ground to lay a pipe. Tap a pipe to take it away.'); refresh(); return; }
     if (!id && items.filter((p) => p.kind === kind).length >= KINDS[kind].max) { say(WHY_TEXT.limit); render(); return; }
     const from = id ? items.find((p) => p.id === id) : undefined;
@@ -285,7 +300,9 @@ export function islandGame(root: HTMLElement): () => void {
     commit(next);
     sfx.place();
     say(g.kind === 'hut' && quest.house && !quest.house.tested && !g.id ? 'Hut site marked! Press 🪵 Gather to start bringing logs.' : `${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
-    if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(() => tankSetup(wctx, id)); }
+    if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(async () => { await tankSetup(wctx, id); if (quest.water === 'tank' && !quest.waterDone) setQuest({ ...quest, waterDone: true }); }); }
+    if (g.kind === 'well' && !g.id && quest.water === 'well' && !quest.waterDone) { const id = next[next.length - 1].id; run(() => digWell(id)); }
+    if (g.kind === 'field' && !g.id && quest.path === 'land') say('Field ready! Press 🌱 Sow the field.');
     if (g.kind === 'shed' && !g.id) run(() => workshop(wctx));
   }
   function cancel() { ghost = null; selected = null; view?.setGhost(null); render(); }
@@ -294,6 +311,14 @@ export function islandGame(root: HTMLElement): () => void {
     if (profile.step === 'explore' && !busy && !announcing && !mentor.el.classList.contains('on')) { walkTo(idx(x, z)); return; }
     if (profile.step !== 'free' || busy || announcing) return;
     if (ghost) { moveGhost(x, z); return; }
+    if (chanMode) {
+      const there = items.find((q) => q.kind === 'channel' && q.x === x && q.z === z);
+      if (there) { commit(items.filter((q) => q !== there)); return; }
+      const why = whyNot(terrain, items, { kind: 'channel', x, z, r: 0 });
+      if (why) { say(why === 'river' ? 'That is the stream itself. Dig right next to it.' : WHY_TEXT[why]); return; }
+      commit([...items, { id: newId('channel', items), kind: 'channel', x, z, r: 0 }]); sfx.tap();
+      return;
+    }
     if (pipeMode) {
       const there = items.find((q) => q.kind === 'pipe' && q.x === x && q.z === z);
       if (there) { commit(items.filter((q) => q !== there)); return; }
@@ -434,7 +459,7 @@ export function islandGame(root: HTMLElement): () => void {
   }
   function select(id: string) {
     if (ghost || busy) return;
-    if (pipeMode) { const q = items.find((p) => p.id === id); if (q) tapTile(q.x, q.z); return; }
+    if (pipeMode || chanMode) { const q = items.find((p) => p.id === id); if (q) tapTile(q.x, q.z); return; }
     selected = selected === id ? null : id; render();
   }
   function turnSelected() {
@@ -457,12 +482,19 @@ export function islandGame(root: HTMLElement): () => void {
     undoBtn.hidden = profile.step !== 'free';
     clear(bar); clear(tray);
     const free = profile.step === 'free' && !busy;
-    stage.classList.toggle('piping', pipeMode);
-    const hs = hutState();
-    jobBtn.hidden = !free || !!ghost || pipeMode || !!selected || (!hasPen() && !hs);
-    jobBtn.textContent = hs === 'logs' ? `🪵 Gather logs · day ${farm.day}` : hs === 'reeds' ? `🌾 Cut reeds · day ${farm.day}` : hs === 'storm' ? '🌧️ Is the roof dry?'
+    stage.classList.toggle('piping', pipeMode || chanMode);
+    const hs = hutState(), dir = director();
+    jobBtn.hidden = !free || !!ghost || pipeMode || chanMode || !!selected || (!hasPen() && !hs && !dir);
+    jobBtn.textContent = dir ? dir.label : hs === 'logs' ? `🪵 Gather logs · day ${farm.day}` : hs === 'reeds' ? `🌾 Cut reeds · day ${farm.day}` : hs === 'storm' ? '🌧️ Is the roof dry?'
       : !hasPen() ? `🌙 End day ${farm.day}` : !farm.doneToday ? `💧 Water the farm · day ${farm.day}` : pendingCall() ? '🔧 Oki needs help!' : `🌙 End day ${farm.day}`;
     if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }
+    if (chanMode) {
+      const cn = channelNet(terrain, items);
+      bar.classList.add('on'); tray.classList.add('off');
+      bar.append(h('span.is-what', `🏞️ Channel · ${cn.wet.size} with water`, h('small', 'Start next to the stream. Water runs only downhill or along flat ground. 💧 = water flows, ⬆️✖ = uphill, · = not joined.')),
+        h('button.is-btn.ok', { type: 'button', 'data-act': 'channel-done', onclick: () => { chanMode = false; refresh(); void channelDone(); } }, '✓ Done'));
+      return;
+    }
     if (pipeMode) {
       bar.classList.add('on'); tray.classList.add('off');
       bar.append(h('span.is-what', `🔧 Pipes · ${pipesFree(farm, items)} pieces left`, h('small', 'Water flows only to ground lower than the water in the tank. 💧 = water arrives, ⬆️✖ = too high, · = not joined to a tank.')),
@@ -494,7 +526,7 @@ export function islandGame(root: HTMLElement): () => void {
         h('button.is-btn', { type: 'button', 'aria-label': 'Close', onclick: cancel }, '✕'));
       return;
     }
-    for (const k of KIND_ORDER) {
+    for (const k of [...KIND_ORDER, ...(quest.water === 'channel' ? ['channel' as Kind] : [])]) {
       const left = KINDS[k].max - items.filter((p) => p.kind === k).length;
       const drawFirst = k === 'hut' && quest.shelter === 1 && !quest.house;
       const building = k === 'hut' && !!quest.house?.id && !quest.house.tested;
@@ -558,6 +590,72 @@ export function islandGame(root: HTMLElement): () => void {
     petRound: (tiles) => view ? view.petWalk(tiles, 320) : Promise.resolve(),
     say,
   };
+  /* ---------- S4: the needs director (water plan, then Land or Sea) ---------- */
+  function director(): { label: string; run: () => Promise<void> } | null {
+    if (!quest.house?.tested) return null;
+    if (!quest.water) return { label: '💧 Plan our water', run: () => waterIntro(pctx) };
+    if (!quest.waterDone) return null;
+    if (!quest.path) return { label: '🧭 What next?', run: async () => { await pathChoice(pctx); } };
+    const st = quest.pathStep ?? 0;
+    if (quest.path === 'land' && st < 2 && items.some((q) => q.kind === 'field')) return { label: '🌱 Sow the field', run: () => landStep(pctx) };
+    if (quest.path === 'sea' && st < 2 && quest.pathDay !== farm.day) return { label: st ? '🛶 Build a raft' : '🎣 Go fishing', run: async () => { await seaStep(pctx); setQuest({ ...quest, pathDay: farm.day }); } };
+    return null;
+  }
+  /** What the child is in the middle of (shown on the goal line). */
+  function pending(): string | null {
+    if (profile.step !== 'free' || !quest.house?.tested) return null;
+    if (quest.water && !quest.waterDone) return quest.water === 'channel' ? 'Water plan: dig a channel from the stream (🏞️ Channel)' : quest.water === 'well' ? 'Water plan: place the 🪣 well' : 'Water plan: place the 🛢️ rain tank by the hut';
+    if (quest.path === 'land' && !items.some((q) => q.kind === 'field')) return 'Land: place a 🥕 field near water';
+    return null;
+  }
+  async function channelDone() {
+    const cn = channelNet(terrain, items);
+    if (!cn.wet.size) { say('No water flows yet: start right next to the stream and go downhill.'); return; }
+    wctx.learn('downhill');
+    if (quest.water === 'channel' && !quest.waterDone) {
+      setQuest({ ...quest, waterDone: true });
+      await run(() => mentor.say('tamo', `Water is flowing in ${cn.wet.size} metres of channel! Now the nearest water is ${distances(terrain, items).river} steps from the goat pen. Where it drops steeply we line it with stones, or the water digs it away. And we still boil it before drinking.`, ['Great ▸']));
+    }
+  }
+  async function digWell(id: string) {
+    for (let k = 0; k < 3; k++) {
+      const w = items.find((q) => q.id === id); if (!w) return;
+      const r = await wellDig(pctx, w.x, w.z);
+      if (r !== 'moved') return;
+      // Tamo points to the nearest flat plain spot further from the sea
+      let best: { x: number; z: number } | null = null, bd = Infinity;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+        if (terrain.h[idx(x, z)] !== 2 || whyNot(terrain, items, { kind: 'well', x, z, r: 0, id }) !== null) continue;
+        const d = Math.abs(x - w.x) + Math.abs(z - w.z); if (d < bd) { bd = d; best = { x, z }; }
+      }
+      if (!best) return;
+      items = items.map((q) => (q.id === id ? { ...q, ...best! } : q)); saveItems(items); refresh();
+      view?.flyTo(best.x, best.z, 8);
+    }
+  }
+  const pctx: PathCtx = {
+    mentor, root: pages, terrain, stage: hctx.stage, age: () => profile.age ?? 8, nick: hctx.nick, interests: () => profile.interests,
+    season: () => seasonOf(farm.day), quest: () => quest, setQuest, ask: (p) => ctx.ask(p), level: hctx.level, learn: (id) => wctx.learn(id), say,
+    place: (kind) => { pendingPlace = kind; },
+    channelMode: () => { pendingPlace = 'channel'; },
+    setDam: () => { const tile = terrain.riverPath[Math.min(4, terrain.riverPath.length - 1)]; setQuest({ ...quest, dam: tile }); view?.setDam(tile); const x = tile % N, z = (tile / N) | 0; view?.flyTo(x, z, 7); },
+    plough: async () => { const f = items.find((q) => q.kind === 'field'); if (!f || !view) return; const { w, d } = turnedSize('field', f.r, f); view.flyTo(f.x + w / 2, f.z + d / 2, 7); await view.ploughField(f.x, f.z, w, d); },
+    setCrop: (c) => { setQuest({ ...quest, crop: c }); refresh(); },
+    toFishing: async () => { const f = FIND.fishing; await walkTo(idx(f.x - 1, f.z)); view?.flyTo(f.x, f.z, 7); },
+    raftOn: () => {
+      if (items.some((q) => q.kind === 'raft')) return;
+      const bx = terrain.boat % N, bz = (terrain.boat / N) | 0;
+      let best: { x: number; z: number } | null = null, bd = Infinity;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+        if (terrain.h[idx(x, z)] !== 1 || whyNot(terrain, items, { kind: 'raft', x, z, r: 0 }) !== null) continue;
+        const d = Math.abs(x - bx) + Math.abs(z - bz); if (d < bd) { bd = d; best = { x, z }; }
+      }
+      if (best) { items = [...items, { id: newId('raft', items), kind: 'raft', ...best, r: 0 }]; saveItems(items); refresh(); view?.flyTo(best.x, best.z, 7); }
+    },
+  };
+  /** A placement the director asked for starts when its scene is over (the mentor is gone). */
+  let pendingPlace: 'well' | 'tank' | 'field' | 'channel' | null = null;
+
   /** After the night: the animal friend's job (first night with a pen), sun hats when the dry season starts. */
   async function afterNight(r: DayReport) {
     const pen = items.find((q) => q.kind === 'pen');

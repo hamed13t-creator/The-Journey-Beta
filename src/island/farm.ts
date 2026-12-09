@@ -17,6 +17,7 @@
  * - roof rain: litres = roof m² x rain mm x 0.8 (some is lost; roofs give 0.5 to 0.9, Warwick DTU).
  * - a child carries a 5 L bucket; a watering can holds 10 L. A 100 L plastic tank weighs about 8 kg empty, 200 L about 15 kg.
  */
+import { channelNet } from './paths';
 import { N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
 
 export type Season = 'rainy' | 'dry';
@@ -90,7 +91,8 @@ export function needsInBuckets(n: Needs): number {
 export function distances(t: Terrain, items: Placed[]): { river: number; well: number | null } {
   const pen = items.find((p) => p.kind === 'pen'), from = pen ? footprint(pen.kind, pen.x, pen.z, pen.r, pen) : [[12, 12] as [number, number]];
   let river = Infinity;
-  for (let i = 0; i < N * N; i++) if (t.river[i] && t.h[i] > 0) for (const [x, z] of from) river = Math.min(river, Math.abs((i % N) - x) + Math.abs(((i / N) | 0) - z));
+  const ch = channelNet(t, items).wet;          // S4: a channel brings the stream closer
+  for (let i = 0; i < N * N; i++) if ((t.river[i] && t.h[i] > 0) || ch.has(i)) for (const [x, z] of from) river = Math.min(river, Math.abs((i % N) - x) + Math.abs(((i / N) | 0) - z));
   const well = items.find((p) => p.kind === 'well');
   const wd = well ? Math.min(...from.map(([x, z]) => Math.abs(well.x - x) + Math.abs(well.z - z))) : null;
   return { river: river === Infinity ? 20 : river, well: wd };

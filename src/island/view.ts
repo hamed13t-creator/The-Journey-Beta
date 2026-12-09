@@ -6,10 +6,10 @@
  */
 import * as THREE from 'three';
 import { look, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
-import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
+import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
-import { buildAnimal, buildDonkey, type Animal, type Pet } from './animals';
+import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
 import { findModel, steppingStones, beacon } from './finds3d';
 import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
 
@@ -728,6 +728,45 @@ export class IslandView {
     u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.45 : 0; });
     u.tail.rotation.z = Math.sin(T * 3) * 0.3;
     u.head.rotation.x = moving ? Math.sin(T * 11) * 0.06 : 0.25 + Math.sin(T * 0.8) * 0.1;      // grazes when still
+  }
+
+  private damG: THREE.Object3D | null = null;
+  /** S4: the dam across the stream at a river tile, with its pond upstream (north). */
+  setDam(tile: number | null) {
+    if (this.damG) { drop(this.damG); this.damG = null; }
+    if (tile !== null) {
+      const o = dam(), x = tile % N, z = (tile / N) | 0, c = tileCenter(x, z);
+      o.position.set(c.x, TOP[this.t.h[tile] as Level] - 0.12, c.z); this.damG = o; this.scene.add(o);
+    }
+    this.rn.shadowMap.needsUpdate = true; this.kick();
+  }
+  /** S4: two yoked oxen pull a plough up and down a field's rows, then leave. */
+  ploughField(x: number, z: number, w: number, d: number, rowMs = 1600): Promise<void> {
+    const team = grp(); team.name = 'oxen';
+    const a = buildOx(false), b = buildOx(true); a.position.x = -0.2; b.position.x = 0.2; team.add(a, b);
+    add(CYL(0.025, 0.025, 0.62, 6), M('#7A4A26'), 0, 0.6, 0.22, team).rotation.z = Math.PI / 2;      // the yoke
+    const pole = add(CYL(0.018, 0.018, 0.7, 5), M('#7A4A26'), 0, 0.35, -0.45, team); pole.rotation.x = Math.PI / 2 - 0.35;
+    add(BOX(0.06, 0.18, 0.14), M('#5B5B5B'), 0, 0.1, -0.85, team);                                    // the plough share
+    this.scene.add(team);
+    const y = TOP[this.t.h[idx(x, z)] as Level], rows = Math.max(2, d * 2), x0 = x - 0.8, x1 = x + w - 0.2;
+    const pts: THREE.Vector3[] = [];
+    for (let r = 0; r < rows; r++) { const zz = z + (r + 0.5) * (d / rows) - 0.5; const c0 = tileCenter(0, 0); pts.push(new THREE.Vector3(c0.x + (r % 2 ? x1 : x0), y, c0.z + zz), new THREE.Vector3(c0.x + (r % 2 ? x0 : x1), y, c0.z + zz)); }
+    const t0 = performance.now(), segs = pts.length - 1, ms = rowMs;
+    return new Promise((done) => {
+      const step = () => {
+        const k = Math.min(segs, (performance.now() - t0) / ms), i = Math.min(segs - 1, Math.floor(k)), f = k - i;
+        const p = pts[i], q = pts[i + 1];
+        team.position.lerpVectors(p, q, Math.min(1, f));
+        team.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        const sw = Math.sin(performance.now() / 120);
+        for (const ox of [a, b]) ox.userData.legs.forEach((l, j) => { l.rotation.x = (j % 3 === 0 ? sw : -sw) * 0.35; });
+        this.kick();
+        if (k >= segs) { setTimeout(() => { drop(team); this.kick(); done(); }, 300); return; }
+        requestAnimationFrame(step);
+      };
+      if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTimeout(() => { drop(team); done(); }, 300); return; }
+      requestAnimationFrame(step);
+    });
   }
 
   /** Auto look: if busy frames are slow (median over 42 ms, under 24 per second), ask for light mode. */
