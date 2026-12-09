@@ -60,6 +60,12 @@ export const CARDS: CardInfo[] = [
   { id: 'mapscale', emoji: '🗺️', who: 'tamo', title: 'Maps have a scale and a north',
     text: 'North is at the top of a map. The scale tells how far things really are: on our map 1 square is 1 m.',
     quiz: { q: 'On a map where 1 square = 1 m, the spring is 6 squares away. How far is it really?', choices: ['1 m', '6 m', '60 m'], answer: 1, why: '6 squares × 1 m = 6 m.' } },
+  { id: 'thatch', emoji: '🛖', who: 'tamo', title: 'A thatched roof: steep and thick',
+    text: 'Grass thatch needs a roof slope of at least 45° so rain runs off before it soaks in, and 2 to 3 layers, 15 to 20 cm thick (FAO). Flat or thin thatch leaks.',
+    quiz: { q: 'Our grass roof leaks. Which fix works?', choices: ['Make the walls taller', 'A steeper roof and more layers', 'Paint the door'], answer: 1, why: 'Steep (45° or more) and thick (2 to 3 layers) keeps the rain out.' } },
+  { id: 'area', emoji: '📐', who: 'tamo', title: 'Perimeter and area',
+    text: 'Perimeter = the way all round (add the 4 sides): it tells how much wall to build. Area = the squares inside (width × depth): it tells how much floor you get.',
+    quiz: { q: 'A hut 3 m by 2 m. How many metres of wall go all round?', choices: ['6 m', '10 m', '5 m'], answer: 1, why: '3 + 2 + 3 + 2 = 10 m. (The floor is 3 × 2 = 6 m².)' } },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
 export const BOX_DAYS = [1, 2, 4, 8, 16];

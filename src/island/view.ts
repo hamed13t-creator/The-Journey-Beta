@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
 import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
-import { N, idx, inside, footprint, decorAt, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
+import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, type Animal, type Pet } from './animals';
 import { findModel, steppingStones, beacon } from './finds3d';
 import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
@@ -17,7 +17,7 @@ export const TOP: Record<Level, number> = { 0: -0.35, 1: 0.18, 2: 0.48, 3: 0.88 
 const BASE = -0.6;
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
 
-export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean }
+export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number }
 export interface ViewEvents {
   tapTile(x: number, z: number): void;
   dragGhost(x: number, z: number): void;
@@ -155,7 +155,7 @@ export class IslandView {
   /** Trees, palms and rocks on every free tile (rebuilt when things are placed, so buildings clear them). */
   private buildDecor(items: Placed[]) {
     drop(this.decorG); this.decorG = grp(); this.scene.add(this.decorG);
-    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r).map(([x, z]) => idx(x, z)))), keep = clearTiles(t);
+    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r, p).map(([x, z]) => idx(x, z)))), keep = clearTiles(t);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const i = idx(x, z), l = t.h[i], d = used.has(i) ? null : decorAt(t, i, keep);
       if (!d) continue;
@@ -247,7 +247,7 @@ export class IslandView {
     for (const a of this.anchors.values()) a.el.remove();
     this.anchors.clear();
     for (const p of items) {
-      const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id]);
+      const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id], p);
       o.name = p.id;
       this.itemsG.add(o);
       o.traverse((c) => { if (c.parent?.name === 'animals') this.animals.push(c); });
@@ -257,15 +257,15 @@ export class IslandView {
       el.setAttribute('aria-label', KINDS[p.kind].name);
       el.addEventListener('click', (e) => { e.stopPropagation(); this.ev.tapItem(p.id); });
       this.layer.append(el);
-      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
+      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 + 0.25 * ((p.d ?? 2) - 2) : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
     }
     this.buildDecor(items);
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
 
-  private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts): THREE.Group {
-    const o = BUILD[kind](mo), k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d;
+  private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts, size?: Size): THREE.Group {
+    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
     const c = tileCenter(x, z);
     o.position.set(c.x - 0.5 + w / 2, TOP[this.t.h[idx(x, z)]] ?? 0, c.z - 0.5 + d / 2);
     o.rotation.y = r * (Math.PI / 2);
@@ -275,12 +275,12 @@ export class IslandView {
   setGhost(g: Ghost | null) {
     drop(this.ghostG); this.ghostG = grp(); this.scene.add(this.ghostG);
     if (g) {
-      const o = this.model(g.kind, g.x, g.z, g.r);
+      const o = this.model(g.kind, g.x, g.z, g.r, undefined, g);
       const gm = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6 });
       o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.material = gm; m.castShadow = false; } });
       this.ghostG.add(o);
       const mark = new THREE.MeshBasicMaterial({ color: g.ok ? '#22C55E' : '#EF4444', transparent: true, opacity: 0.55, depthWrite: false });
-      for (const [tx, tz] of footprint(g.kind, g.x, g.z, g.r)) {
+      for (const [tx, tz] of footprint(g.kind, g.x, g.z, g.r, g)) {
         const l = inside(tx, tz) ? this.t.h[idx(tx, tz)] : 0, c = tileCenter(tx, tz);
         const p = add(new THREE.PlaneGeometry(0.94, 0.94), mark, c.x, Math.max(TOP[l], 0.06) + 0.02, c.z, this.ghostG);
         p.rotation.x = -Math.PI / 2;

@@ -88,7 +88,7 @@ export function needsInBuckets(n: Needs): number {
 
 /** Steps from the pen to the nearest river tile, and to the well (both by the shortest straight walk). */
 export function distances(t: Terrain, items: Placed[]): { river: number; well: number | null } {
-  const pen = items.find((p) => p.kind === 'pen'), from = pen ? footprint(pen.kind, pen.x, pen.z, pen.r) : [[12, 12] as [number, number]];
+  const pen = items.find((p) => p.kind === 'pen'), from = pen ? footprint(pen.kind, pen.x, pen.z, pen.r, pen) : [[12, 12] as [number, number]];
   let river = Infinity;
   for (let i = 0; i < N * N; i++) if (t.river[i] && t.h[i] > 0) for (const [x, z] of from) river = Math.min(river, Math.abs((i % N) - x) + Math.abs(((i / N) | 0) - z));
   const well = items.find((p) => p.kind === 'well');
@@ -128,7 +128,7 @@ export function pipeNet(t: Terrain, items: Placed[], farm: Farm): PipeNet {
   for (const p of pipes) if (!wet.has(p) && !dry.has(p)) dry.add(p);         // not joined to any tank
   const sources = [...wet, ...wetTanks];
   for (const it of items.filter((p) => p.kind === 'pen' || p.kind === 'field')) {
-    const cells = footprint(it.kind, it.x, it.z, it.r);
+    const cells = footprint(it.kind, it.x, it.z, it.r, it);
     if (sources.some((s) => cells.some(([x, z]) => Math.abs(x - (s % N)) + Math.abs(z - ((s / N) | 0)) === 1))) reaches.add(it.id);
   }
   return { reaches, wet, dry, why };
@@ -146,7 +146,7 @@ export const rainMm = (day: number) => (seasonOf(day) === 'rainy' ? RAIN_MM[(day
 /** Is the tank close enough to the hut for the roof gutter to feed it? */
 export function byHut(items: Placed[], tank: Placed): boolean {
   const hut = items.find((p) => p.kind === 'hut');
-  return !!hut && footprint('hut', hut.x, hut.z, hut.r).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
+  return !!hut && footprint('hut', hut.x, hut.z, hut.r, hut).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
 }
 /** Rain into a tank on the night after `day`: its own open top, plus the hut roof through the gutter if it stands by the hut. */
 export function rainFor(t: Terrain, items: Placed[], tank: Placed, day: number): number {

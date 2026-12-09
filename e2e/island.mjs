@@ -187,7 +187,7 @@ async function onboarding(name, viewport, age) {
   for (let i = 0; i < 6 && await page.locator('.map-page').count(); i++) await drive1(page);
   // walk back, then the shelter (same checks as phase 1)
   for (let i = 0; i < 200 && !(await page.locator('[data-act=carry]').count()); i++) await drive1(page);
-  while (await page.locator('[data-act=carry]').count()) { await page.click('[data-act=carry]'); await page.waitForTimeout(80); if (await page.locator('text=Wall two is done').count()) break; }
+  while (await page.locator('[data-act=carry]').count()) { await page.click('[data-act=carry]'); await page.waitForTimeout(80); if (await page.locator('text=Part two is done').count()) break; }
   await page.screenshot({ path: `${OUT}/${name}-7-together.png` });
   await next(page);
   if (age <= 7) {
@@ -226,20 +226,53 @@ async function onboarding(name, viewport, age) {
   ok(q2.fireLit === true, `${name}: the signal fire is lit on night 1`);
   ok(await page.evaluate(() => !!window.__island.farm().journal.firetri), `${name}: the fire triangle goes in the Field Journal`);
   // morning: walk to the spring, path and route, Mira
+  let planned = false;
   for (let k = 0; k < 400; k++) {
-    if (await page.locator('.is-card').count()) break;
+    if (await page.locator('.is-bar.on', { hasText: 'Place' }).count()) break;
+    if (await page.locator('.hp-page').count()) {
+      // S2: draw the hut. Helpers pick a size; the 12-year-old draws 2 x 2 with a flat, thin roof on purpose (it will leak)
+      if (age <= 7) await page.click('[data-size=small]');
+      else { await page.click('[data-cell="1,1"]'); await page.click('[data-layers="1"]'); if (await page.locator('[data-pitch="30"]').count()) await page.click('[data-pitch="30"]'); }
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${OUT}/${name}-12a-plan.png` });
+      await page.click('[data-act=plan]'); planned = true; continue;
+    }
     if (await page.locator('[data-arrow]').count()) { await page.locator('[data-arrow]').first().click({ timeout: 2000 }).catch(() => {}); continue; }
     if (await page.locator('.mt-name >> text=Mira').count() && !(await page.locator(`text=__shot`).count())) await page.screenshot({ path: `${OUT}/${name}-11-mira.png` });
     await drive1(page);
   }
+  ok(planned, `${name}: the hut is drawn on squared paper`);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${name}-12b-place.png` });
+  await page.click('text=✓ Place');
   await page.waitForSelector('.is-card');
   const prof = await page.evaluate(() => window.__island.profile());
   const q3 = await page.evaluate(() => window.__island.quest());
   ok(prof.step === 'free' && !!prof.start, `${name}: starting point set (${prof.start?.stage})`);
   ok(prof.nickname === 'Kiki' && prof.interests.length === 2 && !!prof.pet, `${name}: nickname, interests and animal friend saved`);
   ok(q3.finds.includes('spring'), `${name}: the spring is found in the morning`);
-  ok((await page.evaluate(() => window.__island.items())).some((i) => i.kind === 'hut'), `${name}: the shelter becomes the hut`);
+  const its = await page.evaluate(() => window.__island.items());
+  ok(its.some((i) => i.kind === 'leanto') && its.some((i) => i.kind === 'hut' && i.w === 2 && i.d === 2), `${name}: the lean-to stays and the drawn hut is placed (${its.map((i) => i.kind + (i.w ? i.w + 'x' + i.d : '')).join(', ')})`);
+  ok((await page.evaluate(() => window.__island.quest())).shelter === 1, `${name}: shelter is a lean-to until the hut is done`);
   await page.screenshot({ path: `${OUT}/${name}-12-free.png` });
+  // S2: gather day by day (the walls rise, then the roof), then the first storm
+  let leaked = false, days = 0, wallShot = false;
+  for (let k = 0; k < 500; k++) {
+    const hs = await page.evaluate(() => window.__island.house());
+    if (hs?.tested) break;
+    if (!wallShot && hs && hs.logs > 0) { wallShot = true; await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/${name}-14-walls.png` }); }
+    const fix = page.locator('.mt.on .mt-btn', { hasText: /steeper|second layer/ });
+    if (await fix.count()) { leaked = true; await page.screenshot({ path: `${OUT}/${name}-15-leak.png` }); await fix.first().click(); continue; }
+    if (await page.locator('[data-drip]:not([disabled])').count()) { if (!leaked) await page.screenshot({ path: `${OUT}/${name}-15-leak.png` }); leaked = true; await page.locator('[data-drip]:not([disabled])').first().click({ force: true }); continue; }
+    if (await drive1(page)) continue;
+    if (await page.locator('.is-job').isVisible()) { if (/End day/.test(await page.locator('.is-job').innerText())) days++; await page.click('.is-job'); }
+  }
+  const hs1 = await page.evaluate(() => window.__island.house());
+  ok(hs1?.tested === true && (await page.evaluate(() => window.__island.quest())).shelter === 2, `${name}: the hut is built over ${days + 1} days and passes the storm`);
+  ok(leaked, `${name}: the first storm finds a leak and the child fixes it`);
+  ok(await page.evaluate(() => !!window.__island.farm().journal.thatch), `${name}: the thatch rule goes in the Field Journal`);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${OUT}/${name}-16-hut.png` });
   // the board and the map open
   await page.click('.is-goalchip >> nth=0');
   ok(await page.locator('h1', { hasText: 'Survival board' }).isVisible(), `${name}: the survival board opens`);

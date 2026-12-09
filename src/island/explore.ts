@@ -8,6 +8,7 @@
  * - Map questions from the child's real map (distances, scale, compass), by age stage.
  * 1 tile = 1 m, as in phase 1. North is the top of the map (smaller z).
  */
+import type { House } from './shelter';
 import { N, idx, inside, footprint, decorAt, shelterSpot, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
@@ -121,9 +122,9 @@ export function clearTiles(t: Terrain): Set<number> {
 }
 export function blockedSet(t: Terrain, items: Placed[]): Set<number> {
   const b = new Set<number>(), used = new Set<number>(), keep = clearTiles(t);
-  for (const p of items) for (const [x, z] of footprint(p.kind, p.x, p.z, p.r)) used.add(idx(x, z));
+  for (const p of items) for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) used.add(idx(x, z));
   for (let i = 0; i < N * N; i++) { const d = used.has(i) ? null : decorAt(t, i, keep); if (d && d !== 'rock') b.add(i); }
-  for (const p of items) if (p.kind !== 'pipe') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r)) b.add(idx(x, z));
+  for (const p of items) if (p.kind !== 'pipe') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) b.add(idx(x, z));
   b.add(t.boat);
   return b;
 }
@@ -185,14 +186,14 @@ export function findsNear(x: number, z: number, have: string[], fog: string, t?:
 
 /* ---------------------------------------------------------------- the survival board */
 export type GoalState = 0 | 1 | 2 | 3;   // 0 unknown, 1 spotted, 2 started (good for now), 3 done
-export interface BoardInput { finds: string[]; shelter: 0 | 1 | 2 | 3; fireLit: boolean; boiled: boolean; tools: number; food: number }
+export interface BoardInput { finds: string[]; shelter: 0 | 1 | 2 | 3; fireLit: boolean; boiled: boolean; tools: number; food: number; hutPct?: number }
 export interface GoalView { goal: Goal; state: GoalState; next: string }
 /** Where each goal stands and what to do next (one short line, shown on the board). */
 export function boardOf(b: BoardInput): GoalView[] {
   const has = (id: FindId) => b.finds.includes(id);
   const out: GoalView[] = [];
   out.push(b.shelter >= 2 ? { goal: 'shelter', state: 3, next: b.shelter >= 3 ? 'A strong house. Well done!' : 'A hut keeps you dry. One day: a real house.' }
-    : b.shelter === 1 ? { goal: 'shelter', state: 2, next: 'A lean-to for now. Draw and build a hut.' }
+    : b.shelter === 1 ? { goal: 'shelter', state: 2, next: b.hutPct === undefined ? 'A lean-to for now. Draw and build a hut.' : b.hutPct >= 100 ? 'The hut is built. Will it stay dry in a storm?' : `A lean-to for now. Your hut is ${b.hutPct}% built.` }
       : has('woods') ? { goal: 'shelter', state: 1, next: 'You found wood. Build a shelter before dark.' }
         : { goal: 'shelter', state: 0, next: 'Find wood for a shelter.' });
   out.push(b.boiled ? { goal: 'water', state: 3, next: 'Safe water every day.' }
@@ -293,6 +294,7 @@ export interface Quest {
   tools: number;
   food: number;
   mapAsked: number;           // map questions asked (one per few finds)
+  house?: House;              // S2: the hut the child drew, and how far it has come
 }
 const KEY = 'journey.quest.v1';
 export const QUEST_KEY = KEY;

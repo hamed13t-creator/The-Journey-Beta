@@ -176,3 +176,23 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .is-goalchip { width: 34px; height: 34px; font-size: 1rem; }
 }
+
+/* ---------- S2: hut planner, storm ---------- */
+.is-rain.storm { opacity: .85; background: #1e2a5a55; }
+.hp-wrap { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: center; margin: 8px 0; }
+.hp-paper { display: flex; flex-direction: column; align-items: center; }
+.hp-grid { display: grid; grid-template-columns: repeat(4, 44px); grid-template-rows: repeat(4, 44px); gap: 0; touch-action: none;
+  background: #fffdf5; border: 2px solid #9fb7d4; background-image: linear-gradient(#9fb7d455 1px, transparent 1px), linear-gradient(90deg, #9fb7d455 1px, transparent 1px); background-size: 11px 11px; }
+.hp-cell { border: 1px solid #9fb7d4; background: transparent; padding: 0; min-width: 0; min-height: 0; cursor: pointer; }
+.hp-cell.on { background: #E2B85Ccc; border-color: #A86A3A; }
+.hp-size { font-weight: 700; margin: 6px 0 0; min-height: 1.2em; }
+.hp-door { margin: 0; font-size: 13px; color: #555; }
+.hp-side svg { display: block; background: #eaf6fb; border-radius: 10px; }
+.hp-opt h2 { font-size: 15px; margin: 10px 0 4px; }
+.hp-drips { display: flex; gap: 10px; justify-content: center; }
+.hp-drips .task-choice { animation: drip 1s ease-in-out infinite; }
+.hp-drips .task-choice:disabled { animation: none; }
+@keyframes drip { 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .hp-drips .task-choice { animation: none; } }
+.hp-drips.fall span { font-size: 26px; display: inline-block; animation: drip 0.9s ease-in infinite; }
+.hp-drips.fall span:nth-child(2) { animation-delay: .3s; } .hp-drips.fall span:nth-child(3) { animation-delay: .6s; }

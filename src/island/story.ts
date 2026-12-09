@@ -23,8 +23,8 @@ export interface StoryCtx {
   mentor: Mentor;
   profile: () => Profile;
   save: (p: Profile) => void;
-  /** The shelter is finished: put the real hut on the island. */
-  hutAt: (x: number, z: number) => void;
+  /** The night-1 lean-to stays on the island (it becomes the woodshed). */
+  leantoAt: (x: number, z: number) => void;
   quest: () => Quest;
   setQuest: (q: Quest) => void;
   /** Walk the explorer (and the pet) to a tile; fog clears and finds are announced on the way. */
@@ -233,7 +233,9 @@ export async function exploreDay1(ctx: StoryCtx): Promise<void> {
   ctx.save({ ...ctx.profile(), step: 'shelter' });
 }
 
-/* ====================================================================== shelter before dark */
+/* ====================================================================== shelter before dark: a lean-to */
+// A lean-to: a ridge pole on two forked posts, branches leaned on it steeply (bushcraft guides lean them at about
+// 60 degrees; grass thatch needs at least 45, FAO), then leaves and grass on top. 4 sections of n branches.
 const LOGS_PER_WALL: Record<Stage, number> = { helper: 3, builder: 5, engineer: 6, planner: 8 };
 
 export async function shelterBuild(ctx: StoryCtx): Promise<void> {
@@ -247,14 +249,14 @@ export async function shelterBuild(ctx: StoryCtx): Promise<void> {
   show();
 
   // 1. Tamo shows
-  await m.say('tamo', `A shelter has 4 walls and a roof. Each wall needs ${n} logs. Watch me build the first wall, and count with me.`);
+  await m.say('tamo', `It's late, so tonight we build a lean-to: quick and dry. I tied a long pole between two forked posts. Now we lean branches on it, steep like a slide, so the rain runs off. It has 4 parts, and each part needs ${n} branches. Watch me do the first part, and count with me.`);
   for (let i = 1; i <= n; i++) {
     logs[0] = i; show();
     m.say('tamo', `${i}…`, [], undefined, { quiet: true }); m.speak(String(i));
     await wait(750);
   }
   v.setSky(0.4);
-  await m.say('tamo', `${n} logs. The first wall is done!`);
+  await m.say('tamo', `${n} branches. The first part is done!`);
 
   // 2. together
   await new Promise<void>((done) => {
@@ -262,35 +264,35 @@ export async function shelterBuild(ctx: StoryCtx): Promise<void> {
       logs[1]++; show(); m.speak(String(logs[1]));
       count.textContent = `${logs[1]} of ${n}`;
       if (logs[1] >= n) done();
-    } }, '🪵 Carry a log');
+    } }, '🪵 Carry a branch');
     const count = h('p.mt-count', `0 of ${n}`);
-    m.say('tamo', 'Now we build the second wall together. Tap to carry a log. I will count.', [], h('div.mt-extra', count, carry));
+    m.say('tamo', 'Now we build the second part together. Tap to carry a branch. I will count.', [], h('div.mt-extra', count, carry));
   });
   v.setSky(0.5);
-  await m.say('tamo', `That's ${n}! Wall two is done. You are a real builder.`);
+  await m.say('tamo', `That's ${n}! Part two is done. You are a real builder.`);
 
   // 3. alone
   if (stage === 'helper') {
     for (const w of [2, 3]) {
-      await m.say('tamo', `Now you build wall ${w + 1} alone. Put ${n} logs, then press Done.`, ['OK ▸']);
+      await m.say('tamo', `Now you build part ${w + 1} alone. Lean ${n} branches, then press Done.`, ['OK ▸']);
       for (;;) {
         await new Promise<void>((done) => {
-          const carry = h('button.mt-btn.big', { type: 'button', 'data-act': 'carry', onclick: () => { logs[w]++; show(); } }, '🪵 Carry a log');
+          const carry = h('button.mt-btn.big', { type: 'button', 'data-act': 'carry', onclick: () => { logs[w]++; show(); } }, '🪵 Carry a branch');
           const back = h('button.mt-btn', { type: 'button', 'data-act': 'back', onclick: () => { logs[w] = Math.max(0, logs[w] - 1); show(); } }, '↩ Take one off');
           const fin = h('button.mt-btn.go', { type: 'button', 'data-act': 'done', onclick: () => done() }, '✓ Done');
-          m.say('tamo', `Wall ${w + 1}: ${n} logs.`, [], h('div.mt-extra', back, carry, fin));
+          m.say('tamo', `Part ${w + 1}: ${n} branches.`, [], h('div.mt-extra', back, carry, fin));
         });
-        if (logs[w] === n) { await m.say('tamo', `Yes! ${n} logs, a strong wall.`); break; }
-        if (logs[w] < n) await m.say('tamo', `Look, there is a gap at the top of the wall. Count the logs with me: you put ${logs[w]}. A wall needs ${n}. Add more!`, ['Try again ▸']);
-        else { await m.say('tamo', `The wall wobbles: it is too tall to stand. You put ${logs[w]}, a wall needs ${n}. Take some off!`, ['Try again ▸']); }
+        if (logs[w] === n) { await m.say('tamo', `Yes! ${n} branches, no gaps.`); break; }
+        if (logs[w] < n) await m.say('tamo', `Look, there is a gap: the rain would come in there. Count the branches with me: you put ${logs[w]}. A part needs ${n}. Add more!`, ['Try again ▸']);
+        else { await m.say('tamo', `Too many: they push into the next part and slide off. You put ${logs[w]}, a part needs ${n}. Take some off!`, ['Try again ▸']); }
       }
     }
   } else {
     const roofLogs = stage === 'builder' ? 0 : 2;
     const right = 2 * n + roofLogs;
     const ask = stage === 'builder'
-      ? `Walls three and four still need ${n} logs each. How many logs do we carry from the forest?`
-      : `Walls three and four still need ${n} logs each. The roof needs 4 beams, and we cut 2 beams from one log. How many logs do we carry?`;
+      ? `Parts three and four still need ${n} branches each. How many branches do we carry from the woods?`
+      : `Parts three and four still need ${n} branches each. We also need 4 pegs to hold the branches down in the wind, and we cut 2 pegs from one branch. How many branches do we carry?`;
     for (let tries = 0; ; tries++) {
       const rng = new SeededRandom(n * 13 + tries);
       const choices = [...new Set([right, right - n, right + 2, roofLogs ? 2 * n + 4 : 2 * n - 2, n + 2].filter((x) => x > 0))].slice(0, 4);
@@ -298,21 +300,21 @@ export async function shelterBuild(ctx: StoryCtx): Promise<void> {
       const pick = choices[await m.say('tamo', ask, choices.map(String))];
       if (pick === right) {
         for (let i = 1; i <= n; i++) { logs[2] = i; logs[3] = i; show(); await wait(220); }
-        await m.say('tamo', `${right} logs, exactly right. ${roofLogs ? `${n} + ${n} for the walls, and 2 logs make the 4 beams.` : `${n} + ${n} = ${right}.`} Great planning!`);
+        await m.say('tamo', `${right} branches, exactly right. ${roofLogs ? `${n} + ${n} for the two parts, and 2 branches make the 4 pegs.` : `${n} + ${n} = ${right}.`} Great planning!`);
         break;
       }
       const forWalls = Math.min(pick, 2 * n);
       logs[2] = Math.min(n, forWalls); logs[3] = Math.max(0, forWalls - n); show();
-      if (pick < right) await m.say('tamo', `We carried ${pick} logs… but look, ${logs[3] < n ? 'wall four stopped with a gap' : 'there is nothing left for the roof beams'}. We were ${right - pick} short. ${roofLogs ? 'Count the walls and the roof.' : `Two walls with ${n} logs each.`}`, ['Plan again ▸']);
-      else await m.say('tamo', `We carried ${pick} logs: ${pick - right} too many. Our arms are tired! ${roofLogs ? `Walls: ${n} + ${n}. Roof: 4 beams, 2 from each log.` : `Two walls with ${n} logs each.`}`, ['Plan again ▸']);
-      if (tries >= 1) { logs[2] = n; logs[3] = n; show(); await m.say('tamo', `Let me show you: ${n} + ${n} = ${2 * n}${roofLogs ? `, plus 2 logs for 4 beams = ${right}` : ''}. Next time you'll get it!`); break; }
+      if (pick < right) await m.say('tamo', `We carried ${pick} branches… but look, ${logs[3] < n ? 'part four stopped with a gap' : 'there is nothing left for the pegs'}. We were ${right - pick} short. ${roofLogs ? 'Count the parts and the pegs.' : `Two parts with ${n} branches each.`}`, ['Plan again ▸']);
+      else await m.say('tamo', `We carried ${pick} branches: ${pick - right} too many. Our arms are tired! ${roofLogs ? `Parts: ${n} + ${n}. Pegs: 4, 2 from each branch.` : `Two parts with ${n} branches each.`}`, ['Plan again ▸']);
+      if (tries >= 1) { logs[2] = n; logs[3] = n; show(); await m.say('tamo', `Let me show you: ${n} + ${n} = ${2 * n}${roofLogs ? `, plus 2 branches for 4 pegs = ${right}` : ''}. Next time you'll get it!`); break; }
     }
   }
 
   // 4. the roof, then dusk
   show(true);
   v.setSky(0.75, { x: spot.x + 2, z: spot.z + 2 });
-  await m.say('tamo', 'And the roof goes on… Just in time! The sun is setting.');
+  await m.say('tamo', `Now leaves and dry grass on top, from the bottom up like fish scales… Just in time! The sun is setting.${stage === 'helper' ? '' : ' Feel how steep it is: about 60°. Rain slides off a steep roof before it can soak in.'}`);
   ctx.save({ ...ctx.profile(), step: 'tasks1' });
 }
 
@@ -433,12 +435,13 @@ export async function reportScene(ctx: StoryCtx): Promise<void> {
   v.wave('mira');
   await ctx.mentor.say('mira', `Hello there! I'm Mira, the farmer. I saw your signal fire last night from my raft, so I came. I brought two goats and four hens.`);
   await ctx.mentor.say('mira', 'They need a home and fresh water every day. The river is far from here, so plan well: where will the goat pen go?');
-  await ctx.mentor.say('tamo', `This island is yours to build, ${p.nickname}. ${STAGE_TIP[start.stage]}`, ['Start building ▸']);
-  ctx.hutAt(spot.x, spot.z);
+  ctx.leantoAt(spot.x, spot.z);
   v.setShelter(null);
-  ctx.save({ ...ctx.profile(), step: 'free' });
+  ctx.setQuest({ ...ctx.quest(), shelter: 1 });
+  await ctx.mentor.say('tamo', `And us? Our lean-to is fine for a few nights, but the rainy season is coming. We need a real hut. You design it, ${p.nickname}: let's draw it on squared paper.`, ['✏️ Draw my hut']);
+  ctx.save({ ...ctx.profile(), step: 'hut' });
 }
-const STAGE_TIP: Record<Stage, string> = {
+export const STAGE_TIP: Record<Stage, string> = {
   helper: 'Start with a pen for the goats, near the shelter.',
   builder: 'Think about distance: every bucket of water must be carried from the river.',
   engineer: 'Look at the hill: water runs downhill, so where you build matters.',

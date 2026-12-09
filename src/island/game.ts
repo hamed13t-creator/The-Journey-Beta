@@ -5,7 +5,7 @@
  */
 import { h, clear } from '../game/dom';
 import { IslandView, hasWebGL, type Ghost } from './view';
-import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, newId, loadItems, saveItems, shelterSpot, idx, inside, N, type Kind, type Placed, type Turn } from './world';
+import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, turnedSize, newId, loadItems, saveItems, shelterSpot, idx, inside, N, WOODS, type Kind, type Placed, type Turn } from './world';
 import { Mentor } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
 import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, dropOldSaves, type Profile } from './profile';
@@ -27,7 +27,9 @@ import { waterDay, endTheDay, tankSetup, drainTank, type WaterCtx } from './wate
 import { FAMILY_NAME, tierOf, nextTier, type Family } from './problems';
 import { stageForAge } from './placement';
 import type { ModelOpts } from './models';
-import { parentSetup, profileSetup, stormOpening, exploreDay1, shelterBuild, placementTasks, nightScene, reportScene, type StoryCtx } from './story';
+import { parentSetup, profileSetup, stormOpening, exploreDay1, shelterBuild, placementTasks, nightScene, reportScene, STAGE_TIP, type StoryCtx } from './story';
+import { planHut, gatherScene, stormTest, type HutCtx } from './hutwork';
+import { progress, logsNeeded, type House } from './shelter';
 
 type LookPref = 'auto' | 'light' | 'full';
 const LOOK_KEY = 'journey.look';
@@ -112,7 +114,7 @@ export function islandGame(root: HTMLElement): () => void {
       tapTile, dragGhost: (x, z) => moveGhost(x, z), tapItem: (id) => select(id),
       slow: () => { if (getPref() === 'auto' && !autoLight) { autoLight = true; makeView(); say('Switched to the light look so the island moves smoothly.'); } },
     }, light);
-    view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r).some(([a, b]) => a === x && b === z);
+    view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r, ghost).some(([a, b]) => a === x && b === z);
     view.setItems(items, modelOpts());
     view.setGhost(ghost);
     view.setFog(quest.fog);
@@ -149,9 +151,13 @@ export function islandGame(root: HTMLElement): () => void {
   function modelOpts(): Record<string, ModelOpts> {
     const n = needs(items, farm.day), net = pipeNet(terrain, items, farm), o: Record<string, ModelOpts> = {};
     const at = new Map<number, string>();
-    for (const q of items) for (const [x, z] of footprint(q.kind, q.x, q.z, q.r)) at.set(idx(x, z), q.kind);
+    for (const q of items) for (const [x, z] of footprint(q.kind, q.x, q.z, q.r, q)) at.set(idx(x, z), q.kind);
     const joins = (x: number, z: number) => { const k = at.get(idx(x, z)); return k === 'pipe' || k === 'tank' || k === 'pen' || k === 'field'; };
     for (const q of items) {
+      if (q.kind === 'hut' && quest.house && quest.house.id === q.id) {
+        const hs = quest.house, pr = progress(hs);
+        o[q.id] = { house: { w: hs.w, d: hs.d, pitch: hs.pitch, layers: hs.layers, walls: pr.walls, roof: pr.done ? 1 : pr.roof } };
+      }
       if (q.kind === 'pen') o[q.id] = { trough: n.goats + n.hens ? farm.trough / (n.goats + n.hens) : 0 };
       if (q.kind === 'field') { const need = n.fields.find((f) => f.id === q.id)?.L ?? 10; o[q.id] = { dry: farm.doneToday ? 1 - (farm.field[q.id] ?? 0) / need : seasonOf(farm.day) === 'dry' ? 0.55 : 0.2 }; }
       if (q.kind === 'tank') { const tk = farm.tanks[q.id] ?? { cap: 100, stand: 'short', L: 0, over: 0, broken: false }; o[q.id] = { tank: { cap: tk.cap, tall: tk.stand === 'tall', fill: tk.L / tk.cap, lean: overloaded(tk) ? 1 : 0, broken: tk.broken } }; }
@@ -175,7 +181,7 @@ export function islandGame(root: HTMLElement): () => void {
     const season = seasonOf(farm.day);
     title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Story beta'));
     renderBoard();
-    rain.classList.toggle('on', profile.step === 'free' && season === 'rainy');
+    rain.classList.toggle('on', rain.classList.contains('storm') || (profile.step === 'free' && season === 'rainy'));
     render();
   }
   const wctx: WaterCtx = {
@@ -191,7 +197,17 @@ export function islandGame(root: HTMLElement): () => void {
     try { await task(); } finally { busy = false; mentor.hide(); refresh(); }
   }
   const pendingCall = () => nextCall(farm.calls, farm.day, farm.callDay, farm.doneToday);
+  const hutState = () => {
+    const hs = quest.house;
+    if (!hs?.id || hs.tested) return null;
+    return progress(hs).done ? 'storm' : hs.day !== farm.day ? (hs.logs < logsNeeded(hs) ? 'logs' : 'reeds') : 'rest';
+  };
+  const hasPen = () => items.some((q) => q.kind === 'pen');
   function job() {
+    const hs = hutState();
+    if (hs === 'logs' || hs === 'reeds') { run(() => gatherScene(hctx)); return; }
+    if (hs === 'storm') { run(() => stormTest(hctx)); return; }
+    if (!hasPen()) { run(async () => { await endTheDay(wctx); await mentor.say('tamo', `Good night, ${profile.nickname ?? 'explorer'}. Tomorrow we carry on.`, ['🌙 Sleep ▸']); }); return; }
     if (!farm.doneToday) { run(() => waterDay(wctx)); return; }
     const call = pendingCall();
     if (call) { run(async () => { await runCall(wctx, call); await didYouKnow(); }); return; }
@@ -217,8 +233,8 @@ export function islandGame(root: HTMLElement): () => void {
 
   /* ---------- placement ---------- */
   const check = (g: Omit<Ghost, 'ok'>): Ghost => ({ ...g, ok: whyNot(terrain, items, g) === null });
-  const centred = (kind: Kind, r: Turn, x: number, z: number) => {
-    const k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d;
+  const centred = (kind: Kind, r: Turn, x: number, z: number, size?: { w?: number; d?: number }) => {
+    const { w, d } = turnedSize(kind, r, size);
     return { x: x - Math.floor((w - 1) / 2), z: z - Math.floor((d - 1) / 2) };
   };
 
@@ -227,16 +243,17 @@ export function islandGame(root: HTMLElement): () => void {
     if (kind === 'pipe' && !id) { pipeMode = true; say('Tap the ground to lay a pipe. Tap a pipe to take it away.'); refresh(); return; }
     if (!id && items.filter((p) => p.kind === kind).length >= KINDS[kind].max) { say(WHY_TEXT.limit); render(); return; }
     const from = id ? items.find((p) => p.id === id) : undefined;
-    let g: Ghost | null = from ? check({ kind, x: from.x, z: from.z, r: from.r, id }) : null;
+    const size = from?.w ? { w: from.w, d: from.d } : kind === 'hut' && quest.house && !quest.house.id ? { w: quest.house.w, d: quest.house.d } : {};
+    let g: Ghost | null = from ? check({ kind, x: from.x, z: from.z, r: from.r, id, ...size }) : null;
     if (!g) {                                             // the nearest good spot to the middle of the screen
       const cam = view!.camState(), cx = Math.round(cam.x + N / 2 - 0.5), cz = Math.round(cam.z + N / 2 - 0.5);
       for (let rad = 0; rad < N && !g?.ok; rad++)
         for (let dz = -rad; dz <= rad && !g?.ok; dz++) for (let dx = -rad; dx <= rad && !g?.ok; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue;
-          const c = check({ kind, ...centred(kind, 0, cx + dx, cz + dz), r: 0 });
+          const c = check({ kind, ...size, ...centred(kind, 0, cx + dx, cz + dz, size), r: 0 });
           if (c.ok) g = c;
         }
-      g ??= check({ kind, ...centred(kind, 0, cx, cz), r: 0 });
+      g ??= check({ kind, ...size, ...centred(kind, 0, cx, cz, size), r: 0 });
     }
     ghost = g;
     view!.setGhost(ghost);
@@ -245,7 +262,7 @@ export function islandGame(root: HTMLElement): () => void {
   }
   function moveGhost(x: number, z: number) {
     if (!ghost) return;
-    const c = centred(ghost.kind, ghost.r, x, z);
+    const c = centred(ghost.kind, ghost.r, x, z, ghost);
     if (c.x === ghost.x && c.z === ghost.z) return;
     ghost = check({ ...ghost, ...c }); view?.setGhost(ghost); render();
   }
@@ -259,11 +276,12 @@ export function islandGame(root: HTMLElement): () => void {
     if (why) { say(WHY_TEXT[why]); return; }
     const g = ghost;
     const next = g.id ? items.map((p) => (p.id === g.id ? { ...p, x: g.x, z: g.z, r: g.r } : p))
-      : [...items, { id: newId(g.kind, items), kind: g.kind, x: g.x, z: g.z, r: g.r }];
+      : [...items, { id: newId(g.kind, items), kind: g.kind, x: g.x, z: g.z, r: g.r, ...(g.w ? { w: g.w, d: g.d } : {}) }];
+    if (g.kind === 'hut' && !g.id && quest.house && !quest.house.id) quest = { ...quest, house: { ...quest.house, id: next[next.length - 1].id } }, saveQuest(quest);
     ghost = null; view?.setGhost(null);
     commit(next);
     sfx.place();
-    say(`${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
+    say(g.kind === 'hut' && quest.house && !quest.house.tested && !g.id ? 'Hut site marked! Press 🪵 Gather to start bringing logs.' : `${KINDS[g.kind].name} ${g.id ? 'moved' : 'built'}!`);
     if (g.kind === 'tank' && !g.id) { const id = next[next.length - 1].id; run(() => tankSetup(wctx, id)); }
     if (g.kind === 'shed' && !g.id) run(() => workshop(wctx));
   }
@@ -282,7 +300,7 @@ export function islandGame(root: HTMLElement): () => void {
       commit([...items, { id: newId('pipe', items), kind: 'pipe', x, z, r: 0 }]); sfx.tap();
       return;
     }
-    const hit = items.find((p) => footprint(p.kind, p.x, p.z, p.r).some(([a, b]) => a === x && b === z));
+    const hit = items.find((p) => footprint(p.kind, p.x, p.z, p.r, p).some(([a, b]) => a === x && b === z));
     if (hit) select(hit.id);
     else if (selected) { selected = null; render(); }
     else if (inside(x, z) && terrain.h[idx(x, z)]) walkTo(idx(x, z));
@@ -351,7 +369,7 @@ export function islandGame(root: HTMLElement): () => void {
     }
     for (const w of findWaiters.slice()) if (w.ids.every((id) => quest.finds.includes(id))) { findWaiters.splice(findWaiters.indexOf(w), 1); w.done(); }
   }
-  const boardView = () => boardOf({ finds: quest.finds, shelter: quest.shelter, fireLit: quest.fireLit, boiled: quest.boiled, tools: quest.tools, food: quest.food });
+  const boardView = () => boardOf({ finds: quest.finds, shelter: quest.shelter, fireLit: quest.fireLit, boiled: quest.boiled, tools: quest.tools, food: quest.food, hutPct: quest.house?.id ? Math.round(50 * (progress(quest.house).walls + progress(quest.house).roof)) : undefined });
   function renderBoard() {
     const show = !['parent', 'profile', 'story'].includes(profile.step);
     board.hidden = !show;
@@ -419,7 +437,9 @@ export function islandGame(root: HTMLElement): () => void {
   }
   function remove() {
     const p = items.find((q) => q.id === selected); if (!p) return;
-    selected = null; commit(items.filter((q) => q.id !== p.id));
+    selected = null;
+    if (quest.house?.id === p.id) setQuest({ ...quest, house: { ...quest.house, id: undefined } });   // the materials stay; it can be put down again
+    commit(items.filter((q) => q.id !== p.id));
     say(`${KINDS[p.kind].name} put away. Undo brings it back.`);
   }
 
@@ -430,8 +450,10 @@ export function islandGame(root: HTMLElement): () => void {
     clear(bar); clear(tray);
     const free = profile.step === 'free' && !busy;
     stage.classList.toggle('piping', pipeMode);
-    jobBtn.hidden = !free || !!ghost || pipeMode || !!selected || !items.some((q) => q.kind === 'pen');
-    jobBtn.textContent = !farm.doneToday ? `💧 Water the farm · day ${farm.day}` : pendingCall() ? '🔧 Oki needs help!' : `🌙 End day ${farm.day}`;
+    const hs = hutState();
+    jobBtn.hidden = !free || !!ghost || pipeMode || !!selected || (!hasPen() && !hs);
+    jobBtn.textContent = hs === 'logs' ? `🪵 Gather logs · day ${farm.day}` : hs === 'reeds' ? `🌾 Cut reeds · day ${farm.day}` : hs === 'storm' ? '🌧️ Is the roof dry?'
+      : !hasPen() ? `🌙 End day ${farm.day}` : !farm.doneToday ? `💧 Water the farm · day ${farm.day}` : pendingCall() ? '🔧 Oki needs help!' : `🌙 End day ${farm.day}`;
     if (!free) { bar.classList.remove('on'); tray.classList.add('off'); return; }
     if (pipeMode) {
       bar.classList.add('on'); tray.classList.add('off');
@@ -466,8 +488,10 @@ export function islandGame(root: HTMLElement): () => void {
     }
     for (const k of KIND_ORDER) {
       const left = KINDS[k].max - items.filter((p) => p.kind === k).length;
-      tray.append(h('button.is-card', { type: 'button', 'data-kind': k, disabled: left <= 0, onclick: () => startPlacing(k) },
-        h('span.is-emoji', KINDS[k].emoji), h('span', KINDS[k].name), h('small', left > 0 ? `${left} to build` : 'Built')));
+      const drawFirst = k === 'hut' && quest.shelter === 1 && !quest.house;
+      const building = k === 'hut' && !!quest.house?.id && !quest.house.tested;
+      tray.append(h('button.is-card', { type: 'button', 'data-kind': k, disabled: left <= 0, onclick: () => (drawFirst ? designHut() : startPlacing(k)) },
+        h('span.is-emoji', KINDS[k].emoji), h('span', KINDS[k].name), h('small', drawFirst ? 'Draw it first' : building ? 'Building' : left > 0 ? `${left} to build` : 'Built')));
     }
   }
 
@@ -479,7 +503,7 @@ export function islandGame(root: HTMLElement): () => void {
     root: pages, view: () => view!, terrain, mentor,
     profile: () => profile,
     save: (p) => { profile = p; saveProfile(p); renderBoard(); },
-    hutAt: (x, z) => { if (!items.some((q) => q.kind === 'hut')) { items = [...items, { id: newId('hut', items), kind: 'hut', x, z, r: 0 }]; saveItems(items); view?.setItems(items); } },
+    leantoAt: (x, z) => { if (!items.some((q) => q.kind === 'leanto')) { items = [...items, { id: newId('leanto', items), kind: 'leanto', x, z, r: 0 }]; saveItems(items); view?.setItems(items); } },
     quest: () => quest,
     setQuest,
     walkKid: (tile) => walkTo(tile),
@@ -488,6 +512,34 @@ export function islandGame(root: HTMLElement): () => void {
     openMap,
     learn: (id) => wctx.learn(id),
     ask: (p) => askOn(mentor, p).then((right) => { const lvl = tierOf(farm.tiers, p.family, profile.start?.stage ?? stageForAge(profile.age ?? 8)); farm = { ...farm, tiers: { ...farm.tiers, [p.family]: nextTier(lvl, right) } }; saveFarm(farm); return right; }),
+  };
+  const nearestBank = (x: number, z: number): [number, number] => {
+    let best: [number, number] = [x, z], bd = Infinity;
+    for (const i of terrain.riverPath) for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = (i % N) + ax, nz = ((i / N) | 0) + az;
+      if (!inside(nx, nz) || terrain.river[idx(nx, nz)] || !terrain.h[idx(nx, nz)]) continue;
+      const d = Math.hypot(nx - x, nz - z); if (d < bd) { bd = d; best = [nx, nz]; }
+    }
+    return best;
+  };
+  const hutTile = (): [number, number] => { const hut = items.find((q) => q.id === quest.house?.id), s0 = shelterSpot(terrain); return hut ? [hut.x, hut.z + turnedSize('hut', hut.r, hut).d] : [s0.x - 1, s0.z + 2]; };
+  const hctx: HutCtx = {
+    mentor, root: pages,
+    stage: () => profile.start?.stage ?? stageForAge(profile.age ?? 8), nick: () => profile.nickname ?? 'explorer',
+    house: () => quest.house, setHouse: (hs: House) => setQuest({ ...quest, house: hs }),
+    ask: (p) => ctx.ask(p), level: (f) => tierOf(farm.tiers, f, profile.start?.stage ?? stageForAge(profile.age ?? 8)),
+    walk: (id, from, to, trips) => view ? view.walkPerson(id, from, to, trips) : Promise.resolve(),
+    hutTile, woods: [WOODS.x - 2, WOODS.z], reeds: () => { const [x, z] = hutTile(); return nearestBank(x, z); },
+    storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || (profile.step === 'free' && seasonOf(farm.day) === 'rainy')); view?.setSky(on ? 0.45 : 0); },
+    refresh: () => refresh(), learn: (id) => wctx.learn(id), day: () => farm.day,
+    finished: () => setQuest({ ...quest, shelter: 2 }),
+    focus: () => {
+      const hut = items.find((q) => q.id === quest.house?.id); if (!hut || !view) return;
+      const { w, d } = turnedSize('hut', hut.r, hut), [kx, kz] = hutTile();
+      quest = { ...quest, at: idx(kx, kz) }; placeKid();
+      view.setPerson('tamo', TAMO, hut.x + w, hut.z + d, [hut.x, hut.z]);
+      view.flyTo(hut.x + w / 2, hut.z + d / 2 + 0.5, 9);
+    },
   };
   async function flow() {
     for (;;) {
@@ -515,20 +567,27 @@ export function islandGame(root: HTMLElement): () => void {
         view!.flyTo(sx, sz + 1, 9);
         await placementTasks(ctx, ['path', 'route']); ctx.save({ ...profile, step: 'report' });
       }
-      else if (st === 'report') { await reportScene(ctx); setQuest({ ...quest, shelter: 2 }); }
+      else if (st === 'report') await reportScene(ctx);
+      else if (st === 'hut') {
+        if (!quest.house) setQuest({ ...quest, house: await planHut(hctx) });
+        await mentor.say('tamo', `Now choose where your hut goes: on flat ground, near the lean-to. Drag it, then press Place. ${STAGE_TIP[profile.start?.stage ?? stageForAge(profile.age ?? 8)]}`, ['Place my hut ▸']);
+        ctx.save({ ...profile, step: 'free' });
+      }
       else break;
     }
     mentor.hide();
     placeFriends();
     refresh();
     if (dueCards(farm, localDate()).length && farm.lastQuiz !== localDate()) run(() => journalQuiz(mentor, farm, localDate(), (f) => { farm = f; saveFarm(f); }));
-    say(items.length > 1 ? `Welcome back, ${profile.nickname}!` : 'Pick something to build, then choose its place on the island.');
+    if (quest.house && !quest.house.id) startPlacing('hut');
+    else say(items.length > 1 ? `Welcome back, ${profile.nickname}!` : 'Pick something to build, then choose its place on the island.');
   }
+  function designHut() { void run(async () => { setQuest({ ...quest, house: await planHut(hctx) }); }).then(() => startPlacing('hut')); }
   function placeFriends() {
-    const hut = items.find((q) => q.kind === 'hut'), at = hut ?? shelterSpot(terrain);
+    const hut = items.find((q) => q.kind === 'hut'), at = hut ?? shelterSpot(terrain), sz = hut ? turnedSize('hut', hut.r, hut) : { w: 2, d: 2 };
     placeKid();
-    view?.setPerson('tamo', TAMO, at.x + 2, at.z + 2, [at.x, at.z + 4]);
-    view?.setPerson('mira', MIRA, at.x - 1, at.z + 3, [at.x, at.z + 4]);
+    view?.setPerson('tamo', TAMO, at.x + sz.w, at.z + sz.d, [at.x, at.z + sz.d + 2]);
+    view?.setPerson('mira', MIRA, at.x - 1, at.z + sz.d + 1, [at.x, at.z + sz.d + 2]);
   }
   flow();
 
@@ -623,7 +682,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   // test and debug hook (no child data in it)
   (window as unknown as { __island: unknown }).__island = {
-    quest: () => JSON.parse(JSON.stringify(quest)), walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
+    quest: () => JSON.parse(JSON.stringify(quest)), house: () => quest.house && { ...quest.house }, walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
     items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
     tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };

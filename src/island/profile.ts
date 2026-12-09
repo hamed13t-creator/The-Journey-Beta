@@ -6,8 +6,8 @@ import type { Look } from './people';
 import type { Pet } from './animals';
 import type { StartPoint, TaskId, TaskRun } from './placement';
 
-export type Step = 'parent' | 'profile' | 'story' | 'explore' | 'shelter' | 'tasks1' | 'night' | 'tasks2' | 'report' | 'free';
-export const STEPS: Step[] = ['parent', 'profile', 'story', 'explore', 'shelter', 'tasks1', 'night', 'tasks2', 'report', 'free'];
+export type Step = 'parent' | 'profile' | 'story' | 'explore' | 'shelter' | 'tasks1' | 'night' | 'tasks2' | 'report' | 'hut' | 'free';
+export const STEPS: Step[] = ['parent', 'profile', 'story', 'explore', 'shelter', 'tasks1', 'night', 'tasks2', 'report', 'hut', 'free'];
 export const INTERESTS: [string, string][] = [['animals', '🐾'], ['machines', '⚙️'], ['plants', '🌱'], ['space', '🚀'], ['building', '🧱'], ['art', '🎨']];
 
 export interface Profile {
