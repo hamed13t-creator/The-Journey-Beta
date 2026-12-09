@@ -20,7 +20,7 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, de
 const page = await ctx.newPage();
 await page.addInitScript(() => {
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
-  localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+  localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
 });
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });

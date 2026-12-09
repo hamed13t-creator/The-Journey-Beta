@@ -1,5 +1,5 @@
 .is-screen { position: fixed; inset: 0; display: flex; flex-direction: column; background: #bfe9f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #2d3142; }
-.is-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 10px 8px; position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; }
+.is-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 10px 8px; position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; }
 .is-top > * { pointer-events: auto; }
 .is-title { background: #fffdf6e6; border-radius: 16px; padding: 6px 12px; box-shadow: 0 2px 0 #0001; display: flex; flex-direction: column; line-height: 1.1; }
 .is-title strong { font-size: 1.15rem; }
@@ -146,3 +146,33 @@
 .lib-box h3 { margin: 4px 0; font-size: 1rem; }
 .lib-box li { margin: 3px 0; }
 .lib-page h2 { margin: 6px 0 2px; } .lib-page p { margin: 0 0 8px; line-height: 1.4; }
+
+/* ---------- story beta S1: board, goal line, map ---------- */
+.is-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.is-board { display: flex; gap: 4px; background: #fffdf6e6; border-radius: 14px; padding: 4px; box-shadow: 0 2px 0 #0001; }
+.is-board[hidden] { display: none; }
+.is-goalchip { position: relative; border: none; background: #eef1f4; border-radius: 10px; width: 40px; height: 40px; font-size: 1.2rem; padding: 0; }
+.is-goalchip i { position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%; background: #c9ccd3; box-shadow: 0 0 0 2px #fff; }
+.is-goalchip[data-state="1"] i { background: #ffb300; }
+.is-goalchip[data-state="2"] i { background: #7cb342; }
+.is-goalchip[data-state="3"] i { background: #2e7d32; }
+.is-goalchip[data-state="0"] span { filter: grayscale(1); opacity: .55; }
+.is-goal { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); background: #2d3142e8; color: #fff; padding: 8px 14px; border-radius: 14px; font-weight: 800; z-index: 2; display: none; white-space: nowrap; pointer-events: none; }
+.is-goal.on { display: block; }
+.bd-row { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: #f4f6f8; margin: 6px 0; }
+.bd-row p { margin: 2px 0 0; font-size: .9rem; color: #445; }
+.bd-row[data-state="3"] { background: #e8f5e9; }
+.bd-row[data-state="0"] .bd-emoji { filter: grayscale(1); opacity: .6; }
+.bd-emoji { font-size: 1.8rem; }
+.bd-row > div { flex: 1; }
+.bd-state { font-size: .75rem; font-weight: 800; color: #556; white-space: nowrap; }
+.map-cv { border-radius: 10px; box-shadow: 0 2px 10px #0002; max-width: 100%; height: auto; touch-action: none; }
+.map-page .ob-card { max-width: 600px; }
+.map-q .mt { position: static; display: flex; box-shadow: none; padding: 8px 0 0; max-height: none; background: transparent; }
+.ob-chip.pet { min-width: 96px; }
+.task-choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.task-choice.big { font-size: 1.05rem; min-height: 70px; }
+.task-choice.big span { font-size: 1.6rem; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-goalchip { width: 34px; height: 34px; font-size: 1rem; }
+}

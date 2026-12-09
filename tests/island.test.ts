@@ -90,7 +90,7 @@ describe('saving the layout', () => {
     saveItems([hut, { ...hut, id: 'hut2' }, { id: 'x', kind: 'castle', x: 1, z: 1, r: 0 } as unknown as Placed], st);
     expect(loadItems(t, st)).toEqual([hut]);
     expect(cleanItems(t, 'nonsense')).toEqual([]);
-    mem.set('journey.island.v1', '{bad json');
+    mem.set('journey.island.v2', '{bad json');
     expect(loadItems(t, st)).toEqual([]);
   });
 });

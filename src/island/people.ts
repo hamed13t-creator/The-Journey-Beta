@@ -41,7 +41,8 @@ export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.
 const GC = new Map<string, THREE.BufferGeometry>(), MC = new Map<string, THREE.Material>();
 const geo = <T extends THREE.BufferGeometry>(k: string, f: () => T): T => { let g = GC.get(k) as T | undefined; if (!g) { g = f(); GC.set(k, g); } return g; };
 const M = (c: string, o?: THREE.MeshStandardMaterialParameters) => { const k = c + (o ? JSON.stringify(o) : ''); let m = MC.get(k) as THREE.MeshStandardMaterial | undefined; if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: .75, ...o }); MC.set(k, m); } return m; };
-const GL = (c: string) => { const k = 'gl' + c; let m = MC.get(k); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); MC.set(k, m); } return m; };
+let inWorld = false;   // people on the island are baked: their eye shines become plain white so they merge too
+const GL = (c: string) => { if (inWorld) return M(c); const k = 'gl' + c; let m = MC.get(k); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); MC.set(k, m); } return m; };
 const grp = (x = 0, y = 0, z = 0, p?: THREE.Object3D) => { const g = new THREE.Group(); g.position.set(x, y, z); p?.add(g); return g; };
 const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, p: THREE.Object3D) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; };
 const part = <T extends THREE.Object3D>(g: T): T => { g.userData.part = true; return g; };
@@ -71,7 +72,8 @@ const TORSO: Record<'tee' | 'dress' | 'abaya', number[][]> = {
 const HEAD = { w: .74, h: .7, d: .68 };
 
 /* a person (about 2.2 units tall): userData {body, head, arms, legs, eyes} for the animations */
-export function buildPerson(look: Partial<Look> | null | undefined): Person {
+export function buildPerson(look: Partial<Look> | null | undefined, world = false): Person {
+  inWorld = world;
   const L = normLook(look), k = grp(), body = part(grp(0, 0, 0, k));
   const skin = M(L.skin), hair = M(L.hc), top = M(L.tc), bot = M(L.bc);
   const long = L.top === 'dress' || L.top === 'abaya';
@@ -117,6 +119,7 @@ export function buildPerson(look: Partial<Look> | null | undefined): Person {
   if (L.extra === 'backpack') { add(RB(.42, .48, .2, .1), M(L.xc), 0, .88, -.3, body); add(RB(.3, .18, .06, .05), M(shade(L.xc, .85)), 0, .76, -.41, body); [-1, 1].forEach((s) => add(RB(.05, .5, .04, .02), M(shade(L.xc, .7)), s * .15, .9, .2, body)); }
   if (L.extra === 'bag') { const b = grp(0, 0, 0, arms[1]); add(RB(.22, .24, .1, .05), M(L.xc), .02, -.62, .05, b); add(TOR(.07, .015, 5, 12, Math.PI), M(shade(L.xc, .7)), .02, -.5, .05, b); }
   k.userData = { body, head, arms, legs, eyes, look: L };
+  inWorld = false;
   return k as Person;
 }
 /* hair: caps cut from a sphere around the head, so it hugs the head instead of looking like a box */

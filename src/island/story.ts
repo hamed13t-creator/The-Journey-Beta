@@ -11,6 +11,10 @@ import { LOOKS, KID0, TAMO, MIRA, normLook, snap, type Look } from './people';
 import { cleanNickname, grownUpQuestion, INTERESTS, type Profile } from './profile';
 import { startTask, nextItem, answer, isRight, startPoint, stageForAge, STAGE_NAME, type TaskId, type Item, type Stage } from './placement';
 import { shelterSpot, idx, N, type Terrain } from './world';
+import { PETS, PET_NAMES, type Pet } from './animals';
+import { FIND, type FindId, type Quest } from './explore';
+import { sfx } from './sfx';
+import type { Problem } from './problems';
 
 export interface StoryCtx {
   root: HTMLElement;          // full-screen layer for pages (parent setup, profile)
@@ -21,6 +25,20 @@ export interface StoryCtx {
   save: (p: Profile) => void;
   /** The shelter is finished: put the real hut on the island. */
   hutAt: (x: number, z: number) => void;
+  quest: () => Quest;
+  setQuest: (q: Quest) => void;
+  /** Walk the explorer (and the pet) to a tile; fog clears and finds are announced on the way. */
+  walkKid: (tile: number) => Promise<void>;
+  /** Resolves when all these places have been found (the child walks freely meanwhile). */
+  waitFinds: (ids: FindId[]) => Promise<void>;
+  /** The small goal line at the top ("Find: wood, water"), and an arrow over a place for helpers. */
+  goal: (text: string | null, at?: { x: number; z: number } | null) => void;
+  /** Open the map; with a question when asked. */
+  openMap: (question: boolean) => Promise<void>;
+  /** Ask a problem in the mentor bubble and log the answer. */
+  ask: (p: Problem) => Promise<boolean>;
+  /** Add a Field Journal card. */
+  learn: (id: string) => void;
 }
 
 /* ====================================================================== parent setup */
@@ -112,13 +130,23 @@ export function profileSetup(ctx: StoryCtx): Promise<void> {
       if (picks.has(id)) picks.delete(id); else if (picks.size < 3) picks.add(id);
       b.setAttribute('aria-pressed', String(picks.has(id))); check();
     } }, h('span', emoji), nice(id)));
+    let pet: Pet | null = p.pet?.kind ?? null;
+    const petName = h('input.ob-input', { type: 'text', maxlength: 12, autocomplete: 'off', value: p.pet?.name ?? '', placeholder: 'Name your friend', 'aria-label': 'Pet name' }) as HTMLInputElement;
+    const pets = h('div.ob-chips');
+    for (const a of PETS) pets.append(h('button.ob-chip.big.pet', { type: 'button', 'data-pet': a.id, 'aria-pressed': String(pet === a.id), onclick: () => {
+      pet = a.id; pets.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.pet === a.id)));
+      if (!petName.value.trim() || Object.values(PET_NAMES).includes(petName.value.trim())) petName.value = PET_NAMES[a.id];
+      petCare.textContent = a.care; check();
+    } }, h('span', a.emoji), a.name));
+    const petCare = h('p.small.muted', 'Your friend will be with you from the first day. Friends need care too.');
     const go = h('button.ob-btn.go', { type: 'button', disabled: true, onclick: () => {
       const nick = cleanNickname(name.value);
       if (!nick) { nameMsg.textContent = 'Use 2 to 12 letters or numbers.'; return; }
-      ctx.save({ ...ctx.profile(), nickname: nick, look, interests: [...picks], step: 'story' });
+      const pn = cleanNickname(petName.value) ?? PET_NAMES[pet!];
+      ctx.save({ ...ctx.profile(), nickname: nick, look, interests: [...picks], pet: { kind: pet!, name: pn }, step: 'story' });
       page.remove(); done();
     } }, 'Start the adventure ▸') as HTMLButtonElement;
-    const check = () => { go.disabled = !(name.value.trim().length >= 2 && picks.size >= 1); };
+    const check = () => { go.disabled = !(name.value.trim().length >= 2 && picks.size >= 1 && pet); };
     name.addEventListener('input', check);
     page.append(h('div.ob-card',
       h('h1', 'Make your explorer'),
@@ -129,6 +157,7 @@ export function profileSetup(ctx: StoryCtx): Promise<void> {
         look = normLook({ ...L, extra: 'none', hat: r.range(0, 2) ? 'none' : L.hat, glasses: r.range(0, 2) ? 'none' : L.glasses }); showPart(); draw();
       } }, '🎲 Surprise me'))),
       h('h2', 'What do you like? Pick up to 3'), interests,
+      h('h2', 'Do you like animals? Which one will be your friend?'), pets, petCare, h('label.ob-field', 'Its name ', petName),
       go));
     ctx.root.append(page);
     showPart(); draw(); check();
@@ -137,7 +166,7 @@ export function profileSetup(ctx: StoryCtx): Promise<void> {
 
 /* ====================================================================== storm opening */
 export async function stormOpening(ctx: StoryCtx): Promise<void> {
-  const v = ctx.view(), t = ctx.terrain, spot = shelterSpot(t), bx = t.boat % N, bz = (t.boat / N) | 0;
+  const v = ctx.view(), t = ctx.terrain, bx = t.boat % N, bz = (t.boat / N) | 0;
   const storm = h('div.storm', h('div.rain'), h('div.storm-text'));
   ctx.root.append(storm);
   const line = storm.querySelector('.storm-text')!;
@@ -155,13 +184,52 @@ export async function stormOpening(ctx: StoryCtx): Promise<void> {
   v.flyTo(12, 12, 30, skipped ? 0 : 3200);
   await wait(skipped ? 300 : 3400);
   storm.remove();
-  v.setPerson('kid', ctx.profile().look ?? KID0, bx, bz - 1, [bx, bz - 4]);
-  v.setPerson('tamo', TAMO, spot.x + 1, spot.z - 1, [bx, bz]);
-  v.flyTo(spot.x + 1, spot.z + 1, 9);
+  const p = ctx.profile(), pet = p.pet ?? { kind: 'dog' as Pet, name: PET_NAMES.dog }, kidAt = idx(bx, bz - 1);
+  v.setPerson('kid', p.look ?? KID0, bx, bz - 1, [bx, bz - 4]);
+  v.flyTo(bx, bz - 1, 7);
+  await wait(skipped ? 200 : 1300);
+  // the animal friend climbs out of the boat
+  const kind = PETS.find((a) => a.id === pet.kind)!;
+  v.setPet(pet.kind, t.boat);
+  await ctx.mentor.say('tamo', `Something moves in the boat… It's ${pet.name}, your ${kind.name.toLowerCase()}! ${pet.name} made it through the storm too.`, ['Hug ' + pet.name + ' ▸'], undefined, { quiet: false });
+  await v.petWalk([idx(bx + 1, bz), idx(bx + 1, bz - 1)]);
+  v.petJoy(); sfx.right();
+  await wait(600);
+  v.setPerson('tamo', TAMO, bx + 2, bz - 2, [bx, bz - 1]);
+  v.flyTo(bx + 1, bz - 2, 8);
   await wait(900);
   v.wave('tamo');
-  await ctx.mentor.say('tamo', `Hello! Are you all right? I'm Tamo, I build things. You must be ${ctx.profile().nickname}.`);
-  await ctx.mentor.say('tamo', 'The sun is going down and the storm may come back. Before dark we need a shelter. Will you help me?', ['Yes, let\'s build! ▸']);
+  await ctx.mentor.say('tamo', `Hello! Are you all right? I'm Tamo, I build things. My boat broke in the storm too. You must be ${p.nickname}, and who is this? ${pet.name}! Hello, ${pet.name}.`);
+  ctx.setQuest({ ...ctx.quest(), at: kidAt });
+  ctx.save({ ...ctx.profile(), step: 'explore' });
+}
+
+/* ====================================================================== day 1: explore before dark */
+export async function exploreDay1(ctx: StoryCtx): Promise<void> {
+  const m = ctx.mentor, stage = stageForAge(ctx.profile().age ?? 8), pet = ctx.profile().pet?.name ?? 'your friend';
+  await m.say('tamo', 'Five things keep us alive on an island: shelter, water, food, fire and tools. Look at the board at the top: it shows how we are doing.', ['I see it ▸']);
+  const need: FindId[] = ['woods', 'stream'];
+  const missing = () => need.filter((id) => !ctx.quest().finds.includes(id));
+  if (missing().length) {
+    await m.say('tamo', `The sun is going down. Before dark we need wood for a shelter and fresh water. Tap the ground to walk, and ${pet} will follow. I'll wait by the beach.`, ['Let\'s explore ▸']);
+    m.hide();
+    const show = () => {
+      const left = missing();
+      const help = stage === 'helper' ? left.map((id) => FIND[id])[0] : null;
+      ctx.goal(left.length ? `Find: ${left.map((id) => (id === 'woods' ? '🌳 wood' : '💧 fresh water')).join(' · ')}` : null, help ? { x: help.x, z: help.z } : null);
+    };
+    show();
+    for (const id of need) { await ctx.waitFinds([id]); show(); }
+    ctx.goal(null, null);
+  }
+  // the first map, drawn from what we saw
+  await m.say('tamo', 'Let\'s draw what we found on a map, so we never get lost. North is always at the top.', ['🗺️ Open the map']);
+  m.hide();
+  await ctx.openMap(true);
+  const spot = shelterSpot(ctx.terrain);
+  await m.say('tamo', 'Now back to the beach: we build our shelter there, near the woods and not too far from the water.', ['Walk back ▸']);
+  m.hide();
+  await ctx.walkKid(idx(spot.x - 1, spot.z + 2));
   ctx.save({ ...ctx.profile(), step: 'shelter' });
 }
 
@@ -252,7 +320,7 @@ export async function shelterBuild(ctx: StoryCtx): Promise<void> {
 const TASK_INTRO: Record<TaskId, [string, string]> = {
   labels: ['tamo', 'Some crates washed up from your boat. Help me find what is in them. Read each label.'],
   crates: ['tamo', 'Let\'s count what we saved from the storm.'],
-  path: ['tamo', 'Good morning! The spring is across the river. Only some stones are safe to step on: they follow a pattern.'],
+  path: ['tamo', 'Good morning! The way up to the spring is slippery. Only some stones are safe to step on: they follow a pattern.'],
   route: ['tamo', 'Now remember the way back from the spring, so you can find water any time.'],
 };
 
@@ -308,13 +376,45 @@ async function askRoute(m: Mentor, item: Item): Promise<boolean> {
 
 /* ====================================================================== night and morning */
 export async function nightScene(ctx: StoryCtx): Promise<void> {
-  const v = ctx.view(), spot = shelterSpot(ctx.terrain);
+  const v = ctx.view(), m = ctx.mentor, spot = shelterSpot(ctx.terrain), p = ctx.profile(), stage = stageForAge(p.age ?? 8);
   v.setShelter(spot, [1, 1, 1, 1], 1, true);
-  v.setPerson('kid', ctx.profile().look ?? KID0, spot.x + 2, spot.z + 3, [spot.x + 2, spot.z + 2]);
+  v.setPerson('kid', p.look ?? KID0, spot.x + 2, spot.z + 3, [spot.x + 2, spot.z + 2]);
   v.setPerson('tamo', TAMO, spot.x + 3, spot.z + 2, [spot.x + 2, spot.z + 2]);
+  v.petTo(idx(spot.x + 1, spot.z + 3));
   v.flyTo(spot.x + 2, spot.z + 2, 7);
+  v.setSky(0.92);
+  if (!ctx.quest().fireLit) {
+    await m.say('tamo', 'Now a signal fire! If a ship passes in the night, it will see our light. But first: what does a fire need?');
+    let ok = true;
+    if (stage === 'helper') {
+      const want = [['🪵', 'wood'], ['✨', 'a spark'], ['💨', 'air']];
+      await new Promise<void>((done) => {
+        const got = new Set<string>();
+        const row = h('div.task-choices.three');
+        for (const [e, name] of want) row.append(h('button.task-choice.big', { type: 'button', 'data-fire': name, onclick: (ev: Event) => {
+          got.add(name); (ev.currentTarget as HTMLButtonElement).disabled = true; sfx.tap(); m.speak(name);
+          v.setSky(0.92 + got.size * 0.02, { x: spot.x + 2, z: spot.z + 2 });
+          if (got.size === 3) setTimeout(done, 500);
+        } }, h('span', e), ' ', name));
+        m.say('tamo', 'A fire needs three friends. Tap them all: wood to burn, a spark to light it, and air to breathe.', [], h('div.mt-extra.col', row));
+      });
+    } else {
+      const q: Problem = stage === 'builder'
+        ? { family: 'fire', level: 2, input: 'choice', text: 'A fire needs fuel (wood), heat (a spark) and one more thing. What is it?', choices: ['Water', 'Air (oxygen)', 'Sand'], answer: 1, explain: 'Fire needs fuel, heat and oxygen from the air. Take one away and it goes out.', demo: 'short' }
+        : stage === 'engineer'
+          ? { family: 'fire', level: 3, input: 'choice', text: 'Fire needs fuel, heat and oxygen. Before we sleep we must put it out. Covering it with earth works because it takes away…', choices: ['the fuel', 'the oxygen', 'the light'], answer: 1, explain: 'Earth or sand cuts off the air, so the oxygen is gone. Water mostly takes away the heat.', demo: 'short' }
+          : { family: 'fire', level: 4, input: 'choice', text: 'To put a campfire out we pour water, stir the ashes and pour again, until it is cold to the touch. Which side of the fire triangle does the water mostly remove?', choices: ['Heat', 'Fuel', 'Oxygen'], answer: 0, explain: 'Water cools the burning wood below the heat it needs to keep burning. Stirring finds the hidden hot coals.', demo: 'short' };
+      ok = await ctx.ask(q);
+      if (!ok) await m.say('tamo', q.explain);
+    }
+    v.setSky(1, { x: spot.x + 2, z: spot.z + 2 });
+    sfx.right();
+    ctx.setQuest({ ...ctx.quest(), fireLit: true });
+    ctx.learn('firetri');
+    await m.say('tamo', `${ok ? 'Right! ' : ''}Fuel, heat and air: our fire burns bright. ${(p.age ?? 8) < 12 ? 'In real life, only light a fire with a grown-up.' : 'In real life, always clear the ground and keep water close.'}`);
+  }
   v.setSky(1, { x: spot.x + 2, z: spot.z + 2 });
-  await ctx.mentor.say('tamo', `The fire is warm, and the shelter will keep the rain off. You did great today, ${ctx.profile().nickname}. Sleep well. Tomorrow we look for fresh water.`, ['☀️ Next morning']);
+  await m.say('tamo', `The fire is warm, and the shelter will keep the rain off. You did great today, ${p.nickname}. ${p.pet?.name ?? 'Your friend'} is already asleep. Tomorrow we look for the spring where the stream begins.`, ['☀️ Next morning']);
   v.setSky(0);
   ctx.save({ ...ctx.profile(), step: 'tasks2' });
 }
@@ -324,11 +424,14 @@ export async function reportScene(ctx: StoryCtx): Promise<void> {
   const p = ctx.profile(), v = ctx.view(), spot = shelterSpot(ctx.terrain);
   const start = startPoint(p.age ?? 8, p.runs);
   ctx.save({ ...p, start });
+  ctx.setQuest({ ...ctx.quest(), at: idx(spot.x - 1, spot.z + 2) });
+  v.setPerson('kid', p.look ?? KID0, spot.x - 1, spot.z + 2, [spot.x, spot.z]);
+  v.petTo(idx(spot.x - 1, spot.z + 2));
   v.setSky(0);
   v.setPerson('mira', MIRA, spot.x - 2, spot.z + 1, [spot.x, spot.z]);
   v.flyTo(spot.x, spot.z + 1, 9);
   v.wave('mira');
-  await ctx.mentor.say('mira', `Hello there! I'm Mira, the farmer. I saw your fire last night. I brought two goats and four hens on my raft.`);
+  await ctx.mentor.say('mira', `Hello there! I'm Mira, the farmer. I saw your signal fire last night from my raft, so I came. I brought two goats and four hens.`);
   await ctx.mentor.say('mira', 'They need a home and fresh water every day. The river is far from here, so plan well: where will the goat pen go?');
   await ctx.mentor.say('tamo', `This island is yours to build, ${p.nickname}. ${STAGE_TIP[start.stage]}`, ['Start building ▸']);
   ctx.hutAt(spot.x, spot.z);

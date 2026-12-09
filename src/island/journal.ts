@@ -50,6 +50,16 @@ export const CARDS: CardInfo[] = [
   { id: 'drips', emoji: '💧', who: 'oki', title: 'About 4,000 drips make 1 litre',
     text: 'One drip is about ¼ millilitre. A tap dripping once a second loses about 20 litres a day.',
     quiz: { q: 'About how many drips make 1 litre?', choices: ['40', '4,000', '4 million'], answer: 1, why: 'A drip is about ¼ mL, so 4,000 drips make 1,000 mL = 1 L.' } },
+  // story beta S1 (sources: CDC water treatment; US National Park Service fire facts)
+  { id: 'boil', emoji: '🫖', who: 'tamo', title: 'Boil stream water 1 minute',
+    text: 'Clear water can still carry germs. A rolling boil for 1 minute makes it safe (3 minutes high up in the mountains).',
+    quiz: { q: 'How long do we boil stream water to make it safe to drink?', choices: ['1 second', '1 minute (rolling boil)', '1 hour'], answer: 1, why: 'A rolling boil for 1 minute kills the germs.' } },
+  { id: 'firetri', emoji: '🔥', who: 'tamo', title: 'The fire triangle',
+    text: 'A fire needs fuel, heat and oxygen. Take one away and it goes out. Put a campfire out with water, stir, and water again until it is cold.',
+    quiz: { q: 'A fire needs fuel, heat and…?', choices: ['Oxygen (air)', 'Sand', 'Water'], answer: 0, why: 'Fuel, heat and oxygen. Remove one and the fire goes out.' } },
+  { id: 'mapscale', emoji: '🗺️', who: 'tamo', title: 'Maps have a scale and a north',
+    text: 'North is at the top of a map. The scale tells how far things really are: on our map 1 square is 1 m.',
+    quiz: { q: 'On a map where 1 square = 1 m, the spring is 6 squares away. How far is it really?', choices: ['1 m', '6 m', '60 m'], answer: 1, why: '6 squares × 1 m = 6 m.' } },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
 export const BOX_DAYS = [1, 2, 4, 8, 16];

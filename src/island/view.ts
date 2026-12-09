@@ -8,7 +8,10 @@ import * as THREE from 'three';
 import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
 import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
-import { N, idx, inside, footprint, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
+import { N, idx, inside, footprint, decorAt, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
+import { buildAnimal, type Animal, type Pet } from './animals';
+import { findModel, steppingStones, beacon } from './finds3d';
+import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
 
 export const TOP: Record<Level, number> = { 0: -0.35, 1: 0.18, 2: 0.48, 3: 0.88 };
 const BASE = -0.6;
@@ -23,6 +26,7 @@ export interface ViewEvents {
 }
 
 const PITCH = THREE.MathUtils.degToRad(50), YAW = THREE.MathUtils.degToRad(35);
+interface Route { pts: THREE.Vector3[]; tiles: number[]; k: number; t0: number; ms: number; step?: (i: number) => void; done: () => void; ended?: boolean }
 
 export class IslandView {
   readonly canvas: HTMLCanvasElement;
@@ -32,7 +36,9 @@ export class IslandView {
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private fire: THREE.PointLight;
-  private people = new Map<string, { p: Person; wave: number }>();
+  private people = new Map<string, { p: Person; wave: number; route?: Route }>();
+  private pet: { a: Animal; joy: number; moving: boolean; route?: Route } | null = null;
+  private follow = false;
   private shelterG: THREE.Object3D | null = null;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
   private sky = 0;
@@ -61,7 +67,7 @@ export class IslandView {
     this.rn.outputColorSpace = THREE.SRGBColorSpace;
     this.rn.toneMapping = THREE.ACESFilmicToneMapping;
     this.rn.shadowMap.enabled = !light;
-    this.rn.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.rn.shadowMap.autoUpdate = false;
     this.canvas = this.rn.domElement;
     this.canvas.className = 'island3d';
@@ -149,23 +155,87 @@ export class IslandView {
   /** Trees, palms and rocks on every free tile (rebuilt when things are placed, so buildings clear them). */
   private buildDecor(items: Placed[]) {
     drop(this.decorG); this.decorG = grp(); this.scene.add(this.decorG);
-    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r).map(([x, z]) => idx(x, z))));
+    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r).map(([x, z]) => idx(x, z)))), keep = clearTiles(t);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const i = idx(x, z), l = t.h[i];
-      if (!l || t.river[i] || used.has(i) || i === t.boat || i === t.spring) continue;
-      const near = (j: number) => Math.abs((j % N) - x) + Math.abs(((j / N) | 0) - z) < 3;
-      if (near(t.boat)) continue;
-      const r = hash(i * 7 + 1), c = tileCenter(x, z);
-      let o: THREE.Object3D | null = null;
-      if (l === 1 && r < 0.1) o = palm(i);
-      else if (l >= 2 && r < (l === 3 ? 0.3 : 0.12)) o = tree(i, l === 3);
-      else if (r > 0.95) o = rock(i);
-      if (!o) continue;
-      o.position.set(c.x + (hash(i) - 0.5) * 0.4, TOP[l], c.z + (hash(i + 3) - 0.5) * 0.4);
+      const i = idx(x, z), l = t.h[i], d = used.has(i) ? null : decorAt(t, i, keep);
+      if (!d) continue;
+      const c = tileCenter(x, z);
+      const o = d === 'palm' ? palm(i) : d === 'rock' ? rock(i) : tree(i, d === 'pine');
+      o.position.set(c.x + (hash(i) - 0.5) * 0.3, TOP[l], c.z + (hash(i + 3) - 0.5) * 0.3);
       o.rotation.y = hash(i + 5) * 6.28;
       this.decorG.add(o);
     }
     bake(this.decorG);
+  }
+
+  /* ---------- S1: fog, finds, the beacon ---------- */
+  private fogMesh: THREE.InstancedMesh | null = null;
+  private fogAt = new Map<number, number>();               // tile -> instance
+  private fogBase: THREE.Matrix4[] = [];
+  private fogGo: { k: number; t0: number }[] = [];
+  /** Clouds over every land tile not seen yet (one draw call). */
+  setFog(fog: string | null) {
+    if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.dispose(); this.fogMesh = null; }
+    this.fogAt.clear(); this.fogBase = []; this.fogGo = [];
+    if (!fog) { this.kick(); return; }
+    const tiles: number[] = [];
+    for (let i = 0; i < N * N; i++) if (this.t.h[i] > 0 && !isSeen(fog, i)) tiles.push(i);
+    if (!tiles.length) { this.kick(); return; }
+    const geom = new THREE.SphereGeometry(0.8, look.light ? 9 : 14, look.light ? 6 : 9);
+    const mat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 1, emissive: '#DCE8F2', emissiveIntensity: 0.55 });
+    const m = new THREE.InstancedMesh(geom, mat, tiles.length);
+    const q = new THREE.Quaternion(), e = new THREE.Euler();
+    tiles.forEach((i, k) => {
+      const x = i % N, z = (i / N) | 0, c = tileCenter(x, z), l = this.t.h[i] as Level, r = hash(i * 3 + 11);
+      e.set(r * 3, r * 5, 0); q.setFromEuler(e);
+      const mx = new THREE.Matrix4().compose(new THREE.Vector3(c.x + (r - 0.5) * 0.3, Math.max(TOP[l], 0.2) + 0.5 + r * 0.3, c.z + (hash(i) - 0.5) * 0.3), q, new THREE.Vector3(1 + r * 0.3, 0.55 + r * 0.25, 1 + r * 0.3));
+      m.setMatrixAt(k, mx); this.fogBase.push(mx); this.fogAt.set(i, k);
+    });
+    m.name = 'fog';
+    this.fogMesh = m; this.scene.add(m);
+    this.kick();
+  }
+  /** Melt the clouds over these tiles (they were just seen). */
+  clearFog(tiles: number[]) {
+    const now = performance.now(), reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const i of tiles) {
+      const k = this.fogAt.get(i); if (k === undefined) continue;
+      this.fogAt.delete(i);
+      if (reduce) { this.fogMesh!.setMatrixAt(k, new THREE.Matrix4().makeScale(0, 0, 0)); this.fogMesh!.instanceMatrix.needsUpdate = true; }
+      else this.fogGo.push({ k, t0: now });
+    }
+    this.kick();
+  }
+  private findsG = grp();
+  private pagesG: THREE.Object3D[] = [];
+  /** The places to discover. Pages already picked up are not drawn. */
+  setFinds(have: string[]) {
+    drop(this.findsG); this.findsG = grp(); this.findsG.name = 'finds'; this.scene.add(this.findsG);
+    this.pagesG = [];
+    const still = grp(0, 0, 0, this.findsG);
+    for (const f of FINDS) {
+      if (f.page && have.includes(f.id)) continue;
+      const o = findModel(f.id as FindId, f.x * 7 + f.z); if (!o) continue;
+      const c = tileCenter(f.x, f.z), l = this.t.h[idx(f.x, f.z)] as Level;
+      o.position.set(c.x, TOP[l], c.z);
+      if (f.page) { this.findsG.add(o); this.pagesG.push(o); } else still.add(o);
+    }
+    const st = steppingStones(), fc = tileCenter(FORD % N, (FORD / N) | 0);
+    st.position.set(fc.x, TOP[this.t.h[FORD] as Level] - 0.1, fc.z); still.add(st);
+    bake(still);
+    this.rn.shadowMap.needsUpdate = true;
+    this.kick();
+  }
+  private beaconG: THREE.Object3D | null = null;
+  /** A bouncing arrow over a tile ("go here"), or none. */
+  setBeacon(at: { x: number; z: number } | null) {
+    if (this.beaconG) { this.scene.remove(this.beaconG); this.beaconG = null; }
+    if (at) {
+      const b = beacon(), c = tileCenter(at.x, at.z), l = inside(at.x, at.z) ? this.t.h[idx(at.x, at.z)] as Level : 1;
+      b.position.set(c.x, TOP[l] + 1.1, c.z); b.userData.y = TOP[l] + 1.1;
+      this.beaconG = b; this.scene.add(b);
+    }
+    this.kick();
   }
 
   /* ---------- placed things ---------- */
@@ -226,7 +296,7 @@ export class IslandView {
     if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
     if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
       if (e) this.scene.remove(e.p);
-      const p = buildPerson(look); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
+      const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
       e = { p, wave: 0 }; this.people.set(id, e); this.scene.add(p);
     }
     const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
@@ -259,6 +329,54 @@ export class IslandView {
 
   /** Wave an arm for about two seconds. */
   wave(id: string) { const e = this.people.get(id); if (e) { e.wave = performance.now() + 2200; this.kick(); } }
+
+  private at(i: number): THREE.Vector3 { const x = i % N, z = (i / N) | 0, c = tileCenter(x, z); c.y = TOP[this.t.h[i] as Level] ?? TOP[1]; if (i === FORD) c.y -= 0.02; return c; }
+  /**
+   * Walk a person along tiles (each next to the one before), legs swinging; `step` is called on each tile reached.
+   * The camera follows the explorer ('kid') unless the child pans. Resolves on the last tile.
+   */
+  walkPath(id: string, tiles: number[], step?: (i: number) => void, ms = 330): Promise<void> {
+    const e = this.people.get(id);
+    if (!e || !tiles.length) return Promise.resolve();
+    e.route?.done();
+    const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { const last = tiles[tiles.length - 1]; tiles.forEach((i) => step?.(i)); e.p.position.copy(this.at(last)); this.petTo(last); this.kick(); return Promise.resolve(); }
+    if (id === 'kid') this.follow = true;
+    return new Promise((done) => {
+      const r: Route = { pts: [e.p.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, step, done: () => { if (r.ended) return; r.ended = true; if (e.route === r) e.route = undefined; done(); } };
+      e.route = r;
+      this.kick();
+    });
+  }
+  /** Stop a walk where the person is (a new tap). */
+  stopWalk(id: string) { const e = this.people.get(id); e?.route?.done(); }
+  /** Where a person stands (tile), or null. */
+  tileOf(id: string): number | null {
+    const e = this.people.get(id); if (!e) return null;
+    const x = Math.floor(e.p.position.x + N / 2), z = Math.floor(e.p.position.z + N / 2);
+    return inside(x, z) ? idx(x, z) : null;
+  }
+
+  /** The animal friend: follows the explorer. */
+  setPet(kind: Pet | null, tile?: number) {
+    if (this.pet) { drop(this.pet.a); this.pet = null; }
+    if (kind) {
+      const a = buildAnimal(kind); this.scene.add(a);
+      this.pet = { a, joy: 0, moving: false };
+      if (tile !== undefined) a.position.copy(this.at(tile));
+      a.rotation.y = YAW;
+    }
+    this.kick();
+  }
+  /** Put the pet on a tile next to the explorer. */
+  petTo(tile: number) { if (this.pet) { const p = this.at(tile); p.x += 0.35; p.z += 0.3; this.pet.a.position.copy(p); this.kick(); } }
+  /** A happy hop and a wagging tail for two seconds. */
+  petJoy() { if (this.pet) { this.pet.joy = performance.now() + 2000; this.kick(); } }
+  /** Walk the pet alone along tiles (for the story: it runs out of the boat). */
+  petWalk(tiles: number[], ms = 260): Promise<void> {
+    const p = this.pet; if (!p || !tiles.length) return Promise.resolve();
+    return new Promise((done) => { const r: Route = { pts: [p.a.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, done: () => { if (r.ended) return; r.ended = true; if (p.route === r) p.route = undefined; done(); } }; p.route = r; this.kick(); });
+  }
 
   /** The shelter under construction: logs placed per wall (4 walls), each wall full at `perWall` logs, then the roof. */
   setShelter(at: { x: number; z: number } | null, logs: number[] = [], perWall = 1, roof = false) {
@@ -402,7 +520,7 @@ export class IslandView {
       if (dragGhost) { const tile = this.pick(e.clientX, e.clientY); if (tile) this.ev.dragGhost(tile[0], tile[1]); return; }
       if (grab) {
         const now = this.ground(e.clientX, e.clientY);
-        if (now) { this.target.x -= now.x - grab.x; this.target.y -= now.z - grab.z; this.placeCam(); this.cam.updateMatrixWorld(); this.kick(); }
+        if (now) { this.follow = false; this.target.x -= now.x - grab.x; this.target.y -= now.z - grab.z; this.placeCam(); this.cam.updateMatrixWorld(); this.kick(); }
       }
     };
     const up = (e: PointerEvent) => {
@@ -445,14 +563,14 @@ export class IslandView {
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
     }
     if (this.fly) {
-      const k = Math.min(1, (now - this.fly.t0) / this.fly.ms), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const k = Math.min(1, Math.max(0, (now - this.fly.t0) / this.fly.ms)), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       const v = this.fly.from.clone().lerp(this.fly.to, e);
       this.target.set(v.x, v.z); this.dist = v.y;
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
     this.walks = this.walks.filter((w) => {
       const e = this.people.get(w.id); if (!e) return false;
-      const t = (now - w.t0) / w.leg, k = Math.floor(t);
+      const t = Math.max(0, (now - w.t0) / w.leg), k = Math.floor(t);
       if (k >= w.trips * 2) return false;
       const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
       e.p.position.lerpVectors(p, q, f);
@@ -460,12 +578,40 @@ export class IslandView {
       this.need = Math.max(this.need, 2);
       return true;
     });
-    for (const [, e] of this.people) {
+    for (const [id, e] of this.people) {
       const u = e.p.userData, waving = now < e.wave;
-      u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
+      const moving = !!e.route && this.stepRoute(e.route, e.p, now);
+      if (moving) {
+        const sw = Math.sin(T * 12);
+        u.legs[0].rotation.x = sw * 0.7; u.legs[1].rotation.x = -sw * 0.7;
+        u.arms[0].rotation.x = -sw * 0.6; u.arms[1].rotation.x = sw * 0.6;
+        u.body.position.y = Math.abs(Math.cos(T * 12)) * 0.06;
+        if (id === 'kid' && this.follow) { this.target.x += (e.p.position.x - this.target.x) * 0.08; this.target.y += (e.p.position.z + 1.2 - this.target.y) * 0.08; }
+        this.need = Math.max(this.need, 2);
+      } else {
+        u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0; u.arms[0].rotation.x = 0;
+        u.arms[1].rotation.x = 0;
+        u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
+      }
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
       u.head.rotation.y = Math.sin(T * 0.7 + e.p.position.x) * 0.2;
       if (waving) this.need = Math.max(this.need, 2);
+      if (id === 'kid') this.petFollow(e.p, now, T);
+    }
+    if (this.fogGo.length && this.fogMesh) {
+      const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion();
+      this.fogGo = this.fogGo.filter((f) => {
+        const k = Math.min(1, (now - f.t0) / 700);
+        this.fogBase[f.k].decompose(ps, qq, sc); ps.y += k * 0.6; sc.multiplyScalar(Math.max(0, 1 - k * k));
+        this.fogMesh!.setMatrixAt(f.k, m4.compose(ps, qq, sc));
+        return k < 1;
+      });
+      this.fogMesh.instanceMatrix.needsUpdate = true;
+      this.need = Math.max(this.need, 2);
+    }
+    if (idle || this.need > 0) {
+      this.pagesG.forEach((p, i) => { p.children.forEach((c) => { if (c.userData.part) { c.position.y = 0.12 + Math.sin(T * 2 + i) * 0.04; c.rotation.y = T * 0.8 + i; } }); });
+      if (this.beaconG) { this.beaconG.position.y = this.beaconG.userData.y + Math.abs(Math.sin(T * 3)) * 0.25; this.beaconG.rotation.y = T; this.need = Math.max(this.need, 1); }
     }
     this.placeCam();
     this.rn.render(this.scene, this.cam);
@@ -473,6 +619,48 @@ export class IslandView {
     this.frames++;
     this.need--;
     if (idle || this.need > 0) this.raf = requestAnimationFrame((n) => this.loop(n));
+  }
+
+  /** Move along a route; returns true while still walking. */
+  private stepRoute(r: Route, o: THREE.Object3D, now: number): boolean {
+    const t = Math.max(0, (now - r.t0) / r.ms), k = Math.floor(t);      // the frame time can be a little before the walk began
+    while (r.k < Math.min(k, r.tiles.length)) {
+      const i = r.tiles[r.k]; r.k++; r.step?.(i);
+      if (r.ended) { o.position.copy(r.pts[r.k]); return false; }      // stopped on this tile (a find)
+    }
+    if (r.ended) return false;
+    if (k >= r.pts.length - 1) { o.position.copy(r.pts[r.pts.length - 1]); r.done(); return false; }
+    const a = r.pts[k], b = r.pts[k + 1], f = t - k;
+    o.position.lerpVectors(a, b, f);
+    o.position.y = a.y + (b.y - a.y) * Math.min(1, Math.max(0, (f - 0.3) * 2.5));   // step up or down near the edge
+    if (a.x !== b.x || a.z !== b.z) { const want = Math.atan2(b.x - a.x, b.z - a.z), d = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)); o.rotation.y += d * 0.3; }
+    return true;
+  }
+  private petFollow(kid: THREE.Object3D, now: number, T: number) {
+    const p = this.pet; if (!p) return;
+    const a = p.a, u = a.userData;
+    let moving = false;
+    if (p.route) moving = this.stepRoute(p.route, a, now);
+    else {
+      const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.45 + 0.18, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.45);
+      const d = want.clone().sub(a.position); d.y = 0;
+      const dist = d.length();
+      if (dist > 0.12) {
+        moving = true;
+        const sp = Math.min(dist, 0.045 + dist * 0.04);
+        a.position.addScaledVector(d.normalize(), sp);
+        a.position.y += (kid.position.y - a.position.y) * 0.2;
+        const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.25;
+      }
+    }
+    const joy = now < p.joy;
+    const sw = Math.sin(T * 16);
+    u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.6 : 0; });
+    u.tail.rotation.y = Math.sin(T * (joy ? 20 : 6)) * (joy || !moving ? 0.6 : 0.2);
+    u.head.rotation.y = moving ? 0 : Math.sin(T * 0.9) * 0.4;
+    const hop = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
+    a.children.forEach((c) => { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + hop; });
+    if (moving || joy) this.need = Math.max(this.need, 2);
   }
 
   /** Auto look: if busy frames are slow (median over 42 ms, under 24 per second), ask for light mode. */

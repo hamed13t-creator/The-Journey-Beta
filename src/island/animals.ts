@@ -1,0 +1,63 @@
+/**
+ * Story beta S1: the animal friend the child picks at profile creation (dog, young goat or cat), built in code.
+ * Moving parts (head, tail, 4 legs) stay separate so they can walk, wag and hop; the rest is baked into one mesh.
+ * About 0.35 m tall in the world (1 unit = 1 m), facing +z.
+ */
+import * as THREE from 'three';
+import { RB, SPH, CYL, CONE, M, grp, add, part, bake } from './kit';
+
+export type Pet = 'dog' | 'goat' | 'cat';
+export const PETS: { id: Pet; emoji: string; name: string; care: string }[] = [
+  { id: 'dog', emoji: '🐕', name: 'Dog', care: 'Loyal and brave. Needs water, food, walks and play.' },
+  { id: 'goat', emoji: '🐐', name: 'Young goat', care: 'Curious and clever. Eats leaves and hay, needs water and a friend.' },
+  { id: 'cat', emoji: '🐈', name: 'Cat', care: 'Quiet and quick. Needs water, food and a warm place to sleep.' },
+];
+export const PET_NAMES: Record<Pet, string> = { dog: 'Pip', goat: 'Nibbles', cat: 'Miso' };
+
+export type Animal = THREE.Group & { userData: { head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[]; pet: Pet } };
+
+const LOOK: Record<Pet, { fur: string; dark: string; nose: string }> = {
+  dog: { fur: '#C98B4F', dark: '#8A5A30', nose: '#2B2238' },
+  goat: { fur: '#F3EEE3', dark: '#B9AE98', nose: '#C98F7A' },
+  cat: { fur: '#9AA0A6', dark: '#5F6670', nose: '#E58FA0' },
+};
+
+export function buildAnimal(pet: Pet): Animal {
+  const L = LOOK[pet], fur = M(L.fur), dark = M(L.dark), eye = M('#2B2238', { roughness: 0.3 });
+  const g = grp(), body = grp(0, 0, 0, g);
+  const len = pet === 'cat' ? 0.3 : 0.34, hgt = pet === 'goat' ? 0.2 : 0.17, legH = pet === 'goat' ? 0.17 : pet === 'cat' ? 0.11 : 0.13;
+  add(RB(0.17, hgt, len, 0.07), fur, 0, legH + hgt / 2, 0, body);
+  if (pet === 'dog') add(RB(0.172, 0.06, 0.16, 0.03), dark, 0, legH + hgt - 0.02, -0.04, body);                    // a darker back patch
+  // legs: pivots at the hips so they can swing
+  const legs = [[-0.055, len / 2 - 0.05], [0.055, len / 2 - 0.05], [-0.055, -len / 2 + 0.05], [0.055, -len / 2 + 0.05]].map(([x, z]) => {
+    const lg = part(grp(x, legH, z, g));
+    add(CYL(0.022, 0.018, legH, 6), pet === 'goat' ? dark : fur, 0, -legH / 2, 0, lg);
+    add(SPH(0.024, 6, 4), dark, 0, -legH + 0.01, 0.01, lg);
+    return lg;
+  });
+  // head
+  const head = part(grp(0, legH + hgt * 0.95, len / 2 + 0.02, g));
+  add(RB(0.14, 0.13, 0.14, 0.05), fur, 0, 0.04, 0.03, head);
+  add(SPH(0.012, 6, 4), eye, -0.035, 0.07, 0.1, head); add(SPH(0.012, 6, 4), eye, 0.035, 0.07, 0.1, head);
+  if (pet === 'dog') {
+    add(RB(0.08, 0.06, 0.08, 0.025), fur, 0, 0.01, 0.11, head); add(SPH(0.018, 6, 4), M(L.nose), 0, 0.03, 0.155, head);
+    [-1, 1].forEach((s) => { const e = add(RB(0.04, 0.08, 0.02, 0.01), dark, s * 0.06, 0.06, 0.0, head); e.rotation.z = s * 0.5; });
+    add(CYL(0.075, 0.075, 0.02, 10), M('#E8402F'), 0, -0.03, -0.02, head);                                          // collar
+  } else if (pet === 'goat') {
+    add(RB(0.07, 0.06, 0.07, 0.025), fur, 0, 0.0, 0.1, head); add(SPH(0.014, 6, 4), M(L.nose), 0, 0.01, 0.14, head);
+    [-1, 1].forEach((s) => { add(CONE(0.014, 0.05, 5), M('#8A7C66'), s * 0.03, 0.12, 0.0, head).rotation.x = -0.4;
+      const e = add(RB(0.05, 0.02, 0.03, 0.008), fur, s * 0.08, 0.05, 0.02, head); e.rotation.z = s * -0.3; });
+    add(CONE(0.015, 0.04, 5), M(L.dark), 0, -0.04, 0.11, head).rotation.x = Math.PI;                                // little beard
+  } else {
+    add(SPH(0.012, 6, 4), M(L.nose), 0, 0.03, 0.105, head);
+    [-1, 1].forEach((s) => { const e = add(CONE(0.03, 0.06, 4), fur, s * 0.045, 0.13, 0.02, head); e.rotation.z = s * -0.2; });
+    add(RB(0.06, 0.03, 0.1, 0.012), dark, 0, 0.105, 0.0, head);                                                    // a darker stripe on top
+  }
+  // tail
+  const tail = part(grp(0, legH + hgt * 0.8, -len / 2, g));
+  if (pet === 'cat') { const c = add(CYL(0.014, 0.012, 0.2, 6), fur, 0, 0.09, -0.03, tail); c.rotation.x = -0.4; }
+  else if (pet === 'dog') { const c = add(CYL(0.016, 0.01, 0.12, 6), fur, 0, 0.05, -0.03, tail); c.rotation.x = -0.7; }
+  else add(SPH(0.025, 6, 4), fur, 0, 0.02, -0.01, tail);
+  g.userData = { head, tail, legs, pet };
+  return bake(g, false) as Animal;
+}

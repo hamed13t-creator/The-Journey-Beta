@@ -8,11 +8,13 @@ import { SeededRandom } from '../core/rng';
 import type { Stage } from './placement';
 import { GOATS, HENS, BUCKET_L, STAND, seasonOf, goatNeed, henNeed, emptyKg, tankKg, safeLitres, type Needs, type Tank } from './farm';
 
-export type Family = 'count' | 'water' | 'rate' | 'load' | 'route' | 'drought' | 'optimise' | 'craft' | 'fixit';
+export type Family = 'count' | 'water' | 'rate' | 'load' | 'route' | 'drought' | 'optimise' | 'craft' | 'fixit' | 'map' | 'fire' | 'house' | 'gather' | 'flow' | 'tide' | 'crop';
 export const FAMILY_NAME: Record<Family, string> = {
   count: 'Counting and adding buckets', water: 'Litres for the farm (groups and adding)', rate: 'How long a tank lasts',
   load: 'Weight on the stand', route: 'Height and pipes', drought: 'Planning for the drought', optimise: 'Best setup on a budget',
   craft: 'Measuring in the workshop', fixit: 'Plumbing fix-its (reasoning)',
+  map: 'Maps, scale and compass', fire: 'Fire safety (fire triangle)', house: 'House plans: area, perimeter, materials',
+  gather: 'Gathering and tools (measuring, time)', flow: 'Water sources: slope, depth, volume', tide: 'Tides and the sea', crop: 'Crops and soil (biology)',
 };
 
 export interface Problem {

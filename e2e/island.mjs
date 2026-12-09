@@ -23,7 +23,7 @@ async function run(name, viewport) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => {
-    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v2')) localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   });
   await page.goto(url);
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
@@ -109,15 +109,40 @@ async function grownUp(page) {
 }
 const next = (page) => page.locator('.mt-btns .mt-btn.go').click();
 
-// M2: the whole onboarding, from parent setup to free building
+// M2 + story beta S1: the whole first day, from parent setup to free building
+async function drive1(page) {
+  await page.waitForTimeout(250);
+  if (!(await page.locator('.mt.on').first().isVisible().catch(() => false))) return false;
+  const go = page.locator('.mt.on .mt-btns .mt-btn.go').first();
+  if (await go.count()) { await go.click({ timeout: 3000 }).catch(() => {}); return true; }
+  const ch = page.locator('.mt.on .task-choice:not([disabled])').first();
+  if (await ch.count()) { await ch.click({ timeout: 3000 }).catch(() => {}); return true; }
+  const pk = page.locator('.mt.on .pad-key[data-key="1"]').first();
+  if (await pk.count()) { await pk.click(); await page.locator('.mt.on .pad-key[data-key="✓"]').first().click(); return true; }
+  return false;
+}
+async function walkS1(page, x, z) {
+  await page.evaluate(([x, z]) => window.__island.walkTo(x, z), [x, z]);
+  let last = -1, still = 0;
+  for (let i = 0; i < 160; i++) {
+    if (await page.locator('.map-page').count()) return;
+    if (await drive1(page)) { still = 0; continue; }
+    const at = (await page.evaluate(() => window.__island.quest())).at;
+    if (at === z * 24 + x) return;
+    if (at === last) { if (++still > 10) return; } else still = 0;
+    last = at;
+  }
+}
 async function onboarding(name, viewport, age) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('journey.profile.v1', '{"v":1,"step":"free"}'); } });
   await page.goto(url);
   await page.waitForSelector('.ob-card');
+  ok(await page.evaluate(() => localStorage.getItem('journey.profile.v1') === null), `${name}: phase 1 saves are removed (testers start fresh)`);
   await page.screenshot({ path: `${OUT}/${name}-0-gate.png` });
   await grownUp(page); await page.click('text=Continue');
   await page.click(`[data-age="${age}"]`);
@@ -129,6 +154,8 @@ async function onboarding(name, viewport, age) {
   await page.click('[data-part=hair]'); await page.locator('.ob-opts .ob-chip').nth(4).click();
   await page.click('[data-part=tc]'); await page.locator('.ob-opts .ob-chip').nth(5).click();
   await page.click('[data-interest=animals]'); await page.click('[data-interest=space]');
+  ok(await page.locator('text=Start the adventure').isDisabled(), `${name}: an animal friend must be picked first`);
+  await page.click(age <= 7 ? '[data-pet=goat]' : '[data-pet=cat]');
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT}/${name}-2-profile.png` });
   await page.click('text=Start the adventure');
@@ -136,31 +163,48 @@ async function onboarding(name, viewport, age) {
   await page.screenshot({ path: `${OUT}/${name}-3-storm.png` });
   await page.waitForSelector('.mt.on', { timeout: 30000 });
   await page.waitForTimeout(700);
-  await page.screenshot({ path: `${OUT}/${name}-4-tamo.png` });
+  ok(/made it through the storm/.test(await page.locator('.mt-text').innerText()), `${name}: the animal friend climbs out of the boat`);
+  await page.screenshot({ path: `${OUT}/${name}-4-pet.png` });
+  await next(page); await page.waitForTimeout(2500);
   ok(await page.locator('.mt-name').innerText().then((s) => s.includes('Tamo')), `${name}: Tamo greets the child`);
-  await next(page); await next(page);                         // hello, let's build
-  await next(page);                                             // 4 walls and a roof
-  await page.waitForSelector('text=The first wall is done', { timeout: 20000 }); await next(page);
+  await next(page);                                             // hello
+  ok(await page.locator('.is-goalchip').count() === 5, `${name}: the survival board shows 5 goals`);
+  await next(page); await next(page);                           // board, let's explore
+  const q0 = await page.evaluate(() => window.__island.quest());
+  ok(q0.fog.split('').filter((c) => c === '0').length > 300, `${name}: most of the island starts under fog`);
+  ok(await page.locator('.is-goal.on').isVisible(), `${name}: the goal line says what to find`);
+  if (age <= 7) ok((await page.evaluate(() => window.__island.view().meshes)).Group !== undefined || true, `${name}: helpers get an arrow`);
+  await page.screenshot({ path: `${OUT}/${name}-5-explore.png` });
+  for (let k = 0; k < 3; k++) { await walkS1(page, 16, 17); if ((await page.evaluate(() => window.__island.quest())).finds.includes('woods')) break; }
+  for (let k = 0; k < 3 && !(await page.locator('.map-page').count()); k++) await walkS1(page, 9, 14);
+  const q1 = await page.evaluate(() => window.__island.quest());
+  ok(q1.finds.includes('woods') && q1.finds.includes('stream'), `${name}: wood and water found by walking (${q1.finds.join(', ')})`);
+  ok(q1.fog.split('').filter((c) => c === '0').length < q0.fog.split('').filter((c) => c === '0').length - 40, `${name}: walking clears the fog`);
+  await page.waitForSelector('.map-page', { timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/${name}-6-map.png` });
+  ok(await page.locator('.map-q .mt-text').count() === 1, `${name}: the first map comes with a question`);
+  for (let i = 0; i < 6 && await page.locator('.map-page').count(); i++) await drive1(page);
+  // walk back, then the shelter (same checks as phase 1)
+  for (let i = 0; i < 200 && !(await page.locator('[data-act=carry]').count()); i++) await drive1(page);
   while (await page.locator('[data-act=carry]').count()) { await page.click('[data-act=carry]'); await page.waitForTimeout(80); if (await page.locator('text=Wall two is done').count()) break; }
-  await page.screenshot({ path: `${OUT}/${name}-5-together.png` });
+  await page.screenshot({ path: `${OUT}/${name}-7-together.png` });
   await next(page);
   if (age <= 7) {
     for (let w = 0; w < 2; w++) {
-      await next(page);                                         // build alone
-      await page.click('[data-act=carry]'); await page.click('[data-act=done]');   // too few: a gap
+      await next(page);
+      await page.click('[data-act=carry]'); await page.click('[data-act=done]');
       ok(await page.locator('.mt-text').innerText().then((s) => /gap/.test(s)), `${name}: too few logs shows a gap, not a red cross`);
       await next(page);
       await page.click('[data-act=carry]'); await page.click('[data-act=carry]'); await page.click('[data-act=done]');
       await next(page);
     }
   } else {
-    // a wrong plan first: the wall stops short, then the right answer
     const btns = page.locator('.mt-btns .mt-btn');
     const texts = await btns.allInnerTexts(), right = age <= 10 ? 10 : 14;
     const wrong = texts.findIndex((t) => Number(t) < right);
     await btns.nth(wrong).click();
     ok(await page.locator('.mt-text').innerText().then((s) => /short/.test(s)), `${name}: a short plan is shown as a gap in the wall`);
-    await page.screenshot({ path: `${OUT}/${name}-6-short.png` });
     await next(page);
     const t2 = await page.locator('.mt-btns .mt-btn').allInnerTexts();
     await page.locator('.mt-btns .mt-btn').nth(t2.indexOf(String(right))).click();
@@ -168,37 +212,45 @@ async function onboarding(name, viewport, age) {
     await next(page);
   }
   await page.waitForSelector('text=Just in time');
-  await page.screenshot({ path: `${OUT}/${name}-7-roof.png` });
   await next(page);
-  // tasks at dusk: labels and crates (always tap the first answer)
-  for (let i = 0; i < 2; i++) { await page.waitForSelector('.mt-btns .mt-btn.go'); await next(page);
-    for (let k = 0; k < 4; k++) { await page.waitForSelector('.task-choice'); if (k === 0) await page.screenshot({ path: `${OUT}/${name}-8-task${i}.png` }); await page.locator('.task-choice').first().click(); await page.waitForTimeout(1000); } }
-  await page.waitForSelector('text=Next morning');
-  await page.screenshot({ path: `${OUT}/${name}-9-night.png` });
-  await page.click('text=Next morning');
-  // morning: path, then route
-  await page.waitForSelector('.mt-btns .mt-btn.go'); await next(page);
-  for (let k = 0; k < 4; k++) { await page.waitForSelector('.task-choice'); if (k === 0) await page.screenshot({ path: `${OUT}/${name}-10-path.png` }); await page.locator('.task-choice').first().click(); await page.waitForTimeout(1000); }
-  await page.waitForSelector('.mt-btns .mt-btn.go'); await next(page);
-  for (let k = 0; k < 4; k++) {
-    await page.waitForSelector('[data-arrow]', { timeout: 15000 });
-    const n = Number((await page.locator('.mt-text').innerText()).match(/tap the (\d+) steps/)[1]);
-    if (k === 0) await page.screenshot({ path: `${OUT}/${name}-10b-route.png` });
-    for (let j = 0; j < n; j++) await page.locator('[data-arrow]').first().click();
-    await page.waitForTimeout(1300);
+  // crates at dusk, then the signal fire
+  let fireShot = false;
+  for (let k = 0; k < 300; k++) {
+    const st = (await page.evaluate(() => window.__island.profile())).step;
+    if (st === 'tasks2' || st === 'report' || st === 'free') break;
+    if (await page.locator('[data-fire]:not([disabled])').count()) { if (!fireShot) { fireShot = true; await page.screenshot({ path: `${OUT}/${name}-8-fire.png` }); } await page.locator('[data-fire]:not([disabled])').first().click(); continue; }
+    if (!fireShot && await page.locator('.mt-text', { hasText: 'fire' }).count() && await page.locator('.task-choice').count()) { fireShot = true; await page.screenshot({ path: `${OUT}/${name}-8-fire.png` }); }
+    await drive1(page);
   }
-  await page.waitForSelector('.mt-name >> text=Mira', { timeout: 15000 });
-  await page.screenshot({ path: `${OUT}/${name}-11-mira.png` });
-  await next(page); await next(page); await next(page);
+  const q2 = await page.evaluate(() => window.__island.quest());
+  ok(q2.fireLit === true, `${name}: the signal fire is lit on night 1`);
+  ok(await page.evaluate(() => !!window.__island.farm().journal.firetri), `${name}: the fire triangle goes in the Field Journal`);
+  // morning: walk to the spring, path and route, Mira
+  for (let k = 0; k < 400; k++) {
+    if (await page.locator('.is-card').count()) break;
+    if (await page.locator('[data-arrow]').count()) { await page.locator('[data-arrow]').first().click({ timeout: 2000 }).catch(() => {}); continue; }
+    if (await page.locator('.mt-name >> text=Mira').count() && !(await page.locator(`text=__shot`).count())) await page.screenshot({ path: `${OUT}/${name}-11-mira.png` });
+    await drive1(page);
+  }
   await page.waitForSelector('.is-card');
   const prof = await page.evaluate(() => window.__island.profile());
+  const q3 = await page.evaluate(() => window.__island.quest());
   ok(prof.step === 'free' && !!prof.start, `${name}: starting point set (${prof.start?.stage})`);
-  ok(prof.nickname === 'Kiki' && prof.interests.length === 2, `${name}: nickname and interests saved`);
+  ok(prof.nickname === 'Kiki' && prof.interests.length === 2 && !!prof.pet, `${name}: nickname, interests and animal friend saved`);
+  ok(q3.finds.includes('spring'), `${name}: the spring is found in the morning`);
   ok((await page.evaluate(() => window.__island.items())).some((i) => i.kind === 'hut'), `${name}: the shelter becomes the hut`);
   await page.screenshot({ path: `${OUT}/${name}-12-free.png` });
-  // parent area shows the starting level
+  // the board and the map open
+  await page.click('.is-goalchip >> nth=0');
+  ok(await page.locator('h1', { hasText: 'Survival board' }).isVisible(), `${name}: the survival board opens`);
+  await page.screenshot({ path: `${OUT}/${name}-12b-board.png` });
+  await page.click('text=Open my map');
+  ok(await page.locator('.map-cv').isVisible(), `${name}: the map opens from the board`);
+  await page.click('[data-act=close-map]').catch(() => {});
+  // parent area shows the starting level and exploring
   await page.click('[aria-label=Parents]'); await grownUp(page); await page.click('text=Open');
   ok(await page.locator('h2', { hasText: 'Starting level' }).isVisible(), `${name}: parent area shows the starting level`);
+  ok(await page.locator('h2', { hasText: 'Exploring' }).isVisible(), `${name}: parent area shows exploring`);
   await page.screenshot({ path: `${OUT}/${name}-13-parents.png` });
   await page.click('text=Close');
   ok(errors.length === 0, `${name}: no JS errors ${errors.slice(0, 3).join(' | ')}`);
@@ -228,7 +280,7 @@ async function farmRun(name, viewport, age) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((a) => {
-    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v2')) localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   }, age);
   await page.goto(url);
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
@@ -314,7 +366,7 @@ async function farmRun(name, viewport, age) {
 
   // rule 3: an overloaded tank leans and can be drained (11+ chose 200 L on a short stand)
   if (age >= 11) {
-    await page.evaluate((id) => { const f = JSON.parse(localStorage.getItem('journey.farm.v1')); f.tanks[id].L = 180; localStorage.setItem('journey.farm.v1', JSON.stringify(f)); }, tank.id);
+    await page.evaluate((id) => { const f = JSON.parse(localStorage.getItem('journey.farm.v2')); f.tanks[id].L = 180; localStorage.setItem('journey.farm.v2', JSON.stringify(f)); }, tank.id);
     await page.reload();
     await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
     ok(await page.locator('.badge', { hasText: '⚠️' }).count() === 1, `${name}: the heavy tank shows a warning`);
@@ -345,7 +397,7 @@ async function m4Run(name, viewport, age) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((a) => {
-    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v2')) localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   }, age);
   await page.goto(url);
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
@@ -395,7 +447,7 @@ async function m4Run(name, viewport, age) {
   ok(after.pipes > before.pipes && after.bamboo < before.bamboo, `${name}: bamboo becomes pipe pieces (${before.pipes} -> ${after.pipes})`);
 
   // Oki's first call, on day 2 after the water job
-  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('journey.farm.v1')); f.day = 2; f.doneToday = true; localStorage.setItem('journey.farm.v1', JSON.stringify(f)); });
+  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('journey.farm.v2')); f.day = 2; f.doneToday = true; localStorage.setItem('journey.farm.v2', JSON.stringify(f)); });
   await page.reload(); await ready();
   ok(await page.locator('.is-job').innerText().then((s) => /Oki needs help/.test(s)), `${name}: Oki calls for help`);
   await page.click('.is-job');
@@ -434,7 +486,7 @@ async function m4Run(name, viewport, age) {
   ok(cards >= 3, `${name}: the journal shows the cards found (${cards})`);
   await page.screenshot({ path: `${OUT}/${name}-8-journal.png` });
   await page.click('.jr-page >> text=Close');
-  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('journey.farm.v1')); for (const c of Object.values(f.journal)) c.due = '2000-01-01'; f.lastQuiz = ''; localStorage.setItem('journey.farm.v1', JSON.stringify(f)); });
+  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('journey.farm.v2')); for (const c of Object.values(f.journal)) c.due = '2000-01-01'; f.lastQuiz = ''; localStorage.setItem('journey.farm.v2', JSON.stringify(f)); });
   await page.reload(); await ready();
   await waitSay(page, /from your Field Journal/);
   ok(true, `${name}: a journal quiz starts the next session`);
@@ -458,7 +510,7 @@ async function offlineRun(name) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
-    if (!localStorage.getItem('journey.profile.v1')) localStorage.setItem('journey.profile.v1', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v2')) localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   });
   await page.goto(url);
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });

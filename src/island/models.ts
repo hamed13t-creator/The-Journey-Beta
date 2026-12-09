@@ -181,10 +181,10 @@ export function shed(): THREE.Group {
 export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed };
 
 /* ---------- decoration ---------- */
-export function tree(seed: number, hill: boolean): THREE.Group {
+export function tree(seed: number, pine: boolean): THREE.Group {
   const g = grp(), s = 0.75 + hash(seed) * 0.5;
   add(CYL(0.06 * s, 0.09 * s, 0.5 * s, 6), M(C.trunk), 0, 0.25 * s, 0, g);
-  if (hill || hash(seed + 7) < 0.35) {       // pine
+  if (pine) {
     add(CONE(0.36 * s, 0.6 * s, 7), M(C.leafD), 0, 0.65 * s, 0, g);
     add(CONE(0.27 * s, 0.5 * s, 7), M(C.leafD), 0, 0.95 * s, 0, g);
   } else {                                   // round tree

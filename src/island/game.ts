@@ -5,10 +5,15 @@
  */
 import { h, clear } from '../game/dom';
 import { IslandView, hasWebGL, type Ghost } from './view';
-import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, newId, loadItems, saveItems, shelterSpot, idx, N, type Kind, type Placed, type Turn } from './world';
+import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, newId, loadItems, saveItems, shelterSpot, idx, inside, N, type Kind, type Placed, type Turn } from './world';
 import { Mentor } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
-import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, type Profile } from './profile';
+import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, dropOldSaves, type Profile } from './profile';
+import { loadQuest, saveQuest, newQuest, openQuest, reveal, findsNear, findPath, blockedSet, boardOf, mapQuestion, seenShare, GOAL_INFO, FIND, FINDS, PAGES, type Quest, type FindId, type Find } from './explore';
+import { mapPage } from './map';
+import { ask } from './water';
+import { SeededRandom, randomSeed } from '../core/rng';
+import type { Problem } from './problems';
 import { SKILL_NAME, STAGE_NAME, type Skill } from './placement';
 import { loadFarm, saveFarm, needs, pipeNet, seasonOf, overloaded, pipesFree, STAND, FARM_KEY, type Farm } from './farm';
 import { workshop } from './workshop';
@@ -19,10 +24,10 @@ import { localDate } from './profile';
 import { sfx, sound } from './sfx';
 import { readLog, summary } from './log';
 import { waterDay, endTheDay, tankSetup, drainTank, type WaterCtx } from './water';
-import { FAMILY_NAME, type Family } from './problems';
+import { FAMILY_NAME, tierOf, nextTier, type Family } from './problems';
 import { stageForAge } from './placement';
 import type { ModelOpts } from './models';
-import { parentSetup, profileSetup, stormOpening, shelterBuild, placementTasks, nightScene, reportScene, type StoryCtx } from './story';
+import { parentSetup, profileSetup, stormOpening, exploreDay1, shelterBuild, placementTasks, nightScene, reportScene, type StoryCtx } from './story';
 
 type LookPref = 'auto' | 'light' | 'full';
 const LOOK_KEY = 'journey.look';
@@ -36,6 +41,7 @@ const LOOK_NAME: Record<LookPref, string> = { auto: 'Auto', light: 'Light (smoot
 
 export function islandGame(root: HTMLElement): () => void {
   clear(root);
+  dropOldSaves();
   const terrain = makeTerrain();
   let items: Placed[] = loadItems(terrain);
   const undo: Placed[][] = [];
@@ -43,6 +49,8 @@ export function islandGame(root: HTMLElement): () => void {
   let selected: string | null = null;
   let autoLight = false;
   let profile: Profile = loadProfile();
+  let quest: Quest = loadQuest(terrain) ?? (profile.step === 'free' ? openQuest(terrain) : newQuest(terrain));
+  const setQuest = (q: Quest) => { quest = q; saveQuest(q); renderBoard(); };
   profile = { ...profile, sessions: profile.sessions + 1 };
   saveProfile(profile);
   const mentor = new Mentor();
@@ -58,7 +66,9 @@ export function islandGame(root: HTMLElement): () => void {
   stage.append(layer);
   const toast = h('div.is-toast', { role: 'status', 'aria-live': 'polite' });
   const lookBtn = h('button.is-chip', { type: 'button', onclick: () => cycleLook() });
-  const title = h('div.is-title', h('strong', 'My island'), h('span.is-sub', 'Phase 1 preview'));
+  const title = h('div.is-title', h('strong', 'My island'), h('span.is-sub', 'Story beta'));
+  const board = h('div.is-board', { role: 'group', 'aria-label': 'Survival board' });
+  const goalLine = h('div.is-goal', { role: 'status' });
   const jobBtn = h('button.is-job', { type: 'button', onclick: () => job() }) as HTMLButtonElement;
   const rain = h('div.is-rain', { 'aria-hidden': 'true' });
   const voiceBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Voice on or off', onclick: () => {
@@ -68,20 +78,21 @@ export function islandGame(root: HTMLElement): () => void {
   } }, profile.voice || profile.sound ? '🔊' : '🔇');
   const undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => doUndo() }, '↶ Undo') as HTMLButtonElement;
   const top = h('div.is-top',
-    title,
+    h('div.is-left', title, board),
     h('div.is-tools',
       undoBtn,
       h('button.is-chip', { type: 'button', 'aria-label': 'Zoom in', onclick: () => view?.zoomBy(0.8) }, '＋'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Zoom out', onclick: () => view?.zoomBy(1.25) }, '－'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Whole island', onclick: () => view?.overview() }, '⌂'),
       voiceBtn,
+      h('button.is-chip', { type: 'button', 'aria-label': 'Map', onclick: () => openMap(false) }, '🗺️'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Field Journal', onclick: () => openJournal() }, '📔'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Parents', onclick: () => parentArea() }, '👪'),
       lookBtn));
   const tray = h('div.is-tray');
   const bar = h('div.is-bar');
   const screen = h('div.is-screen', top, stage, toast, mentor.el, bar, tray, pages);
-  stage.append(rain, jobBtn);
+  stage.append(rain, jobBtn, goalLine);
   root.append(screen);
 
   if (!hasWebGL()) {
@@ -104,8 +115,11 @@ export function islandGame(root: HTMLElement): () => void {
     view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r).some(([a, b]) => a === x && b === z);
     view.setItems(items, modelOpts());
     view.setGhost(ghost);
+    view.setFog(quest.fog);
+    view.setFinds(quest.finds);
     if (cam) { view.setCam(cam); if (profile.step === 'free') { placeFriends(); view.setBadges(badges()); } }
     else view.overview();
+    if (cam && profile.step !== 'free' && profile.step !== 'parent' && profile.step !== 'profile' && profile.step !== 'story') placeKid();
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   };
 
@@ -159,7 +173,8 @@ export function islandGame(root: HTMLElement): () => void {
     view?.setItems(items, modelOpts());
     view?.setBadges(badges());
     const season = seasonOf(farm.day);
-    title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Phase 1 preview'));
+    title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Story beta'));
+    renderBoard();
     rain.classList.toggle('on', profile.step === 'free' && season === 'rainy');
     render();
   }
@@ -187,11 +202,17 @@ export function islandGame(root: HTMLElement): () => void {
     const t = nextTrail(farm.trails); if (!t) return;
     farm = { ...farm, trails: [...farm.trails, t.id] }; saveFarm(farm);
     const i = await mentor.say('mira', `${t.emoji} ${t.teaser}`, ['Later', '📚 Open the Library']);
-    if (i === 1) { mentor.hide(); await new Promise<void>((done) => pages.append(libraryPage(farm.trails, mentor, done))); }
+    if (i === 1) { mentor.hide(); await new Promise<void>((done) => pages.append(libraryPage(farm.trails, mentor, done, theBook()))); }
   }
   function openJournal() {
     if (busy) return;
-    pages.append(journalPage(farm, () => {}, () => pages.append(libraryPage(farm.trails, mentor, () => {}))));
+    pages.append(journalPage(farm, () => {}, () => pages.append(libraryPage(farm.trails, mentor, () => {}, theBook()))));
+  }
+  function theBook() {
+    return {
+      pages: FINDS.filter((f) => f.page && quest.finds.includes(f.id)).map((f) => ({ n: f.page!, ...PAGES[f.page! - 1] })),
+      learned: CARDS.filter((c) => farm.journal[c.id]).map((c) => ({ emoji: c.emoji, title: c.title, text: c.text })),
+    };
   }
 
   /* ---------- placement ---------- */
@@ -249,7 +270,8 @@ export function islandGame(root: HTMLElement): () => void {
   function cancel() { ghost = null; selected = null; view?.setGhost(null); render(); }
 
   function tapTile(x: number, z: number) {
-    if (profile.step !== 'free' || busy) return;
+    if (profile.step === 'explore' && !busy && !announcing && !mentor.el.classList.contains('on')) { walkTo(idx(x, z)); return; }
+    if (profile.step !== 'free' || busy || announcing) return;
     if (ghost) { moveGhost(x, z); return; }
     if (pipeMode) {
       const there = items.find((q) => q.kind === 'pipe' && q.x === x && q.z === z);
@@ -263,7 +285,126 @@ export function islandGame(root: HTMLElement): () => void {
     const hit = items.find((p) => footprint(p.kind, p.x, p.z, p.r).some(([a, b]) => a === x && b === z));
     if (hit) select(hit.id);
     else if (selected) { selected = null; render(); }
-    else if (terrain.h[idx(x, z)] && terrain.river[idx(x, z)]) say('The river. Its water comes from the spring on the hill.');
+    else if (inside(x, z) && terrain.h[idx(x, z)]) walkTo(idx(x, z));
+  }
+
+  /* ---------- S1: walking, fog, finds, the board, the map ---------- */
+  let announcing = false;
+  let walking = 0;
+  const findWaiters: { ids: FindId[]; done: () => void }[] = [];
+  const kidTile = () => quest.at;
+  function placeKid() {
+    const at = quest.at, x = at % N, z = (at / N) | 0;
+    view?.setPerson('kid', profile.look ?? KID0, x, z);
+    if (profile.pet) { view?.setPet(profile.pet.kind); view?.petTo(at); }
+  }
+  /** Walk the explorer to a tile; clears fog on the way and stops to announce finds. */
+  async function walkTo(tile: number): Promise<void> {
+    if (!view) return;
+    const from = view.tileOf('kid') ?? quest.at;
+    view.stopWalk('kid');
+    const path = findPath(terrain, blockedSet(terrain, items), from, tile);
+    if (!path) { say(terrain.h[tile] && terrain.river[tile] ? 'The water is too deep here. Cross on the stepping stones.' : 'You can\'t walk there.'); return; }
+    if (!path.length) { await announceNear(); return; }
+    const my = ++walking;
+    const found: Find[] = [];
+    sfx.tap();
+    await view.walkPath('kid', path, (i) => {
+      const x = i % N, z = (i / N) | 0;
+      const r = reveal(quest.fog, x, z);
+      quest = { ...quest, at: i, fog: r.fog };
+      if (r.fresh.length) view?.clearFog(r.fresh);
+      const near = findsNear(x, z, [...quest.finds, ...found.map((f) => f.id)], quest.fog, terrain);
+      if (near.length) { found.push(...near); view?.stopWalk('kid'); }
+    });
+    saveQuest(quest);
+    if (my !== walking && !found.length) return;
+    for (const f of found) await announce(f);
+    // found something on the way: carry on to where the child tapped
+    if (found.length && my === walking && quest.at !== tile && (profile.step === 'free' || profile.step === 'explore') && !mentor.el.classList.contains('on')) await walkTo(tile);
+  }
+  async function announceNear() {
+    const x = quest.at % N, z = (quest.at / N) | 0;
+    for (const f of findsNear(x, z, quest.finds, quest.fog, terrain)) await announce(f);
+  }
+  async function announce(f: Find) {
+    if (quest.finds.includes(f.id)) return;
+    announcing = true;
+    view?.petJoy(); sfx.right();
+    setQuest({ ...quest, finds: [...quest.finds, f.id] });
+    if (f.page) view?.setFinds(quest.finds);
+    const wasOn = mentor.el.classList.contains('on');
+    try {
+      if (f.page) {
+        const pg = PAGES[f.page - 1];
+        const i = await mentor.say('tamo', `${f.say} 📜 Page ${f.page} of 5 of the explorer's journal: "${pg.title}".`, ['Keep it', '📖 Read it']);
+        if (i === 1) await mentor.say('tamo', pg.text, ['Put it in my journal ▸']);
+        say(`📖 The Explorer's Journal: ${quest.finds.filter((id) => FIND[id as FindId]?.page).length} of 5 pages`);
+      } else {
+        await mentor.say(profile.step === 'free' && (f.id === 'figs' || f.id === 'soil' || f.id === 'fishing') ? 'mira' : 'tamo', `${f.emoji} ${f.name}! ${f.say}`, ['On my map ▸']);
+        if (f.id === 'stream' || f.id === 'spring') wctx.learn('boil');
+        if (f.goal) say(`${GOAL_INFO[f.goal].emoji} ${GOAL_INFO[f.goal].name}: ${boardView().find((g) => g.goal === f.goal)!.next}`);
+      }
+    } finally {
+      announcing = false;
+      if (!wasOn) mentor.hide();
+    }
+    for (const w of findWaiters.slice()) if (w.ids.every((id) => quest.finds.includes(id))) { findWaiters.splice(findWaiters.indexOf(w), 1); w.done(); }
+  }
+  const boardView = () => boardOf({ finds: quest.finds, shelter: quest.shelter, fireLit: quest.fireLit, boiled: quest.boiled, tools: quest.tools, food: quest.food });
+  function renderBoard() {
+    const show = !['parent', 'profile', 'story'].includes(profile.step);
+    board.hidden = !show;
+    if (!show) return;
+    board.replaceChildren(...boardView().map((g) => h('button.is-goalchip', { type: 'button', 'data-goal': g.goal, 'data-state': g.state, 'aria-label': `${GOAL_INFO[g.goal].name}: ${g.next}`, onclick: () => openBoard() },
+      h('span', GOAL_INFO[g.goal].emoji), h('i', { 'aria-hidden': 'true' }))));
+  }
+  function openBoard() {
+    const rows = boardView().map((g) => h('div.bd-row', { 'data-state': g.state }, h('span.bd-emoji', GOAL_INFO[g.goal].emoji),
+      h('div', h('strong', GOAL_INFO[g.goal].name), h('p', g.next)), h('span.bd-state', ['Not found', 'Spotted', 'Good for now', 'Done ✓'][g.state])));
+    const page = h('div.ob-page.bd-page', h('div.ob-card',
+      h('div.row.between', h('h1', '📋 Survival board'), h('button.ob-btn', { type: 'button', onclick: () => page.remove() }, 'Close')),
+      h('p.muted', 'Shelter, water, food, fire and tools keep you alive. Explore to find what you need.'),
+      ...rows,
+      h('p.small.muted', `Explored: ${Math.round(seenShare(terrain, quest.fog) * 100)}% of the island · Journal pages: ${quest.finds.filter((id) => FIND[id as FindId]?.page).length} of 5`),
+      h('button.ob-btn.go', { type: 'button', onclick: () => { page.remove(); openMap(false); } }, '🗺️ Open my map')));
+    pages.append(page);
+  }
+  function goal(text: string | null, at?: { x: number; z: number } | null) {
+    goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text);
+    view?.setBeacon(at ?? null);
+  }
+  /** Open the map. A question about it comes on the first day, and then once for every 3 new places found. */
+  async function openMap(withQuestion: boolean): Promise<void> {
+    const stg = profile.start?.stage ?? stageForAge(profile.age ?? 8);
+    const places = quest.finds.filter((id) => !FIND[id as FindId]?.page).length;
+    const wantQ = withQuestion || (profile.step === 'free' && places >= (quest.mapAsked + 1) * 3);
+    await new Promise<void>((done) => {
+      const { el, extra } = mapPage(terrain, quest, stg, kidTile(), done);
+      pages.append(el);
+      if (!wantQ) return;
+      const lvl = tierOf(farm.tiers, 'map', stg);
+      const bx = terrain.boat % N, bz = (terrain.boat / N) | 0;
+      const prob = mapQuestion(stg, lvl, { x: bx, z: bz, name: 'the boat' }, quest.finds.map((id) => FIND[id as FindId]), new SeededRandom(randomSeed()));
+      if (!prob) return;
+      el.querySelector<HTMLButtonElement>('[data-act=close-map]')!.hidden = true;
+      const box = h('div.map-q');
+      extra.append(box);
+      const m2 = new Mentor(); m2.voice = mentor.voice;
+      box.append(m2.el);
+      (async () => {
+        const right = await askOn(m2, prob);
+        farm = { ...farm, tiers: { ...farm.tiers, map: nextTier(lvl, right) } }; saveFarm(farm);
+        setQuest({ ...quest, mapAsked: quest.mapAsked + 1 });
+        wctx.learn('mapscale');
+        await m2.say('tamo', right ? `Yes! ${prob.explain}` : `Look again: ${prob.explain}`, ['Close the map ▸']);
+        el.remove(); done();
+      })();
+    });
+  }
+  async function askOn(m: Mentor, p: Problem): Promise<boolean> {
+    const g = await ask(m, 'tamo', p);
+    return g === p.answer;
   }
   function select(id: string) {
     if (ghost || busy) return;
@@ -337,8 +478,16 @@ export function islandGame(root: HTMLElement): () => void {
   const ctx: StoryCtx = {
     root: pages, view: () => view!, terrain, mentor,
     profile: () => profile,
-    save: (p) => { profile = p; saveProfile(p); },
+    save: (p) => { profile = p; saveProfile(p); renderBoard(); },
     hutAt: (x, z) => { if (!items.some((q) => q.kind === 'hut')) { items = [...items, { id: newId('hut', items), kind: 'hut', x, z, r: 0 }]; saveItems(items); view?.setItems(items); } },
+    quest: () => quest,
+    setQuest,
+    walkKid: (tile) => walkTo(tile),
+    waitFinds: (ids) => ids.every((id) => quest.finds.includes(id)) ? Promise.resolve() : new Promise((done) => findWaiters.push({ ids, done })),
+    goal,
+    openMap,
+    learn: (id) => wctx.learn(id),
+    ask: (p) => askOn(mentor, p).then((right) => { const lvl = tierOf(farm.tiers, p.family, profile.start?.stage ?? stageForAge(profile.age ?? 8)); farm = { ...farm, tiers: { ...farm.tiers, [p.family]: nextTier(lvl, right) } }; saveFarm(farm); return right; }),
   };
   async function flow() {
     for (;;) {
@@ -346,17 +495,27 @@ export function islandGame(root: HTMLElement): () => void {
       if (st === 'parent') await parentSetup(ctx);
       else if (st === 'profile') await profileSetup(ctx);
       else if (st === 'story') await stormOpening(ctx);
+      else if (st === 'explore') { placeKid(); view!.setPerson('tamo', TAMO, (terrain.boat % N) + 2, ((terrain.boat / N) | 0) - 2); view!.flyTo(quest.at % N, (quest.at / N) | 0, 9); await exploreDay1(ctx); }
       else if (st === 'shelter') await shelterBuild(ctx);
       else if (st === 'tasks1') { await placementTasks(ctx, ['labels', 'crates']); ctx.save({ ...profile, step: 'night' }); }
       else if (st === 'night') await nightScene(ctx);
       else if (st === 'tasks2') {
         const sp = terrain.spring, sx = sp % N, sz = (sp / N) | 0;
-        view!.setPerson('kid', profile.look ?? KID0, sx - 3, sz + 2, [sx, sz]);
-        view!.setPerson('tamo', TAMO, sx - 2, sz + 3, [sx, sz]);
-        view!.flyTo(sx - 2, sz + 2, 9);
+        if (!quest.finds.includes('spring')) {
+          const s0 = shelterSpot(terrain);
+          quest = { ...quest, at: idx(s0.x - 1, s0.z + 2) }; placeKid();
+          view!.setPerson('tamo', TAMO, s0.x + 2, s0.z + 2);
+          view!.flyTo(s0.x, s0.z, 9);
+          await mentor.say('tamo', 'Good morning! Let\'s follow the stream up to the spring, where it begins. Lead the way, I\'ll follow.', ['Go to the spring ▸']);
+          mentor.hide();
+          await walkTo(idx(sx, sz + 1));
+          if (!quest.finds.includes('spring')) await announce(FIND.spring);
+        }
+        view!.setPerson('tamo', TAMO, sx + 1, sz + 2, [sx, sz]);
+        view!.flyTo(sx, sz + 1, 9);
         await placementTasks(ctx, ['path', 'route']); ctx.save({ ...profile, step: 'report' });
       }
-      else if (st === 'report') await reportScene(ctx);
+      else if (st === 'report') { await reportScene(ctx); setQuest({ ...quest, shelter: 2 }); }
       else break;
     }
     mentor.hide();
@@ -367,7 +526,7 @@ export function islandGame(root: HTMLElement): () => void {
   }
   function placeFriends() {
     const hut = items.find((q) => q.kind === 'hut'), at = hut ?? shelterSpot(terrain);
-    view?.setPerson('kid', profile.look ?? KID0, at.x - 1, at.z + 2, [at.x, at.z + 4]);
+    placeKid();
     view?.setPerson('tamo', TAMO, at.x + 2, at.z + 2, [at.x, at.z + 4]);
     view?.setPerson('mira', MIRA, at.x - 1, at.z + 3, [at.x, at.z + 4]);
   }
@@ -412,7 +571,7 @@ export function islandGame(root: HTMLElement): () => void {
       let sure = false;
       const del = h('button.ob-btn.danger', { type: 'button', onclick: () => {
         if (!sure) { sure = true; del.textContent = 'Tap again to delete everything'; return; }
-        for (const k of [...KEYS_TO_DELETE, FARM_KEY]) try { localStorage.removeItem(k); } catch { /* ignore */ }
+        for (const k of [...KEYS_TO_DELETE, FARM_KEY, 'journey.quest.v1']) try { localStorage.removeItem(k); } catch { /* ignore */ }
         profile = blank(); location.reload();
       } }, 'Delete all data on this phone');
       const page = h('div.ob-page', h('div.ob-card',
@@ -424,6 +583,8 @@ export function islandGame(root: HTMLElement): () => void {
           h('table.ob-table', h('tbody', ...lv)),
           h('p.small.muted', 'Measured quietly during the story (labels, counting, patterns, remembering a route). Levels run from 1 to 5. Your child never sees a score.'))
           : h('p.muted', 'The starting level appears after the first story (about 20 minutes of play).'),
+        h('h2', 'Exploring'),
+        h('p', `Island explored: ${Math.round(seenShare(terrain, quest.fog) * 100)}%. Places found: ${quest.finds.filter((id) => !FIND[id as FindId]?.page).length}. Explorer's journal pages: ${quest.finds.filter((id) => FIND[id as FindId]?.page).length} of 5.${profile.pet ? ` Animal friend: ${profile.pet.name}.` : ''}`),
         h('h2', 'Farm'),
         h('p', `Day ${farm.day}. Days the animals had enough water: ${farm.happyDays}. Master planner stamps: ${farm.stamps}. Eggs ${farm.eggs}, milk ${farm.milk} L.`),
         Object.keys(farm.tiers).length ? h('table.ob-table', h('tbody', ...Object.entries(farm.tiers).map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', `level ${v} of 5`))))) : null,
@@ -462,6 +623,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   // test and debug hook (no child data in it)
   (window as unknown as { __island: unknown }).__island = {
+    quest: () => JSON.parse(JSON.stringify(quest)), walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
     items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
     tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };

@@ -186,7 +186,7 @@ export function endDay(t: Terrain, items: Placed[], f: Farm, age: number): { far
 }
 
 /* ---------- saving ---------- */
-const KEY = 'journey.farm.v1';
+const KEY = 'journey.farm.v2';
 export function loadFarm(st: Pick<Storage, 'getItem'> = localStorage): Farm {
   try { const f = JSON.parse(st.getItem(KEY) || 'null') as Farm | null; return f && f.v === 1 ? { ...newFarm(), ...f, stock: { ...newFarm().stock, ...(f.stock ?? {}) } } : newFarm(); } catch { return newFarm(); }
 }

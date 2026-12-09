@@ -123,8 +123,25 @@ export function wetFrom(t: Terrain, from: number, blocked: (i: number) => boolea
   return seen;
 }
 
+/* ---------- trees, palms and rocks (the same for everyone; the view draws them, walking goes round them) ---------- */
+export type Decor = 'palm' | 'tree' | 'pine' | 'rock';
+/** The woods (south-east of the hill) grow thicker; nothing grows on the paths, the boat or the finds. */
+export const WOODS = { x: 17, z: 15, r: 2.3 };
+const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
+export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
+  const l = t.h[i], x = i % N, z = (i / N) | 0;
+  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i)) return null;
+  const bx = t.boat % N, bz = (t.boat / N) | 0;
+  if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
+  const r = hash01(i * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r;
+  if (l === 1) return r < 0.1 ? 'palm' : r > 0.95 ? 'rock' : null;
+  if (woods) return r < 0.62 ? (hash01(i + 7) < 0.3 ? 'pine' : 'tree') : null;
+  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(i + 7) < 0.35 ? 'pine' : 'tree';
+  return r > 0.95 ? 'rock' : null;
+}
+
 /* ---------- saving the layout on the device ---------- */
-const KEY = 'journey.island.v1';
+const KEY = 'journey.island.v2';
 export interface IslandSave { v: 1; items: Placed[] }
 
 export function cleanItems(t: Terrain, raw: unknown): Placed[] {
