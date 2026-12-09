@@ -256,10 +256,12 @@ async function onboarding(name, viewport, age) {
   ok((await page.evaluate(() => window.__island.quest())).shelter === 1, `${name}: shelter is a lean-to until the hut is done`);
   await page.screenshot({ path: `${OUT}/${name}-12-free.png` });
   // S2: gather day by day (the walls rise, then the roof), then the first storm
-  let leaked = false, days = 0, wallShot = false;
+  let leaked = false, days = 0, wallShot = false, donkeyShot = false, carryShot = false;
   for (let k = 0; k < 500; k++) {
     const hs = await page.evaluate(() => window.__island.house());
     if (hs?.tested) break;
+    if (!donkeyShot && (await page.locator('.mt.on .mt-text', { hasText: 'Dusty' }).count())) { donkeyShot = true; await page.waitForTimeout(500); await page.screenshot({ path: `${OUT}/${name}-14b-donkey.png` }); }
+    if (!carryShot && hs && hs.logs > 0 && !(await page.locator('.mt.on').isVisible())) { carryShot = true; await page.screenshot({ path: `${OUT}/${name}-14c-carry.png` }); }
     if (!wallShot && hs && hs.logs > 0) { wallShot = true; await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/${name}-14-walls.png` }); }
     const fix = page.locator('.mt.on .mt-btn', { hasText: /steeper|second layer/ });
     if (await fix.count()) { leaked = true; await page.screenshot({ path: `${OUT}/${name}-15-leak.png` }); await fix.first().click(); continue; }
@@ -271,6 +273,9 @@ async function onboarding(name, viewport, age) {
   ok(hs1?.tested === true && (await page.evaluate(() => window.__island.quest())).shelter === 2, `${name}: the hut is built over ${days + 1} days and passes the storm`);
   ok(leaked, `${name}: the first storm finds a leak and the child fixes it`);
   ok(await page.evaluate(() => !!window.__island.farm().journal.thatch), `${name}: the thatch rule goes in the Field Journal`);
+  const q4 = await page.evaluate(() => window.__island.quest());
+  ok(q4.tools >= 1 && q4.donkey === true && q4.fedDay > 0, `${name}: S3 rope made (tools ${q4.tools}), Dusty the donkey joined, breakfast eaten`);
+  ok(await page.evaluate(() => { const j = window.__island.farm().journal; return !!j.rope && !!j.donkey; }), `${name}: rope and donkey cards in the Field Journal`);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/${name}-16-hut.png` });
   // the board and the map open

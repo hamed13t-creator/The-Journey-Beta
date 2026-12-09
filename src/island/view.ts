@@ -5,11 +5,11 @@
  * It draws only when something changes or moves, to save battery.
  */
 import * as THREE from 'three';
-import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
+import { look, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
 import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
-import { buildAnimal, type Animal, type Pet } from './animals';
+import { buildAnimal, buildDonkey, type Animal, type Pet } from './animals';
 import { findModel, steppingStones, beacon } from './finds3d';
 import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
 
@@ -42,7 +42,9 @@ export class IslandView {
   private shelterG: THREE.Object3D | null = null;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
   private sky = 0;
-  private walks: { id: string; a: THREE.Vector3; b: THREE.Vector3; t0: number; leg: number; trips: number }[] = [];
+  private walks: { id: string; a: THREE.Vector3; b: THREE.Vector3; t0: number; leg: number; trips: number; prop?: 'log' | 'reeds' }[] = [];
+  private donkey: { a: Animal } | null = null;
+  private props = new Map<string, THREE.Object3D>();
   private target = new THREE.Vector2(0, 1.5);
   private dist = 17;
   private itemsG = grp();
@@ -307,14 +309,33 @@ export class IslandView {
     this.kick();
   }
   /** Walk a person from one tile to another and back, `trips` times. Resolves when they are home again. */
-  walkPerson(id: string, from: [number, number], to: [number, number], trips: number, leg = 800): Promise<void> {
+  /**
+   * Walk to a place and back, `trips` times. With a prop, each trip is: walk out, work there (chop or cut, arms
+   * swinging), then walk back carrying a log or a reed bundle on the shoulder.
+   */
+  walkPerson(id: string, from: [number, number], to: [number, number], trips: number, leg = 800, prop?: 'log' | 'reeds'): Promise<void> {
     const e = this.people.get(id);
     if (!e || trips <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
     const at = (x: number, z: number) => { const c = tileCenter(x, z); c.y = TOP[(inside(x, z) ? this.t.h[idx(x, z)] : 1) as Level]; return c; };
     const home = e.p.position.clone();
-    this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips });
+    this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips, prop });
     this.kick();
-    return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.kick(); r(); }, trips * leg * 2 + 60));
+    const per = prop ? 2.5 : 2;
+    return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.showProp(id, null); this.kick(); r(); }, trips * leg * per + 60));
+  }
+  /** A log or a bundle of reeds on a person's shoulder (made once, then shown or hidden). */
+  private showProp(id: string, kind: 'log' | 'reeds' | null) {
+    const e = this.people.get(id); if (!e) return;
+    let pr = this.props.get(id);
+    if (kind && (!pr || pr.userData.kind !== kind || pr.parent !== e.p)) {
+      if (pr) pr.removeFromParent();
+      pr = grp(0.32, 1.3, 0, e.p); pr.userData.kind = kind;
+      const m = add(kind === 'log' ? CYL(0.1, 0.1, 1.7, 7) : CYL(0.16, 0.12, 1.3, 7), M(kind === 'log' ? '#A86A3A' : '#E2B85C'), 0, 0, 0, pr);
+      m.rotation.x = Math.PI / 2 - 0.25;
+      if (kind === 'reeds') add(TOR(0.15, 0.025, 4, 10), M('#8A6A2E'), 0, 0, 0.1, pr).rotation.x = 0.25;   // the rope tie
+      this.props.set(id, pr);
+    }
+    if (pr) pr.visible = !!kind;
   }
   /** Small labels over placed things (water levels, moods). */
   setBadges(b: Record<string, string>) {
@@ -568,20 +589,37 @@ export class IslandView {
       this.target.set(v.x, v.z); this.dist = v.y;
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
+    const tripPose = new Map<string, 'walk' | 'chop'>();
     this.walks = this.walks.filter((w) => {
       const e = this.people.get(w.id); if (!e) return false;
-      const t = Math.max(0, (now - w.t0) / w.leg), k = Math.floor(t);
-      if (k >= w.trips * 2) return false;
-      const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
-      e.p.position.lerpVectors(p, q, f);
-      e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      const t = Math.max(0, (now - w.t0) / w.leg);
+      if (!w.prop) {
+        const k = Math.floor(t);
+        if (k >= w.trips * 2) return false;
+        const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
+        e.p.position.lerpVectors(p, q, f);
+        e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        tripPose.set(w.id, 'walk');
+      } else {
+        const trip = Math.floor(t / 2.5), u = t - trip * 2.5;
+        if (trip >= w.trips) return false;
+        if (u < 1) { e.p.position.lerpVectors(w.b, w.a, u); e.p.rotation.y = Math.atan2(w.a.x - w.b.x, w.a.z - w.b.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, null); }
+        else if (u < 1.5) { e.p.position.copy(w.a); tripPose.set(w.id, 'chop'); }
+        else { e.p.position.lerpVectors(w.a, w.b, u - 1.5); e.p.rotation.y = Math.atan2(w.b.x - w.a.x, w.b.z - w.a.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, w.prop); }
+      }
       this.need = Math.max(this.need, 2);
       return true;
     });
     for (const [id, e] of this.people) {
       const u = e.p.userData, waving = now < e.wave;
-      const moving = !!e.route && this.stepRoute(e.route, e.p, now);
-      if (moving) {
+      const pose = tripPose.get(id);
+      const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk';
+      if (pose === 'chop') {
+        const sw = Math.sin(T * 9);
+        u.arms[0].rotation.x = -1.6 + sw * 1.1; u.arms[1].rotation.x = -1.6 + sw * 1.1;
+        u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0;
+        u.body.position.y = 0;
+      } else if (moving) {
         const sw = Math.sin(T * 12);
         u.legs[0].rotation.x = sw * 0.7; u.legs[1].rotation.x = -sw * 0.7;
         u.arms[0].rotation.x = -sw * 0.6; u.arms[1].rotation.x = sw * 0.6;
@@ -596,7 +634,7 @@ export class IslandView {
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
       u.head.rotation.y = Math.sin(T * 0.7 + e.p.position.x) * 0.2;
       if (waving) this.need = Math.max(this.need, 2);
-      if (id === 'kid') this.petFollow(e.p, now, T);
+      if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, T); }
     }
     if (this.fogGo.length && this.fogMesh) {
       const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion();
@@ -661,6 +699,35 @@ export class IslandView {
     const hop = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
     a.children.forEach((c) => { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + hop; });
     if (moving || joy) this.need = Math.max(this.need, 2);
+  }
+
+  /** Dusty the donkey: she joins when the child has a rope for a halter, then walks behind the explorer. */
+  setDonkey(on: boolean, tile?: number) {
+    if (this.donkey) { drop(this.donkey.a); this.donkey = null; }
+    if (on) {
+      const a = buildDonkey(); this.scene.add(a); this.donkey = { a };
+      const k = this.people.get('kid')?.p;
+      if (tile !== undefined) a.position.copy(this.at(tile)); else if (k) a.position.set(k.position.x - 0.6, k.position.y, k.position.z - 0.3);
+      a.rotation.y = YAW;
+    }
+    this.kick();
+  }
+  private donkeyFollow(kid: THREE.Object3D, T: number) {
+    const d0 = this.donkey; if (!d0) return;
+    const a = d0.a, u = a.userData;
+    const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.75 - 0.2, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.75);
+    const d = want.clone().sub(a.position); d.y = 0;
+    const dist = d.length(), moving = dist > 0.15;
+    if (moving) {
+      a.position.addScaledVector(d.normalize(), Math.min(dist, 0.035 + dist * 0.035));
+      a.position.y += (kid.position.y - a.position.y) * 0.2;
+      const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.2;
+      this.need = Math.max(this.need, 2);
+    }
+    const sw = Math.sin(T * 11);
+    u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.45 : 0; });
+    u.tail.rotation.z = Math.sin(T * 3) * 0.3;
+    u.head.rotation.x = moving ? Math.sin(T * 11) * 0.06 : 0.25 + Math.sin(T * 0.8) * 0.1;      // grazes when still
   }
 
   /** Auto look: if busy frames are slow (median over 42 ms, under 24 per second), ask for light mode. */

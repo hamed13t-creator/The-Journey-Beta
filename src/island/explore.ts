@@ -295,6 +295,10 @@ export interface Quest {
   food: number;
   mapAsked: number;           // map questions asked (one per few finds)
   house?: House;              // S2: the hut the child drew, and how far it has come
+  donkey?: boolean;           // S3: Dusty the donkey joined (needs the rope as a halter)
+  fedDay?: number;            // S3: the farm day of the last breakfast
+  petJob?: boolean;           // S3: the animal friend found its farm job
+  clothes?: string[];         // S3: weather clothes made ('sunhat')
 }
 const KEY = 'journey.quest.v1';
 export const QUEST_KEY = KEY;

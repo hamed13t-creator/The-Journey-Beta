@@ -66,6 +66,21 @@ export const CARDS: CardInfo[] = [
   { id: 'area', emoji: '📐', who: 'tamo', title: 'Perimeter and area',
     text: 'Perimeter = the way all round (add the 4 sides): it tells how much wall to build. Area = the squares inside (width × depth): it tells how much floor you get.',
     quiz: { q: 'A hut 3 m by 2 m. How many metres of wall go all round?', choices: ['6 m', '10 m', '5 m'], answer: 1, why: '3 + 2 + 3 + 2 = 10 m. (The floor is 3 × 2 = 6 m².)' } },
+  { id: 'rope', emoji: '🪢', who: 'tamo', title: 'Twisted rope',
+    text: 'Twist 3 strands of plant fibre together and the rope is nearly 3 times as strong as one strand (a bit less, because twisting bends the fibres).',
+    quiz: { q: 'Why do we twist 3 strands into one rope?', choices: ['It looks nicer', 'It is much stronger', 'It is lighter'], answer: 1, why: 'The strands share the load: nearly 3 times as strong.' } },
+  { id: 'axe', emoji: '🪓', who: 'tamo', title: 'An axe is a wedge and a lever',
+    text: 'The thin edge is a wedge that pushes the wood apart. The handle is a lever: the head moves faster than your hands. Real axes only with a grown-up; keep everyone at least two axe lengths away.',
+    quiz: { q: 'Which edge splits wood more easily?', choices: ['A thin, sharp edge', 'A thick, round edge'], answer: 0, why: 'A thin wedge needs less force to push the wood apart.' } },
+  { id: 'donkey', emoji: '🫏', who: 'mira', title: 'A donkey\'s fair load',
+    text: 'A fit donkey should carry no more than about 50 kg, balanced on both sides (The Donkey Sanctuary). Water, rest and a fair load keep a working animal healthy.',
+    quiz: { q: 'At most how much should a donkey carry?', choices: ['About 5 kg', 'About 50 kg', 'About 500 kg'], answer: 1, why: 'About 50 kg, balanced on both sides.' } },
+  { id: 'workers', emoji: '🐕', who: 'mira', title: 'Working animals',
+    text: 'Dogs herd and guard flocks, cats keep mice from food stores, donkeys and oxen carry and pull. People and animals have worked together for thousands of years, and good farmers care for them in return.',
+    quiz: { q: 'What does a guard dog do at night?', choices: ['Barks to keep foxes away', 'Lays eggs', 'Pulls the plough'], answer: 0, why: 'It stays with the animals and barks to scare foxes away.' } },
+  { id: 'sunhat', emoji: '👒', who: 'mira', title: 'Sun hats',
+    text: 'In the dry season the sun is strong. A hat with a brim of about 6 cm shades a child\'s face, ears and neck (Cancer Council). Drink water often too.',
+    quiz: { q: 'Which hat protects you best from the sun?', choices: ['A cap', 'A wide-brimmed hat', 'No hat, just a fringe'], answer: 1, why: 'A wide brim (about 6 cm) shades the face, ears and neck.' } },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
 export const BOX_DAYS = [1, 2, 4, 8, 16];

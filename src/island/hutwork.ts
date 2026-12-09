@@ -13,7 +13,7 @@ import { sfx } from './sfx';
 import {
   MIN_SIDE, MAX_SIDE, PITCHES, LOG_TRIP_M, REED_TRIP_M2, TRIPS_PER_DAY, MIN_PITCH, MIN_LAYERS,
   clampSide, logsNeeded, thatchNeeded, tripsFor, newHouse, daysLeft, planQuestions, gatherQuestion, gatherDay,
-  progress, leaks, leakWhy, fixPlan, type Plan, type Pitch, type House,
+  progress, leaks, leakWhy, fixPlan, type Plan, type Pitch, type House, type Rates,
 } from './shelter';
 
 export interface HutCtx {
@@ -27,7 +27,11 @@ export interface HutCtx {
   ask: (p: Problem) => Promise<boolean>;
   level: (family: Problem['family']) => number;
   /** Walk a person to a tile and back, `trips` times. */
-  walk: (id: string, from: [number, number], to: [number, number], trips: number) => Promise<void>;
+  walk: (id: string, from: [number, number], to: [number, number], trips: number, prop?: 'log' | 'reeds') => Promise<void>;
+  /** S3: what one trip brings with the tools made and the donkey. */
+  rates: () => Rates;
+  /** S3: breakfast and the day's camp event (rope, Dusty, the axe) before work. */
+  morning: () => Promise<void>;
   hutTile: () => [number, number];
   woods: [number, number];
   reeds: () => [number, number];
@@ -124,23 +128,25 @@ export async function planHut(c: HutCtx): Promise<House> {
 
 /* ====================================================================== a day of gathering */
 export async function gatherScene(c: HutCtx): Promise<void> {
-  const m = c.mentor, stg = c.stage(), h0 = c.house()!;
-  const logs = h0.logs < logsNeeded(h0);
   c.focus();
-  const q = gatherQuestion(stg, c.level('gather'), h0, new SeededRandom(randomSeed()));
+  await c.morning();
+  const m = c.mentor, stg = c.stage(), h0 = c.house()!, rates = c.rates();
+  const logs = h0.logs < logsNeeded(h0);
+  const q = gatherQuestion(stg, c.level('gather'), h0, new SeededRandom(randomSeed()), rates);
   if (q) {
     const ok = await c.ask(q);
     await m.say('tamo', `${ok ? 'Right! ' : 'Nearly. '}${q.explain} ${logs ? 'To the woods!' : 'To the stream bank!'}`, ['Off we go ▸']);
   } else await m.say('tamo', logs ? 'Let\'s carry logs from the woods for our walls! Count the trips with me.' : 'The walls are up! Now reeds from the stream bank for the roof.', ['Off we go ▸']);
   m.hide();
   const from = c.hutTile(), to = logs ? c.woods : c.reeds();
-  await Promise.all([c.walk('kid', from, to, 3), c.walk('tamo', [from[0] + 1, from[1]], to, 3)]);
-  const r = gatherDay(h0), hs: House = { ...r.house, day: c.day() };
+  const prop = logs ? 'log' : 'reeds';
+  await Promise.all([c.walk('kid', from, to, 3, prop), c.walk('tamo', [from[0] + 1, from[1]], to, 3, prop)]);
+  const r = gatherDay(h0, rates), hs: House = { ...r.house, day: c.day() };
   c.setHouse(hs); c.refresh(); sfx.place();
   const pr = progress(hs);
   if (pr.done) { await stormTest(c); return; }
   const wallsJustDone = logs && pr.walls >= 1;
-  const left = daysLeft(hs);
+  const left = daysLeft(hs, rates);
   await m.say('tamo', stg === 'helper'
     ? `${logs ? 'Look, the walls are growing! 🪵' : 'The roof is getting thicker! 🌾'} ${wallsJustDone ? 'The walls are finished! Next time: reeds for the roof.' : ''} That's enough for today.`
     : `+${r.got} ${logs ? 'm of log' : 'm² of reeds'}. ${logs ? `Walls: ${hs.logs} of ${logsNeeded(hs)} m.` : `Roof: ${hs.thatch} of ${thatchNeeded(hs)} m².`} ${wallsJustDone ? 'The walls are up! Next: reeds for the roof. ' : ''}${TRIPS_PER_DAY} trips is a full day's work. About ${left} more day${left === 1 ? '' : 's'}.`, ['OK ▸']);

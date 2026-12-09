@@ -30,6 +30,9 @@ import type { ModelOpts } from './models';
 import { parentSetup, profileSetup, stormOpening, exploreDay1, shelterBuild, placementTasks, nightScene, reportScene, STAGE_TIP, type StoryCtx } from './story';
 import { planHut, gatherScene, stormTest, type HutCtx } from './hutwork';
 import { progress, logsNeeded, type House } from './shelter';
+import { morning as campMorning, petJob, sunHat, type CampCtx } from './camp';
+import { tripRates, needOf, NEED_INFO } from './tools';
+import type { DayReport } from './farm';
 
 type LookPref = 'auto' | 'light' | 'full';
 const LOOK_KEY = 'journey.look';
@@ -207,11 +210,11 @@ export function islandGame(root: HTMLElement): () => void {
     const hs = hutState();
     if (hs === 'logs' || hs === 'reeds') { run(() => gatherScene(hctx)); return; }
     if (hs === 'storm') { run(() => stormTest(hctx)); return; }
-    if (!hasPen()) { run(async () => { await endTheDay(wctx); await mentor.say('tamo', `Good night, ${profile.nickname ?? 'explorer'}. Tomorrow we carry on.`, ['🌙 Sleep ▸']); }); return; }
+    if (!hasPen()) { run(async () => { const r = await endTheDay(wctx); await afterNight(r); await mentor.say('tamo', `Good night, ${profile.nickname ?? 'explorer'}. Tomorrow we carry on.`, ['🌙 Sleep ▸']); }); return; }
     if (!farm.doneToday) { run(() => waterDay(wctx)); return; }
     const call = pendingCall();
     if (call) { run(async () => { await runCall(wctx, call); await didYouKnow(); }); return; }
-    run(async () => { const r = await endTheDay(wctx); if (r.happy && !farm.trails.length) await didYouKnow(); });
+    run(async () => { const r = await endTheDay(wctx); await afterNight(r); if (r.happy && !farm.trails.length) await didYouKnow(); });
   }
   /** After a success, never during a task: a "Did you know?" that opens the next Library trail. */
   async function didYouKnow() {
@@ -311,10 +314,13 @@ export function islandGame(root: HTMLElement): () => void {
   let walking = 0;
   const findWaiters: { ids: FindId[]; done: () => void }[] = [];
   const kidTile = () => quest.at;
+  /** The explorer's look, with the palm-leaf sun hat in the dry season once Mira has made it. */
+  const kidLook = () => { const L = profile.look ?? KID0; return quest.clothes?.includes('sunhat') && seasonOf(farm.day) === 'dry' ? { ...L, hat: 'straw', hatc: '#E8B57A' } : L; };
   function placeKid() {
     const at = quest.at, x = at % N, z = (at / N) | 0;
-    view?.setPerson('kid', profile.look ?? KID0, x, z);
+    view?.setPerson('kid', kidLook(), x, z);
     if (profile.pet) { view?.setPet(profile.pet.kind); view?.petTo(at); }
+    if (quest.donkey) view?.setDonkey(true);
   }
   /** Walk the explorer to a tile; clears fog on the way and stops to announce finds. */
   async function walkTo(tile: number): Promise<void> {
@@ -374,8 +380,10 @@ export function islandGame(root: HTMLElement): () => void {
     const show = !['parent', 'profile', 'story'].includes(profile.step);
     board.hidden = !show;
     if (!show) return;
+    const need = needOf(quest.fedDay ?? 0, quest.house?.day ?? 0, farm.day), ni = NEED_INFO[need];
     board.replaceChildren(...boardView().map((g) => h('button.is-goalchip', { type: 'button', 'data-goal': g.goal, 'data-state': g.state, 'aria-label': `${GOAL_INFO[g.goal].name}: ${g.next}`, onclick: () => openBoard() },
-      h('span', GOAL_INFO[g.goal].emoji), h('i', { 'aria-hidden': 'true' }))));
+      h('span', GOAL_INFO[g.goal].emoji), h('i', { 'aria-hidden': 'true' }))),
+      ...(profile.step === 'free' && quest.house ? [h('button.is-goalchip.need', { type: 'button', 'data-need': need, 'aria-label': ni.text, onclick: () => say(ni.text) }, h('span', ni.emoji))] : []));
   }
   function openBoard() {
     const rows = boardView().map((g) => h('div.bd-row', { 'data-state': g.state }, h('span.bd-emoji', GOAL_INFO[g.goal].emoji),
@@ -528,11 +536,13 @@ export function islandGame(root: HTMLElement): () => void {
     stage: () => profile.start?.stage ?? stageForAge(profile.age ?? 8), nick: () => profile.nickname ?? 'explorer',
     house: () => quest.house, setHouse: (hs: House) => setQuest({ ...quest, house: hs }),
     ask: (p) => ctx.ask(p), level: (f) => tierOf(farm.tiers, f, profile.start?.stage ?? stageForAge(profile.age ?? 8)),
-    walk: (id, from, to, trips) => view ? view.walkPerson(id, from, to, trips) : Promise.resolve(),
+    walk: (id, from, to, trips, prop) => view ? view.walkPerson(id, from, to, trips, 800, prop) : Promise.resolve(),
     hutTile, woods: [WOODS.x - 2, WOODS.z], reeds: () => { const [x, z] = hutTile(); return nearestBank(x, z); },
     storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || (profile.step === 'free' && seasonOf(farm.day) === 'rainy')); view?.setSky(on ? 0.45 : 0); },
     refresh: () => refresh(), learn: (id) => wctx.learn(id), day: () => farm.day,
     finished: () => setQuest({ ...quest, shelter: 2 }),
+    rates: () => tripRates(quest.tools, !!quest.donkey),
+    morning: () => campMorning(cctx, (quest.house?.logs ?? 0) > 0),
     focus: () => {
       const hut = items.find((q) => q.id === quest.house?.id); if (!hut || !view) return;
       const { w, d } = turnedSize('hut', hut.r, hut), [kx, kz] = hutTile();
@@ -541,6 +551,23 @@ export function islandGame(root: HTMLElement): () => void {
       view.flyTo(hut.x + w / 2, hut.z + d / 2 + 0.5, 9);
     },
   };
+  const cctx: CampCtx = {
+    mentor, stage: hctx.stage, age: () => profile.age ?? 8, nick: hctx.nick, pet: () => profile.pet,
+    quest: () => quest, setQuest, ask: (p) => ctx.ask(p), level: () => hctx.level('gather'), learn: (id) => wctx.learn(id), day: () => farm.day,
+    donkeyOn: () => view?.setDonkey(true), petJoy: () => view?.petJoy(),
+    petRound: (tiles) => view ? view.petWalk(tiles, 320) : Promise.resolve(),
+    say,
+  };
+  /** After the night: the animal friend's job (first night with a pen), sun hats when the dry season starts. */
+  async function afterNight(r: DayReport) {
+    const pen = items.find((q) => q.kind === 'pen');
+    if (pen && !quest.petJob && profile.pet) {
+      const { w, d } = turnedSize('pen', pen.r, pen);
+      view?.flyTo(pen.x + w / 2, pen.z + d / 2, 8);
+      await petJob(cctx, [idx(pen.x - 1, pen.z + d), idx(pen.x - 1, pen.z - 1), idx(pen.x + w, pen.z - 1), idx(pen.x + w, pen.z + d), idx(pen.x - 1, pen.z + d)]);
+    }
+    if ((r.seasonTurned || seasonOf(farm.day) === 'dry') && !quest.clothes?.includes('sunhat')) { await sunHat(cctx); placeKid(); }
+  }
   async function flow() {
     for (;;) {
       const st = profile.step;

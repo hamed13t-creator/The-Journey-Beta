@@ -49,16 +49,19 @@ export function progress(h: House): { walls: number; roof: number; done: boolean
   const walls = Math.min(1, h.logs / logsNeeded(h)), roof = walls < 1 ? 0 : Math.min(1, h.thatch / thatchNeeded(h));
   return { walls, roof, done: walls >= 1 && roof >= 1 };
 }
+/** What one trip brings (m of log, m² of reeds); better tools and the donkey raise it (see tools.ts). */
+export interface Rates { logM: number; reedM2: number }
+export const BASE_RATES: Rates = { logM: LOG_TRIP_M, reedM2: REED_TRIP_M2 };
 export const newHouse = (p: Plan): House => ({ ...p, logs: 0, thatch: 0, leaked: false, fixed: false, tested: false, day: 0 });
 /** Days of gathering left for this hut (one gathering = TRIPS_PER_DAY trips). */
-export function daysLeft(h: House): number {
-  const logTrips = tripsFor(Math.max(0, logsNeeded(h) - h.logs), LOG_TRIP_M), reedTrips = tripsFor(Math.max(0, thatchNeeded(h) - h.thatch), REED_TRIP_M2);
+export function daysLeft(h: House, r: Rates = BASE_RATES): number {
+  const logTrips = tripsFor(Math.max(0, logsNeeded(h) - h.logs), r.logM), reedTrips = tripsFor(Math.max(0, thatchNeeded(h) - h.thatch), r.reedM2);
   return Math.ceil(logTrips / TRIPS_PER_DAY) + Math.ceil(reedTrips / TRIPS_PER_DAY);
 }
 /** What today's gathering brings: logs until the walls are done, then reeds. Never more than still needed. */
-export function gatherDay(h: House): { house: House; what: 'logs' | 'reeds'; got: number } {
-  if (h.logs < logsNeeded(h)) { const got = Math.min(LOG_TRIP_M * TRIPS_PER_DAY, logsNeeded(h) - h.logs); return { house: { ...h, logs: h.logs + got }, what: 'logs', got }; }
-  const got = Math.min(REED_TRIP_M2 * TRIPS_PER_DAY, Math.max(0, thatchNeeded(h) - h.thatch));
+export function gatherDay(h: House, r: Rates = BASE_RATES): { house: House; what: 'logs' | 'reeds'; got: number } {
+  if (h.logs < logsNeeded(h)) { const got = Math.min(r.logM * TRIPS_PER_DAY, logsNeeded(h) - h.logs); return { house: { ...h, logs: h.logs + got }, what: 'logs', got }; }
+  const got = Math.min(r.reedM2 * TRIPS_PER_DAY, Math.max(0, thatchNeeded(h) - h.thatch));
   return { house: { ...h, thatch: h.thatch + got }, what: 'reeds', got };
 }
 
@@ -114,10 +117,10 @@ export function fixPlan(p: Plan): Plan {
  * Builders: how many more (subtraction), or today's load on the first day (multiplication).
  * Engineers: how many more trips (division, rounding up). Planners: how many more days.
  */
-export function gatherQuestion(stage: Stage, level: number, h: House, rng: SeededRandom): Problem | null {
+export function gatherQuestion(stage: Stage, level: number, h: House, rng: SeededRandom, r: Rates = BASE_RATES): Problem | null {
   if (stage === 'helper') return null;
   const logs = h.logs < logsNeeded(h), need = logs ? logsNeeded(h) : thatchNeeded(h), have = logs ? h.logs : h.thatch, left = need - have;
-  const unit = logs ? 'm' : 'm²', what = logs ? 'logs' : 'reeds', per = logs ? LOG_TRIP_M : REED_TRIP_M2;
+  const unit = logs ? 'm' : 'm²', what = logs ? 'logs' : 'reeds', per = logs ? r.logM : r.reedM2;
   const near = (v: number, d: number[]) => { const s = [...new Set([v, ...d.filter((x) => x > 0 && x !== v)])].slice(0, 4); for (let i = s.length - 1; i > 0; i--) { const j = rng.range(0, i); [s[i], s[j]] = [s[j], s[i]]; } return { choices: s.map(String), answer: s.indexOf(v) }; };
   if (stage === 'builder') {
     if (have === 0) {
