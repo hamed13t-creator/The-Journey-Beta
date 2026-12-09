@@ -116,7 +116,7 @@ export class IslandView {
       add(BOX(1, 0.06, 1), skin, c.x, top - 0.03, c.z, land);
     }
     bake(land, false);
-    land.traverse((o) => { o.receiveShadow = true; });
+    land.traverse((o) => { o.receiveShadow = true; const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); this.landMats.push(m.material as THREE.MeshStandardMaterial); } });
     land.name = 'land';
     this.scene.add(land);
 
@@ -127,6 +127,7 @@ export class IslandView {
     const sea = add(new THREE.PlaneGeometry(70, 70), seaMat, 0, 0.05, 0, this.scene);
     sea.rotation.x = -Math.PI / 2;
     this.water.push(seaMat);
+    this.sea = sea;
 
     // the river: water slabs on its tiles, little falls where it steps down
     const rv = new THREE.MeshStandardMaterial({ color: '#3BA9E0', transparent: true, opacity: 0.95, roughness: 0.2, emissive: '#2A8FD0', emissiveIntensity: 0.25 });
@@ -168,6 +169,38 @@ export class IslandView {
       this.decorG.add(o);
     }
     bake(this.decorG);
+    // S5: trees and palms sway in the wind (a tiny vertex shader change on the decor's own material; one draw call still)
+    this.decorG.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = this.windT;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nfloat sw = max(0.0, position.y - 0.55);\ntransformed.x += sin(uTime * 1.6 + position.x * 0.8 + position.z * 0.6) * sw * 0.06;\ntransformed.z += cos(uTime * 1.3 + position.x * 0.5) * sw * 0.035;');
+      };
+      m.material = mat;
+    });
+  }
+  private windT = { value: 0 };
+  private landMats: THREE.MeshStandardMaterial[] = [];
+  private sea: THREE.Mesh | null = null;
+  private stars: THREE.Points | null = null;
+  /** S5: the dry season warms the ground colours (0 rainy, 1 dry); a gentle tint over the baked colours. */
+  setSeason(dry: number) {
+    const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1.1, 0.98, 0.72), Math.max(0, Math.min(1, dry)));
+    this.landMats.forEach((m) => m.color.copy(c));
+    this.kick();
+  }
+  /** S5: a small photo of the island as it is now (for the album), as a JPEG data URL. */
+  snapshot(w = 240, hgt = 150): string | null {
+    try {
+      this.rn.render(this.scene, this.cam);
+      const c = document.createElement('canvas'); c.width = w; c.height = hgt;
+      const g = c.getContext('2d'); if (!g) return null;
+      const src = this.rn.domElement, k = Math.max(w / src.width, hgt / src.height), sw = w / k, sh = hgt / k;
+      g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, w, hgt);
+      return c.toDataURL('image/jpeg', 0.72);
+    } catch { return null; }
   }
 
   /* ---------- S1: fog, finds, the beacon ---------- */
@@ -422,8 +455,17 @@ export class IslandView {
     this.hemi.intensity = 1.7 - this.sky * 1.25;
     this.sun.intensity = 2.4 - this.sky * 2.2;
     this.sun.color.set(this.sky > 0.3 ? '#FFC58A' : '#FFF1D6');
+    this.sun.position.set(-8 - this.sky * 8, 14 - this.sky * 9, 6 + this.sky * 3);   // S5: a low evening sun, long shadows
     if (fireAt) { const f = tileCenter(fireAt.x, fireAt.z); this.fire.position.set(f.x, TOP[this.t.h[idx(fireAt.x, fireAt.z)]] + 0.4, f.z); }
     this.fire.intensity = this.sky > 0.6 ? 6 * (this.sky - 0.5) : 0;
+    if (this.sky > 0.7 && !this.stars) {                      // S5: the night sky (one draw call, only at night)
+      const pos: number[] = [];
+      for (let i = 0; i < 220; i++) { const a = hash(i * 7 + 1) * Math.PI * 2, e = 0.15 + hash(i * 13 + 2) * 1.2, r = 60; pos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', size: 2, sizeAttenuation: false, fog: false, transparent: true }));
+      this.stars.name = 'stars'; this.scene.add(this.stars);
+    }
+    if (this.stars) { this.stars.visible = this.sky > 0.7; (this.stars.material as THREE.PointsMaterial).opacity = Math.min(1, (this.sky - 0.7) * 4); }
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
@@ -581,6 +623,8 @@ export class IslandView {
     const T = (now - this.t0) / 1000;
     if (idle) {
       this.water.forEach((m, i) => { m.emissiveIntensity = (i ? 0.25 : 0.1) + Math.sin(T * 1.3 + i) * 0.06; });
+      this.windT.value = T;
+      if (this.sea) this.sea.position.y = 0.05 + Math.sin(T * 0.9) * 0.018;
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
     }
     if (this.fly) {
@@ -792,7 +836,7 @@ export class IslandView {
   info() {
     const by: Record<string, number> = {};
     this.scene.children.forEach((c, i) => { let n = 0; c.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++; }); if (n) by[c.name || c.type + i] = n; });
-    return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light, meshes: by };
+    return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light, meshes: by, sky: this.sky, stars: !!this.stars?.visible };
   }
 
   destroy() {

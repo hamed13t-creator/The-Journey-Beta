@@ -48,21 +48,27 @@ export interface PathCtx {
 const sayExplain = async (m: Mentor, who: 'tamo' | 'mira', ok: boolean, p: Problem) => { await m.say(who, `${ok ? 'Yes! ' : 'Let\'s see: '}${p.explain}`, ['Next ▸']); };
 
 /* ====================================================================== the water choice */
-export function choicePage<T extends string>(root: HTMLElement, title: string, intro: string, cards: { id: T; emoji: string; name: string; lines: string[]; tag?: string }[], attr: string): Promise<T> {
+export function choicePage<T extends string>(root: HTMLElement, title: string, intro: string, cards: { id: T; emoji: string; name: string; lines: string[]; tag?: string }[], attr: string, read?: (t: string) => void): Promise<T> {
   return new Promise((done) => {
+    // S5: ages 5-7 may not read yet, so the page is read aloud (and again with 🔊)
+    const words = `${title.replace(/^\S+\s/, '')}. ${intro} ${cards.map((c) => c.name).join(', or ')}?`;
+    if (read) read(words);
     const list = h('div.wp-cards');
     for (const c of cards) list.append(h('button.wp-card', { type: 'button', [attr]: c.id, onclick: () => { page.remove(); sfx.tap(); done(c.id); } },
       h('span.wp-emoji', c.emoji), h('strong', c.name), c.tag ? h('em.wp-tag', c.tag) : null, ...c.lines.map((l) => h('small', l))));
-    const page = h('div.ob-page.wp-page', h('div.ob-card', h('h1', title), h('p.muted', intro), list));
+    const page = h('div.ob-page.wp-page', h('div.ob-card', h('div.row.between', h('h1', title), read ? h('button.ob-btn.wp-hear', { type: 'button', 'aria-label': 'Hear again', onclick: () => read(words) }, '🔊') : null), h('p.muted', intro), list));
     root.append(page);
   });
 }
+
+/** Read choice pages aloud for helpers (ages 5-7). */
+const readFor = (c: PathCtx) => (c.stage() === 'helper' ? (t: string) => c.mentor.speak(t, 'mira') : undefined);
 
 export async function waterIntro(c: PathCtx): Promise<void> {
   const m = c.mentor;
   await m.say('mira', `Our hut is dry, ${c.nick()}. But carrying every bucket from the stream is hard work. Let's choose how to bring water closer for good.`, ['Show me ▸']);
   const plan = await choicePage<WaterPlan>(c.root, '💧 How do we bring water?', 'Each way is real, and each has a catch. Pick one: you can add others later.',
-    plansFor(c.age()).map((p) => ({ id: p.id, emoji: p.emoji, name: p.name, lines: [`👍 ${p.good}`, `⚠️ ${p.hard}`] })), 'data-plan');
+    plansFor(c.age()).map((p) => ({ id: p.id, emoji: p.emoji, name: p.name, lines: [`👍 ${p.good}`, `⚠️ ${p.hard}`] })), 'data-plan', readFor(c));
   c.setQuest({ ...c.quest(), water: plan });
   if (plan === 'well') {
     await m.say('tamo', 'A well! Choose a spot: tap 🪣 Well and put it where you think the water is. Not too close to the sea…', ['Choose a spot ▸']);
@@ -118,7 +124,7 @@ export async function pathChoice(c: PathCtx): Promise<Path> {
   const path = await choicePage<Path>(c.root, '🧭 What next?', 'Both are good. The island grows the way you choose.', [
     { id: 'land', emoji: '🌱', name: 'The Land', lines: ['Clear a field, pick seeds, plough with oxen.', 'Plants, soil and seasons.'], tag: tip === 'land' ? 'You might like this' : undefined },
     { id: 'sea', emoji: '🌊', name: 'The Sea', lines: ['Read the tides, fish from the rocks, build a raft.', 'Tides, floating and boats.'], tag: tip === 'sea' ? 'You might like this' : undefined },
-  ], 'data-path');
+  ], 'data-path', readFor(c));
   c.setQuest({ ...c.quest(), path, pathStep: 0 });
   if (path === 'land') { await m.say('mira', 'The land! First, put a field somewhere flat and near water: tap 🥕 Field.', ['Place a field ▸']); c.place('field'); }
   return path;
@@ -138,7 +144,7 @@ export async function landStep(c: PathCtx): Promise<void> {
   let crop: CropId;
   for (;;) {
     crop = await choicePage<CropId>(c.root, '🌱 Seed cards', `It is the ${season} season now. Read each card: which seed fits?`,
-      (Object.keys(CROPS) as CropId[]).map((id) => ({ id, emoji: CROPS[id].emoji, name: CROPS[id].name, lines: [CROPS[id].card], tag: `Best in the ${CROPS[id].when === 'rainy' ? 'cool, rainy' : 'warm, dry'} season` })), 'data-crop');
+      (Object.keys(CROPS) as CropId[]).map((id) => ({ id, emoji: CROPS[id].emoji, name: CROPS[id].name, lines: [CROPS[id].card], tag: `Best in the ${CROPS[id].when === 'rainy' ? 'cool, rainy' : 'warm, dry'} season` })), 'data-crop', readFor(c));
     if (cropFits(crop, season)) break;
     await m.say('mira', `${CROPS[crop].name} would wait in the ground: ${CROPS[crop].when === 'dry' ? 'they need warmth, and now it is cool and rainy' : 'they want the cool, rainy months to grow'}. Let's pick a seed for this season, and plant that one later.`, ['Choose again ▸']);
   }

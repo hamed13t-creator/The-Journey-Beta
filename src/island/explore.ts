@@ -306,6 +306,7 @@ export interface Quest {
   crop?: 'beans' | 'wheat' | 'tomato';
   dam?: number;               // the river tile with the dam
   pathDay?: number;           // the farm day of the last path step (one a day)
+  today?: { day: number; did: string[] };   // S5: what we did today (campfire recap)
 }
 const KEY = 'journey.quest.v1';
 export const QUEST_KEY = KEY;

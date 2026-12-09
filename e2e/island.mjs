@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'); // local devDependency or the machine's global install
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const OUT = process.env.SHOTS || 'e2e/shots';
 mkdirSync(OUT, { recursive: true });
@@ -112,6 +112,7 @@ const next = (page) => page.locator('.mt-btns .mt-btn.go').click();
 // M2 + story beta S1: the whole first day, from parent setup to free building
 async function drive1(page) {
   await page.waitForTimeout(250);
+  if (await page.locator('.fc-page .fc-btn').count()) { await page.locator('.fc-page .fc-btn').first().click(); return true; }   // S5 feelings check
   if (!(await page.locator('.mt.on').first().isVisible().catch(() => false))) return false;
   const go = page.locator('.mt.on .mt-btns .mt-btn.go').first();
   if (await go.count()) { await go.click({ timeout: 3000 }).catch(() => {}); return true; }
@@ -300,6 +301,25 @@ async function onboarding(name, viewport, age) {
   else ok((await page.evaluate(() => window.__island.items())).some((i) => i.kind === 'raft') && q5.dam !== undefined, `${name}: the dam and the raft are on the island`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/${name}-21-s4.png` });
+  // S5: the day rhythm (album photos at big moments, today's plan, the campfire, feelings, story so far on return)
+  await page.waitForFunction(() => (localStorage.getItem('journey.album.v1') || '').includes('"path"'), null, { timeout: 8000 }).catch(() => {});
+  const album = await page.evaluate(() => JSON.parse(localStorage.getItem('journey.album.v1') || '[]').map((p) => p.id));
+  for (const p of await page.evaluate(() => JSON.parse(localStorage.getItem('journey.album.v1') || '[]'))) writeFileSync(`${OUT}/${name}-album-${p.id}.jpg`, Buffer.from(p.src.split(',')[1], 'base64'));
+  ok(['leanto', 'hut', 'donkey', 'water', 'path'].every((id) => album.includes(id)), `${name}: S5 album photos at the big moments (${album.join(', ')})`);
+  if (!(await page.locator('.is-plan-i').count())) await page.click('.is-plan-h');   // folded on a sideways phone
+  ok(await page.locator('.is-plan').isVisible() && /Campfire/.test(await page.locator('.is-plan').innerText()), `${name}: S5 today's plan is shown with the campfire last`);
+  await page.screenshot({ path: `${OUT}/${name}-21b-plan.png` });
+  ok(await page.evaluate(() => (JSON.parse(localStorage.getItem('journey.feelings.v1') || '[]')).length >= 1), `${name}: S5 the feelings check was asked at a campfire`);
+  await page.click('[aria-label="Photo album"]');
+  ok(await page.locator('.al-photo').count() >= 5, `${name}: S5 the album opens with photos`);
+  await page.screenshot({ path: `${OUT}/${name}-22-album.png` });
+  await page.locator('.al-page button', { hasText: 'Close' }).click();
+  await page.reload();
+  await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
+  await waitSay(page, /story so far/);
+  ok(true, `${name}: S5 "the story so far" greets the explorer on return`);
+  await page.screenshot({ path: `${OUT}/${name}-23-sofar.png` });
+  await drive(page);
   // the board and the map open
   await page.click('.is-goalchip >> nth=0');
   ok(await page.locator('h1', { hasText: 'Survival board' }).isVisible(), `${name}: the survival board opens`);
@@ -333,9 +353,10 @@ async function waitSay(page, re, timeout = 15000) {
 async function padType(page, n) { for (const k of String(n)) await page.click(`.pad-key[data-key="${k}"]`); await page.click('.pad-key[data-key="✓"]'); }
 /** Click through the mentor until it goes away (first choice, pad 1, or the main button). */
 async function drive(page, max = 25) {
-  for (let i = 0; i < max && await mtOn(page); i++) {
+  for (let i = 0; i < max && (await mtOn(page) || await page.locator('.fc-page').count()); i++) {
     await page.waitForTimeout(250);
-    if (await page.locator('.mt.on .task-choice').count()) await page.locator('.mt.on .task-choice').first().click();
+    if (await page.locator('.fc-page .fc-btn').count()) await page.locator('.fc-page .fc-btn').first().click();
+    else if (await page.locator('.mt.on .task-choice').count()) await page.locator('.mt.on .task-choice').first().click();
     else if (await page.locator('.mt.on .pad').count()) await padType(page, 1);
     else if (await page.locator('.mt.on .mt-btn.go').count()) await page.locator('.mt.on .mt-btn.go').click();
   }
@@ -423,6 +444,15 @@ async function farmRun(name, viewport, age) {
 
   // end the day: produce, rain, tomorrow
   await page.click('.is-job');
+  await waitSay(page, /What a day|quiet day/);
+  const vNight = await page.evaluate(() => window.__island.view());
+  ok(vNight.stars && vNight.sky > 0.8, `${name}: the campfire recap comes under the night sky with stars`);
+  ok(await page.locator('.mt.on .mt-text').innerText().then((s) => /watered the animals/.test(s)), `${name}: Tamo recaps what we did today`);
+  await page.screenshot({ path: `${OUT}/${name}-7b-campfire.png` });
+  await page.click('.mt.on .mt-btn.go');
+  await page.waitForSelector('.fc-page');
+  await page.click('.fc-btn[data-feel="4"]');
+  ok(await page.evaluate(() => JSON.parse(localStorage.getItem('journey.feelings.v1'))[0].f === 4), `${name}: the feelings answer stays on the phone`);
   await waitSay(page, /Good night/);
   await drive(page);
   ok(await page.locator('.lib-page').isVisible(), `${name}: a happy day opens the first Library trail`);

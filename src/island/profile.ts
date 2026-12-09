@@ -72,7 +72,7 @@ export function grownUpQuestion(r = Math.random): { text: string; answer: number
   return { text: `${WORDS[a]} times ${WORDS[b]}`, answer: a * b };
 }
 
-export const KEYS_TO_DELETE = [KEY, 'journey.island.v2', 'journey.look', 'journey.farm.v2', 'journey.island.log.v2', 'journey.quest.v1', 'journey.album.v1'];
+export const KEYS_TO_DELETE = [KEY, 'journey.island.v2', 'journey.look', 'journey.farm.v2', 'journey.island.log.v2', 'journey.quest.v1', 'journey.album.v1', 'journey.feelings.v1'];
 /** Phase 1 saves: the story beta starts every tester fresh (Ak, 2026-12-09), so these are removed on first start. */
 export const OLD_KEYS = ['journey.profile.v1', 'journey.island.v1', 'journey.farm.v1', 'journey.island.log'];
 export function dropOldSaves(st: Pick<Storage, 'removeItem'> = localStorage): void { for (const k of OLD_KEYS) try { st.removeItem(k); } catch { /* ignore */ } }

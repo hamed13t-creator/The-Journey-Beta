@@ -6,7 +6,7 @@
 import { h, clear } from '../game/dom';
 import { IslandView, hasWebGL, type Ghost } from './view';
 import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, turnedSize, newId, loadItems, saveItems, shelterSpot, idx, inside, N, WOODS, type Kind, type Placed, type Turn } from './world';
-import { Mentor } from './mentor';
+import { Mentor, wait } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
 import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, dropOldSaves, type Profile } from './profile';
 import { loadQuest, saveQuest, newQuest, openQuest, reveal, findsNear, findPath, blockedSet, boardOf, mapQuestion, seenShare, GOAL_INFO, FIND, FINDS, PAGES, type Quest, type FindId, type Find } from './explore';
@@ -36,6 +36,8 @@ import { waterIntro, wellDig, pathChoice, landStep, seaStep, type PathCtx } from
 import { channelNet } from './paths';
 import { distances } from './farm';
 import type { DayReport } from './farm';
+import { noteDid, changes, recap, morningPlan, storySoFar, loadAlbum, addPhoto, saveAlbum, loadFeelings, addFeeling, askedToday, timeState, sleepAfterCampfire, FEEL_KEY, CARD_NOTE, FEELS, type PlanItem } from './rhythm';
+import { feelingsCheck, albumPage } from './campfire';
 
 type LookPref = 'auto' | 'light' | 'full';
 const LOOK_KEY = 'journey.look';
@@ -58,7 +60,25 @@ export function islandGame(root: HTMLElement): () => void {
   let autoLight = false;
   let profile: Profile = loadProfile();
   let quest: Quest = loadQuest(terrain) ?? (profile.step === 'free' ? openQuest(terrain) : newQuest(terrain));
-  const setQuest = (q: Quest) => { quest = q; saveQuest(q); renderBoard(); };
+  const setQuest = (q: Quest) => {
+    const ch = changes(quest, q);
+    let t = q.today;
+    for (const n of ch.notes) t = noteDid(t, farm.day, n);       // S5: what we did today, for the campfire
+    quest = t ? { ...q, today: t } : q; saveQuest(quest); renderBoard();
+    for (const ph of ch.photos) takePhoto(ph.id, ph.caption);
+  };
+  const note = (text: string) => { quest = { ...quest, today: noteDid(quest.today, farm.day, text) }; saveQuest(quest); };
+  /** S5: a photo for the album at a big moment (after the scene has drawn). */
+  function takePhoto(id: string, caption: string) {
+    if (album.some((p) => p.id === id)) return;
+    window.setTimeout(() => {
+      const src = view?.snapshot(); if (!src) return;
+      album = addPhoto(album, { id, caption, day: farm.day, src }); saveAlbum(album); albumBtn.hidden = false;
+      say(`📷 New photo in your album: ${caption}`);
+    }, 900);
+  }
+  let album = loadAlbum();
+  const firstStep = profile.step;
   profile = { ...profile, sessions: profile.sessions + 1 };
   saveProfile(profile);
   const mentor = new Mentor();
@@ -85,9 +105,13 @@ export function islandGame(root: HTMLElement): () => void {
     profile = { ...profile, voice: on, sound: on }; saveProfile(profile); mentor.voice = on; sound.on = on; if (!on) mentor.hush();
     voiceBtn.textContent = on ? '🔊' : '🔇';
   } }, profile.voice || profile.sound ? '🔊' : '🔇');
+  const albumBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Photo album', onclick: () => albumPage(pages, album, () => {}) }, '📷') as HTMLButtonElement;
+  albumBtn.hidden = !loadAlbum().length;
+  const planEl = h('div.is-plan', { role: 'status' });
+  let planOpen = !matchMedia('(orientation: landscape) and (max-height: 500px)').matches;   // folded on a sideways phone
   const undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => doUndo() }, '↶ Undo') as HTMLButtonElement;
   const top = h('div.is-top',
-    h('div.is-left', title, board),
+    h('div.is-left', title, board, planEl),
     h('div.is-tools',
       undoBtn,
       h('button.is-chip', { type: 'button', 'aria-label': 'Zoom in', onclick: () => view?.zoomBy(0.8) }, '＋'),
@@ -96,6 +120,7 @@ export function islandGame(root: HTMLElement): () => void {
       voiceBtn,
       h('button.is-chip', { type: 'button', 'aria-label': 'Map', onclick: () => openMap(false) }, '🗺️'),
       h('button.is-chip', { type: 'button', 'aria-label': 'Field Journal', onclick: () => openJournal() }, '📔'),
+      albumBtn,
       h('button.is-chip', { type: 'button', 'aria-label': 'Parents', onclick: () => parentArea() }, '👪'),
       lookBtn));
   const tray = h('div.is-tray');
@@ -186,12 +211,32 @@ export function islandGame(root: HTMLElement): () => void {
     }
     return b;
   }
+  let shownSeason = '';
+  /** S5: today's plan (top left): up to 3 jobs with ✓, then the campfire. Tap the header to fold it. */
+  function planItems(): PlanItem[] {
+    const out: PlanItem[] = [], hs = hutState(), dir = director(), pend = pending();
+    if (quest.house?.id && !quest.house.tested) out.push(hs === 'storm' ? { text: 'Test the roof in the rain', done: false } : { text: hs === 'reeds' ? 'Cut reeds for the roof' : 'Carry logs for the hut', done: hs === 'rest' });
+    if (dir) out.push({ text: dir.label.replace(/^\S+\s/, ''), done: false });
+    else if (pend) out.push({ text: pend.replace(/\s*\(.*\)$/, ''), done: false });
+    if (hasPen()) out.push({ text: 'Water the animals', done: farm.doneToday });
+    if (hasPen() && farm.doneToday && pendingCall()) out.push({ text: 'Help Oki', done: false });
+    return morningPlan(out);
+  }
+  function renderPlan() {
+    const show = profile.step === 'free' && !!quest.house;
+    planEl.hidden = !show; if (!show) return;
+    const list = planItems();
+    planEl.replaceChildren(h('button.is-plan-h', { type: 'button', 'aria-expanded': String(planOpen), onclick: () => { planOpen = !planOpen; renderPlan(); } }, `📋 Day ${farm.day} plan ${planOpen ? '▾' : '▸'}`),
+      ...(planOpen ? list.map((it) => h('div.is-plan-i' + (it.done ? '.done' : ''), it.done ? '✓ ' : '○ ', it.text)) : []));
+  }
   function refresh() {
     view?.setItems(items, modelOpts());
     view?.setBadges(badges());
     const season = seasonOf(farm.day);
     title.replaceChildren(h('strong', 'My island'), h('span.is-sub', profile.step === 'free' ? `Day ${farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}` : 'Story beta'));
     renderBoard();
+    renderPlan();
+    if (profile.step === 'free' && season !== shownSeason) { shownSeason = season; view?.setSeason(season === 'dry' ? 1 : 0); }
     if (profile.step === 'free') goal(pending());
     rain.classList.toggle('on', rain.classList.contains('storm') || (profile.step === 'free' && season === 'rainy'));
     render();
@@ -201,7 +246,7 @@ export function islandGame(root: HTMLElement): () => void {
     stage: () => profile.start?.stage ?? stageForAge(profile.age ?? 8), age: () => profile.age ?? 8, nick: () => profile.nickname ?? 'explorer',
     walk: (from, to, trips) => view ? view.walkPerson('kid', from, to, trips) : Promise.resolve(),
     refresh: () => refresh(),
-    learn: (id) => { const r = learn(farm, id, localDate()); if (r.isNew) { farm = r.farm; saveFarm(farm); say(`📔 New Field Journal card: ${CARD[id].title}`); } },
+    learn: (id) => { const r = learn(farm, id, localDate()); if (r.isNew) { farm = r.farm; saveFarm(farm); note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); } },
   };
   async function run(task: () => Promise<unknown>) {
     if (busy) return;
@@ -224,11 +269,34 @@ export function islandGame(root: HTMLElement): () => void {
     const hs = hutState();
     if (hs === 'logs' || hs === 'reeds') { run(() => gatherScene(hctx)); return; }
     if (hs === 'storm') { run(() => stormTest(hctx)); return; }
-    if (!hasPen()) { run(async () => { const r = await endTheDay(wctx); await afterNight(r); await mentor.say('tamo', `Good night, ${profile.nickname ?? 'explorer'}. Tomorrow we carry on.`, ['🌙 Sleep ▸']); }); return; }
+    if (!hasPen()) { run(() => nightfall()); return; }
     if (!farm.doneToday) { run(() => waterDay(wctx)); return; }
     const call = pendingCall();
     if (call) { run(async () => { await runCall(wctx, call); await didYouKnow(); }); return; }
-    run(async () => { const r = await endTheDay(wctx); await afterNight(r); if (r.happy && !farm.trails.length) await didYouKnow(); });
+    run(() => nightfall());
+  }
+  /** S5: the evening. Campfire recap, feelings check, the night report, then morning with today's plan (or sleep, if play time is nearly up). */
+  async function nightfall() {
+    const nick = profile.nickname ?? 'explorer', helper = (profile.start?.stage ?? stageForAge(profile.age ?? 8)) === 'helper';
+    if (hasPen() && farm.doneToday) note('watered the animals');
+    const home = items.find((q) => q.kind === 'hut') ?? items.find((q) => q.kind === 'leanto') ?? shelterSpot(terrain);
+    view?.flyTo(home.x + 1, home.z + 2, 8);
+    view?.setSky(0.88, { x: home.x + 1, z: home.z + 3 });
+    sfx.tap();
+    await mentor.say('tamo', `${recap(quest.today?.day === farm.day ? quest.today.did : [], nick, helper)} Look up: the stars are out.`, ['🔥 Next ▸']);
+    const date = localDate(), fl = loadFeelings();
+    if (!askedToday(fl, date)) {
+      mentor.hide();
+      const f = await feelingsCheck(pages, mentor, nick);
+      if (f) try { localStorage.setItem(FEEL_KEY, JSON.stringify(addFeeling(fl, { date, day: farm.day, f }))); } catch { /* storage full */ }
+    }
+    const r = await endTheDay(wctx);
+    if (sleepAfterCampfire(profile.limitMin, minutesLeft(profile))) { mentor.hide(); rest(true); view?.setSky(0); return; }
+    view?.setSky(0.3); await wait(500); view?.setSky(0);
+    await afterNight(r);
+    const plan = planItems().filter((it) => !it.done).map((it) => it.text.toLowerCase());
+    await mentor.say('tamo', `Good morning, ${nick}! It's day ${farm.day}. Today's plan: ${plan.join(', then ')}.`, ['Let\'s go ▸']);
+    if (r.happy && !farm.trails.length) await didYouKnow();
   }
   /** After a success, never during a task: a "Did you know?" that opens the next Library trail. */
   async function didYouKnow() {
@@ -703,7 +771,12 @@ export function islandGame(root: HTMLElement): () => void {
     mentor.hide();
     placeFriends();
     refresh();
-    if (dueCards(farm, localDate()).length && farm.lastQuiz !== localDate()) run(() => journalQuiz(mentor, farm, localDate(), (f) => { farm = f; saveFarm(f); }));
+    const back = firstStep === 'free' && profile.sessions > 1 && quest.house?.id && quest.finds.length;
+    const quiz = dueCards(farm, localDate()).length && farm.lastQuiz !== localDate();
+    if (back || quiz) run(async () => {
+      if (back) await mentor.say('tamo', storySoFar(quest, profile.nickname ?? 'explorer', profile.pet?.name), ['Let\'s go on ▸']);
+      if (quiz) await journalQuiz(mentor, farm, localDate(), (f) => { farm = f; saveFarm(f); });
+    });
     if (quest.house && !quest.house.id) startPlacing('hut');
     else say(items.length > 1 ? `Welcome back, ${profile.nickname}!` : 'Pick something to build, then choose its place on the island.');
   }
@@ -717,18 +790,22 @@ export function islandGame(root: HTMLElement): () => void {
   flow();
 
   /* ---------- daily play-time limit ---------- */
-  let last = performance.now();
+  let last = performance.now(), warned = false;
   const tick = window.setInterval(() => {
     const now = performance.now();
     if (!document.hidden && profile.consentAt) { profile = addPlay(profile, now - last); saveProfile(profile); }
     last = now;
     if (profile.limitMin > 0 && profile.step !== 'parent' && minutesLeft(profile) <= 0 && !pages.querySelector('.ob-rest')) rest();
+    else if (profile.step === 'free' && timeState(profile.limitMin, minutesLeft(profile)) === 'soon' && !warned) {
+      warned = true; say('🌅 The sun is getting low: a few minutes left today. Finish this job, then end the day at the campfire.');
+    }
   }, 15000);
-  function rest() {
+  function rest(afterFire = false) {
     mentor.hush();
+    if (pages.querySelector('.ob-rest')) return;
     const page = h('div.ob-page.ob-rest', h('div.ob-card.center',
-      h('h1', 'Time to rest 🌙'),
-      h('p', `Your island will wait for you, ${profile.nickname ?? 'explorer'}. The goats are sleeping too.`),
+      h('h1', 'The island sleeps 🌙'),
+      h('p', afterFire ? `Great work today, ${profile.nickname ?? 'explorer'}. The fire is low and everyone is asleep. Come back tomorrow: the story goes on.` : `The sun has set, ${profile.nickname ?? 'explorer'}. Your island will wait for you, and the animals are sleeping too.`),
       h('p.muted.small', 'Your grown-up chose today\'s play time.'),
       h('button.ob-btn', { type: 'button', onclick: () => gate(() => { profile = { ...profile, today: { ...profile.today, extraMin: profile.today.extraMin + 10 } }; saveProfile(profile); page.remove(); }) }, 'Grown-up: 10 more minutes')));
     pages.append(page);
@@ -775,10 +852,12 @@ export function islandGame(root: HTMLElement): () => void {
         h('p', `Safety badge: ${farm.safety ? 'earned 🦺' : 'not yet'}. Oki's fix-it calls: ${farm.calls.length} of ${CALL_ORDER.length}. Field Journal: ${Object.keys(farm.journal).length} of ${CARDS.length} cards. Library trails: ${farm.trails.length} of 3.`),
         h('p.small.muted', 'Fix-its teach the safety order (close the valve first). Children under 12 are always told to stop and ask an adult in real life.'),
         ...practice(),
+        ...feelingsRows(),
+        album.length ? h('button.ob-btn', { type: 'button', onclick: () => albumPage(pages, album, () => {}) }, `📷 Island album (${album.length} photos)`) : null,
         h('label.ob-field', 'Play time ', mins),
         h('label.ob-check', toggle(profile.voice, (v) => { profile = { ...profile, voice: v }; mentor.voice = v; if (!v) mentor.hush(); }), ' Mentors speak aloud (the phone\'s own voice)'),
         h('label.ob-check', toggle(profile.sound, (v) => { profile = { ...profile, sound: v }; sound.on = v; }), ' Sound effects'),
-        h('button.ob-btn', { type: 'button', onclick: () => downloadLog() }, '⬇ Download the answer log (JSON)'),
+        h('button.ob-btn', { type: 'button', onclick: () => downloadLog() }, '⬇ Download the answers and feelings (JSON)'),
         h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),
         del));
       pages.append(page);
@@ -799,8 +878,15 @@ export function islandGame(root: HTMLElement): () => void {
       ...rows.map(([k, v]) => h('tr', h('td', FAMILY_NAME[k as Family] ?? k), h('td', String(v.n)), h('td', `${Math.round((100 * v.right) / v.n)}%`))))),
       h('p.small.muted', 'Mistakes are part of learning here: each one shows a consequence and a Why?, then the child tries the fix.')];
   }
+  /** S5: the child's own "how did today feel" answers (on this phone only). */
+  function feelingsRows(): HTMLElement[] {
+    const fl = loadFeelings().slice(-7);
+    if (!fl.length) return [];
+    return [h('h2', 'How it felt'), h('p', fl.map((x) => `${x.date.slice(5)} ${FEELS.find((f) => f.id === x.f)?.emoji ?? '·'}`).join('   ')),
+      h('p.small.muted', 'Your child answers once a day at the campfire, or skips. It stays on this phone and is in the download below.')];
+  }
   function downloadLog() {
-    const blob = new Blob([JSON.stringify({ app: 'The Journey phase 1', exported: new Date().toISOString(), note: 'Answers only: no name, age or device id.', answers: readLog() }, null, 1)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'The Journey story beta', exported: new Date().toISOString(), note: 'Answers and daily feelings only: no name, age or device id.', answers: readLog(), feelings: loadFeelings().map(({ day, f }) => ({ day, f })) }, null, 1)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `journey-answers-${localDate()}.json` }) as HTMLAnchorElement;
     document.body.append(a); a.click(); a.remove();
   }
@@ -809,7 +895,7 @@ export function islandGame(root: HTMLElement): () => void {
   (window as unknown as { __island: unknown }).__island = {
     quest: () => JSON.parse(JSON.stringify(quest)), house: () => quest.house && { ...quest.house }, walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
     items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
-    tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
+    snap: () => view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
   return () => { clearInterval(tick); mentor.hush(); view?.destroy(); };
 }
