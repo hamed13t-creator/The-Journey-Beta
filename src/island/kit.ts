@@ -54,46 +54,53 @@ export const add = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: 
 export const part = <T extends THREE.Object3D>(g: T): T => { g.userData.part = true; return g; };
 
 const VSTD = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+const VSTD2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
 
-/** Merge the plain-coloured meshes of a group (not its moving parts) into one mesh with vertex colours. */
+/**
+ * Merge the plain-coloured meshes of a group (not its moving parts) into one mesh with vertex colours
+ * (two when some parts are two-sided, like hair caps), so a whole model costs one or two draw calls.
+ */
 export function bake(root: THREE.Object3D, shadow = true): THREE.Object3D {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
-  const list: [THREE.BufferGeometry, THREE.Color, THREE.Matrix4][] = [], dead: THREE.Mesh[] = [];
+  const lists: Record<'f' | 'd', [THREE.BufferGeometry, THREE.Color, THREE.Matrix4][]> = { f: [], d: [] };
   const walk = (o: THREE.Object3D) => o.children.slice().forEach((c) => {
     if (c.userData.part) { bake(c, shadow); return; }
     const mesh = c as THREE.Mesh;
     if (mesh.isMesh) {
       const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (mat.isMeshStandardMaterial && !mat.map && !mat.transparent && !mat.vertexColors && !mat.userData.keep && mat.side === THREE.FrontSide) {
-        list.push([mesh.geometry, mat.color, inv.clone().multiply(mesh.matrixWorld)]); dead.push(mesh);
+      if (mat.isMeshStandardMaterial && !mat.map && !mat.transparent && !mat.vertexColors && !mat.userData.keep && mat.side !== THREE.BackSide) {
+        lists[mat.side === THREE.DoubleSide ? 'd' : 'f'].push([mesh.geometry, mat.color, inv.clone().multiply(mesh.matrixWorld)]);
+        mesh.parent?.remove(mesh);
       }
     }
     walk(c);
   });
   walk(root);
-  if (!list.length) return root;
-  dead.forEach((c) => c.parent?.remove(c));
-  let n = 0;
-  const parts = list.map(([g, c, m]) => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return { q, c, m, tmp: q !== g }; });
-  const P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), C = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3();
-  let o = 0;
-  for (const { q, c, m, tmp } of parts) {
-    const p = q.attributes.position, nn = q.attributes.normal; nm.getNormalMatrix(m);
-    for (let i = 0; i < p.count; i++, o++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m); P[o * 3] = v.x; P[o * 3 + 1] = v.y; P[o * 3 + 2] = v.z;
-      v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); Nn[o * 3] = v.x; Nn[o * 3 + 1] = v.y; Nn[o * 3 + 2] = v.z;
-      C[o * 3] = c.r; C[o * 3 + 1] = c.g; C[o * 3 + 2] = c.b;
+  for (const k of ['f', 'd'] as const) {
+    const list = lists[k];
+    if (!list.length) continue;
+    let n = 0;
+    const parts = list.map(([g, c, m]) => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return { q, c, m, tmp: q !== g }; });
+    const P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), C = new Float32Array(n * 3), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    let o = 0;
+    for (const { q, c, m, tmp } of parts) {
+      const p = q.attributes.position, nn = q.attributes.normal; nm.getNormalMatrix(m);
+      for (let i = 0; i < p.count; i++, o++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m); P[o * 3] = v.x; P[o * 3 + 1] = v.y; P[o * 3 + 2] = v.z;
+        v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); Nn[o * 3] = v.x; Nn[o * 3 + 1] = v.y; Nn[o * 3 + 2] = v.z;
+        C[o * 3] = c.r; C[o * 3 + 1] = c.g; C[o * 3 + 2] = c.b;
+      }
+      if (tmp) q.dispose();
     }
-    if (tmp) q.dispose();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.computeBoundingSphere(); g.userData.own = true;
+    const mesh = new THREE.Mesh(g, k === 'f' ? VSTD : VSTD2); mesh.castShadow = shadow && !look.light; mesh.receiveShadow = !look.light;
+    root.add(mesh);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  g.computeBoundingSphere(); g.userData.own = true;
-  const mesh = new THREE.Mesh(g, VSTD); mesh.castShadow = shadow && !look.light; mesh.receiveShadow = !look.light;
-  root.add(mesh);
   return root;
 }
 

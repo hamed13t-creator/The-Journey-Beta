@@ -13,7 +13,11 @@ export interface ModelOpts {
   tank?: { cap: number; tall: boolean; fill: number; lean: number; broken: boolean };
   arms?: [boolean, boolean, boolean, boolean];        // pipe: joins to +x, -x, +z, -z
   wet?: boolean;                                      // pipe: water flows in it
+  house?: HouseLook;                                  // hut: the child's own design, built in stages
+  crop?: 'beans' | 'wheat' | 'tomato';                // field: what grows (S4 Land path); carrots when unset
 }
+/** A drawn hut: size in m, roof slope in degrees, thatch layers, and how far the walls and the roof have come (0..1). */
+export interface HouseLook { w: number; d: number; pitch: number; layers: number; walls: number; roof: number }
 
 const C = {
   log: '#A86A3A', logD: '#7A4A26', plank: '#D2A06A', thatch: '#E2B85C', thatchD: '#C99A3E',
@@ -22,7 +26,8 @@ const C = {
   water: '#4FB3D9', metal: '#7F8C8D', barrel: '#5E8C61', trunk: '#8B5A2B', sail: '#F5F0E1',
 };
 
-export function hut(): THREE.Group {
+export function hut(o?: ModelOpts): THREE.Group {
+  if (o?.house) return house(o.house);
   const g = grp();
   add(RB(1.7, 0.12, 1.7, 0.04), M(C.plank), 0, 0.06, 0, g);                      // floor
   for (let i = 0; i < 5; i++) {                                                   // log walls
@@ -101,6 +106,9 @@ export function field(o: ModelOpts = {}): THREE.Group {
     add(BOX(2.6, 0.05, 0.16), M('#6A4428'), 0, 0.1, z, g);
     for (let i = 0; i < 7; i++) {
       const x = -1.15 + i * 0.38;
+      if (o.crop === 'wheat') { add(CYL(0.012, 0.012, 0.3, 4), M('#C9B24A'), x - 0.06, 0.25, z, g); add(CYL(0.012, 0.012, 0.3, 4), M('#C9B24A'), x + 0.06, 0.25, z, g); add(CYL(0.03, 0.02, 0.08, 5), M('#E2C25C'), x, 0.42, z, g); continue; }
+      if (o.crop === 'beans') { add(SPH(0.1, 6, 4), M(leaf), x, 0.2, z, g).scale.set(1, 1.4, 1); add(CYL(0.012, 0.012, 0.08, 4), M('#7FB04F'), x + 0.06, 0.2, z + 0.04, g); continue; }
+      if (o.crop === 'tomato') { add(CYL(0.012, 0.012, 0.42, 4), M(C.logD), x, 0.26, z, g); add(SPH(0.09, 6, 4), M(leaf), x, 0.28, z, g); add(SPH(0.035, 6, 4), M('#E53935'), x + 0.06, 0.24, z + 0.05, g); continue; }
       add(CONE(0.07, 0.18 - dry * 0.07, 4), M(leaf), x, 0.2 - dry * 0.035, z, g);
       add(CONE(0.03, 0.06, 4), M(C.carrot), x, 0.11, z, g).rotation.x = Math.PI;
     }
@@ -178,13 +186,121 @@ export function shed(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed };
+/**
+ * The child's hut, any size from 2 x 2 to 4 x 4 m. Log walls rise row by row as logs arrive (1 m of model wall
+ * stands for the 2 m real wall), then rafters, then thatch from the eaves up, as thick as its layers.
+ * The ridge runs along the width; its height comes from the slope: rise = half the depth x tan(slope).
+ */
+export function house(hs: HouseLook): THREE.Group {
+  const g = grp(), { w, d } = hs, ROWS = 6, H = 0.72, gap = H / ROWS;
+  add(RB(w - 0.25, 0.12, d - 0.25, 0.04), M(C.plank), 0, 0.06, 0, g);
+  const rows = Math.round(ROWS * Math.min(1, hs.walls)), hw = w / 2 - 0.2, hd = d / 2 - 0.2;
+  for (let i = 0; i < rows; i++) {
+    const y = 0.16 + i * gap, a = i % 2 ? C.log : C.logD, b = i % 2 ? C.logD : C.log;
+    add(CYL(0.065, 0.065, w - 0.3, 8), M(a), 0, y, -hd, g).rotation.z = Math.PI / 2;                 // back
+    add(CYL(0.065, 0.065, d - 0.3, 8), M(b), -hw, y, 0, g).rotation.x = Math.PI / 2;                 // sides
+    add(CYL(0.065, 0.065, d - 0.3, 8), M(b), hw, y, 0, g).rotation.x = Math.PI / 2;
+    if (i >= 4) add(CYL(0.065, 0.065, w - 0.3, 8), M(a), 0, y, hd, g).rotation.z = Math.PI / 2;      // over the door
+    else { const side = (w - 0.3 - 0.5) / 2; [-1, 1].forEach((sg) => { add(CYL(0.065, 0.065, side, 8), M(a), sg * (0.25 + side / 2), y, hd, g).rotation.z = Math.PI / 2; }); }
+  }
+  // the woodpile shrinks as the walls rise
+  const pile = Math.max(0, Math.round(6 * (1 - hs.walls)));
+  for (let i = 0; i < pile; i++) add(CYL(0.07, 0.07, 0.9, 8), M(C.log), w / 2 + 0.45, 0.08 + Math.floor(i / 3) * 0.13, -0.3 + (i % 3) * 0.16, g).rotation.z = Math.PI / 2;
+  if (hs.walls < 1) return bake(g) as THREE.Group;
+  add(RB(0.44, 0.5, 0.06, 0.03), M('#5B3A1E'), 0, 0.33, hd + 0.05, g);                                  // door
+  const top = 0.16 + (ROWS - 1) * gap + 0.06, pitch = (hs.pitch * Math.PI) / 180, half = d / 2 + 0.1;
+  const rise = half * Math.tan(pitch), slope = half / Math.cos(pitch);
+  add(CYL(0.06, 0.06, w + 0.2, 6), M(C.logD), 0, top + rise, 0, g).rotation.z = Math.PI / 2;         // ridge pole
+  // gable ends: triangles of planks
+  const tri = new THREE.Shape([new THREE.Vector2(-hd - 0.1, 0), new THREE.Vector2(hd + 0.1, 0), new THREE.Vector2(0, rise * ((hd + 0.1) / half))]);
+  const triG = new THREE.ExtrudeGeometry(tri, { depth: 0.06, bevelEnabled: false });
+  [-hw, hw].forEach((x) => { const m = add(triG, M(C.plank), x - 0.03, top, 0, g); m.rotation.y = Math.PI / 2; });
+  for (const sg of [-1, 1]) {
+    for (let i = 0; i < Math.max(2, Math.round(w)); i++) {                                            // rafters
+      const x = -w / 2 + 0.2 + (i * (w - 0.4)) / Math.max(1, Math.round(w) - 1);
+      const r = add(CYL(0.03, 0.03, slope, 5), M(C.logD), x, top + rise / 2, (sg * half) / 2, g); r.rotation.x = sg * (Math.PI / 2 - pitch);
+    }
+    const len = slope * Math.min(1, hs.roof);
+    if (len > 0.02) {                                                                                 // thatch from the eaves up
+      const th = 0.05 + 0.05 * hs.layers, mid = slope - len / 2;
+      const t = add(BOX(w + 0.3, th, len), M(C.thatch), 0, top + rise - mid * Math.sin(pitch) + th / 2, sg * mid * Math.cos(pitch), g);
+      t.rotation.x = sg * pitch;
+      if (hs.roof >= 1) { const e = add(BOX(w + 0.34, th + 0.03, 0.12), M(C.thatchD), 0, top + 0.03, sg * (half - 0.04), g); e.rotation.x = sg * pitch; }
+    }
+  }
+  return bake(g) as THREE.Group;
+}
+
+/**
+ * The lean-to of night 1: a ridge pole on two forked posts, branches leaned on it at about 60 degrees
+ * (steep, so rain runs off), in 4 sections; then leaves and grass on top. `parts` fill 0..1. Centred on 2 x 2.
+ */
+export function leanto(parts: number[] = [1, 1, 1, 1], leaves = true, fire = true): THREE.Group {
+  const g = grp(), H = 0.95, ang = (60 * Math.PI) / 180, run = H / Math.tan(ang), zr = 0.35, len = H / Math.sin(ang) + 0.1;
+  [-0.88, 0.88].forEach((x) => { add(CYL(0.045, 0.05, H + 0.1, 6), M(C.logD), x, (H + 0.1) / 2, zr, g); add(CYL(0.02, 0.02, 0.18, 5), M(C.logD), x + 0.05, H + 0.08, zr, g).rotation.z = -0.5; });
+  add(CYL(0.05, 0.05, 1.95, 7), M(C.log), 0, H, zr, g).rotation.z = Math.PI / 2;                     // ridge pole
+  parts.forEach((f, s) => {
+    const n = Math.round(5 * Math.min(1, f));
+    for (let i = 0; i < n; i++) {
+      const x = -0.84 + s * 0.42 + 0.04 + i * 0.085;
+      const b = add(CYL(0.032, 0.04, len, 5), M(i % 2 ? C.log : C.logD), x, H / 2, zr - run / 2, g); b.rotation.x = -(Math.PI / 2 - ang);
+    }
+  });
+  if (leaves) {
+    const l = add(BOX(1.9, 0.09, len * 0.92), M(C.leafD), 0, H / 2 + 0.06, zr - run / 2 - 0.05, g); l.rotation.x = -(Math.PI / 2 - ang);
+    const t = add(BOX(1.94, 0.05, len * 0.5), M(C.thatchD), 0, H * 0.75 + 0.07, zr - run * 0.25 - 0.06, g); t.rotation.x = -(Math.PI / 2 - ang);
+  }
+  // a bed of dry grass inside
+  add(RB(1.5, 0.05, 0.5, 0.02), M(C.thatch), 0, 0.03, zr - run / 2 + 0.05, g);
+  if (fire) {
+    [0, 1, 2].forEach((i) => add(CYL(0.03, 0.03, 0.35, 6), M(C.logD), 1.2, 0.05, 1.3, g).rotation.set(Math.PI / 2, i * 1.05, 0));
+    for (let i = 0; i < 6; i++) add(SPH(0.06, 5, 4), M(C.stoneD), 1.2 + Math.cos(i) * 0.2, 0.03, 1.3 + Math.sin(i) * 0.2, g);
+  }
+  return bake(g) as THREE.Group;
+}
+
+/** A channel tile: a ditch lined with stones, water in it when the stream reaches it; joins its neighbours. */
+export function channel(o: ModelOpts = {}): THREE.Group {
+  const g = grp(), arms = o.arms ?? [false, false, false, false], soil = M(C.soil), stone = M(C.stoneD), water = M(o.wet ? C.water : '#8A6A4A');
+  add(BOX(0.36, 0.04, 0.36), soil, 0, 0.02, 0, g);
+  add(BOX(0.26, 0.02, 0.26), water, 0, 0.045, 0, g);
+  ([[0.32, 0, 'x'], [-0.32, 0, 'x'], [0, 0.32, 'z'], [0, -0.32, 'z']] as [number, number, string][]).forEach(([x, z, a], i) => {
+    if (!arms[i]) return;
+    add(BOX(a === 'x' ? 0.36 : 0.36, 0.04, a === 'x' ? 0.36 : 0.36), soil, x, 0.02, z, g);
+    add(BOX(a === 'x' ? 0.4 : 0.26, 0.02, a === 'x' ? 0.26 : 0.4), water, x, 0.045, z, g);
+  });
+  [[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2], [-0.2, 0.2]].forEach(([x, z]) => add(SPH(0.05, 5, 4), stone, x, 0.04, z, g));
+  return bake(g) as THREE.Group;
+}
+
+/** The raft: five pine logs tied with rope, a short mast and a paddle. Centred on 1 x 2. */
+export function raft(): THREE.Group {
+  const g = grp();
+  for (let i = 0; i < 5; i++) add(CYL(0.08, 0.08, 1.6, 8), M(i % 2 ? C.log : C.logD), -0.32 + i * 0.16, 0.09, 0, g).rotation.x = Math.PI / 2;
+  [-0.55, 0.55].forEach((z) => add(BOX(0.82, 0.04, 0.06), M('#8A6A2E'), 0, 0.18, z, g));
+  add(CYL(0.025, 0.025, 0.8, 6), M(C.logD), 0, 0.55, -0.2, g);
+  add(BOX(0.02, 0.4, 0.36), M(C.sail), 0.02, 0.62, -0.05, g);
+  const p = add(BOX(0.05, 0.03, 0.7), M(C.plank), 0.3, 0.2, 0.3, g); p.rotation.y = 0.3;
+  return bake(g) as THREE.Group;
+}
+
+/** A small earth-and-stone dam across the stream (thick at the bottom, a low spillway notch) and its pond. */
+export function dam(): THREE.Group {
+  const g = grp();
+  add(BOX(1.1, 0.22, 0.34), M(C.stoneD), 0, 0.11, 0, g);
+  add(BOX(1.0, 0.14, 0.2), M(C.stone), 0, 0.29, 0, g);
+  add(BOX(0.22, 0.06, 0.36), M(C.water), 0, 0.37, 0, g);                       // the spillway notch
+  const pond = add(CYL(0.85, 0.85, 0.04, 16), M(C.water, { roughness: 0.3 }), 0, 0.12, -0.75, g); pond.scale.z = 0.8;
+  return bake(g) as THREE.Group;
+}
+
+export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed, channel, raft, leanto: () => leanto([1, 1, 1, 1], true, false) };
 
 /* ---------- decoration ---------- */
-export function tree(seed: number, hill: boolean): THREE.Group {
+export function tree(seed: number, pine: boolean): THREE.Group {
   const g = grp(), s = 0.75 + hash(seed) * 0.5;
   add(CYL(0.06 * s, 0.09 * s, 0.5 * s, 6), M(C.trunk), 0, 0.25 * s, 0, g);
-  if (hill || hash(seed + 7) < 0.35) {       // pine
+  if (pine) {
     add(CONE(0.36 * s, 0.6 * s, 7), M(C.leafD), 0, 0.65 * s, 0, g);
     add(CONE(0.27 * s, 0.5 * s, 7), M(C.leafD), 0, 0.95 * s, 0, g);
   } else {                                   // round tree
@@ -226,27 +342,12 @@ export function springRock(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-/** The first shelter while it is built: each wall fills from 0 to 1 (5 rows of logs), then the roof. Centred on a 2 x 2 spot. */
-export function shelter(walls: number[], roof: boolean): THREE.Group {
-  const g = grp();
-  add(RB(1.7, 0.12, 1.7, 0.04), M(C.plank), 0, 0.06, 0, g);
-  [[0, -0.72, 'z'], [-0.72, 0, 'x'], [0.72, 0, 'x'], [0, 0.72, 'z']].forEach(([x, z, axis], w) => {
-    const rows = Math.round(5 * (walls[w] ?? 0));
-    for (let i = 0; i < rows; i++) {
-      const log = add(CYL(0.08, 0.08, 1.6, 8), M(i % 2 ? C.log : C.logD), x as number, 0.18 + i * 0.16, z as number, g);
-      if (axis === 'z') log.rotation.z = Math.PI / 2; else log.rotation.x = Math.PI / 2;
-    }
-  });
-  if (roof) {
-    add(CONE(1.45, 0.9, 4), M(C.thatch), 0, 1.38, 0, g).rotation.y = Math.PI / 4;
-    add(CONE(1.5, 0.12, 4), M(C.thatchD), 0, 0.98, 0, g).rotation.y = Math.PI / 4;
-  }
-  // the log pile beside it, smaller as the walls grow
-  const left = Math.max(0, 6 - Math.round(walls.reduce((a, b) => a + b, 0) * 1.5));
-  for (let i = 0; i < left; i++) add(CYL(0.07, 0.07, 0.9, 8), M(C.log), 1.45, 0.08 + Math.floor(i / 3) * 0.13, -0.5 + (i % 3) * 0.16 + Math.floor(i / 3) * 0.08, g).rotation.z = Math.PI / 2;
-  // the campfire in front
-  [0, 1, 2].forEach((i) => add(CYL(0.03, 0.03, 0.35, 6), M(C.logD), 1.2, 0.05, 1.3, g).rotation.set(Math.PI / 2, i * 1.05, 0));
-  for (let i = 0; i < 6; i++) add(SPH(0.06, 5, 4), M(C.stoneD), 1.2 + Math.cos(i) * 0.2, 0.03, 1.3 + Math.sin(i) * 0.2, g);
+/** The night-1 lean-to while it is built (4 sections of branches, then the leaves), with the branch pile and the campfire. */
+export function shelter(parts: number[], roof: boolean): THREE.Group {
+  const g = leanto(parts, roof, true);
+  const left = Math.max(0, 6 - Math.round(parts.reduce((a, b) => a + b, 0) * 1.5));
+  const pile = grp(0, 0, 0, g);
+  for (let i = 0; i < left; i++) add(CYL(0.04, 0.05, 0.9, 6), M(C.log), 1.35, 0.06 + Math.floor(i / 3) * 0.09, -0.4 + (i % 3) * 0.12 + Math.floor(i / 3) * 0.06, pile).rotation.z = Math.PI / 2;
   const flame = part(grp(1.2, 0.12, 1.3, g));
   add(CONE(0.1, 0.25, 6), new THREE.MeshBasicMaterial({ color: '#FFB347' }), 0, 0.08, 0, flame);
   return bake(g) as THREE.Group;

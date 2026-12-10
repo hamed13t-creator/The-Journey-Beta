@@ -144,7 +144,7 @@ describe('answer log (M5)', () => {
     expect(summary(log, 7, now)).toEqual({ water: { n: 2, right: 1 } });
   });
   it('is wiped by "delete all data"', () => {
-    expect(KEYS_TO_DELETE).toContain('journey.island.log');
-    expect(KEYS_TO_DELETE).toContain('journey.farm.v1');
+    expect(KEYS_TO_DELETE).toContain('journey.island.log.v2');
+    expect(KEYS_TO_DELETE).toContain('journey.farm.v2');
   });
 });

@@ -5,16 +5,19 @@
  * It draws only when something changes or moves, to save battery.
  */
 import * as THREE from 'three';
-import { look, grp, add, BOX, M, bake, drop, hash } from './kit';
-import { BUILD, tree, palm, rock, boat, springRock, shelter, type ModelOpts } from './models';
+import { look, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
+import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, type ModelOpts } from './models';
 import { buildPerson, type Look, type Person } from './people';
-import { N, idx, inside, footprint, KINDS, type Terrain, type Placed, type Kind, type Turn, type Level } from './world';
+import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
+import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
+import { findModel, steppingStones, beacon } from './finds3d';
+import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
 
 export const TOP: Record<Level, number> = { 0: -0.35, 1: 0.18, 2: 0.48, 3: 0.88 };
 const BASE = -0.6;
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
 
-export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean }
+export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number }
 export interface ViewEvents {
   tapTile(x: number, z: number): void;
   dragGhost(x: number, z: number): void;
@@ -23,6 +26,7 @@ export interface ViewEvents {
 }
 
 const PITCH = THREE.MathUtils.degToRad(50), YAW = THREE.MathUtils.degToRad(35);
+interface Route { pts: THREE.Vector3[]; tiles: number[]; k: number; t0: number; ms: number; step?: (i: number) => void; done: () => void; ended?: boolean }
 
 export class IslandView {
   readonly canvas: HTMLCanvasElement;
@@ -32,11 +36,15 @@ export class IslandView {
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private fire: THREE.PointLight;
-  private people = new Map<string, { p: Person; wave: number }>();
+  private people = new Map<string, { p: Person; wave: number; route?: Route }>();
+  private pet: { a: Animal; joy: number; moving: boolean; route?: Route } | null = null;
+  private follow = false;
   private shelterG: THREE.Object3D | null = null;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
   private sky = 0;
-  private walks: { id: string; a: THREE.Vector3; b: THREE.Vector3; t0: number; leg: number; trips: number }[] = [];
+  private walks: { id: string; a: THREE.Vector3; b: THREE.Vector3; t0: number; leg: number; trips: number; prop?: 'log' | 'reeds' }[] = [];
+  private donkey: { a: Animal } | null = null;
+  private props = new Map<string, THREE.Object3D>();
   private target = new THREE.Vector2(0, 1.5);
   private dist = 17;
   private itemsG = grp();
@@ -61,7 +69,7 @@ export class IslandView {
     this.rn.outputColorSpace = THREE.SRGBColorSpace;
     this.rn.toneMapping = THREE.ACESFilmicToneMapping;
     this.rn.shadowMap.enabled = !light;
-    this.rn.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.rn.shadowMap.autoUpdate = false;
     this.canvas = this.rn.domElement;
     this.canvas.className = 'island3d';
@@ -108,7 +116,7 @@ export class IslandView {
       add(BOX(1, 0.06, 1), skin, c.x, top - 0.03, c.z, land);
     }
     bake(land, false);
-    land.traverse((o) => { o.receiveShadow = true; });
+    land.traverse((o) => { o.receiveShadow = true; const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); this.landMats.push(m.material as THREE.MeshStandardMaterial); } });
     land.name = 'land';
     this.scene.add(land);
 
@@ -119,6 +127,7 @@ export class IslandView {
     const sea = add(new THREE.PlaneGeometry(70, 70), seaMat, 0, 0.05, 0, this.scene);
     sea.rotation.x = -Math.PI / 2;
     this.water.push(seaMat);
+    this.sea = sea;
 
     // the river: water slabs on its tiles, little falls where it steps down
     const rv = new THREE.MeshStandardMaterial({ color: '#3BA9E0', transparent: true, opacity: 0.95, roughness: 0.2, emissive: '#2A8FD0', emissiveIntensity: 0.25 });
@@ -149,23 +158,119 @@ export class IslandView {
   /** Trees, palms and rocks on every free tile (rebuilt when things are placed, so buildings clear them). */
   private buildDecor(items: Placed[]) {
     drop(this.decorG); this.decorG = grp(); this.scene.add(this.decorG);
-    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r).map(([x, z]) => idx(x, z))));
+    const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r, p).map(([x, z]) => idx(x, z)))), keep = clearTiles(t);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const i = idx(x, z), l = t.h[i];
-      if (!l || t.river[i] || used.has(i) || i === t.boat || i === t.spring) continue;
-      const near = (j: number) => Math.abs((j % N) - x) + Math.abs(((j / N) | 0) - z) < 3;
-      if (near(t.boat)) continue;
-      const r = hash(i * 7 + 1), c = tileCenter(x, z);
-      let o: THREE.Object3D | null = null;
-      if (l === 1 && r < 0.1) o = palm(i);
-      else if (l >= 2 && r < (l === 3 ? 0.3 : 0.12)) o = tree(i, l === 3);
-      else if (r > 0.95) o = rock(i);
-      if (!o) continue;
-      o.position.set(c.x + (hash(i) - 0.5) * 0.4, TOP[l], c.z + (hash(i + 3) - 0.5) * 0.4);
+      const i = idx(x, z), l = t.h[i], d = used.has(i) ? null : decorAt(t, i, keep);
+      if (!d) continue;
+      const c = tileCenter(x, z);
+      const o = d === 'palm' ? palm(i) : d === 'rock' ? rock(i) : tree(i, d === 'pine');
+      o.position.set(c.x + (hash(i) - 0.5) * 0.3, TOP[l], c.z + (hash(i + 3) - 0.5) * 0.3);
       o.rotation.y = hash(i + 5) * 6.28;
       this.decorG.add(o);
     }
     bake(this.decorG);
+    // S5: trees and palms sway in the wind (a tiny vertex shader change on the decor's own material; one draw call still)
+    this.decorG.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = this.windT;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nfloat sw = max(0.0, position.y - 0.55);\ntransformed.x += sin(uTime * 1.6 + position.x * 0.8 + position.z * 0.6) * sw * 0.06;\ntransformed.z += cos(uTime * 1.3 + position.x * 0.5) * sw * 0.035;');
+      };
+      m.material = mat;
+    });
+  }
+  private windT = { value: 0 };
+  private landMats: THREE.MeshStandardMaterial[] = [];
+  private sea: THREE.Mesh | null = null;
+  private stars: THREE.Points | null = null;
+  /** S5: the dry season warms the ground colours (0 rainy, 1 dry); a gentle tint over the baked colours. */
+  setSeason(dry: number) {
+    const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1.1, 0.98, 0.72), Math.max(0, Math.min(1, dry)));
+    this.landMats.forEach((m) => m.color.copy(c));
+    this.kick();
+  }
+  /** S5: a small photo of the island as it is now (for the album), as a JPEG data URL. */
+  snapshot(w = 240, hgt = 150): string | null {
+    try {
+      this.rn.render(this.scene, this.cam);
+      const c = document.createElement('canvas'); c.width = w; c.height = hgt;
+      const g = c.getContext('2d'); if (!g) return null;
+      const src = this.rn.domElement, k = Math.max(w / src.width, hgt / src.height), sw = w / k, sh = hgt / k;
+      g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, w, hgt);
+      return c.toDataURL('image/jpeg', 0.72);
+    } catch { return null; }
+  }
+
+  /* ---------- S1: fog, finds, the beacon ---------- */
+  private fogMesh: THREE.InstancedMesh | null = null;
+  private fogAt = new Map<number, number>();               // tile -> instance
+  private fogBase: THREE.Matrix4[] = [];
+  private fogGo: { k: number; t0: number }[] = [];
+  /** Clouds over every land tile not seen yet (one draw call). */
+  setFog(fog: string | null) {
+    if (this.fogMesh) { this.scene.remove(this.fogMesh); this.fogMesh.dispose(); this.fogMesh = null; }
+    this.fogAt.clear(); this.fogBase = []; this.fogGo = [];
+    if (!fog) { this.kick(); return; }
+    const tiles: number[] = [];
+    for (let i = 0; i < N * N; i++) if (this.t.h[i] > 0 && !isSeen(fog, i)) tiles.push(i);
+    if (!tiles.length) { this.kick(); return; }
+    const geom = new THREE.SphereGeometry(0.8, look.light ? 9 : 14, look.light ? 6 : 9);
+    const mat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 1, emissive: '#DCE8F2', emissiveIntensity: 0.55 });
+    const m = new THREE.InstancedMesh(geom, mat, tiles.length);
+    const q = new THREE.Quaternion(), e = new THREE.Euler();
+    tiles.forEach((i, k) => {
+      const x = i % N, z = (i / N) | 0, c = tileCenter(x, z), l = this.t.h[i] as Level, r = hash(i * 3 + 11);
+      e.set(r * 3, r * 5, 0); q.setFromEuler(e);
+      const mx = new THREE.Matrix4().compose(new THREE.Vector3(c.x + (r - 0.5) * 0.3, Math.max(TOP[l], 0.2) + 0.5 + r * 0.3, c.z + (hash(i) - 0.5) * 0.3), q, new THREE.Vector3(1 + r * 0.3, 0.55 + r * 0.25, 1 + r * 0.3));
+      m.setMatrixAt(k, mx); this.fogBase.push(mx); this.fogAt.set(i, k);
+    });
+    m.name = 'fog';
+    this.fogMesh = m; this.scene.add(m);
+    this.kick();
+  }
+  /** Melt the clouds over these tiles (they were just seen). */
+  clearFog(tiles: number[]) {
+    const now = performance.now(), reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    for (const i of tiles) {
+      const k = this.fogAt.get(i); if (k === undefined) continue;
+      this.fogAt.delete(i);
+      if (reduce) { this.fogMesh!.setMatrixAt(k, new THREE.Matrix4().makeScale(0, 0, 0)); this.fogMesh!.instanceMatrix.needsUpdate = true; }
+      else this.fogGo.push({ k, t0: now });
+    }
+    this.kick();
+  }
+  private findsG = grp();
+  private pagesG: THREE.Object3D[] = [];
+  /** The places to discover. Pages already picked up are not drawn. */
+  setFinds(have: string[]) {
+    drop(this.findsG); this.findsG = grp(); this.findsG.name = 'finds'; this.scene.add(this.findsG);
+    this.pagesG = [];
+    const still = grp(0, 0, 0, this.findsG);
+    for (const f of FINDS) {
+      if (f.page && have.includes(f.id)) continue;
+      const o = findModel(f.id as FindId, f.x * 7 + f.z); if (!o) continue;
+      const c = tileCenter(f.x, f.z), l = this.t.h[idx(f.x, f.z)] as Level;
+      o.position.set(c.x, TOP[l], c.z);
+      if (f.page) { this.findsG.add(o); this.pagesG.push(o); } else still.add(o);
+    }
+    const st = steppingStones(), fc = tileCenter(FORD % N, (FORD / N) | 0);
+    st.position.set(fc.x, TOP[this.t.h[FORD] as Level] - 0.1, fc.z); still.add(st);
+    bake(still);
+    this.rn.shadowMap.needsUpdate = true;
+    this.kick();
+  }
+  private beaconG: THREE.Object3D | null = null;
+  /** A bouncing arrow over a tile ("go here"), or none. */
+  setBeacon(at: { x: number; z: number } | null) {
+    if (this.beaconG) { this.scene.remove(this.beaconG); this.beaconG = null; }
+    if (at) {
+      const b = beacon(), c = tileCenter(at.x, at.z), l = inside(at.x, at.z) ? this.t.h[idx(at.x, at.z)] as Level : 1;
+      b.position.set(c.x, TOP[l] + 1.1, c.z); b.userData.y = TOP[l] + 1.1;
+      this.beaconG = b; this.scene.add(b);
+    }
+    this.kick();
   }
 
   /* ---------- placed things ---------- */
@@ -177,7 +282,7 @@ export class IslandView {
     for (const a of this.anchors.values()) a.el.remove();
     this.anchors.clear();
     for (const p of items) {
-      const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id]);
+      const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id], p);
       o.name = p.id;
       this.itemsG.add(o);
       o.traverse((c) => { if (c.parent?.name === 'animals') this.animals.push(c); });
@@ -187,15 +292,15 @@ export class IslandView {
       el.setAttribute('aria-label', KINDS[p.kind].name);
       el.addEventListener('click', (e) => { e.stopPropagation(); this.ev.tapItem(p.id); });
       this.layer.append(el);
-      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
+      this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 + 0.25 * ((p.d ?? 2) - 2) : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
     }
     this.buildDecor(items);
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
 
-  private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts): THREE.Group {
-    const o = BUILD[kind](mo), k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d;
+  private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts, size?: Size): THREE.Group {
+    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
     const c = tileCenter(x, z);
     o.position.set(c.x - 0.5 + w / 2, TOP[this.t.h[idx(x, z)]] ?? 0, c.z - 0.5 + d / 2);
     o.rotation.y = r * (Math.PI / 2);
@@ -205,12 +310,12 @@ export class IslandView {
   setGhost(g: Ghost | null) {
     drop(this.ghostG); this.ghostG = grp(); this.scene.add(this.ghostG);
     if (g) {
-      const o = this.model(g.kind, g.x, g.z, g.r);
+      const o = this.model(g.kind, g.x, g.z, g.r, undefined, g);
       const gm = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6 });
       o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.material = gm; m.castShadow = false; } });
       this.ghostG.add(o);
       const mark = new THREE.MeshBasicMaterial({ color: g.ok ? '#22C55E' : '#EF4444', transparent: true, opacity: 0.55, depthWrite: false });
-      for (const [tx, tz] of footprint(g.kind, g.x, g.z, g.r)) {
+      for (const [tx, tz] of footprint(g.kind, g.x, g.z, g.r, g)) {
         const l = inside(tx, tz) ? this.t.h[idx(tx, tz)] : 0, c = tileCenter(tx, tz);
         const p = add(new THREE.PlaneGeometry(0.94, 0.94), mark, c.x, Math.max(TOP[l], 0.06) + 0.02, c.z, this.ghostG);
         p.rotation.x = -Math.PI / 2;
@@ -226,7 +331,7 @@ export class IslandView {
     if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
     if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
       if (e) this.scene.remove(e.p);
-      const p = buildPerson(look); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
+      const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
       e = { p, wave: 0 }; this.people.set(id, e); this.scene.add(p);
     }
     const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
@@ -237,14 +342,33 @@ export class IslandView {
     this.kick();
   }
   /** Walk a person from one tile to another and back, `trips` times. Resolves when they are home again. */
-  walkPerson(id: string, from: [number, number], to: [number, number], trips: number, leg = 800): Promise<void> {
+  /**
+   * Walk to a place and back, `trips` times. With a prop, each trip is: walk out, work there (chop or cut, arms
+   * swinging), then walk back carrying a log or a reed bundle on the shoulder.
+   */
+  walkPerson(id: string, from: [number, number], to: [number, number], trips: number, leg = 800, prop?: 'log' | 'reeds'): Promise<void> {
     const e = this.people.get(id);
     if (!e || trips <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
     const at = (x: number, z: number) => { const c = tileCenter(x, z); c.y = TOP[(inside(x, z) ? this.t.h[idx(x, z)] : 1) as Level]; return c; };
     const home = e.p.position.clone();
-    this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips });
+    this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips, prop });
     this.kick();
-    return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.kick(); r(); }, trips * leg * 2 + 60));
+    const per = prop ? 2.5 : 2;
+    return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.showProp(id, null); this.kick(); r(); }, trips * leg * per + 60));
+  }
+  /** A log or a bundle of reeds on a person's shoulder (made once, then shown or hidden). */
+  private showProp(id: string, kind: 'log' | 'reeds' | null) {
+    const e = this.people.get(id); if (!e) return;
+    let pr = this.props.get(id);
+    if (kind && (!pr || pr.userData.kind !== kind || pr.parent !== e.p)) {
+      if (pr) pr.removeFromParent();
+      pr = grp(0.32, 1.3, 0, e.p); pr.userData.kind = kind;
+      const m = add(kind === 'log' ? CYL(0.1, 0.1, 1.7, 7) : CYL(0.16, 0.12, 1.3, 7), M(kind === 'log' ? '#A86A3A' : '#E2B85C'), 0, 0, 0, pr);
+      m.rotation.x = Math.PI / 2 - 0.25;
+      if (kind === 'reeds') add(TOR(0.15, 0.025, 4, 10), M('#8A6A2E'), 0, 0, 0.1, pr).rotation.x = 0.25;   // the rope tie
+      this.props.set(id, pr);
+    }
+    if (pr) pr.visible = !!kind;
   }
   /** Small labels over placed things (water levels, moods). */
   setBadges(b: Record<string, string>) {
@@ -259,6 +383,54 @@ export class IslandView {
 
   /** Wave an arm for about two seconds. */
   wave(id: string) { const e = this.people.get(id); if (e) { e.wave = performance.now() + 2200; this.kick(); } }
+
+  private at(i: number): THREE.Vector3 { const x = i % N, z = (i / N) | 0, c = tileCenter(x, z); c.y = TOP[this.t.h[i] as Level] ?? TOP[1]; if (i === FORD) c.y -= 0.02; return c; }
+  /**
+   * Walk a person along tiles (each next to the one before), legs swinging; `step` is called on each tile reached.
+   * The camera follows the explorer ('kid') unless the child pans. Resolves on the last tile.
+   */
+  walkPath(id: string, tiles: number[], step?: (i: number) => void, ms = 330): Promise<void> {
+    const e = this.people.get(id);
+    if (!e || !tiles.length) return Promise.resolve();
+    e.route?.done();
+    const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { const last = tiles[tiles.length - 1]; tiles.forEach((i) => step?.(i)); e.p.position.copy(this.at(last)); this.petTo(last); this.kick(); return Promise.resolve(); }
+    if (id === 'kid') this.follow = true;
+    return new Promise((done) => {
+      const r: Route = { pts: [e.p.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, step, done: () => { if (r.ended) return; r.ended = true; if (e.route === r) e.route = undefined; done(); } };
+      e.route = r;
+      this.kick();
+    });
+  }
+  /** Stop a walk where the person is (a new tap). */
+  stopWalk(id: string) { const e = this.people.get(id); e?.route?.done(); }
+  /** Where a person stands (tile), or null. */
+  tileOf(id: string): number | null {
+    const e = this.people.get(id); if (!e) return null;
+    const x = Math.floor(e.p.position.x + N / 2), z = Math.floor(e.p.position.z + N / 2);
+    return inside(x, z) ? idx(x, z) : null;
+  }
+
+  /** The animal friend: follows the explorer. */
+  setPet(kind: Pet | null, tile?: number) {
+    if (this.pet) { drop(this.pet.a); this.pet = null; }
+    if (kind) {
+      const a = buildAnimal(kind); this.scene.add(a);
+      this.pet = { a, joy: 0, moving: false };
+      if (tile !== undefined) a.position.copy(this.at(tile));
+      a.rotation.y = YAW;
+    }
+    this.kick();
+  }
+  /** Put the pet on a tile next to the explorer. */
+  petTo(tile: number) { if (this.pet) { const p = this.at(tile); p.x += 0.35; p.z += 0.3; this.pet.a.position.copy(p); this.kick(); } }
+  /** A happy hop and a wagging tail for two seconds. */
+  petJoy() { if (this.pet) { this.pet.joy = performance.now() + 2000; this.kick(); } }
+  /** Walk the pet alone along tiles (for the story: it runs out of the boat). */
+  petWalk(tiles: number[], ms = 260): Promise<void> {
+    const p = this.pet; if (!p || !tiles.length) return Promise.resolve();
+    return new Promise((done) => { const r: Route = { pts: [p.a.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, done: () => { if (r.ended) return; r.ended = true; if (p.route === r) p.route = undefined; done(); } }; p.route = r; this.kick(); });
+  }
 
   /** The shelter under construction: logs placed per wall (4 walls), each wall full at `perWall` logs, then the roof. */
   setShelter(at: { x: number; z: number } | null, logs: number[] = [], perWall = 1, roof = false) {
@@ -283,8 +455,17 @@ export class IslandView {
     this.hemi.intensity = 1.7 - this.sky * 1.25;
     this.sun.intensity = 2.4 - this.sky * 2.2;
     this.sun.color.set(this.sky > 0.3 ? '#FFC58A' : '#FFF1D6');
+    this.sun.position.set(-8 - this.sky * 8, 14 - this.sky * 9, 6 + this.sky * 3);   // S5: a low evening sun, long shadows
     if (fireAt) { const f = tileCenter(fireAt.x, fireAt.z); this.fire.position.set(f.x, TOP[this.t.h[idx(fireAt.x, fireAt.z)]] + 0.4, f.z); }
     this.fire.intensity = this.sky > 0.6 ? 6 * (this.sky - 0.5) : 0;
+    if (this.sky > 0.7 && !this.stars) {                      // S5: the night sky (one draw call, only at night)
+      const pos: number[] = [];
+      for (let i = 0; i < 220; i++) { const a = hash(i * 7 + 1) * Math.PI * 2, e = 0.15 + hash(i * 13 + 2) * 1.2, r = 60; pos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFFFFF', size: 2, sizeAttenuation: false, fog: false, transparent: true }));
+      this.stars.name = 'stars'; this.scene.add(this.stars);
+    }
+    if (this.stars) { this.stars.visible = this.sky > 0.7; (this.stars.material as THREE.PointsMaterial).opacity = Math.min(1, (this.sky - 0.7) * 4); }
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
@@ -402,7 +583,7 @@ export class IslandView {
       if (dragGhost) { const tile = this.pick(e.clientX, e.clientY); if (tile) this.ev.dragGhost(tile[0], tile[1]); return; }
       if (grab) {
         const now = this.ground(e.clientX, e.clientY);
-        if (now) { this.target.x -= now.x - grab.x; this.target.y -= now.z - grab.z; this.placeCam(); this.cam.updateMatrixWorld(); this.kick(); }
+        if (now) { this.follow = false; this.target.x -= now.x - grab.x; this.target.y -= now.z - grab.z; this.placeCam(); this.cam.updateMatrixWorld(); this.kick(); }
       }
     };
     const up = (e: PointerEvent) => {
@@ -442,30 +623,77 @@ export class IslandView {
     const T = (now - this.t0) / 1000;
     if (idle) {
       this.water.forEach((m, i) => { m.emissiveIntensity = (i ? 0.25 : 0.1) + Math.sin(T * 1.3 + i) * 0.06; });
+      this.windT.value = T;
+      if (this.sea) this.sea.position.y = 0.05 + Math.sin(T * 0.9) * 0.018;
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
     }
     if (this.fly) {
-      const k = Math.min(1, (now - this.fly.t0) / this.fly.ms), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const k = Math.min(1, Math.max(0, (now - this.fly.t0) / this.fly.ms)), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       const v = this.fly.from.clone().lerp(this.fly.to, e);
       this.target.set(v.x, v.z); this.dist = v.y;
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
+    const tripPose = new Map<string, 'walk' | 'chop'>();
     this.walks = this.walks.filter((w) => {
       const e = this.people.get(w.id); if (!e) return false;
-      const t = (now - w.t0) / w.leg, k = Math.floor(t);
-      if (k >= w.trips * 2) return false;
-      const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
-      e.p.position.lerpVectors(p, q, f);
-      e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+      const t = Math.max(0, (now - w.t0) / w.leg);
+      if (!w.prop) {
+        const k = Math.floor(t);
+        if (k >= w.trips * 2) return false;
+        const f = t - k, [p, q] = k % 2 ? [w.b, w.a] : [w.a, w.b];
+        e.p.position.lerpVectors(p, q, f);
+        e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        tripPose.set(w.id, 'walk');
+      } else {
+        const trip = Math.floor(t / 2.5), u = t - trip * 2.5;
+        if (trip >= w.trips) return false;
+        if (u < 1) { e.p.position.lerpVectors(w.b, w.a, u); e.p.rotation.y = Math.atan2(w.a.x - w.b.x, w.a.z - w.b.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, null); }
+        else if (u < 1.5) { e.p.position.copy(w.a); tripPose.set(w.id, 'chop'); }
+        else { e.p.position.lerpVectors(w.a, w.b, u - 1.5); e.p.rotation.y = Math.atan2(w.b.x - w.a.x, w.b.z - w.a.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, w.prop); }
+      }
       this.need = Math.max(this.need, 2);
       return true;
     });
-    for (const [, e] of this.people) {
+    for (const [id, e] of this.people) {
       const u = e.p.userData, waving = now < e.wave;
-      u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
+      const pose = tripPose.get(id);
+      const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk';
+      if (pose === 'chop') {
+        const sw = Math.sin(T * 9);
+        u.arms[0].rotation.x = -1.6 + sw * 1.1; u.arms[1].rotation.x = -1.6 + sw * 1.1;
+        u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0;
+        u.body.position.y = 0;
+      } else if (moving) {
+        const sw = Math.sin(T * 12);
+        u.legs[0].rotation.x = sw * 0.7; u.legs[1].rotation.x = -sw * 0.7;
+        u.arms[0].rotation.x = -sw * 0.6; u.arms[1].rotation.x = sw * 0.6;
+        u.body.position.y = Math.abs(Math.cos(T * 12)) * 0.06;
+        if (id === 'kid' && this.follow) { this.target.x += (e.p.position.x - this.target.x) * 0.08; this.target.y += (e.p.position.z + 1.2 - this.target.y) * 0.08; }
+        this.need = Math.max(this.need, 2);
+      } else {
+        u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0; u.arms[0].rotation.x = 0;
+        u.arms[1].rotation.x = 0;
+        u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
+      }
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
       u.head.rotation.y = Math.sin(T * 0.7 + e.p.position.x) * 0.2;
       if (waving) this.need = Math.max(this.need, 2);
+      if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, T); }
+    }
+    if (this.fogGo.length && this.fogMesh) {
+      const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion();
+      this.fogGo = this.fogGo.filter((f) => {
+        const k = Math.min(1, (now - f.t0) / 700);
+        this.fogBase[f.k].decompose(ps, qq, sc); ps.y += k * 0.6; sc.multiplyScalar(Math.max(0, 1 - k * k));
+        this.fogMesh!.setMatrixAt(f.k, m4.compose(ps, qq, sc));
+        return k < 1;
+      });
+      this.fogMesh.instanceMatrix.needsUpdate = true;
+      this.need = Math.max(this.need, 2);
+    }
+    if (idle || this.need > 0) {
+      this.pagesG.forEach((p, i) => { p.children.forEach((c) => { if (c.userData.part) { c.position.y = 0.12 + Math.sin(T * 2 + i) * 0.04; c.rotation.y = T * 0.8 + i; } }); });
+      if (this.beaconG) { this.beaconG.position.y = this.beaconG.userData.y + Math.abs(Math.sin(T * 3)) * 0.25; this.beaconG.rotation.y = T; this.need = Math.max(this.need, 1); }
     }
     this.placeCam();
     this.rn.render(this.scene, this.cam);
@@ -473,6 +701,116 @@ export class IslandView {
     this.frames++;
     this.need--;
     if (idle || this.need > 0) this.raf = requestAnimationFrame((n) => this.loop(n));
+  }
+
+  /** Move along a route; returns true while still walking. */
+  private stepRoute(r: Route, o: THREE.Object3D, now: number): boolean {
+    const t = Math.max(0, (now - r.t0) / r.ms), k = Math.floor(t);      // the frame time can be a little before the walk began
+    while (r.k < Math.min(k, r.tiles.length)) {
+      const i = r.tiles[r.k]; r.k++; r.step?.(i);
+      if (r.ended) { o.position.copy(r.pts[r.k]); return false; }      // stopped on this tile (a find)
+    }
+    if (r.ended) return false;
+    if (k >= r.pts.length - 1) { o.position.copy(r.pts[r.pts.length - 1]); r.done(); return false; }
+    const a = r.pts[k], b = r.pts[k + 1], f = t - k;
+    o.position.lerpVectors(a, b, f);
+    o.position.y = a.y + (b.y - a.y) * Math.min(1, Math.max(0, (f - 0.3) * 2.5));   // step up or down near the edge
+    if (a.x !== b.x || a.z !== b.z) { const want = Math.atan2(b.x - a.x, b.z - a.z), d = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)); o.rotation.y += d * 0.3; }
+    return true;
+  }
+  private petFollow(kid: THREE.Object3D, now: number, T: number) {
+    const p = this.pet; if (!p) return;
+    const a = p.a, u = a.userData;
+    let moving = false;
+    if (p.route) moving = this.stepRoute(p.route, a, now);
+    else {
+      const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.45 + 0.18, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.45);
+      const d = want.clone().sub(a.position); d.y = 0;
+      const dist = d.length();
+      if (dist > 0.12) {
+        moving = true;
+        const sp = Math.min(dist, 0.045 + dist * 0.04);
+        a.position.addScaledVector(d.normalize(), sp);
+        a.position.y += (kid.position.y - a.position.y) * 0.2;
+        const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.25;
+      }
+    }
+    const joy = now < p.joy;
+    const sw = Math.sin(T * 16);
+    u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.6 : 0; });
+    u.tail.rotation.y = Math.sin(T * (joy ? 20 : 6)) * (joy || !moving ? 0.6 : 0.2);
+    u.head.rotation.y = moving ? 0 : Math.sin(T * 0.9) * 0.4;
+    const hop = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
+    a.children.forEach((c) => { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + hop; });
+    if (moving || joy) this.need = Math.max(this.need, 2);
+  }
+
+  /** Dusty the donkey: she joins when the child has a rope for a halter, then walks behind the explorer. */
+  setDonkey(on: boolean, tile?: number) {
+    if (this.donkey) { drop(this.donkey.a); this.donkey = null; }
+    if (on) {
+      const a = buildDonkey(); this.scene.add(a); this.donkey = { a };
+      const k = this.people.get('kid')?.p;
+      if (tile !== undefined) a.position.copy(this.at(tile)); else if (k) a.position.set(k.position.x - 0.6, k.position.y, k.position.z - 0.3);
+      a.rotation.y = YAW;
+    }
+    this.kick();
+  }
+  private donkeyFollow(kid: THREE.Object3D, T: number) {
+    const d0 = this.donkey; if (!d0) return;
+    const a = d0.a, u = a.userData;
+    const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.75 - 0.2, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.75);
+    const d = want.clone().sub(a.position); d.y = 0;
+    const dist = d.length(), moving = dist > 0.15;
+    if (moving) {
+      a.position.addScaledVector(d.normalize(), Math.min(dist, 0.035 + dist * 0.035));
+      a.position.y += (kid.position.y - a.position.y) * 0.2;
+      const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.2;
+      this.need = Math.max(this.need, 2);
+    }
+    const sw = Math.sin(T * 11);
+    u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.45 : 0; });
+    u.tail.rotation.z = Math.sin(T * 3) * 0.3;
+    u.head.rotation.x = moving ? Math.sin(T * 11) * 0.06 : 0.25 + Math.sin(T * 0.8) * 0.1;      // grazes when still
+  }
+
+  private damG: THREE.Object3D | null = null;
+  /** S4: the dam across the stream at a river tile, with its pond upstream (north). */
+  setDam(tile: number | null) {
+    if (this.damG) { drop(this.damG); this.damG = null; }
+    if (tile !== null) {
+      const o = dam(), x = tile % N, z = (tile / N) | 0, c = tileCenter(x, z);
+      o.position.set(c.x, TOP[this.t.h[tile] as Level] - 0.12, c.z); this.damG = o; this.scene.add(o);
+    }
+    this.rn.shadowMap.needsUpdate = true; this.kick();
+  }
+  /** S4: two yoked oxen pull a plough up and down a field's rows, then leave. */
+  ploughField(x: number, z: number, w: number, d: number, rowMs = 1600): Promise<void> {
+    const team = grp(); team.name = 'oxen';
+    const a = buildOx(false), b = buildOx(true); a.position.x = -0.2; b.position.x = 0.2; team.add(a, b);
+    add(CYL(0.025, 0.025, 0.62, 6), M('#7A4A26'), 0, 0.6, 0.22, team).rotation.z = Math.PI / 2;      // the yoke
+    const pole = add(CYL(0.018, 0.018, 0.7, 5), M('#7A4A26'), 0, 0.35, -0.45, team); pole.rotation.x = Math.PI / 2 - 0.35;
+    add(BOX(0.06, 0.18, 0.14), M('#5B5B5B'), 0, 0.1, -0.85, team);                                    // the plough share
+    this.scene.add(team);
+    const y = TOP[this.t.h[idx(x, z)] as Level], rows = Math.max(2, d * 2), x0 = x - 0.8, x1 = x + w - 0.2;
+    const pts: THREE.Vector3[] = [];
+    for (let r = 0; r < rows; r++) { const zz = z + (r + 0.5) * (d / rows) - 0.5; const c0 = tileCenter(0, 0); pts.push(new THREE.Vector3(c0.x + (r % 2 ? x1 : x0), y, c0.z + zz), new THREE.Vector3(c0.x + (r % 2 ? x0 : x1), y, c0.z + zz)); }
+    const t0 = performance.now(), segs = pts.length - 1, ms = rowMs;
+    return new Promise((done) => {
+      const step = () => {
+        const k = Math.min(segs, (performance.now() - t0) / ms), i = Math.min(segs - 1, Math.floor(k)), f = k - i;
+        const p = pts[i], q = pts[i + 1];
+        team.position.lerpVectors(p, q, Math.min(1, f));
+        team.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        const sw = Math.sin(performance.now() / 120);
+        for (const ox of [a, b]) ox.userData.legs.forEach((l, j) => { l.rotation.x = (j % 3 === 0 ? sw : -sw) * 0.35; });
+        this.kick();
+        if (k >= segs) { setTimeout(() => { drop(team); this.kick(); done(); }, 300); return; }
+        requestAnimationFrame(step);
+      };
+      if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTimeout(() => { drop(team); done(); }, 300); return; }
+      requestAnimationFrame(step);
+    });
   }
 
   /** Auto look: if busy frames are slow (median over 42 ms, under 24 per second), ask for light mode. */
@@ -498,7 +836,7 @@ export class IslandView {
   info() {
     const by: Record<string, number> = {};
     this.scene.children.forEach((c, i) => { let n = 0; c.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh) n++; }); if (n) by[c.name || c.type + i] = n; });
-    return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light, meshes: by };
+    return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light, meshes: by, sky: this.sky, stars: !!this.stars?.visible };
   }
 
   destroy() {

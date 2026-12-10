@@ -7,10 +7,12 @@
  */
 export const N = 24;
 export type Level = 0 | 1 | 2 | 3;
-export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed';
+export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
 
-export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn }
+/** A placed thing. A hut the child drew has its own size (w, d in tiles = metres); everything else uses KINDS. */
+export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn; w?: number; d?: number }
+export type Size = { w?: number; d?: number };
 
 export interface KindInfo { name: string; w: number; d: number; max: number; emoji: string; hint: string }
 export const KINDS: Record<Kind, KindInfo> = {
@@ -21,6 +23,9 @@ export const KINDS: Record<Kind, KindInfo> = {
   tank: { name: 'Rain tank', w: 1, d: 1, max: 2, emoji: '🛢️', hint: 'Keeps rain water' },
   pipe: { name: 'Pipe', w: 1, d: 1, max: 40, emoji: '🔧', hint: 'Bamboo pipe: carries water from a tank' },
   shed: { name: 'Workshop', w: 2, d: 2, max: 1, emoji: '🛠️', hint: 'Make pipes, buckets and stands, safely' },
+  channel: { name: 'Channel', w: 1, d: 1, max: 40, emoji: '🏞️', hint: 'A ditch that brings stream water, downhill all the way' },
+  raft: { name: 'Raft', w: 1, d: 2, max: 1, emoji: '🛶', hint: 'Logs tied with rope: it floats because wood is lighter than water' },
+  leanto: { name: 'Lean-to', w: 2, d: 2, max: 1, emoji: '⛺', hint: 'Your first shelter, from night 1. Now it keeps the firewood dry' },
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
@@ -80,9 +85,15 @@ export function makeTerrain(): Terrain {
   return { h, river, spring, boat, riverPath: path };
 }
 
+/** Width and depth in tiles after turning (a drawn hut keeps its own size). */
+export function turnedSize(kind: Kind, r: Turn, s?: Size): { w: number; d: number } {
+  const w0 = s?.w ?? KINDS[kind].w, d0 = s?.d ?? KINDS[kind].d;
+  return r % 2 ? { w: d0, d: w0 } : { w: w0, d: d0 };
+}
+
 /** Tiles covered by a thing (width and depth swap when it is turned a quarter). */
-export function footprint(kind: Kind, x: number, z: number, r: Turn): [number, number][] {
-  const k = KINDS[kind], w = r % 2 ? k.d : k.w, d = r % 2 ? k.w : k.d, out: [number, number][] = [];
+export function footprint(kind: Kind, x: number, z: number, r: Turn, s?: Size): [number, number][] {
+  const { w, d } = turnedSize(kind, r, s), out: [number, number][] = [];
   for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push([x + i, z + j]);
   return out;
 }
@@ -91,14 +102,14 @@ export function footprint(kind: Kind, x: number, z: number, r: Turn): [number, n
 export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }): Why | null {
   const others = items.filter((o) => o.id !== p.id);
   if (!p.id && others.filter((o) => o.kind === p.kind).length >= KINDS[p.kind].max) return 'limit';
-  const tiles = footprint(p.kind, p.x, p.z, p.r);
+  const tiles = footprint(p.kind, p.x, p.z, p.r, p);
   if (tiles.some(([x, z]) => !inside(x, z))) return 'edge';
   if (tiles.some(([x, z]) => t.h[idx(x, z)] === 0)) return 'sea';
   if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
   if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
   const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
-  const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r).map(([x, z]) => idx(x, z))));
+  const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r, o).map(([x, z]) => idx(x, z))));
   if (tiles.some(([x, z]) => used.has(idx(x, z)))) return 'taken';
   return null;
 }
@@ -123,8 +134,25 @@ export function wetFrom(t: Terrain, from: number, blocked: (i: number) => boolea
   return seen;
 }
 
+/* ---------- trees, palms and rocks (the same for everyone; the view draws them, walking goes round them) ---------- */
+export type Decor = 'palm' | 'tree' | 'pine' | 'rock';
+/** The woods (south-east of the hill) grow thicker; nothing grows on the paths, the boat or the finds. */
+export const WOODS = { x: 17, z: 15, r: 2.3 };
+const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
+export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
+  const l = t.h[i], x = i % N, z = (i / N) | 0;
+  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i)) return null;
+  const bx = t.boat % N, bz = (t.boat / N) | 0;
+  if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
+  const r = hash01(i * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r;
+  if (l === 1) return r < 0.1 ? 'palm' : r > 0.95 ? 'rock' : null;
+  if (woods) return r < 0.62 ? (hash01(i + 7) < 0.3 ? 'pine' : 'tree') : null;
+  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(i + 7) < 0.35 ? 'pine' : 'tree';
+  return r > 0.95 ? 'rock' : null;
+}
+
 /* ---------- saving the layout on the device ---------- */
-const KEY = 'journey.island.v1';
+const KEY = 'journey.island.v2';
 export interface IslandSave { v: 1; items: Placed[] }
 
 export function cleanItems(t: Terrain, raw: unknown): Placed[] {
@@ -135,6 +163,7 @@ export function cleanItems(t: Terrain, raw: unknown): Placed[] {
     const o = r as Record<string, unknown>;
     if (typeof o.kind !== 'string' || !(o.kind in KINDS)) continue;
     const p: Placed = { id: String(o.id ?? ''), kind: o.kind as Kind, x: Number(o.x) | 0, z: Number(o.z) | 0, r: ((Number(o.r) | 0) & 3) as Turn };
+    if (p.kind === 'hut' && o.w !== undefined) { p.w = Math.max(2, Math.min(4, Number(o.w) | 0)); p.d = Math.max(2, Math.min(4, Number(o.d) | 0)); }
     if (!p.id || out.some((q) => q.id === p.id)) p.id = newId(p.kind, out);
     if (whyNot(t, out, { ...p, id: undefined }) === null) out.push(p);
   }

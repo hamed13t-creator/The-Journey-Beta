@@ -2,7 +2,7 @@
  * Phase 1, M5: the answer log, kept on the device only. Each entry: time, problem family, level, right or not,
  * seconds taken. No name, nickname, age or device id. Parents can read a summary or download it.
  */
-const KEY = 'journey.island.log';
+const KEY = 'journey.island.log.v2';
 export const LOG_KEY = KEY;
 export interface Entry { t: string; fam: string; lvl: number; ok: boolean; s: number }
 const MAX = 3000;

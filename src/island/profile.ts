@@ -3,10 +3,11 @@
  * No real name: a nickname. Parent notes never go into the answer log.
  */
 import type { Look } from './people';
+import type { Pet } from './animals';
 import type { StartPoint, TaskId, TaskRun } from './placement';
 
-export type Step = 'parent' | 'profile' | 'story' | 'shelter' | 'tasks1' | 'night' | 'tasks2' | 'report' | 'free';
-export const STEPS: Step[] = ['parent', 'profile', 'story', 'shelter', 'tasks1', 'night', 'tasks2', 'report', 'free'];
+export type Step = 'parent' | 'profile' | 'story' | 'explore' | 'shelter' | 'tasks1' | 'night' | 'tasks2' | 'report' | 'hut' | 'free';
+export const STEPS: Step[] = ['parent', 'profile', 'story', 'explore', 'shelter', 'tasks1', 'night', 'tasks2', 'report', 'hut', 'free'];
 export const INTERESTS: [string, string][] = [['animals', '🐾'], ['machines', '⚙️'], ['plants', '🌱'], ['space', '🚀'], ['building', '🧱'], ['art', '🎨']];
 
 export interface Profile {
@@ -20,6 +21,8 @@ export interface Profile {
   nickname?: string;
   look?: Look;
   interests: string[];
+  /** The animal friend chosen at profile creation (story beta S1). */
+  pet?: { kind: Pet; name: string };
   voice: boolean;
   sound: boolean;
   runs: Partial<Record<TaskId, TaskRun>>;
@@ -28,7 +31,7 @@ export interface Profile {
   today: { date: string; ms: number; extraMin: number };
 }
 
-const KEY = 'journey.profile.v1';
+const KEY = 'journey.profile.v2';
 export const blank = (): Profile => ({ v: 1, step: 'parent', limitMin: 20, interests: [], voice: true, sound: true, runs: {}, sessions: 0, today: { date: '', ms: 0, extraMin: 0 } });
 
 export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profile {
@@ -36,7 +39,8 @@ export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profil
     const p = JSON.parse(st.getItem(KEY) || 'null') as Partial<Profile> | null;
     if (!p || p.v !== 1) return blank();
     const b = blank();
-    return { ...b, ...p, step: STEPS.includes(p.step as Step) ? (p.step as Step) : 'parent', today: { ...b.today, ...p.today }, runs: p.runs ?? {}, interests: Array.isArray(p.interests) ? p.interests : [] };
+    const pet = p.pet && ['dog', 'goat', 'cat'].includes(p.pet.kind) && typeof p.pet.name === 'string' ? p.pet : undefined;
+    return { ...b, ...p, pet, step: STEPS.includes(p.step as Step) ? (p.step as Step) : 'parent', today: { ...b.today, ...p.today }, runs: p.runs ?? {}, interests: Array.isArray(p.interests) ? p.interests : [] };
   } catch { return blank(); }
 }
 export function saveProfile(p: Profile, st: Pick<Storage, 'setItem'> = localStorage): void {
@@ -68,4 +72,7 @@ export function grownUpQuestion(r = Math.random): { text: string; answer: number
   return { text: `${WORDS[a]} times ${WORDS[b]}`, answer: a * b };
 }
 
-export const KEYS_TO_DELETE = [KEY, 'journey.island.v1', 'journey.look', 'journey.farm.v1', 'journey.island.log'];
+export const KEYS_TO_DELETE = [KEY, 'journey.island.v2', 'journey.look', 'journey.farm.v2', 'journey.island.log.v2', 'journey.quest.v1', 'journey.album.v1', 'journey.feelings.v1'];
+/** Phase 1 saves: the story beta starts every tester fresh (Ak, 2026-12-09), so these are removed on first start. */
+export const OLD_KEYS = ['journey.profile.v1', 'journey.island.v1', 'journey.farm.v1', 'journey.island.log'];
+export function dropOldSaves(st: Pick<Storage, 'removeItem'> = localStorage): void { for (const k of OLD_KEYS) try { st.removeItem(k); } catch { /* ignore */ } }

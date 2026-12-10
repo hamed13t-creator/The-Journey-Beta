@@ -79,9 +79,9 @@ describe('profile', () => {
     const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
     saveProfile({ ...blank(), nickname: 'Kiki', age: 7, step: 'shelter' }, st);
     expect(loadProfile(st)).toMatchObject({ nickname: 'Kiki', age: 7, step: 'shelter' });
-    mem.set('journey.profile.v1', '{"v":1,"step":"hacked"}');
+    mem.set('journey.profile.v2', '{"v":1,"step":"hacked"}');
     expect(loadProfile(st).step).toBe('parent');
-    mem.set('journey.profile.v1', 'nope');
+    mem.set('journey.profile.v2', 'nope');
     expect(loadProfile(st)).toEqual(blank());
   });
   it('accepts nicknames only', () => {
