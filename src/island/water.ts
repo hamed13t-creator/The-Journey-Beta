@@ -1,18 +1,19 @@
 /**
  * Phase 1, M3: the daily water job and what the world does with the answer.
- * Need -> Blueprint guess -> pick a source -> solve -> the kid carries or opens the tap -> the world reacts
- * (full trough, empty trough, overflow, a leaning stand) -> Why? demo -> fix -> stamp -> a planning question.
+ * Need -> pick a source -> the child fills the buckets -> the kid carries or opens the tap -> the world reacts
+ * (full trough, empty trough, overflow, a leaning stand) -> only then the numbers -> now and then a planning question.
  */
 import { h } from '../game/dom';
 import { sfx } from './sfx';
 import { logAnswer } from './log';
+import { dial } from './act';
 import { SeededRandom } from '../core/rng';
 import type { Mentor, Who } from './mentor';
 import { wait } from './mentor';
 import type { Stage } from './placement';
-import { BUCKET_L, emptyKg, tankKg, safeLitres, HUT_ROOF_M2, ROOF_LOSS, needs, needsInBuckets, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
+import { BUCKET_L, emptyKg, tankKg, safeLitres, HUT_ROOF_M2, ROOF_LOSS, needs, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
 import { deliveryProblem, rateProblem, loadProblem, routeProblem, droughtProblem, optimiseProblem, OPTIMISE, check, amountOf, tierOf, nextTier, type Problem, type Demo, type Family } from './problems';
-import { levelOf, type Terrain, type Placed } from './world';
+import { N, levelOf, type Terrain, type Placed } from './world';
 
 export interface WaterCtx {
   mentor: Mentor;
@@ -30,6 +31,7 @@ export interface WaterCtx {
   learn: (id: string) => void;
 }
 
+const UNIT_ICON: Record<string, string> = { trips: '👣', buckets: '🪣', L: '💧', m: '📏', days: '☀️', logs: '🪵', stones: '🪨', rows: '🌱', steps: '👣', pieces: '🎋' };
 /* ---------------------------------------------------------------- asking */
 /** Ask a problem; resolves with the given answer (a number for the pad, an index for choices). */
 export function ask(m: Mentor, who: Who, p: Problem): Promise<number> {
@@ -47,6 +49,9 @@ export function ask(m: Mentor, who: Who, p: Problem): Promise<number> {
       const ch = h('div.task-choices' + (p.choices!.some((c) => c.length > 12) ? '.wide' : ''));
       p.choices!.forEach((c, i) => ch.append(h('button.task-choice', { type: 'button', 'data-choice': i, onclick: () => done(i) }, c)));
       box.append(ch);
+    } else if (p.answer <= 24 && Number.isInteger(p.answer) && p.answer >= 0) {        // small amounts are stacked, not typed
+      void dial(m, who, p.text, { icon: UNIT_ICON[p.unit ?? ''] ?? '🔸', min: 0, max: p.answer <= 9 ? 12 : 30, start: 0, unit: p.unit, look: p.pictures?.length ? box : undefined, go: 'Done ▸' }).then(done);
+      return;
     } else box.append(pad((v) => done(v), p.unit));
     m.say(who, p.text, [], box);
   });
@@ -99,17 +104,6 @@ export async function waterDay(c: WaterCtx): Promise<void> {
 
   await m.say('mira', `Day ${f0.day}, ${season} season. ${season === 'rainy' ? 'Rain falls at night and fills the tanks.' : 'No rain now, and the sun dries everything.'}${f0.drought ? ' And the drought makes the well weak.' : ''} Let's water the farm!`);
 
-  // Blueprint: a guess first
-  const unitNeed = young ? needsInBuckets(n) : n.total;
-  let guess: number;
-  if (young) {
-    const opts = [Math.max(2, unitNeed - 3), unitNeed, unitNeed + 4];
-    const i = await m.say('tamo', 'Blueprint first: guess how many buckets the farm needs today.', [`A few (${opts[0]})`, `Some (${opts[1]})`, `Lots (${opts[2]})`]);
-    guess = opts[i];
-  } else {
-    guess = await new Promise<number>((done) => m.say('tamo', 'Blueprint first: guess how many litres the farm needs today. Just a guess!', [], pad(done, 'L')));
-  }
-
   // where does the water come from?
   const d = distances(c.terrain, items), net = pipeNet(c.terrain, items, f0);
   const pen = items.find((p) => p.kind === 'pen')!, well = items.find((p) => p.kind === 'well');
@@ -123,25 +117,28 @@ export async function waterDay(c: WaterCtx): Promise<void> {
   const fam: Family = young ? 'count' : 'water';
   const lvl = tierOf(f0.tiers, fam, stage);
   const p = deliveryProblem(stage, lvl, n, f0.day, rng);
-  const given = await ask(m, 'mira', p);
-  const right = check(p, given), amount = amountOf(p, given);
+  // act first: the child fills the buckets, and the farm shows whether it was enough
+  const t0 = performance.now(), per = young ? 1 : BUCKET_L, real = amountOf(p, p.answer), need = Math.ceil(real / per), scene = p.text.replace(/[^.!?]*\?\s*$/, '').trim();
+  const amount = await dial(m, 'mira', young ? `${scene} Fill the buckets!` : `${scene} One bucket holds ${BUCKET_L} L. Fill what we need, not a drop too few!`,
+    { icon: '🪣', min: 0, max: Math.max(8, Math.ceil((need * 1.7) / 4) * 4), start: 0, unit: 'buckets', pictures: young, look: p.pictures?.length ? h('div.task-pics', ...p.pictures.map((x) => h('span', x))) : undefined, go: 'Carry them ▸' });
+  const right = amount === need, litres = amount * per;
+  logAnswer({ t: new Date().toISOString(), fam, lvl, ok: right, s: Math.round((performance.now() - t0) / 1000) });
   let farm = { ...c.farm(), tiers: { ...c.farm().tiers, [fam]: nextTier(lvl, right) } };
 
   // act: carry (walk trips) or open the tap
-  const need = amountOf(p, p.answer), frac = Math.min(1, amount / need);
-  const litres = Math.round(n.total * frac);
+  const frac = need ? Math.min(1, amount / need) : 1, tapL = Math.round(n.total * frac);
   if (src === 'tank' && tapTank) {
-    const tk = { ...farm.tanks[tapTank.id] }, give = Math.min(tk.L, litres);
+    const tk = { ...farm.tanks[tapTank.id] }, give = Math.min(tk.L, tapL);
     tk.L -= give; farm.tanks = { ...farm.tanks, [tapTank.id]: tk };
     await m.say('tamo', `The tap is open… water runs down the pipe to the trough.`, [], undefined);
     sfx.pour();
     await wait(1400);
     applyWater(farm, n, give / n.total);
-    if (give < litres) { c.saveFarm(farm); c.refresh(); await m.say('tamo', `The tank ran dry after ${give} L! Rule 2: a tank only holds what was put in. We carry the rest from the river.`, ['OK ▸']); applyWater(farm, n, frac); }
+    if (give < tapL) { c.saveFarm(farm); c.refresh(); await m.say('tamo', `The tank ran dry after ${give} L! Rule 2: a tank only holds what was put in. We carry the rest from the river.`, ['OK ▸']); applyWater(farm, n, frac); }
   } else {
     const from: [number, number] = src === 'well' && well ? [well.x, well.z] : nearestRiver(c.terrain, pen);
-    const nb = c.farm().stock.buckets >= 2 ? 2 : 1, trips = young ? Math.ceil(amount / nb) : Math.ceil(amount / (nb * BUCKET_L));
-    m.say('mira', young ? `Carrying ${amount} buckets, ${nb === 2 ? '2 at a time on the yoke' : 'one at a time'}…` : `Carrying ${amount} L, ${trips} trips with ${nb === 2 ? `2 buckets of ${BUCKET_L} L on the yoke` : `a ${BUCKET_L} L bucket`}…`, [], undefined, { quiet: true });
+    const nb = c.farm().stock.buckets >= 2 ? 2 : 1, trips = Math.ceil(amount / nb);
+    m.say('mira', young ? `Carrying ${amount} buckets, ${nb === 2 ? '2 at a time on the yoke' : 'one at a time'}…` : `Carrying ${litres} L: ${trips} trips with ${nb === 2 ? '2 buckets on the yoke' : 'one bucket'}…`, [], undefined, { quiet: true });
     await c.walk(from, [pen.x + 1, pen.z + 1], Math.min(trips, 4));
     sfx.pour();
     applyWater(farm, n, frac);
@@ -150,27 +147,21 @@ export async function waterDay(c: WaterCtx): Promise<void> {
   c.saveFarm(farm); c.refresh();
   c.learn('goat'); c.learn('hen'); if (n.fields.length) c.learn('veg');
 
-  // the world reacts
-  const unit = young ? 'buckets' : 'L';
-  if (amount === need) await m.say('mira', `The trough is full and the field is wet. Listen: the goats are happy! ${amount} ${unit} was exactly right.`);
-  else if (amount < need) {
-    const i = await m.say('mira', `Look: the trough is empty by noon and the goats are bleating. We brought ${amount} ${unit}, but the farm needed ${need}.`, ['Why?', 'Bring the rest ▸']);
-    if (i === 0) await why(m, 'tamo', p);
-    const miss: Problem = { family: fam, level: lvl, input: 'pad', unit: young ? 'buckets' : 'L', answer: need - amount, text: `We need ${need} ${unit} and brought ${amount}. How many more?`, explain: `${need} − ${amount} = ${need - amount}.`, demo: 'short' };
-    const g2 = await ask(m, 'mira', miss);
-    if (g2 === miss.answer) await m.say('mira', `${need - amount} more, yes! Now the trough is full.`);
-    else await m.say('mira', `Let's count together: ${miss.explain} I'll help you carry it.`, ['OK ▸'], demoEl('short'));
+  // the world reacts first; the numbers come after
+  const sum = young ? p.explain : `${p.explain} ${real % per ? `That is ${need} buckets, the last one not quite full.` : `${real} ÷ ${BUCKET_L} = ${need} buckets.`}`;
+  if (amount === need) {
+    farm = { ...c.farm(), stamps: c.farm().stamps + 1 }; c.saveFarm(farm);
+    await m.say('mira', `The trough is full and nobody is pushing. Listen: that is the sound of happy goats! ${sum}`, ['🏅 Thank you ▸']);
+  } else if (amount < need) {
+    await m.say('mira', young ? 'Slurp… and it is empty! One goat is looking at you. She is still thirsty.' : `The trough is empty by noon, and the last goat is looking at you. ${n.fields.length ? 'The carrots hang their leaves too.' : 'The hens found only mud.'}`, ['Sorry, goat! ▸']);
+    const more = await dial(m, 'mira', 'Back to the water. How many more?', { icon: '🪣', min: 0, max: Math.max(6, need - amount + 4), start: 0, unit: 'buckets', pictures: young, go: 'Carry them ▸' });
+    sfx.pour();
+    await m.say('mira', more === need - amount ? `Now everybody drinks. ${sum}` : more < need - amount ? `Still not enough, so I ran once more. ${sum}` : `Now it runs over my feet, but nobody is thirsty! ${sum}`, ['OK ▸'], more === need - amount ? undefined : demoEl('short'));
     farm = { ...c.farm() }; applyWater(farm, n, 1); c.saveFarm(farm); c.refresh();
   } else {
-    const i = await m.say('mira', `Splash! The trough overflows: ${amount - need} ${unit} too many spill on the ground, and our arms are tired.`, ['Why?', 'OK ▸']);
-    if (i === 0) await why(m, 'tamo', { ...p, demo: 'capacity' });
+    await m.say('mira', `Splash! It runs over the edge and ${amount - need === 1 ? 'one bucket ends' : `${amount - need} buckets end`} up in the mud. The ${n.hens ? 'hens' : 'goats'} love it. Our arms do not. ${sum}`, ['Oops ▸'], young ? undefined : demoEl('capacity'));
     c.learn('capacity');
   }
-
-  // Blueprint compare
-  const close = young ? guess === unitNeed : Math.abs(guess - unitNeed) <= Math.max(2, unitNeed * 0.15);
-  if (close) { farm = { ...c.farm(), stamps: c.farm().stamps + 1 }; c.saveFarm(farm); await m.say('tamo', `Your Blueprint guess was ${guess}, the real need was ${unitNeed}. Master planner stamp! 🏅`); }
-  else await m.say('tamo', `Your Blueprint guess was ${guess}, the real need was ${unitNeed}. ${guess < unitNeed ? 'A bit low' : 'A bit high'}: next time count each animal first.`);
 
   await planning(c);
   c.refresh();
@@ -184,27 +175,28 @@ function applyWater(f: Farm, n: ReturnType<typeof needs>, frac: number) {
 
 function nearestRiver(t: Terrain, pen: Placed): [number, number] {
   let best: [number, number] = [pen.x, pen.z], bd = Infinity;
-  t.river.forEach((r, i) => { if (!r || !t.h[i]) return; const x = i % 24, z = (i / 24) | 0, dd = Math.abs(x - pen.x) + Math.abs(z - pen.z); if (dd < bd) { bd = dd; best = [x, z]; } });
+  t.river.forEach((r, i) => { if (!r || !t.h[i]) return; const x = i % N, z = (i / N) | 0, dd = Math.abs(x - pen.x) + Math.abs(z - pen.z); if (dd < bd) { bd = dd; best = [x, z]; } });
   return best;
 }
 
 /* ---------------------------------------------------------------- one planning question a day (from age 8) */
 async function planning(c: WaterCtx) {
   const f = c.farm(), items = c.items(), stage = c.stage(), m = c.mentor;
-  if (stage === 'helper') return;
+  if (stage === 'helper' || (!f.drought && f.day % 3)) return;               // not every day: the farm is no classroom
+  const turn = (f.day / 3) % 3;
   const tanks = items.filter((p) => p.kind === 'tank' && f.tanks[p.id] && !f.tanks[p.id].broken);
   const n = needs(items, f.day);
   let p: Problem | null = null;
   if (f.drought && tanks.length) p = droughtProblem(tierOf(f.tiers, 'drought', stage), Math.max(...tanks.map((t) => f.tanks[t.id].L)) || 100, wellYield(f.day, true), n.total);
-  else if ((stage === 'engineer' || stage === 'planner') && tanks.length && f.day % 3 === 0) {
+  else if ((stage === 'engineer' || stage === 'planner') && tanks.length && turn === 1) {
     const tk = f.tanks[tanks[0].id];
     p = loadProblem(tierOf(f.tiers, 'load', stage), tk);
-  } else if ((stage === 'engineer' || stage === 'planner') && tanks.length && items.some((q) => q.kind === 'pipe') && f.day % 3 === 1) {
+  } else if ((stage === 'engineer' || stage === 'planner') && tanks.length && items.some((q) => q.kind === 'pipe') && turn === 2) {
     const tank = tanks[0], target = items.find((q) => q.kind === 'field') ?? items.find((q) => q.kind === 'pen')!;
     p = routeProblem(tierOf(f.tiers, 'route', stage), levelOf(c.terrain, tank), f.tanks[tank.id].stand, levelOf(c.terrain, target), target.kind === 'field' ? 'field' : 'goat pen');
   } else if (tanks.length && f.tanks[tanks[0].id].L >= n.total && n.total) p = rateProblem(tierOf(f.tiers, 'rate', stage), f.tanks[tanks[0].id].L, n.total);
   if (!p) return;
-  await m.say('tamo', 'A planning question from the engineer:', ['Show me ▸']);
+  await m.say('tamo', 'Help me think about tomorrow for a moment.', ['Tell me ▸']);
   const g = await ask(m, 'tamo', p);
   const ok = check(p, g);
   c.saveFarm({ ...c.farm(), tiers: { ...c.farm().tiers, [p.family]: nextTier(p.level, ok) } });

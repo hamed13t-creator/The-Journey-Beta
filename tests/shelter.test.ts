@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { SeededRandom } from '../src/core/rng';
 import {
-  area, perimeter, logsNeeded, roofArea, thatchNeeded, tripsFor, leaks, clampSide, progress, newHouse, daysLeft,
-  gatherDay, planQuestions, gatherQuestion, fixPlan, leakWhy, ROWS, LOG_TRIP_M, REED_TRIP_M2, TRIPS_PER_DAY, type Plan,
+  area, perimeter, logsNeeded, roofArea, thatchNeeded, tripsFor, leaks, progress, newHouse, daysLeft,
+  haul, fairLoad, haulNow, fixPlan, leakWhy, BASE_RATES, ROWS, LOG_TRIP_M, REED_TRIP_M2, TRIPS_PER_DAY, type Plan,
 } from '../src/island/shelter';
 import { footprint, whyNot, turnedSize, cleanItems, makeTerrain, KINDS } from '../src/island/world';
 import { boardOf } from '../src/island/explore';
@@ -31,8 +30,7 @@ describe('S2 hut numbers (real geometry, FAO thatch rule)', () => {
     expect(leakWhy(P(3, 3, 30, 2), 'engineer')).toMatch(/45°/);
     expect(leakWhy(P(3, 3, 45, 1), 'builder')).toMatch(/2 to 3 layers/);
   });
-  it('sides stay between 2 and 4 m; trips round up', () => {
-    expect(clampSide(1)).toBe(2); expect(clampSide(7)).toBe(4);
+  it('trips round up', () => {
     expect(tripsFor(100, 8)).toBe(13);
   });
   it('a hut takes days: bigger takes longer', () => {
@@ -44,7 +42,7 @@ describe('S2 hut numbers (real geometry, FAO thatch rule)', () => {
   it('gathering brings logs until the walls are done, then reeds, never more than needed', () => {
     let hs = newHouse(P(2, 2));
     const seen: string[] = [];
-    for (let i = 0; i < 10 && !progress(hs).done; i++) { const r = gatherDay(hs); seen.push(r.what); hs = r.house; }
+    for (let i = 0; i < 10 && !progress(hs).done; i++) { const r = haul(hs, fairLoad(haulNow(hs), BASE_RATES), TRIPS_PER_DAY); seen.push(r.what); hs = r.house; }
     expect(hs.logs).toBe(logsNeeded(hs));
     expect(hs.thatch).toBe(thatchNeeded(hs));
     expect(seen).toEqual(['logs', 'logs', 'reeds']);
@@ -53,27 +51,15 @@ describe('S2 hut numbers (real geometry, FAO thatch rule)', () => {
   });
 });
 
-describe('S2 questions by stage', () => {
-  const rng = () => new SeededRandom(7);
-  it('helpers get none; builders perimeter and area; engineers logs and trips; planners roof', () => {
-    expect(planQuestions('helper', 1, P(2, 2), rng())).toHaveLength(0);
-    const b = planQuestions('builder', 2, P(3, 2), rng());
-    expect(b.map((q) => q.choices![q.answer])).toEqual(['10', '6']);
-    const e = planQuestions('engineer', 3, P(3, 2), rng());
-    expect(e[0].answer).toBe(100);
-    expect(e[1].choices![e[1].answer]).toBe('13');
-    const p = planQuestions('planner', 4, P(3, 3, 60, 2), rng());
-    expect(p[0].answer).toBe(18); expect(p[1].answer).toBe(36);
-    for (const q of [...b, ...e, ...p]) expect(q.family).toBe('house');
+describe('act first: the child picks the load', () => {
+  it('too heavy a load tires everybody out and brings less', () => {
+    const h0 = newHouse(P(3, 2)), ok = haul(h0, 4, 8), much = haul(h0, 7, 8);
+    expect(ok).toMatchObject({ got: 64, short: 36, tired: false, trips: 8 });
+    expect(much.tired).toBe(true); expect(much.got).toBeLessThan(ok.got);
   });
-  it('gathering: "need, have, how many more" for builders, trips for engineers, days for planners', () => {
-    const hs = { ...newHouse(P(3, 2)), logs: 64 };
-    const b = gatherQuestion('builder', 3, hs, rng())!;
-    expect(b.answer).toBe(36); expect(b.text).toMatch(/We need 100 m/);
-    expect(gatherQuestion('builder', 2, newHouse(P(3, 2)), rng())!.text).toMatch(/today/);
-    expect(gatherQuestion('engineer', 3, hs, rng())!.answer).toBe(5);
-    expect(gatherQuestion('planner', 4, hs, rng())!.answer).toBe(1);
-    expect(gatherQuestion('helper', 1, hs, rng())).toBeNull();
+  it('leftovers are counted, never stored', () => {
+    const r = haul({ ...newHouse(P(3, 2)), logs: 90 }, 4, 3);
+    expect(r).toMatchObject({ got: 10, over: 14, short: 0 }); expect(r.house.logs).toBe(100);
   });
 });
 

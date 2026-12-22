@@ -3,13 +3,15 @@
  * say() resolves with the index of the button pressed.
  */
 import { h, clear } from '../game/dom';
-import { snap, TAMO, MIRA, OKI, type Look } from './people';
+import { snap, TAMO, MIRA, OKI, NOOR, LIO, type Look } from './people';
 
-export type Who = 'tamo' | 'mira' | 'oki';
+export type Who = 'tamo' | 'mira' | 'oki' | 'noor' | 'lio';
 const WHO: Record<Who, { name: string; role: string; look: Look; pitch: number }> = {
   tamo: { name: 'Tamo', role: 'engineer', look: TAMO, pitch: 0.95 },
   mira: { name: 'Mira', role: 'farmer', look: MIRA, pitch: 1.2 },
   oki: { name: 'Oki', role: 'fisher', look: OKI, pitch: 0.8 },
+  noor: { name: 'Noor', role: 'lighthouse keeper', look: NOOR, pitch: 1.05 },
+  lio: { name: 'Lio', role: 'just arrived', look: LIO, pitch: 1.35 },
 };
 
 export class Mentor {
@@ -25,6 +27,8 @@ export class Mentor {
       speechSynthesis.speak(u);
     } catch { /* no voice on this phone */ }
   }
+  /** Big words for children who do not read alone yet. */
+  set easy(on: boolean) { this.el.classList.toggle('easy', on); }
   hush() { if ('speechSynthesis' in window) try { speechSynthesis.cancel(); } catch { /* ignore */ } }
 
   /** Show a line. Buttons default to one "Next". extra = content shown under the text (pictures, choices). */

@@ -1,18 +1,22 @@
 /**
- * The island as data: a 24 x 24 tile grid with heights, a river from a spring on the hill to the sea,
+ * The island as data: a 40 x 40 tile grid with heights, a river from a spring on the hill to the sea,
  * and the things the child has placed. Pure TypeScript (no 3D), so the rules can be tested in Node.
  *
  * Heights: 0 = sea, 1 = shore (sand), 2 = plain (grass), 3 = hill.
  * Water rule 1 ("water flows downhill") lives here too: water moves from a tile to a neighbour of the same or lower height.
  */
-export const N = 24;
+import { cellsOf, turnCell, goodShape, type Shape } from './shape';
+
+/** The first beta was 24 x 24; the west part of the map still has the same places on the same tiles. */
+export const N = 40, OLD_N = 24;
 export type Level = 0 | 1 | 2 | 3;
 export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
 
 /** A placed thing. A hut the child drew has its own size (w, d in tiles = metres); everything else uses KINDS. */
-export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn; w?: number; d?: number }
-export type Size = { w?: number; d?: number };
+export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn; w?: number; d?: number; cells?: string }
+/** `cells` = which squares of the w x d box are floor (a hut drawn as an L, a T...); see shape.ts. */
+export type Size = { w?: number; d?: number; cells?: string };
 
 export interface KindInfo { name: string; w: number; d: number; max: number; emoji: string; hint: string }
 export const KINDS: Record<Kind, KindInfo> = {
@@ -29,13 +33,15 @@ export const KINDS: Record<Kind, KindInfo> = {
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
-export type Why = 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
+export type Why = 'find' | 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {
   edge: 'That is off the island.',
   sea: 'That is in the sea. Build on land.',
+  find: 'Something special is here. Build next to it, so everybody can still find it.',
   river: 'That is the river. Water would flood it.',
   slope: 'The ground is not flat there. Pick ground at one height.',
   taken: 'Something is already there.',
+  light: 'The old lighthouse stands there.',
   boat: 'Your boat is there. Keep the beach free.',
   limit: 'You already have enough of these for now.',
 };
@@ -43,13 +49,21 @@ export const WHY_TEXT: Record<Why, string> = {
 export interface Terrain { h: Level[]; river: boolean[]; spring: number; boat: number; riverPath: number[] }
 
 export const idx = (x: number, z: number) => z * N + x;
+/** Noor's lighthouse stands here, on the north edge of the hill (story "The Last Light"). Nothing is built or grows on it. */
+export const LIGHT = { x: 15, z: 7 };
 export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+const LANDS = [
+  { x: 30.6, z: 11, r: 7.6, flat: 1, w: 0.7 }, { x: 23, z: 13, r: 3.4, flat: 1.1, w: 2 },
+  { x: 28, z: 29, r: 8.4, flat: 1.15, w: 2.6 }, { x: 31, z: 20, r: 3.8, flat: 0.8, w: 1 },
+];
+const HILLS = [{ x: 33, z: 10, rx: 3.9, rz: 3.4 }, { x: 31.5, z: 29.5, rx: 2.4, rz: 2 }];
 
 /** The island is the same for every child in phase 1 (their placement makes it theirs). */
 export function makeTerrain(): Terrain {
   const h: Level[] = new Array(N * N).fill(0);
-  const c = (N - 1) / 2;
+  const c = (OLD_N - 1) / 2;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const dx = x - c, dz = z - c - 2, a = Math.atan2(dz, dx);
     const r = 9.9 * (1 + 0.1 * Math.sin(3 * a + 0.4) + 0.06 * Math.cos(5 * a + 1.3));
@@ -57,6 +71,10 @@ export function makeTerrain(): Terrain {
     let l: Level = d > 1 ? 0 : d > 0.8 ? 1 : 2;
     // the hill: an oval in the north-east
     if (l === 2 && ((x - 15.5) / 4.2) ** 2 + ((z - 9.5) / 3.6) ** 2 < 1) l = 3;
+    // the Highlands in the east and the Palm Coast in the south-east, joined by narrow necks of land
+    const e = Math.max(...LANDS.map((o) => { const ex = x - o.x, ez = z - o.z, ea = Math.atan2(ez, ex); return 1 - Math.hypot(ex, ez * o.flat) / (o.r * (1 + 0.1 * Math.sin(3 * ea + o.w) + 0.07 * Math.cos(5 * ea + o.w * 2))); }));
+    if (e > 0) l = Math.max(l, e > 0.16 ? 2 : 1) as Level;
+    if (l === 2 && HILLS.some((o) => ((x - o.x) / o.rx) ** 2 + ((z - o.z) / o.rz) ** 2 < 1)) l = 3;
     h[idx(x, z)] = l;
   }
   const spring = idx(15, 9);
@@ -94,12 +112,15 @@ export function turnedSize(kind: Kind, r: Turn, s?: Size): { w: number; d: numbe
 /** Tiles covered by a thing (width and depth swap when it is turned a quarter). */
 export function footprint(kind: Kind, x: number, z: number, r: Turn, s?: Size): [number, number][] {
   const { w, d } = turnedSize(kind, r, s), out: [number, number][] = [];
+  if (s?.cells && s.w && s.d) return cellsOf({ w: s.w, d: s.d, cells: s.cells }).map(([i, j]) => { const [a, b] = turnCell(i, j, s.w!, s.d!, r); return [x + a, z + b] as [number, number]; });
   for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push([x + i, z + j]);
   return out;
 }
 
 /** Can this thing go here? Returns null when it can, or the reason it cannot (shown to the child). */
-export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }): Why | null {
+/** Tiles with something to discover on them (filled by explore.ts): nothing big is built over those. */
+export const RESERVED = new Set<number>();
+export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }, saved = false): Why | null {
   const others = items.filter((o) => o.id !== p.id);
   if (!p.id && others.filter((o) => o.kind === p.kind).length >= KINDS[p.kind].max) return 'limit';
   const tiles = footprint(p.kind, p.x, p.z, p.r, p);
@@ -107,10 +128,12 @@ export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id
   if (tiles.some(([x, z]) => t.h[idx(x, z)] === 0)) return 'sea';
   if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
   if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
+  if (tiles.some(([x, z]) => x === LIGHT.x && z === LIGHT.z)) return 'light';
   const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
   const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r, o).map(([x, z]) => idx(x, z))));
   if (tiles.some(([x, z]) => used.has(idx(x, z)))) return 'taken';
+  if (!saved && p.kind !== 'pipe' && p.kind !== 'channel' && tiles.some(([x, z]) => RESERVED.has(idx(x, z)))) return 'find';
   return null;
 }
 
@@ -140,14 +163,14 @@ export type Decor = 'palm' | 'tree' | 'pine' | 'rock';
 export const WOODS = { x: 17, z: 15, r: 2.3 };
 const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
 export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
-  const l = t.h[i], x = i % N, z = (i / N) | 0;
-  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i)) return null;
+  const l = t.h[i], x = i % N, z = (i / N) | 0, s = x < OLD_N && z < OLD_N ? z * OLD_N + x : 1000 + i;   // the first part of the island keeps its trees
+  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i) || (Math.abs(x - LIGHT.x) <= 1 && Math.abs(z - LIGHT.z) <= 1)) return null;
   const bx = t.boat % N, bz = (t.boat / N) | 0;
   if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
-  const r = hash01(i * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r;
-  if (l === 1) return r < 0.1 ? 'palm' : r > 0.95 ? 'rock' : null;
-  if (woods) return r < 0.62 ? (hash01(i + 7) < 0.3 ? 'pine' : 'tree') : null;
-  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(i + 7) < 0.35 ? 'pine' : 'tree';
+  const r = hash01(s * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r || Math.hypot(x - 35, z - 15) < 2.2;
+  if (l === 1) return r < (z > OLD_N ? 0.26 : 0.1) ? 'palm' : r > 0.95 ? 'rock' : null;
+  if (woods) return r < 0.62 ? (hash01(s + 7) < 0.3 ? 'pine' : 'tree') : null;
+  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(s + 7) < 0.35 ? 'pine' : 'tree';
   return r > 0.95 ? 'rock' : null;
 }
 
@@ -163,9 +186,12 @@ export function cleanItems(t: Terrain, raw: unknown): Placed[] {
     const o = r as Record<string, unknown>;
     if (typeof o.kind !== 'string' || !(o.kind in KINDS)) continue;
     const p: Placed = { id: String(o.id ?? ''), kind: o.kind as Kind, x: Number(o.x) | 0, z: Number(o.z) | 0, r: ((Number(o.r) | 0) & 3) as Turn };
-    if (p.kind === 'hut' && o.w !== undefined) { p.w = Math.max(2, Math.min(4, Number(o.w) | 0)); p.d = Math.max(2, Math.min(4, Number(o.d) | 0)); }
+    if (p.kind === 'hut' && o.w !== undefined) {
+      const s: Shape = { w: Number(o.w) | 0, d: Number(o.d) | 0, ...(typeof o.cells === 'string' ? { cells: o.cells } : {}) };
+      if (goodShape(s)) Object.assign(p, s); else { p.w = Math.max(2, Math.min(4, s.w)); p.d = Math.max(2, Math.min(4, s.d)); }
+    }
     if (!p.id || out.some((q) => q.id === p.id)) p.id = newId(p.kind, out);
-    if (whyNot(t, out, { ...p, id: undefined }) === null) out.push(p);
+    if (whyNot(t, out, { ...p, id: undefined }, true) === null) out.push(p);
   }
   return out;
 }

@@ -96,6 +96,23 @@ export const CARDS: CardInfo[] = [
   { id: 'float', emoji: '🛶', who: 'tamo', title: 'Why wood floats',
     text: 'Wood is lighter than the same amount of water (pine about 500 kg per m³, water 1000). The water pushes up with the weight of the water moved aside (Archimedes), so logs can carry a load.',
     quiz: { q: 'Why does a log float?', choices: ['It is lighter than the same amount of water', 'It is long', 'It is brown'], answer: 0, why: 'Less dense than water: the water holds it up.' } },
+  // "The Last Light" (geometry; reflection law; Polaris stands within 1 degree of the celestial pole, NASA)
+  { id: 'measure', emoji: '📏', who: 'tamo', title: 'Measure, then make',
+    text: 'Furniture must fit the room and you must fit the furniture: a bed is a bit longer than its sleeper, and you need about half a metre to walk past.',
+    quiz: { q: 'You are 1 m 30 tall. Which bed do we build?', choices: ['1 m long', '1 m 50 long', '4 m long'], answer: 1, why: 'A bit longer than you: room for your feet, and it still fits in the hut.' } },
+  { id: 'northstar', emoji: '⭐', who: 'tamo', title: 'The star that stays',
+    text: 'The Earth turns, so the stars seem to move across the sky. The North Star stands almost exactly above the North Pole, so it stays in its place and shows where north is.',
+    quiz: { q: 'Why does the North Star stay in one place?', choices: ['It stands above the Earth\'s axis', 'It is the biggest star', 'It is tied to the moon'], answer: 0, why: 'Everything turns around the axis, and this star is almost on it.' } },
+  { id: 'mirror', emoji: '🪞', who: 'tamo', title: 'A mirror doubles the turn',
+    text: 'Light leaves a mirror at the same angle as it came in. So when you turn the mirror by 10°, the light turns by 20°.',
+    quiz: { q: 'You turn the mirror by 15°. How far does the light move?', choices: ['15°', '30°', '90°'], answer: 1, why: 'Always double: 2 × 15° = 30°.' } },
+  // the far island (stoneware basics; food safety: salt draws out water, FAO)
+  { id: 'claypot', emoji: '🏺', who: 'mira', title: 'Why a clay pot cools water',
+    text: 'A little water seeps through the clay and dries on the outside. Drying takes heat away, so the water inside stays cooler than the air.',
+    quiz: { q: 'What cools the water in a clay pot?', choices: ['Water drying on the outside', 'The brown colour', 'The lid'], answer: 0, why: 'Evaporation takes heat with it, like sweat on your skin.' } },
+  { id: 'salting', emoji: '🧂', who: 'mira', title: 'Salt keeps food',
+    text: 'Salt pulls water out of fish and meat. The germs that spoil food need water, so salted and dried food keeps for months.',
+    quiz: { q: 'How does salt keep fish from spoiling?', choices: ['It makes the fish cold', 'It takes the water away', 'It hides the smell'], answer: 1, why: 'Without water, the germs cannot grow.' } },
 ];
 export const CARD = Object.fromEntries(CARDS.map((c) => [c.id, c])) as Record<string, CardInfo>;
 export const BOX_DAYS = [1, 2, 4, 8, 16];

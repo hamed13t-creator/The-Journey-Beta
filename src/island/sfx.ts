@@ -40,6 +40,8 @@ export const sfx = {
   right: () => { tone(660, 0, 0.12, 'triangle', 0.1); tone(880, 0.1, 0.18, 'triangle', 0.1); },
   hmm: () => tone(330, 0, 0.25, 'sine', 0.07, 280),
   pour: () => { for (let i = 0; i < 6; i++) noise(i * 0.12, 0.2, 900 + i * 120, 0.05); },
+  /** One bamboo pipe: soft, with a little breath. */
+  note: (freq: number) => { tone(freq, 0, 0.7, 'sine', 0.14); tone(freq * 3, 0, 0.35, 'sine', 0.02); noise(0, 0.12, 1800, 0.02); },
   creak: () => tone(110, 0, 0.6, 'sawtooth', 0.03, 90),
   badge: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.25, 'triangle', 0.09)),
   rain: () => { for (let i = 0; i < 10; i++) noise(i * 0.08, 0.1, 2500, 0.03); },

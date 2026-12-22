@@ -5,19 +5,24 @@
  * It draws only when something changes or moves, to save battery.
  */
 import * as THREE from 'three';
-import { look, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
-import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, type ModelOpts } from './models';
-import { buildPerson, type Look, type Person } from './people';
-import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
+import { look, geo, grp, add, BOX, CYL, SPH, TOR, M, bake, drop, hash } from './kit';
+import { cellsOf, edgesOf, edgeKey, STEP, type Shape, type Side } from './shape';
+import type { Piece } from './interior';
+import { Land, TOP, skyDome } from './land';
+import { Nature, dropNature, type ModelName, type Spot } from './nature';
+import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, lighthouse, pieceModel, type ModelOpts } from './models';
+import { buildPerson, loadOutfits, type Look, type Person } from './people';
+import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
-import { findModel, steppingStones, beacon } from './finds3d';
-import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
+import { findModel, steppingStones, seaCave, keepsakeModel, windmill, beacon } from './finds3d';
+import { FINDS, FORD, FIND, clearTiles, isSeen, pageReady, type FindId, type Keepsake } from './explore';
 
-export const TOP: Record<Level, number> = { 0: -0.35, 1: 0.18, 2: 0.48, 3: 0.88 };
-const BASE = -0.6;
+export { TOP };
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
 
-export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number }
+export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number; cells?: string }
+/** The hut as it is marked out on the ground: the floor squares so far, the door and the windows. */
+export interface Draft { x: number; z: number; shape: Shape; door?: string; wins: string[]; labels: boolean }
 export interface ViewEvents {
   tapTile(x: number, z: number): void;
   dragGhost(x: number, z: number): void;
@@ -25,14 +30,16 @@ export interface ViewEvents {
   slow(): void;
 }
 
-const PITCH = THREE.MathUtils.degToRad(50), YAW = THREE.MathUtils.degToRad(35);
+/** The camera looks down from far away and comes lower, closer to the explorer's eyes, when it is near. */
+const pitchAt = (dist: number) => THREE.MathUtils.degToRad(33 + 17 * THREE.MathUtils.smoothstep(dist, 7, 20));
+const YAW = THREE.MathUtils.degToRad(35);
 interface Route { pts: THREE.Vector3[]; tiles: number[]; k: number; t0: number; ms: number; step?: (i: number) => void; done: () => void; ended?: boolean }
 
 export class IslandView {
   readonly canvas: HTMLCanvasElement;
   private rn: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private cam = new THREE.PerspectiveCamera(35, 1, 0.5, 160);
+  private cam = new THREE.PerspectiveCamera(35, 1, 0.5, 260);
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private fire: THREE.PointLight;
@@ -50,7 +57,6 @@ export class IslandView {
   private itemsG = grp();
   private decorG = grp();
   private ghostG = grp();
-  private water: THREE.MeshStandardMaterial[] = [];
   private animals: THREE.Object3D[] = [];
   private anchors = new Map<string, { el: HTMLButtonElement; obj: THREE.Object3D; y: number }>();
   private need = 2;
@@ -62,6 +68,7 @@ export class IslandView {
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
   frames = 0;
+  private dead = false;
 
   constructor(private host: HTMLElement, private layer: HTMLElement, private t: Terrain, private ev: ViewEvents, light: boolean) {
     look.light = light;
@@ -76,21 +83,25 @@ export class IslandView {
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
     host.prepend(this.canvas);
 
-    this.scene.background = new THREE.Color('#BFE9F7');
-    this.scene.fog = new THREE.Fog('#BFE9F7', 30, 60);
-    this.hemi = new THREE.HemisphereLight('#FFFFFF', '#6E9A5A', 1.7);
+    this.scene.fog = new THREE.Fog('#CFE6EA', 30, 60);
+    this.dome = skyDome(this.windT, this.skyU); this.scene.add(this.dome);
+    this.hemi = new THREE.HemisphereLight('#CFE6FF', '#8A7F5A', 1.55);
     this.scene.add(this.hemi);
     this.fire = new THREE.PointLight('#FFB060', 0, 6, 1.6);
     this.scene.add(this.fire);
-    this.sun = new THREE.DirectionalLight('#FFF1D6', 2.4);
-    this.sun.position.set(-8, 14, 6);
+    this.sun = new THREE.DirectionalLight('#FFE9C2', 3.1);
+    this.sun.position.set(-9, 13, 7);
     this.sun.castShadow = !light;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 2.5;
     Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
     this.sun.shadow.bias = -0.0015;
     this.scene.add(this.sun);
     this.scene.add(this.itemsG, this.decorG, this.ghostG);
+    this.land = new Land(t);
     this.buildGround();
+    void loadOutfits().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
+    void Nature.load(this.windT).then((n) => { if (!n || this.dead) return; this.nature = n; n.season.value = this.land.season.value; this.buildDecor(this.decorItems); this.rn.shadowMap.needsUpdate = true; this.kick(); });
 
     this.ro = new ResizeObserver(() => this.fit());
     this.ro.observe(host);
@@ -105,47 +116,13 @@ export class IslandView {
 
   /* ---------- ground, water, landmarks ---------- */
   private buildGround() {
-    const t = this.t, land = grp();
-    const sand = M('#F2D18B'), sandSide = M('#D9B36B'), grass = M('#8FCB5A'), grass2 = M('#86C252'), hill = M('#77B04A'), earth = M('#A87A4F'), bed = M('#6E8F5A');
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const i = idx(x, z), l = t.h[i];
-      if (!l) continue;
-      const c = tileCenter(x, z), top = TOP[l] - (t.river[i] ? 0.12 : 0);
-      add(BOX(1, top - 0.06 - BASE, 1), l === 1 ? sandSide : earth, c.x, (top - 0.06 + BASE) / 2, c.z, land);
-      const skin = t.river[i] ? bed : l === 1 ? sand : l === 3 ? hill : (x + z) % 2 ? grass : grass2;
-      add(BOX(1, 0.06, 1), skin, c.x, top - 0.03, c.z, land);
-    }
-    bake(land, false);
-    land.traverse((o) => { o.receiveShadow = true; const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).clone(); this.landMats.push(m.material as THREE.MeshStandardMaterial); } });
-    land.name = 'land';
-    this.scene.add(land);
-
-    // the sea and its sandy floor
-    const seaFloor = add(BOX(70, 0.1, 70), M('#E6CE8E'), 0, BASE - 0.05, 0, this.scene);
-    seaFloor.receiveShadow = false;
-    const seaMat = new THREE.MeshStandardMaterial({ color: '#3FA7D6', transparent: true, opacity: 0.82, roughness: 0.3, metalness: 0.05 });
-    const sea = add(new THREE.PlaneGeometry(70, 70), seaMat, 0, 0.05, 0, this.scene);
-    sea.rotation.x = -Math.PI / 2;
-    this.water.push(seaMat);
-    this.sea = sea;
-
-    // the river: water slabs on its tiles, little falls where it steps down
-    const rv = new THREE.MeshStandardMaterial({ color: '#3BA9E0', transparent: true, opacity: 0.95, roughness: 0.2, emissive: '#2A8FD0', emissiveIntensity: 0.25 });
-    this.water.push(rv);
-    const river = grp();
-    t.riverPath.forEach((i, k) => {
-      const x = i % N, z = (i / N) | 0, l = t.h[i];
-      if (!l) return;
-      const c = tileCenter(x, z);
-      add(BOX(1, 0.02, 1), rv, c.x, TOP[l] - 0.05, c.z, river);
-      const nx = t.riverPath[k + 1];
-      if (nx !== undefined && t.h[nx] < l) {                  // a waterfall into the next tile
-        const d = tileCenter(nx % N, (nx / N) | 0), mid = c.clone().lerp(d, 0.5), hgt = TOP[l] - TOP[t.h[nx] as Level] + 0.02;
-        const fall = add(BOX(Math.abs(d.x - c.x) > 0 ? 0.06 : 0.9, hgt, Math.abs(d.z - c.z) > 0 ? 0.06 : 0.9), rv, mid.x, TOP[l] - 0.05 - hgt / 2, mid.z, river);
-        fall.name = 'fall';
-      }
-    });
-    this.scene.add(river);
+    const t = this.t;
+    this.scene.add(this.land.mesh());
+    this.scene.add(this.land.sea(this.windT, this.skyU.low, this.lit));
+    this.scene.add(this.land.river(this.windT, this.skyU.low, this.lit));
+    const lh = lighthouse(), lc = tileCenter(LIGHT.x, LIGHT.z);
+    lh.position.set(lc.x, TOP[t.h[idx(LIGHT.x, LIGHT.z)]], lc.z); lh.scale.setScalar(1.12);
+    this.house = lh; this.scene.add(lh);
 
     const b = boat(), bc = tileCenter(t.boat % N, (t.boat / N) | 0);
     b.position.set(bc.x, TOP[1], bc.z); b.rotation.y = 0.6;
@@ -157,17 +134,22 @@ export class IslandView {
 
   /** Trees, palms and rocks on every free tile (rebuilt when things are placed, so buildings clear them). */
   private buildDecor(items: Placed[]) {
+    this.decorItems = items;
     drop(this.decorG); this.decorG = grp(); this.scene.add(this.decorG);
+    dropNature(this.natureG); this.natureG = null;
+    const spots: Spot[] = [];
     const t = this.t, used = new Set(items.flatMap((p) => footprint(p.kind, p.x, p.z, p.r, p).map(([x, z]) => idx(x, z)))), keep = clearTiles(t);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const i = idx(x, z), l = t.h[i], d = used.has(i) ? null : decorAt(t, i, keep);
-      if (!d) continue;
       const c = tileCenter(x, z);
+      if (this.nature && l && !used.has(i)) this.scatter(spots, i, d, c.x, c.z, keep.has(i));
+      if (!d || (this.nature && d !== 'palm')) continue;
       const o = d === 'palm' ? palm(i) : d === 'rock' ? rock(i) : tree(i, d === 'pine');
       o.position.set(c.x + (hash(i) - 0.5) * 0.3, TOP[l], c.z + (hash(i + 3) - 0.5) * 0.3);
       o.rotation.y = hash(i + 5) * 6.28;
       this.decorG.add(o);
     }
+    if (this.nature) { this.natureG = this.nature.build(spots); this.scene.add(this.natureG); this.cullAt.set(1e9, 0, 0); }
     bake(this.decorG);
     // S5: trees and palms sway in the wind (a tiny vertex shader change on the decor's own material; one draw call still)
     this.decorG.traverse((o) => {
@@ -181,14 +163,72 @@ export class IslandView {
       m.material = mat;
     });
   }
-  private windT = { value: 0 };
-  private landMats: THREE.MeshStandardMaterial[] = [];
-  private sea: THREE.Mesh | null = null;
+  private readonly windT = { value: 0 };
+  /** Sky colours shared by the dome, the haze and the reflections on the water. */
+  private readonly skyU = { top: { value: new THREE.Color('#3E8FD0') }, low: { value: new THREE.Color('#CFE6EA') }, glow: { value: new THREE.Color('#FFD9A0') }, night: { value: 0 } };
+  private readonly lit = { value: 1 };
   private stars: THREE.Points | null = null;
-  /** S5: the dry season warms the ground colours (0 rainy, 1 dry); a gentle tint over the baked colours. */
+  private dome!: THREE.Mesh;
+  private readonly land: Land;
+  private house: ReturnType<typeof lighthouse> | null = null;
+  private nature: Nature | null = null;
+  private natureG: THREE.Group | null = null;
+  private decorItems: Placed[] = [];
+  /** What grows on a tile: the tree or rock the rules know about, and small plants that never block the way. */
+  private scatter(out: Spot[], i: number, d: ReturnType<typeof decorAt>, cx: number, cz: number, clear: boolean) {
+    const t = this.t, l = t.h[i], x = i % N, z = (i / N) | 0;
+    const put = (m: ModelName, k: number, r: number, s: number, tint?: THREE.Color) => {
+      const px = cx + (hash(i * 31 + k) - 0.5) * r, pz = cz + (hash(i * 37 + k + 5) - 0.5) * r, y = this.land.at(px, pz);
+      if (y < 0.12 || this.land.riverDist(px + N / 2, pz + N / 2) < 0.5) return;
+      out.push({ m, x: px, y: y - 0.015, z: pz, ry: hash(i * 41 + k) * 6.28, s: s * (0.85 + hash(i * 43 + k) * 0.35), tint });
+    };
+    const pick = <T,>(k: number, a: T[]): T => a[Math.floor(hash(i * 53 + k) * a.length) % a.length];
+    const leafTint = () => new THREE.Color().setHSL(0.2 + hash(i * 3 + 2) * 0.1, 0.35, 0.86 + hash(i * 5) * 0.1);
+    if (d === 'tree') put(pick(1, ['tree1', 'tree2', 'tree3'] as ModelName[]), 1, 0.3, 0.72, leafTint());
+    else if (d === 'pine') put(hash(i + 90) < 0.1 ? 'dead' : pick(2, ['pine1', 'pine2'] as ModelName[]), 1, 0.3, 0.66, leafTint());
+    else if (d === 'rock') { put(pick(3, ['rock1', 'rock2', 'rock3'] as ModelName[]), 1, 0.2, 0.75, STONE); put('pebble1', 2, 0.9, 1.1); put('pebble2', 3, 0.9, 1); }
+    if (t.river[i]) return;
+    const few = look.light ? 0.45 : 1, woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r + 1.2;
+    if (l === 1) { if (hash(i * 17) < 0.3) put(pick(4, ['pebble1', 'pebble2'] as ModelName[]), 4, 0.8, 1.2); if (hash(i * 19) < 0.16 && !clear) put('grass2', 5, 0.7, 0.75); return; }
+    const lush = hash(((x / 3) | 0) * 71 + ((z / 3) | 0) * 13);                                    // meadows and bare patches
+    const n = Math.round((clear ? 2 : 4 + lush * 8) * few);
+    for (let k = 0; k < n; k++) put(hash(i * 61 + k) < 0.85 ? 'grass1' : 'grass2', 10 + k, 0.98, 0.7);
+    if (clear) return;
+    if (hash(i * 23) < (woods ? 0.5 : 0.1)) put('fern', 30, 0.8, 0.8);
+    if (hash(i * 29) < (woods ? 0.3 : 0.09)) put(hash(i * 67) < 0.4 ? 'bushf' : 'bush', 31, 0.75, 0.62, leafTint());
+    if (lush > 0.55 && hash(i * 47) < 0.4 * few) put(hash(x * 7 + ((z / 2) | 0)) < 0.5 ? 'flower1' : 'flower2', 32, 0.8, 0.62);
+    if (hash(i * 59) < 0.14 * few) put('clover', 33, 0.8, 0.9);
+    if (woods && hash(i * 73) < 0.35) put('mushroom', 34, 0.8, 0.9);
+    if (l === 3 && hash(i * 79) < 0.14) put(pick(5, ['rock1', 'rock3'] as ModelName[]), 35, 0.7, 0.45, STONE);
+  }
+  /**
+   * The lighthouse light, 0 (dark) to 1 (its full beam). It grows with the story: first a glow in the lamp room,
+   * then a beam that turns over the sea.
+   */
+  setLight(k: number) {
+    const h = this.house; if (!h) return;
+    this.glow = Math.max(0, Math.min(1, k));
+    const { lamp, beam } = h.userData;
+    (lamp.material as THREE.MeshBasicMaterial).color.set('#3B3A38').lerp(new THREE.Color('#FFE9A8'), Math.min(1, this.glow * 2.5));
+    beam.children.slice().forEach((c) => { (c as THREE.Mesh).geometry.dispose(); c.removeFromParent(); });
+    if (this.glow > 0) {
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#FFDf90', transparent: true, opacity: 0.35 + this.glow * 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      halo.scale.setScalar(0.8 + this.glow * 2.4); beam.add(halo);
+    }
+    if (this.glow >= 0.3) for (const s of [0, Math.PI]) {
+      const len = 4 + this.glow * 16, g = new THREE.CylinderGeometry(0.1, 0.25 + this.glow * 1.5, len, 18, 1, true); g.translate(0, -len / 2, 0); g.rotateX(-Math.PI / 2 + 0.05); g.rotateY(s);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uL: { value: len }, uK: { value: this.glow }, uN: this.skyU.night },
+        vertexShader: 'varying float vD; varying float vF; void main(){ vD = length(position.xz); vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform float uL, uK, uN; varying float vD; varying float vF; void main(){ float a = pow(1.0 - clamp(vD / uL, 0.0, 1.0), 1.6); gl_FragColor = vec4(1.0, 0.88, 0.58, a * uK * vF * vF * (0.12 + uN * 0.38)); }' }));
+      m.renderOrder = 5; beam.add(m);
+    }
+    this.kick();
+  }
+  private glow = 0;
+  /** S5: the dry season turns the grass and the leaves gold (0 rainy, 1 dry). */
   setSeason(dry: number) {
-    const c = new THREE.Color(1, 1, 1).lerp(new THREE.Color(1.1, 0.98, 0.72), Math.max(0, Math.min(1, dry)));
-    this.landMats.forEach((m) => m.color.copy(c));
+    const k = Math.max(0, Math.min(1, dry));
+    this.land.season.value = k; if (this.nature) this.nature.season.value = k;
     this.kick();
   }
   /** S5: a small photo of the island as it is now (for the album), as a JPEG data URL. */
@@ -245,11 +285,13 @@ export class IslandView {
   private pagesG: THREE.Object3D[] = [];
   /** The places to discover. Pages already picked up are not drawn. */
   setFinds(have: string[]) {
+    this.have = have;
     drop(this.findsG); this.findsG = grp(); this.findsG.name = 'finds'; this.scene.add(this.findsG);
     this.pagesG = [];
     const still = grp(0, 0, 0, this.findsG);
     for (const f of FINDS) {
-      if (f.page && have.includes(f.id)) continue;
+      if (f.page && (have.includes(f.id) || !pageReady(f, have))) continue;
+      if (f.id === 'windmill' && this.millG) continue;
       const o = findModel(f.id as FindId, f.x * 7 + f.z); if (!o) continue;
       const c = tileCenter(f.x, f.z), l = this.t.h[idx(f.x, f.z)] as Level;
       o.position.set(c.x, TOP[l], c.z);
@@ -257,9 +299,40 @@ export class IslandView {
     }
     const st = steppingStones(), fc = tileCenter(FORD % N, (FORD / N) | 0);
     st.position.set(fc.x, TOP[this.t.h[FORD] as Level] - 0.1, fc.z); still.add(st);
+    const cv = seaCave(), cc = tileCenter(FIND.page3.x, FIND.page3.z); cv.position.set(cc.x, TOP[this.t.h[idx(FIND.page3.x, FIND.page3.z)] as Level], cc.z); still.add(cv);
     bake(still);
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
+  }
+  private have: string[] = [];
+  private put(o: THREE.Object3D, x: number, z: number): THREE.Object3D { const c = tileCenter(x, z); o.position.set(c.x, TOP[this.t.h[idx(x, z)] as Level], c.z); this.scene.add(o); this.rn.shadowMap.needsUpdate = true; this.kick(); return o; }
+  private keepG: THREE.Object3D | null = null;
+  /** The thing the first mission left at the camp (or none). */
+  setKeepsake(k: Keepsake | null) {
+    if (this.keepG) { drop(this.keepG); this.keepG = null; }
+    if (k) this.keepG = this.put(keepsakeModel(k.kind, k.colour), k.x, k.z);
+  }
+  private millG: THREE.Object3D | null = null;
+  /** The mill with all four sails, turning in the wind. */
+  setMill(on: boolean) {
+    if (this.millG) { drop(this.millG); this.millG = null; }
+    if (on) { const w = FIND.windmill; this.millG = this.put(windmill(true), w.x, w.z); }
+    this.setFinds(this.have);
+  }
+  private farG: THREE.Sprite | null = null;
+  /** A small light that blinks on the horizon: the next island. */
+  setFarLight(on: boolean) {
+    if (this.farG) { this.farG.removeFromParent(); this.farG = null; }
+    if (on) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#FFE3A0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.position.set(-26, 1.2, -34); s.scale.setScalar(3.4); this.farG = s; this.scene.add(s); }
+    this.kick();
+  }
+  private sail: { o: THREE.Object3D; t0: number; a: THREE.Vector3; b: THREE.Vector3; done: () => void } | null = null;
+  /** Noor's boat comes in from the dark sea to the beach. */
+  sailIn(): Promise<void> {
+    const o = boat(); o.rotation.set(0, 0.35, 0); o.scale.setScalar(1.15);
+    const c = tileCenter(this.t.boat % N, (this.t.boat / N) | 0), b = new THREE.Vector3(c.x + 1.8, 0.02, c.z + 1.7), a = new THREE.Vector3(c.x + 7, 0.02, c.z + 13);
+    o.position.copy(a); this.scene.add(o);
+    return new Promise((done) => { this.sail = { o, t0: performance.now(), a, b, done }; this.kick(); });
   }
   private beaconG: THREE.Object3D | null = null;
   /** A bouncing arrow over a tile ("go here"), or none. */
@@ -295,12 +368,80 @@ export class IslandView {
       this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 + 0.25 * ((p.d ?? 2) - 2) : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
     }
     this.buildDecor(items);
+    if (this.insideId) { const f = this.roofPart(); if (f) f.visible = false; }
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
 
+  /* ---------- the hut plan on the ground, and inside the hut ---------- */
+  private draftG: THREE.Group | null = null;
+  private draftKey = '';
+  /** Pegs and rope on the real ground: the floor squares, each wall's length, the door and the windows. */
+  setDraft(d: Draft | null) {
+    drop(this.draftG); this.draftG = null;
+    this.land.grid.value = d ? 1 : 0;
+    const key = d ? JSON.stringify([d.x, d.z, d.shape]) : '';
+    if (key !== this.draftKey) {                             // the grass and trees make room for the floor
+      this.draftKey = key; const real = this.decorItems.filter((p) => p.id !== 'draft');
+      this.buildDecor(d ? [...real, { id: 'draft', kind: 'hut', x: d.x, z: d.z, r: 0, ...d.shape }] : real); this.rn.shadowMap.needsUpdate = true;
+    }
+    if (d) {
+      const g = grp(), y = TOP[this.t.h[idx(d.x, d.z)] as Level], c = tileCenter(d.x, d.z); g.position.set(c.x - 0.5, y, c.z - 0.5);
+      for (const [i, j] of cellsOf(d.shape)) add(BOX(0.94, 0.03, 0.94), M('#D9B878'), i + 0.5, 0.02, j + 0.5, g);
+      const seen = new Set<string>();
+      for (const e of edgesOf(d.shape)) {
+        const [sx, sz] = STEP[e.s], x = e.i + 0.5 + sx * 0.5, z = e.j + 0.5 + sz * 0.5, flat = sz !== 0, key = edgeKey(e);
+        const isDoor = d.door === key, isWin = d.wins.includes(key);
+        if (isDoor) { add(BOX(flat ? 0.56 : 0.1, 0.62, flat ? 0.1 : 0.56), M('#8A5A30'), x, 0.31, z, g); add(SPH(0.03, 6, 5), M('#F2C14E'), x + (flat ? 0.17 : sx * 0.07), 0.31, z + (flat ? sz * 0.07 : 0.17), g); }
+        else if (isWin) add(BOX(flat ? 0.5 : 0.08, 0.3, flat ? 0.08 : 0.5), M('#6FB7D6'), x, 0.36, z, g);
+        add(BOX(flat ? 1 : 0.035, 0.035, flat ? 0.035 : 1), M('#FFF3D0'), x, 0.16, z, g);
+        for (const s of [-0.5, 0.5]) { const px = x + (flat ? s : 0), pz = z + (flat ? 0 : s), k = `${px},${pz}`; if (!seen.has(k)) { seen.add(k); add(CYL(0.03, 0.022, 0.3, 6), M('#7A4A26'), px, 0.12, pz, g); } }
+      }
+      bake(g, false);
+      if (d.labels) for (const run of runsOf(d.shape)) { const [sx, sz] = STEP[run.s], t = textSprite(`${run.len} m`); t.position.set(run.x + sx * 0.42, 0.42, run.z + sz * 0.42); g.add(t); }
+      this.draftG = g; this.scene.add(g);
+    }
+    this.kick();
+  }
+  private insideId: string | null = null;
+  private roofPart() { return this.insideId ? this.itemsG.getObjectByName(this.insideId)?.getObjectByName('roof') ?? null : null; }
+  /** Go into a hut: the roof lifts off and the camera comes down. `null` = out again, the roof comes back. */
+  enter(id: string | null): Promise<void> {
+    const out = this.roofPart();
+    if (!id) { this.insideId = null; if (out) { out.visible = true; } this.rn.shadowMap.needsUpdate = true; this.kick(); return Promise.resolve(); }
+    this.insideId = id;
+    const roof = this.roofPart(); if (!roof) return Promise.resolve();
+    const y0 = roof.position.y, t0 = performance.now(), ms = matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
+    return new Promise((done) => {
+      const step = () => {
+        const k = Math.min(1, (performance.now() - t0) / ms); roof.position.y = y0 + k * k * 4;
+        if (k < 1) { this.kick(); requestAnimationFrame(step); return; }
+        roof.visible = false; roof.position.y = y0; this.rn.shadowMap.needsUpdate = true; this.kick(); done();
+      };
+      step();
+    });
+  }
+  private roomG: THREE.Group | null = null;
+  /**
+   * The furniture in the open hut, and the half-metre squares the piece in hand would cover (green: it fits).
+   * Squares are counted from the hut's north-west corner before it was turned.
+   */
+  setRoom(hut: Placed | null, pieces: Piece[] = [], hint: [number, number][] = [], ok = true) {
+    drop(this.roomG); this.roomG = null;
+    if (hut) {
+      const s = { w: hut.w ?? 2, d: hut.d ?? 2, cells: hut.cells }, t = turnedSize('hut', hut.r, hut), g = grp(), still = grp(0, 0, 0, g);
+      const c = tileCenter(hut.x, hut.z); g.position.set(c.x - 0.5 + t.w / 2, TOP[this.t.h[idx(hut.x, hut.z)]] + 0.01, c.z - 0.5 + t.d / 2); g.rotation.y = hut.r * (Math.PI / 2);
+      for (const p of pieces) still.add(pieceModel(p, s));
+      bake(still);
+      const m = new THREE.MeshBasicMaterial({ color: ok ? '#58D07A' : '#F0604D', transparent: true, opacity: 0.5, depthWrite: false, depthTest: false });
+      for (const [x, z] of hint) { const q = add(geo('hint', () => new THREE.PlaneGeometry(0.46, 0.46)), m, -s.w / 2 + x / 2 + 0.25, 0.1, -s.d / 2 + z / 2 + 0.25, g); q.rotation.x = -Math.PI / 2; q.renderOrder = 4; }
+      this.roomG = g; this.scene.add(g);
+    }
+    this.rn.shadowMap.needsUpdate = true; this.kick();
+  }
+
   private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts, size?: Size): THREE.Group {
-    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
+    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, cells: size.cells, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
     const c = tileCenter(x, z);
     o.position.set(c.x - 0.5 + w / 2, TOP[this.t.h[idx(x, z)]] ?? 0, c.z - 0.5 + d / 2);
     o.rotation.y = r * (Math.PI / 2);
@@ -309,6 +450,7 @@ export class IslandView {
 
   setGhost(g: Ghost | null) {
     drop(this.ghostG); this.ghostG = grp(); this.scene.add(this.ghostG);
+    this.land.grid.value = g ? 1 : 0;
     if (g) {
       const o = this.model(g.kind, g.x, g.z, g.r, undefined, g);
       const gm = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6 });
@@ -330,9 +472,7 @@ export class IslandView {
     let e = this.people.get(id);
     if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
     if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
-      if (e) this.scene.remove(e.p);
-      const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(0.24);   // baked: about 15 draw calls a person instead of 48
-      e = { p, wave: 0 }; this.people.set(id, e); this.scene.add(p);
+      e = this.dress(id, look);
     }
     const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
     e.p.position.set(c.x, TOP[l as Level] ?? TOP[1], c.z);
@@ -340,6 +480,14 @@ export class IslandView {
     const toCam = YAW, toFace = face ? (() => { const f = tileCenter(face[0], face[1]); return Math.atan2(f.x - c.x, f.z - c.z); })() : YAW;
     e.p.rotation.y = toCam + Math.atan2(Math.sin(toFace - toCam), Math.cos(toFace - toCam)) * 0.35;
     this.kick();
+  }
+  /** Build a person in their clothes (again when the clothes change or have just loaded). */
+  private dress(id: string, look: Partial<Look>) {
+    const old = this.people.get(id); if (old) this.scene.remove(old.p);
+    const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(id === 'kid' ? 0.29 : 0.33);
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), blobMat()); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; sh.renderOrder = 1; p.add(sh);
+    const e = { ...(old ?? { wave: 0 }), p }; this.people.set(id, e); this.scene.add(p);
+    return e;
   }
   /** Walk a person from one tile to another and back, `trips` times. Resolves when they are home again. */
   /**
@@ -448,14 +596,17 @@ export class IslandView {
   /** 0 = day, 1 = night (sky, light and a campfire by the shelter). */
   setSky(k: number, fireAt?: { x: number; z: number }) {
     this.sky = Math.min(1, Math.max(0, k));
-    const day = new THREE.Color('#BFE9F7'), dusk = new THREE.Color('#F4A97A'), night = new THREE.Color('#1E2A5A');
-    const c = this.sky < 0.5 ? day.clone().lerp(dusk, this.sky * 2) : dusk.clone().lerp(night, (this.sky - 0.5) * 2);
-    (this.scene.background as THREE.Color).copy(c);
-    (this.scene.fog as THREE.Fog).color.copy(c);
-    this.hemi.intensity = 1.7 - this.sky * 1.25;
-    this.sun.intensity = 2.4 - this.sky * 2.2;
-    this.sun.color.set(this.sky > 0.3 ? '#FFC58A' : '#FFF1D6');
-    this.sun.position.set(-8 - this.sky * 8, 14 - this.sky * 9, 6 + this.sky * 3);   // S5: a low evening sun, long shadows
+    const mix3 = (a: string, b: string, c: string) => this.sky < 0.5 ? new THREE.Color(a).lerp(new THREE.Color(b), this.sky * 2) : new THREE.Color(b).lerp(new THREE.Color(c), (this.sky - 0.5) * 2);
+    this.skyU.top.value.copy(mix3('#3E8FD0', '#5A5E9E', '#0B1536'));
+    this.skyU.low.value.copy(mix3('#CFE6EA', '#F2A671', '#24345F'));
+    this.skyU.glow.value.copy(mix3('#FFD9A0', '#FF9450', '#1B2A55'));
+    this.skyU.night.value = this.sky; this.lit.value = 1 - 0.8 * this.sky ** 1.6;
+    (this.scene.fog as THREE.Fog).color.copy(this.skyU.low.value);
+    this.hemi.color.copy(mix3('#CFE6FF', '#E3B9B4', '#5F7FC4')); this.hemi.groundColor.copy(mix3('#8A7F5A', '#6B5548', '#1E2A44'));
+    this.hemi.intensity = 1.55 - this.sky * 0.15;
+    this.sun.intensity = 3.1 - this.sky * 2.6;
+    this.sun.color.copy(mix3('#FFE9C2', '#FF9F5E', '#7FA2FF'));
+    this.placeSun();   // S5: a low evening sun, long shadows
     if (fireAt) { const f = tileCenter(fireAt.x, fireAt.z); this.fire.position.set(f.x, TOP[this.t.h[idx(fireAt.x, fireAt.z)]] + 0.4, f.z); }
     this.fire.intensity = this.sky > 0.6 ? 6 * (this.sky - 0.5) : 0;
     if (this.sky > 0.7 && !this.stars) {                      // S5: the night sky (one draw call, only at night)
@@ -474,8 +625,9 @@ export class IslandView {
   flyTo(x: number, z: number, dist: number, ms = 1200) {
     // portrait screens: further back, and the subject a little higher so the mentor bubble does not cover it
     const tall = this.cam.aspect < 0.8;
-    if (tall) dist *= 1.55;
-    const c = tileCenter(x, z), to = new THREE.Vector3(c.x, dist, c.z + (tall ? dist * 0.12 : dist * 0.05));
+    if (tall) dist *= 1.45;
+    const c = tileCenter(x, z), to = new THREE.Vector3(), up = dist * (tall ? 0.13 : 0.07);
+    to.set(c.x + Math.sin(YAW) * up, dist, c.z + Math.cos(YAW) * up);          // towards the camera, so it stays in the middle
     if (ms <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.target.set(to.x, to.z); this.dist = dist; this.fly = null; this.kick(); return; }
     this.fly = { from: new THREE.Vector3(this.target.x, this.dist, this.target.y), to, t0: performance.now(), ms };
     this.kick();
@@ -485,7 +637,7 @@ export class IslandView {
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 1 : 2));
+    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 0.85 : 2));
     this.rn.setSize(w, h, false);
     this.cam.aspect = w / h;
     // portrait screens need the camera further back to show the same width of island
@@ -497,21 +649,37 @@ export class IslandView {
     const clampT = N / 2 - 2;
     this.target.x = THREE.MathUtils.clamp(this.target.x, -clampT, clampT);
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
-    this.dist = THREE.MathUtils.clamp(this.dist, 6, this.cam.aspect < 0.8 ? 46 : 32);
-    const c = Math.cos(PITCH) * this.dist;
-    this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(PITCH) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
+    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 96 : 62);
+    const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
+    this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
     this.cam.lookAt(this.target.x, 0.5, this.target.y);
-    const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 12; fog.far = this.dist + 50;
+    const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
+    this.dome.position.copy(this.cam.position);
+    if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12)) {
+      const wide = Math.max(1, this.cam.aspect);
+      this.cullAt.set(this.target.x, this.target.y, this.dist);
+      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.1, this.target.y - this.dist * 0.15, 6 + this.dist * 0.62 * wide, this.dist > (look.light ? 22 : 34) ? 0 : 5 + this.dist * (look.light ? 0.25 : 0.4) * wide, this.dist > 15 || look.light ? 0.45 : 1, this.open);
+      this.rn.shadowMap.needsUpdate = true;
+    }
+    // shadows are sharp around what the child looks at: the sun's window follows the camera in steps
+    const sx = Math.round(this.target.x / 3) * 3, sz = Math.round(this.target.y / 3) * 3, sw = this.dist > 26 ? 24 : 14, sc = this.sun.shadow.camera;
+    if (sx !== this.sunAt.x || sz !== this.sunAt.y || sc.right !== sw) { this.sunAt.set(sx, sz); sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.updateProjectionMatrix(); this.placeSun(); this.rn.shadowMap.needsUpdate = true; }
   }
 
+  private open: { x: number; z: number; r: number } | null = null;
+  /** While the child draws the hut, bushes and trees around it do not hide the ground. */
+  setClearing(x: number, z: number, r: number) { const c = tileCenter(x, z); this.open = r ? { x: c.x, z: c.z, r } : null; this.cullAt.set(1e9, 0, 0); this.kick(); }
+  private cullAt = new THREE.Vector3(1e9, 0, 0);
+  private sunAt = new THREE.Vector2(0, 0);
+  private placeSun() { this.sun.position.set(this.sunAt.x - 9 - this.sky * 7, 13 - this.sky * 7, this.sunAt.y + 7 + this.sky * 2); this.sun.target.position.set(this.sunAt.x, 0, this.sunAt.y); this.sun.target.updateMatrixWorld(); }
   zoomBy(k: number) { this.dist *= k; this.kick(); }
   centerOn(x: number, z: number) { const c = tileCenter(x, z); this.target.set(c.x, c.z); this.kick(); }
   /** Show the whole island (first view; portrait needs more distance). */
   overview() {
-    // fit about 22 tiles across the screen width (portrait) or 15 tiles of height (landscape)
+    // the whole island across the screen width (portrait) or its height (landscape)
     const vf = THREE.MathUtils.degToRad(this.cam.fov) / 2, hf = Math.atan(Math.tan(vf) * this.cam.aspect);
-    this.target.set(0, 1.5);
-    this.dist = Math.max(11 / Math.tan(hf), 7.5 / Math.tan(vf));
+    this.target.set(this.cam.aspect < 0.8 ? 1.5 : 0.5, 1.5);
+    this.dist = Math.max(21 / Math.tan(hf), 15 / Math.tan(vf));
     this.kick();
   }
   camState() { return { x: this.target.x, z: this.target.y, dist: this.dist }; }
@@ -553,6 +721,23 @@ export class IslandView {
 
   /* ---------- input: pan, pinch, wheel, tap, ghost drag ---------- */
   ghostAt: ((x: number, z: number) => boolean) | null = null;
+  /**
+   * Drawing on the ground (the hut plan, furniture): one finger paints instead of moving the camera; two fingers still
+   * zoom and pan. Gets the point in map metres (a tile's middle is .5) and whether the finger just went down.
+   */
+  paint: ((x: number, z: number, down: boolean) => void) | null = null;
+  paintY = TOP[2];
+  private groundAt(clientX: number, clientY: number, y: number): [number, number] | null {
+    const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.cam);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), hit) ? [hit.x + N / 2, hit.z + N / 2] : null;
+  }
+  /** Screen position of a point in map metres (for tests). */
+  pointToScreen(x: number, z: number, y = this.paintY): { x: number; y: number } {
+    this.placeCam(); this.cam.updateMatrixWorld();
+    const v = new THREE.Vector3(x - N / 2, y, z - N / 2).project(this.cam), r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
 
   private bindInput() {
     const el = this.canvas, pts = new Map<number, { x: number; y: number }>();
@@ -562,6 +747,7 @@ export class IslandView {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
         start = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = false;
+        if (this.paint) { const g = this.groundAt(e.clientX, e.clientY, this.paintY); grab = null; dragGhost = false; if (g) this.paint(g[0], g[1], true); return; }
         const tile = this.pick(e.clientX, e.clientY);
         dragGhost = !!(tile && this.ghostAt?.(tile[0], tile[1]));
         grab = dragGhost ? null : this.ground(e.clientX, e.clientY);
@@ -580,6 +766,7 @@ export class IslandView {
       if (!start) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
       moved = true;
+      if (this.paint) { const g = this.groundAt(e.clientX, e.clientY, this.paintY); if (g) this.paint(g[0], g[1], false); return; }
       if (dragGhost) { const tile = this.pick(e.clientX, e.clientY); if (tile) this.ev.dragGhost(tile[0], tile[1]); return; }
       if (grab) {
         const now = this.ground(e.clientX, e.clientY);
@@ -589,7 +776,7 @@ export class IslandView {
     const up = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
-      if (pts.size === 0 && start && !moved && performance.now() - start.t < 600) {
+      if (pts.size === 0 && start && !moved && !this.paint && performance.now() - start.t < 600) {
         const tile = this.pick(e.clientX, e.clientY);
         if (tile) this.ev.tapTile(tile[0], tile[1]);
       }
@@ -622,10 +809,17 @@ export class IslandView {
     this.lastFrame = now;
     const T = (now - this.t0) / 1000;
     if (idle) {
-      this.water.forEach((m, i) => { m.emissiveIntensity = (i ? 0.25 : 0.1) + Math.sin(T * 1.3 + i) * 0.06; });
       this.windT.value = T;
-      if (this.sea) this.sea.position.y = 0.05 + Math.sin(T * 0.9) * 0.018;
+      if (this.house && this.glow >= 0.3) this.house.userData.beam.rotation.y = T * 0.35;
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
+    }
+    if (this.millG && (idle || this.need > 0)) { const s = this.millG.getObjectByName('sails'); if (s) s.rotation.z = 0.35 - T * 0.9; }
+    if (this.farG) this.farG.material.opacity = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0][Math.floor(T * 2.4) % 10];
+    if (this.sail) {
+      const s = this.sail, k = Math.min(1, (now - s.t0) / 5200), e = 1 - (1 - k) ** 2;
+      s.o.position.lerpVectors(s.a, s.b, e); s.o.position.y += Math.sin(T * 2.1) * 0.05; s.o.rotation.z = Math.sin(T * 1.6) * 0.06;
+      this.need = Math.max(this.need, 2);
+      if (k >= 1) { this.sail = null; s.done(); }
     }
     if (this.fly) {
       const k = Math.min(1, Math.max(0, (now - this.fly.t0) / this.fly.ms)), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -668,11 +862,13 @@ export class IslandView {
         u.legs[0].rotation.x = sw * 0.7; u.legs[1].rotation.x = -sw * 0.7;
         u.arms[0].rotation.x = -sw * 0.6; u.arms[1].rotation.x = sw * 0.6;
         u.body.position.y = Math.abs(Math.cos(T * 12)) * 0.06;
+        if (u.bend) { u.bend[0].rotation.x = -0.35 - Math.max(0, sw) * 0.5; u.bend[1].rotation.x = -0.35 - Math.max(0, -sw) * 0.5; u.bend[2].rotation.x = Math.max(0, -sw) * 0.9 + 0.1; u.bend[3].rotation.x = Math.max(0, sw) * 0.9 + 0.1; }
         if (id === 'kid' && this.follow) { this.target.x += (e.p.position.x - this.target.x) * 0.08; this.target.y += (e.p.position.z + 1.2 - this.target.y) * 0.08; }
         this.need = Math.max(this.need, 2);
       } else {
         u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0; u.arms[0].rotation.x = 0;
         u.arms[1].rotation.x = 0;
+        if (u.bend) { u.bend[0].rotation.x = u.bend[1].rotation.x = -0.18; u.bend[2].rotation.x = u.bend[3].rotation.x = 0; }
         u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
       }
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
@@ -714,7 +910,8 @@ export class IslandView {
     if (k >= r.pts.length - 1) { o.position.copy(r.pts[r.pts.length - 1]); r.done(); return false; }
     const a = r.pts[k], b = r.pts[k + 1], f = t - k;
     o.position.lerpVectors(a, b, f);
-    o.position.y = a.y + (b.y - a.y) * Math.min(1, Math.max(0, (f - 0.3) * 2.5));   // step up or down near the edge
+    const ford = r.tiles[k] === FORD || (k > 0 && r.tiles[k - 1] === FORD);
+    o.position.y = ford ? a.y + (b.y - a.y) * f : this.land.at(o.position.x, o.position.z);   // feet follow the slope
     if (a.x !== b.x || a.z !== b.z) { const want = Math.atan2(b.x - a.x, b.z - a.z), d = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)); o.rotation.y += d * 0.3; }
     return true;
   }
@@ -840,6 +1037,7 @@ export class IslandView {
   }
 
   destroy() {
+    this.dead = true;
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.ro.disconnect();
     this.off.forEach((f) => f());
@@ -851,4 +1049,45 @@ export class IslandView {
 
 export function hasWebGL(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+
+/** Straight wall runs of a shape, with the middle and the length of each (for the labels). */
+function runsOf(p: Shape): { x: number; z: number; len: number; s: Side }[] {
+  const out: { x: number; z: number; len: number; s: Side }[] = [], has = new Set(edgesOf(p).map(edgeKey));
+  for (const e of edgesOf(p)) {
+    const [sx, sz] = STEP[e.s], ax = sz !== 0 ? 1 : 0, az = sz !== 0 ? 0 : 1;
+    if (has.has(edgeKey({ i: e.i - ax, j: e.j - az, s: e.s }))) continue;                       // not the start of a run
+    let len = 1; while (has.has(edgeKey({ i: e.i + ax * len, j: e.j + az * len, s: e.s }))) len++;
+    out.push({ x: e.i + 0.5 + sx * 0.5 + (ax * (len - 1)) / 2, z: e.j + 0.5 + sz * 0.5 + (az * (len - 1)) / 2, len, s: e.s });
+  }
+  return out;
+}
+const TEXTS = new Map<string, THREE.SpriteMaterial>();
+/** A small paper label in the 3D view. */
+function textSprite(text: string): THREE.Sprite {
+  let m = TEXTS.get(text);
+  if (!m) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff6df'; g.strokeStyle = '#8a6a3a'; g.lineWidth = 4; g.beginPath(); g.roundRect(6, 6, 116, 52, 16); g.fill(); g.stroke();
+    g.fillStyle = '#3a2c18'; g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 34);
+    m = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, toneMapped: false }); TEXTS.set(text, m);
+  }
+  const s = new THREE.Sprite(m); s.scale.set(0.6, 0.3, 1); s.renderOrder = 6;
+  return s;
+}
+
+/** The pack's rocks are dark; ours are warm grey limestone. */
+const STONE = new THREE.Color(3.4, 2.9, 2.5);
+let BLOB: THREE.MeshBasicMaterial | null = null;
+/** A soft contact shadow under people. */
+const blobMat = () => (BLOB ??= new THREE.MeshBasicMaterial({ map: haloTex(), color: '#0d1a10', transparent: true, opacity: 0.55, depthWrite: false }));
+let HALO: THREE.Texture | null = null;
+/** A soft round glow (made once). */
+function haloTex(): THREE.Texture {
+  if (HALO) return HALO;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return (HALO = new THREE.CanvasTexture(c));
 }

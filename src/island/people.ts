@@ -9,7 +9,7 @@ export const LOOKS: Record<string, string[]> = {
   skin: ['#FFE0C8', '#F6CBA6', '#E7B48A', '#D09A6E', '#B47B52', '#8C5A3A', '#6B4430'],
   hair: ['short', 'buzz', 'spiky', 'bob', 'long', 'pony', 'buns', 'braids', 'curly', 'afro'],
   hc: ['#2A1A14', '#4A2C20', '#7C4A21', '#B5652B', '#E8A33D', '#F3D27A', '#9A9A9A', '#E85D8A', '#5B6CFF'],
-  top: ['tee', 'stripes', 'hoodie', 'jacket', 'dress', 'abaya'],
+  top: ['tunic', 'ranger', 'tee', 'stripes', 'hoodie', 'jacket', 'dress', 'abaya'],
   tc: ['#FF5A5F', '#FF9F1C', '#FFD23F', '#3DDC84', '#2EC4B6', '#4D9BFF', '#7C5CFF', '#FF7AA2', '#FFFFFF', '#2F3E66'],
   bottom: ['pants', 'shorts', 'skirt'],
   bc: ['#2F5DA8', '#334155', '#7C4A21', '#2F3E66', '#E8B57A', '#FF7AA2', '#3DDC84'],
@@ -29,13 +29,18 @@ export function normLook(o: Partial<Look> | null | undefined): Look {
   for (const k in LOOKS) L[k] = pick(k, (o || {})[k]);
   return L as Look;
 }
-export const KID0: Look = normLook({ skin: '#E7B48A', hair: 'curly', hc: '#2A1A14', top: 'tee', tc: '#FF9F1C', bottom: 'shorts', bc: '#2F5DA8', shoes: '#FFFFFF' });
+export const KID0: Look = normLook({ skin: '#E7B48A', hair: 'curly', hc: '#2A1A14', top: 'tunic', tc: '#FF9F1C', bottom: 'shorts', bc: '#2F5DA8', shoes: '#FFFFFF' });
 /** The two mentors and the first islander (always the same look). */
-export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#2A1A14', top: 'jacket', tc: '#2EC4B6', bottom: 'pants', bc: '#334155', shoes: '#2A2A2A', hat: 'cap', hatc: '#FFD23F', glasses: 'square', extra: 'backpack', xc: '#FF9F1C' });
-export const MIRA: Look = normLook({ skin: '#F6CBA6', hair: 'braids', hc: '#B5652B', top: 'dress', tc: '#3DDC84', bottom: 'pants', bc: '#7C4A21', shoes: '#7C4A21', hat: 'straw', hatc: '#E8B57A', extra: 'scarf', xc: '#FFD23F' });
-export const OKI: Look = normLook({ skin: '#D09A6E', hair: 'buzz', hc: '#9A9A9A', top: 'stripes', tc: '#4D9BFF', bottom: 'pants', bc: '#2F3E66', shoes: '#2A2A2A', hat: 'beanie', hatc: '#FF5A5F', glasses: 'round' });
+export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#2A1A14', top: 'tunic', tc: '#3FA79B', bottom: 'pants', bc: '#334155', shoes: '#2A2A2A', hat: 'cap', hatc: '#FFD23F', glasses: 'square', extra: 'backpack', xc: '#FF9F1C' });
+export const MIRA: Look = normLook({ skin: '#F6CBA6', hair: 'braids', hc: '#B5652B', top: 'ranger', tc: '#7FB24A', bottom: 'pants', bc: '#7C4A21', shoes: '#7C4A21', hat: 'straw', hatc: '#E8B57A', extra: 'scarf', xc: '#FFD23F' });
+export const OKI: Look = normLook({ skin: '#D09A6E', hair: 'buzz', hc: '#9A9A9A', top: 'tunic', tc: '#5C86C4', bottom: 'pants', bc: '#2F3E66', shoes: '#2A2A2A', hat: 'beanie', hatc: '#FF5A5F', glasses: 'round' });
 
-export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look } };
+/** The keeper of the lighthouse (story "The Last Light"): seen in the pages, met at the end. */
+export const NOOR: Look = normLook({ skin: '#B47B52', hair: 'long', hc: '#2A1A14', top: 'ranger', tc: '#C9643B', bottom: 'pants', bc: '#334155', shoes: '#7C4A21', hat: 'hijab', hatc: '#E8B54A', extra: 'scarf', xc: '#3F74C9' });
+/** The next castaway, at the very end: the child teaches Lio. */
+export const LIO: Look = normLook({ skin: '#D09A6E', hair: 'short', hc: '#B5652B', top: 'tunic', tc: '#7AA0C9', bottom: 'shorts', bc: '#7C4A21', shoes: '#7C4A21' });
+
+export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; bend?: THREE.Object3D[] } };
 
 /* ---- tiny kit: shared geometries and materials ---- */
 const GC = new Map<string, THREE.BufferGeometry>(), MC = new Map<string, THREE.Material>();
@@ -71,19 +76,71 @@ const TORSO: Record<'tee' | 'dress' | 'abaya', number[][]> = {
 };
 const HEAD = { w: .74, h: .7, d: .68 };
 
+/* ---- outfits: clothes from Quaternius' modular outfits (CC0), packed by scripts/art/build-people.mjs ---- */
+interface OutfitHead { n: string; v: number; i: number; bones: number[][]; p: number; c: number; j: number; w: number; x: number }
+const OUTFITS = new Map<string, { geo: THREE.BufferGeometry; bones: number[][]; col: Uint8Array }>();
+let loading: Promise<boolean> | null = null;
+/** Load the outfits once. Until they are here (or if they cannot load) people wear the simple code-built clothes. */
+export function loadOutfits(): Promise<boolean> {
+  return (loading ??= fetch(import.meta.env.BASE_URL + 'art/outfits.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no outfits')))).then((buf) => {
+    const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as OutfitHead[], base = (4 + n + 3) & ~3;
+    for (const o of head) {
+      const g = new THREE.BufferGeometry(), J = new Uint8Array(buf, base + o.j, o.v * 2), W = new Uint8Array(buf, base + o.w, o.v * 2), j4 = new Uint8Array(o.v * 4), w4 = new Float32Array(o.v * 4);
+      for (let i = 0; i < o.v; i++) { j4[i * 4] = J[i * 2]; j4[i * 4 + 1] = J[i * 2 + 1]; w4[i * 4] = W[i * 2] / 255; w4[i * 4 + 1] = W[i * 2 + 1] / 255; }
+      g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(buf, base + o.p, o.v * 3), (v) => (v / 32767) * 2), 3));
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(j4, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w4, 4));
+      g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, base + o.x, o.i), 1)); g.computeVertexNormals();
+      OUTFITS.set(o.n, { geo: g, bones: o.bones, col: new Uint8Array(buf, base + o.c, o.v * 4) });
+    }
+    SNAP.clear();
+    return true;
+  }).catch(() => false));
+}
+/** Dye an outfit: cloth takes the chosen colour (keeping its folds and wear), hands take the skin colour. */
+function dyed(name: string, cloth: string, skin: string): THREE.BufferGeometry {
+  const o = OUTFITS.get(name)!, n = o.col.length / 4, C = new Float32Array(n * 3), c = new THREE.Color(), t = new THREE.Color(cloth), sk = new THREE.Color(skin);
+  for (let i = 0; i < n; i++) {
+    const k = o.col[i * 4 + 3]; c.setRGB(o.col[i * 4] / 255, o.col[i * 4 + 1] / 255, o.col[i * 4 + 2] / 255, THREE.SRGBColorSpace);
+    if (k === 1) c.copy(sk);
+    else if (k === 2) { const l = Math.min(1.25, (c.r + c.g + c.b) / 3 / (name === 'tunic' ? 0.34 : 0.075)); c.copy(t).multiplyScalar(0.5 + l * 0.75); }
+    else c.multiplyScalar(2.1);
+    C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
+  }
+  const g = new THREE.BufferGeometry();
+  for (const a of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(a, o.geo.getAttribute(a));
+  g.setIndex(o.geo.getIndex()); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.userData.own = true;
+  return g;
+}
+const CLOTH = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+/** The outfit body on 9 bones; arms and legs turn like the simple ones, and knees and elbows bend. */
+function outfitBody(name: string, L: Look, body: THREE.Group): { arms: THREE.Group[]; legs: THREE.Group[]; bend: THREE.Object3D[] } {
+  const o = OUTFITS.get(name)!, B = o.bones.map((p) => { const b = new THREE.Bone(); b.position.set(p[0], p[1], p[2]); return b; });
+  const par = [-1, 0, 0, 1, 2, 0, 0, 5, 6];
+  B.forEach((b, i) => { if (par[i] < 0) return; const q = o.bones[par[i]]; b.position.set(o.bones[i][0] - q[0], o.bones[i][1] - q[1], o.bones[i][2] - q[2]); B[par[i]].add(b); });
+  const wear = (g: THREE.BufferGeometry) => {
+    const m = new THREE.SkinnedMesh(g, CLOTH); m.frustumCulled = false; body.add(m);
+    return m;
+  };
+  const inv = o.bones.map((p) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2])), sk = new THREE.Skeleton(B, inv);
+  const m = wear(dyed(name, L.tc, L.skin)); m.add(B[0]); m.bind(sk, new THREE.Matrix4());
+  return { arms: [B[2], B[1]] as unknown as THREE.Group[], legs: [B[6], B[5]] as unknown as THREE.Group[], bend: [B[4], B[3], B[8], B[7]] };
+}
+
 /* a person (about 2.2 units tall): userData {body, head, arms, legs, eyes} for the animations */
 export function buildPerson(look: Partial<Look> | null | undefined, world = false): Person {
   inWorld = world;
   const L = normLook(look), k = grp(), body = part(grp(0, 0, 0, k));
   const skin = M(L.skin), hair = M(L.hc), top = M(L.tc), bot = M(L.bc);
   const long = L.top === 'dress' || L.top === 'abaya';
+  const fit = (L.top === 'tunic' || L.top === 'ranger') && OUTFITS.has(L.top) ? outfitBody(L.top, L, body) : null;
   // legs and shoes
-  const legs = [-1, 1].map((s) => { const lg = part(grp(s * .12, .52, 0, body));
+  const legs = fit ? fit.legs : [-1, 1].map((s) => { const lg = part(grp(s * .12, .52, 0, body));
     if (L.bottom === 'shorts' && !long) { add(CAP(.095, .06, 4, 10), bot, 0, -.08, 0, lg); add(CAP(.075, .2, 4, 10), skin, 0, -.28, 0, lg); }
     else add(CAP(.09, .28, 4, 10), long ? M(shade(L.bc, .9)) : (L.bottom === 'skirt' ? skin : bot), 0, -.24, 0, lg);
     add(RB(.19, .12, .3, .06), M(L.shoes), 0, -.46, .05, lg); add(RB(.2, .03, .31, .015), M(shade(L.shoes, .8)), 0, -.515, .05, lg); return lg; });
   // body
-  if (long) { const t = add(LATHE(L.top, TORSO[L.top as 'dress' | 'abaya']), top, 0, 0, 0, body); t.scale.z = .82; }
+  if (fit) { /* the outfit is the body */ }
+  else if (long) { const t = add(LATHE(L.top, TORSO[L.top as 'dress' | 'abaya']), top, 0, 0, 0, body); t.scale.z = .82; }
   else {
     const t = add(LATHE('tee', TORSO.tee), top, 0, 0, 0, body); t.scale.z = .8;
     if (L.top === 'stripes') [.66, .8, .94].forEach((y) => { const r = add(TOR(.275, .022, 6, 24), M('#FFFFFF'), 0, y, 0, body); r.rotation.x = Math.PI / 2; r.scale.y = .8; });
@@ -95,7 +152,7 @@ export function buildPerson(look: Partial<Look> | null | undefined, world = fals
   }
   add(CYL(.09, .1, .18, 12), skin, 0, 1.26, 0, body);
   // arms: sleeve, then the hand
-  const arms = [-1, 1].map((s) => { const a = part(grp(s * .31, 1.06, 0, body)); a.rotation.z = s * .14;
+  const arms = fit ? fit.arms : [-1, 1].map((s) => { const a = part(grp(s * .31, 1.06, 0, body)); a.rotation.z = s * .14;
     const sleeveLong = L.top !== 'tee' && L.top !== 'stripes' && L.top !== 'dress';
     add(CAP(.08, sleeveLong ? .26 : .08, 4, 10), top, 0, sleeveLong ? -.2 : -.08, 0, a);
     if (!sleeveLong) add(CAP(.066, .2, 4, 10), skin, 0, -.27, 0, a);
@@ -118,7 +175,7 @@ export function buildPerson(look: Partial<Look> | null | undefined, world = fals
   if (L.extra === 'scarf') { const r = add(TOR(.18, .065, 8, 20), M(L.xc), 0, 1.21, 0, body); r.rotation.x = Math.PI / 2; add(RB(.12, .3, .05, .04), M(L.xc), .12, 1.03, .23, body).rotation.z = .15; }
   if (L.extra === 'backpack') { add(RB(.42, .48, .2, .1), M(L.xc), 0, .88, -.3, body); add(RB(.3, .18, .06, .05), M(shade(L.xc, .85)), 0, .76, -.41, body); [-1, 1].forEach((s) => add(RB(.05, .5, .04, .02), M(shade(L.xc, .7)), s * .15, .9, .2, body)); }
   if (L.extra === 'bag') { const b = grp(0, 0, 0, arms[1]); add(RB(.22, .24, .1, .05), M(L.xc), .02, -.62, .05, b); add(TOR(.07, .015, 5, 12, Math.PI), M(shade(L.xc, .7)), .02, -.5, .05, b); }
-  k.userData = { body, head, arms, legs, eyes, look: L };
+  k.userData = { body, head, arms, legs, eyes, look: L, bend: fit?.bend };
   inWorld = false;
   return k as Person;
 }

@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 import { RB, BOX, SPH, CYL, CONE, TOR, M, grp, add, part, bake, hash } from './kit';
+import { cellsOf, edgesOf, edgeKey, hasCell, defaultDoor, depthAt, STEP, type Shape } from './shape';
+import type { Piece } from './interior';
 import type { Kind } from './world';
 
 /** How a placed thing looks today (water levels, the stand, pipe joints). */
@@ -17,7 +19,7 @@ export interface ModelOpts {
   crop?: 'beans' | 'wheat' | 'tomato';                // field: what grows (S4 Land path); carrots when unset
 }
 /** A drawn hut: size in m, roof slope in degrees, thatch layers, and how far the walls and the roof have come (0..1). */
-export interface HouseLook { w: number; d: number; pitch: number; layers: number; walls: number; roof: number }
+export interface HouseLook extends Shape { pitch: number; layers: number; walls: number; roof: number; stone?: boolean; door?: string; wins?: string[] }
 
 const C = {
   log: '#A86A3A', logD: '#7A4A26', plank: '#D2A06A', thatch: '#E2B85C', thatchD: '#C99A3E',
@@ -187,48 +189,109 @@ export function shed(): THREE.Group {
 }
 
 /**
- * The child's hut, any size from 2 x 2 to 4 x 4 m. Log walls rise row by row as logs arrive (1 m of model wall
- * stands for the 2 m real wall), then rafters, then thatch from the eaves up, as thick as its layers.
- * The ridge runs along the width; its height comes from the slope: rise = half the depth x tan(slope).
+ * The child's hut: any joined floor shape. Log walls rise row by row as logs arrive (0.72 of model wall stands for
+ * the 2 m real wall), with the door and windows where the child put them. The roof is a hip roof found from the shape
+ * itself: each point is as high as its distance from the nearest wall x tan(slope), so an L or a T gets proper
+ * ridges and valleys. Thatch goes on from the eaves up. The roof is a separate part, so it can lift off.
  */
+export const WALL_H = 0.72;
 export function house(hs: HouseLook): THREE.Group {
-  const g = grp(), { w, d } = hs, ROWS = 6, H = 0.72, gap = H / ROWS;
-  add(RB(w - 0.25, 0.12, d - 0.25, 0.04), M(C.plank), 0, 0.06, 0, g);
-  const rows = Math.round(ROWS * Math.min(1, hs.walls)), hw = w / 2 - 0.2, hd = d / 2 - 0.2;
-  for (let i = 0; i < rows; i++) {
-    const y = 0.16 + i * gap, a = i % 2 ? C.log : C.logD, b = i % 2 ? C.logD : C.log;
-    add(CYL(0.065, 0.065, w - 0.3, 8), M(a), 0, y, -hd, g).rotation.z = Math.PI / 2;                 // back
-    add(CYL(0.065, 0.065, d - 0.3, 8), M(b), -hw, y, 0, g).rotation.x = Math.PI / 2;                 // sides
-    add(CYL(0.065, 0.065, d - 0.3, 8), M(b), hw, y, 0, g).rotation.x = Math.PI / 2;
-    if (i >= 4) add(CYL(0.065, 0.065, w - 0.3, 8), M(a), 0, y, hd, g).rotation.z = Math.PI / 2;      // over the door
-    else { const side = (w - 0.3 - 0.5) / 2; [-1, 1].forEach((sg) => { add(CYL(0.065, 0.065, side, 8), M(a), sg * (0.25 + side / 2), y, hd, g).rotation.z = Math.PI / 2; }); }
+  const g = grp(), ROWS = 6, gap = WALL_H / ROWS, ox = -hs.w / 2, oz = -hs.d / 2, IN = 0.12;
+  const door = hs.door ?? defaultDoor(hs), wins = new Set(hs.wins ?? []), edges = edgesOf(hs);
+  for (const [i, j] of cellsOf(hs)) for (let k = 0; k < 3; k++) add(BOX(0.99, 0.08, 0.31), M(k % 2 ? C.plank : '#B98A54'), ox + i + 0.5, 0.04, oz + j + 0.17 + k * 0.33, g);
+  const rows = Math.round(ROWS * Math.min(1, hs.walls));
+  for (const e of edges) {
+    const [sx, sz] = STEP[e.s], flat = sz !== 0;                                       // flat = the wall runs east-west
+    const px = ox + e.i + 0.5 + sx * (0.5 - IN), pz = oz + e.j + 0.5 + sz * (0.5 - IN), key = edgeKey(e);
+    // at an inner corner the wall runs a little further, to meet the next one
+    const ext = (sg: number) => { const ax = flat ? sg : 0, az = flat ? 0 : sg; return hasCell(hs, e.i + ax, e.j + az) && hasCell(hs, e.i + ax + sx, e.j + az + sz) ? IN + 0.07 : 0; };
+    const a = -0.5 - ext(-1), b = 0.5 + ext(1);
+    const log = (from: number, to: number, y: number, c: string) => {
+      const m = add(CYL(0.065, 0.065, to - from, 7), M(c), px + (flat ? (from + to) / 2 : 0), y, pz + (flat ? 0 : (from + to) / 2), g);
+      if (flat) m.rotation.z = Math.PI / 2; else m.rotation.x = Math.PI / 2;
+    };
+    /** Stone house: the lowest rows are blocks of limestone. */
+    const block = (from: number, to: number, i: number) => {
+      const n = Math.max(1, Math.round((to - from) / 0.24)), L = (to - from) / n;
+      for (let k = 0; k < n; k++) { const at = from + (k + 0.5) * L, o = add(RB(L - 0.015, gap - 0.01, 0.17, 0.02), M((k + i + e.i) % 2 ? '#E4DCC8' : '#CFC5AE'), px + (flat ? at : 0), 0.13 + i * gap, pz + (flat ? 0 : at), g); if (!flat) o.rotation.y = Math.PI / 2; }
+    };
+    const isDoor = key === door, isWin = wins.has(key) && !isDoor;
+    for (let i = 0; i < rows; i++) {
+      if (hs.stone && i < 2) { if (isDoor) { block(a, -0.26, i); block(0.26, b, i); } else block(a, b, i); continue; }
+      const y = 0.14 + i * gap + (flat ? 0 : gap / 2 - 0.02), c = (i + (flat ? 0 : 1)) % 2 ? C.log : C.logD;
+      if ((isDoor && i < 5) || (isWin && (i === 2 || i === 3))) { const o = isDoor ? 0.26 : 0.2; log(a, -o, y, c); log(o, b, y, c); }
+      else log(a, b, y, c);
+    }
+    if (rows < ROWS) continue;
+    const out = (o: number, y: number, along: number, w: number, h: number, t: number, c: string) =>
+      add(BOX(flat ? w : t, h, flat ? t : w), M(c), px + sx * o + (flat ? along : 0), y, pz + sz * o + (flat ? 0 : along), g);
+    if (isDoor) { out(0.03, 0.36, 0, 0.5, 0.56, 0.05, '#5B3A1E'); out(0.065, 0.36, 0.15, 0.05, 0.05, 0.03, '#C9A23F'); out(0.02, 0.67, 0, 0.62, 0.06, 0.12, C.logD); }
+    if (isWin) { for (const s of [-1, 1]) out(0.07, 0.43, s * 0.3, 0.17, 0.27, 0.03, '#4F7A6B'); out(0.03, 0.285, 0, 0.44, 0.04, 0.12, C.plank); }
   }
   // the woodpile shrinks as the walls rise
   const pile = Math.max(0, Math.round(6 * (1 - hs.walls)));
-  for (let i = 0; i < pile; i++) add(CYL(0.07, 0.07, 0.9, 8), M(C.log), w / 2 + 0.45, 0.08 + Math.floor(i / 3) * 0.13, -0.3 + (i % 3) * 0.16, g).rotation.z = Math.PI / 2;
-  if (hs.walls < 1) return bake(g) as THREE.Group;
-  add(RB(0.44, 0.5, 0.06, 0.03), M('#5B3A1E'), 0, 0.33, hd + 0.05, g);                                  // door
-  const top = 0.16 + (ROWS - 1) * gap + 0.06, pitch = (hs.pitch * Math.PI) / 180, half = d / 2 + 0.1;
-  const rise = half * Math.tan(pitch), slope = half / Math.cos(pitch);
-  add(CYL(0.06, 0.06, w + 0.2, 6), M(C.logD), 0, top + rise, 0, g).rotation.z = Math.PI / 2;         // ridge pole
-  // gable ends: triangles of planks
-  const tri = new THREE.Shape([new THREE.Vector2(-hd - 0.1, 0), new THREE.Vector2(hd + 0.1, 0), new THREE.Vector2(0, rise * ((hd + 0.1) / half))]);
-  const triG = new THREE.ExtrudeGeometry(tri, { depth: 0.06, bevelEnabled: false });
-  [-hw, hw].forEach((x) => { const m = add(triG, M(C.plank), x - 0.03, top, 0, g); m.rotation.y = Math.PI / 2; });
-  for (const sg of [-1, 1]) {
-    for (let i = 0; i < Math.max(2, Math.round(w)); i++) {                                            // rafters
-      const x = -w / 2 + 0.2 + (i * (w - 0.4)) / Math.max(1, Math.round(w) - 1);
-      const r = add(CYL(0.03, 0.03, slope, 5), M(C.logD), x, top + rise / 2, (sg * half) / 2, g); r.rotation.x = sg * (Math.PI / 2 - pitch);
-    }
-    const len = slope * Math.min(1, hs.roof);
-    if (len > 0.02) {                                                                                 // thatch from the eaves up
-      const th = 0.05 + 0.05 * hs.layers, mid = slope - len / 2;
-      const t = add(BOX(w + 0.3, th, len), M(C.thatch), 0, top + rise - mid * Math.sin(pitch) + th / 2, sg * mid * Math.cos(pitch), g);
-      t.rotation.x = sg * pitch;
-      if (hs.roof >= 1) { const e = add(BOX(w + 0.34, th + 0.03, 0.12), M(C.thatchD), 0, top + 0.03, sg * (half - 0.04), g); e.rotation.x = sg * pitch; }
-    }
+  for (let i = 0; i < pile; i++) add(CYL(0.07, 0.07, 0.9, 8), M(C.log), hs.w / 2 + 0.45, 0.08 + Math.floor(i / 3) * 0.13, -0.3 + (i % 3) * 0.16, g).rotation.z = Math.PI / 2;
+  if (hs.stone) {                                            // a clay chimney against the back wall
+    const [ci, cj] = cellsOf(hs)[0], x = ox + ci + 0.25, z = oz + cj - 0.16;
+    for (let k = 0; k < 8; k++) add(RB(0.3 - k * 0.008, 0.2, 0.26, 0.03), M(k % 2 ? '#B5623A' : '#C97648'), x, 0.12 + k * 0.2, z, g);
+    add(RB(0.36, 0.06, 0.32, 0.02), M('#8E4B2B'), x, 1.7, z, g);
   }
+  if (hs.walls >= 1) { const r = roofOf(hs); r.position.y = 0.14 + ROWS * gap - 0.02; r.name = 'roof'; g.add(part(r)); }
   return bake(g) as THREE.Group;
+}
+
+/** The hip roof over any floor shape: a fine grid of points, each at its distance from the eaves x tan(slope). */
+function roofOf(hs: HouseLook): THREE.Group {
+  const g = grp(), OVER = 0.24, q = 0.125, tan = Math.tan((hs.pitch * Math.PI) / 180), ox = -hs.w / 2, oz = -hs.d / 2, th = 0.05 + 0.04 * hs.layers;
+  const nx = Math.round((hs.w + 2) / q), nz = Math.round((hs.d + 2) / q), D: number[] = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) D.push(depthAt(hs, i * q - 1 + 1e-6, j * q - 1 + 1e-6) + OVER);
+  const at = (i: number, j: number) => D[j * (nx + 1) + i], top = Math.max(...D), full = hs.roof >= 1, limit = full ? Infinity : top * Math.min(1, hs.roof);
+  // rafters: one up from the middle of every wall, to the ridge
+  if (!full) for (const e of edgesOf(hs)) {
+    const [sx, sz] = STEP[e.s], x0 = e.i + 0.5 + sx * 0.5, z0 = e.j + 0.5 + sz * 0.5;
+    let t = 0; while (t < 4 && depthAt(hs, x0 - sx * (t + 0.25) + 1e-6, z0 - sz * (t + 0.25) + 1e-6) > t + 0.2) t += 0.25;
+    const run = t + OVER, len = run / Math.cos(Math.atan(tan));
+    const m = add(CYL(0.028, 0.034, len, 5), M(C.logD), ox + x0 - sx * (t - run / 2), (run * tan) / 2, oz + z0 - sz * (t - run / 2), g);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sx * run, run * tan, -sz * run).normalize());
+  }
+  if (hs.roof <= 0.02) return bake(g) as THREE.Group;
+  const tones = [C.thatch, '#D3A64C', C.thatchD], P: number[][] = [[], [], []];
+  const v = (i: number, j: number): [number, number, number] => [ox + i * q - 1, at(i, j) * tan + th, oz + j * q - 1];
+  const ok = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < nz && [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)].every((x) => x >= -1e-3 && x <= limit + 0.13);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (!ok(i, j)) continue;
+    const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1), mid = (at(i, j) + at(i + 1, j + 1)) / 2;
+    const course = Math.floor(mid / 0.25 + hash(i * 91 + j * 17) * 0.5), out = P[mid < 0.14 ? 2 : course % 2 ? 1 : 0];
+    if (Math.abs(a[1] - d[1]) <= Math.abs(b[1] - c[1])) out.push(...a, ...c, ...d, ...a, ...d, ...b); else out.push(...a, ...c, ...b, ...b, ...c, ...d);
+    const rim = (ni: number, nj: number, p: [number, number, number], r: [number, number, number]) => { if (!ok(ni, nj)) { const lo = (w: [number, number, number]) => [w[0], w[1] - th - 0.02, w[2]] as const; P[2].push(...p, ...lo(p), ...r, ...r, ...lo(p), ...lo(r)); } };
+    rim(i, j + 1, d, c); rim(i, j - 1, a, b); rim(i + 1, j, b, d); rim(i - 1, j, c, a);
+  }
+  P.forEach((pos, k) => {
+    if (!pos.length) return;
+    const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals();
+    add(geom, M(tones[k], { side: THREE.DoubleSide }), 0, 0, 0, g);
+  });
+  return bake(g) as THREE.Group;
+}
+
+/** A piece of furniture inside the hut (half-metre squares; sizes from interior.ts). */
+export function pieceModel(p: Piece, hs: Shape): THREE.Group {
+  const g = grp(), l = p.l / 2 - 0.06, w = p.w / 2 - 0.06, wood = M('#9A6A3C'), woodD = M('#7A4F2A');
+  switch (p.kind) {
+    case 'bed': add(RB(l, 0.1, w, 0.03), wood, 0, 0.09, 0, g); add(RB(l - 0.06, 0.08, w - 0.06, 0.03), M(C.thatch), 0, 0.17, 0, g);
+      add(RB(l * 0.62, 0.05, w - 0.02, 0.02), M('#B5483A'), l * 0.17, 0.215, 0, g); add(RB(0.16, 0.07, w * 0.7, 0.03), M('#F4ECD8'), -l / 2 + 0.13, 0.235, 0, g); add(BOX(0.05, 0.26, w), woodD, -l / 2, 0.17, 0, g); break;
+    case 'table': add(RB(l, 0.05, w, 0.02), wood, 0, 0.29, 0, g); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(CYL(0.022, 0.026, 0.27, 6), woodD, a * (l / 2 - 0.05), 0.14, b * (w / 2 - 0.05), g);
+      add(CYL(0.05, 0.035, 0.05, 10), M('#C98F4D'), l * 0.2, 0.34, 0, g); add(CYL(0.02, 0.02, 0.07, 6), M('#F4ECD8'), -l * 0.2, 0.35, 0.04, g); break;
+    case 'stool': add(CYL(0.13, 0.13, 0.05, 10), wood, 0, 0.18, 0, g); for (let i = 0; i < 3; i++) add(CYL(0.016, 0.02, 0.17, 5), woodD, Math.cos(i * 2.1) * 0.08, 0.09, Math.sin(i * 2.1) * 0.08, g); break;
+    case 'shelf': for (const y of [0.12, 0.3, 0.48]) add(BOX(l, 0.03, w), wood, 0, y, 0, g); for (const s of [-1, 1]) add(BOX(0.03, 0.56, w), woodD, s * (l / 2 - 0.015), 0.28, 0, g);
+      ['#B5483A', '#4F7A6B', '#C9A23F', '#5C7FA8'].forEach((c, i) => add(BOX(0.05, 0.12, w * 0.6), M(c), -l / 2 + 0.09 + i * 0.065, 0.375, 0, g)); add(CYL(0.06, 0.05, 0.09, 8), M('#C98F4D'), l * 0.2, 0.18, 0, g); break;
+    case 'rug': add(BOX(l, 0.014, w), M('#A8503C'), 0, 0.09, 0, g); add(BOX(l * 0.8, 0.018, w * 0.76), M('#E2B85C'), 0, 0.09, 0, g); add(BOX(l * 0.55, 0.022, w * 0.5), M('#4F7A6B'), 0, 0.09, 0, g); break;
+    case 'lamp': add(CYL(0.09, 0.11, 0.16, 10), woodD, 0, 0.12, 0, g); add(CYL(0.05, 0.07, 0.05, 10), M('#C9A23F'), 0, 0.22, 0, g); add(SPH(0.05, 8, 6), M('#FFE9A8', { emissive: '#FFC04D', emissiveIntensity: 1 }), 0, 0.28, 0, g); break;
+    case 'petbed': add(CYL(0.2, 0.22, 0.07, 14), M('#A8773C'), 0, 0.1, 0, g); add(CYL(0.15, 0.15, 0.075, 14), M('#F0D9A8'), 0, 0.105, 0, g); break;
+  }
+  g.position.set(-hs.w / 2 + p.x / 2 + (p.r ? p.w : p.l) / 4, 0.04, -hs.d / 2 + p.z / 2 + (p.r ? p.l : p.w) / 4);
+  if (p.r) g.rotation.y = -Math.PI / 2;
+  return g;
 }
 
 /**
@@ -311,13 +374,28 @@ export function tree(seed: number, pine: boolean): THREE.Group {
 }
 
 export function palm(seed: number): THREE.Group {
-  const g = grp(), s = 0.8 + hash(seed) * 0.4, lean = (hash(seed + 3) - 0.5) * 0.5;
-  for (let i = 0; i < 5; i++) add(CYL(0.05, 0.06, 0.2, 6), M(C.trunk), lean * i * 0.05, 0.1 + i * 0.19 * s, 0, g);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2, leaf = add(BOX(0.5 * s, 0.02, 0.12), M(C.leaf), lean * 0.25 + Math.cos(a) * 0.22, 1.0 * s, Math.sin(a) * 0.22, g);
-    leaf.rotation.y = -a; leaf.rotation.z = -0.35;
+  const g = grp(), s = 1.25 + hash(seed) * 0.5, lean = (hash(seed + 3) - 0.5) * 0.9 + 0.15, n = 9;
+  const at = (k: number) => ({ x: lean * k * k * 0.55 * s, y: k * 1.25 * s });
+  for (let i = 0; i < n; i++) {                                                   // a ringed trunk that curves towards the light
+    const a = at(i / n), b = at((i + 1) / n), l = Math.hypot(b.x - a.x, b.y - a.y), r = 0.075 - i * 0.004;
+    add(CYL(r * 0.86, r * 1.12, l * 1.12, 7), M(i % 2 ? '#8A6B48' : '#9C7C56'), (a.x + b.x) / 2, (a.y + b.y) / 2, 0, g).rotation.z = -Math.atan2(b.x - a.x, b.y - a.y);
   }
+  const top = at(1), leaves = 9;
+  for (let i = 0; i < leaves; i++) add(frond(), M(i % 3 ? '#6FA63C' : '#558B35', { side: THREE.DoubleSide }), top.x, top.y - 0.02, 0, g).rotation.set(0, (i / leaves) * 6.283 + hash(seed + i) * 0.4, (i % 2 ? 0.28 : -0.12) + hash(seed + i * 3) * 0.2, 'YXZ');
+  [0, 2.1, 4.2].forEach((a) => add(SPH(0.055, 7, 5), M('#6B4A2A'), top.x + Math.cos(a) * 0.07, top.y - 0.08, Math.sin(a) * 0.07, g));
   return g;
+}
+let FROND: THREE.BufferGeometry | null = null;
+/** One palm leaf: a drooping spine with cut leaflets on both sides. */
+function frond(): THREE.BufferGeometry {
+  if (FROND) return FROND;
+  const P: number[] = [], n = 9, L = 0.95, sp = (k: number) => [k * L, 0.24 * Math.sin(k * 2.2) - k * k * 0.42, 0];
+  for (let i = 0; i < n; i++) for (const sd of [-1, 1]) {
+    const a = sp(i / n), b = sp((i + 0.85) / n), k = (i + 0.5) / n, w = 0.24 * Math.sin(Math.PI * Math.min(1, k * 0.85 + 0.12)), tip = [a[0] + 0.17, a[1] - w * 0.45, sd * w];
+    const tri = sd > 0 ? [a, tip, b] : [a, b, tip]; for (const v of tri) P.push(...v);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  return (FROND = g);
 }
 
 export function rock(seed: number): THREE.Group {
@@ -351,4 +429,31 @@ export function shelter(parts: number[], roof: boolean): THREE.Group {
   const flame = part(grp(1.2, 0.12, 1.3, g));
   add(CONE(0.1, 0.25, 6), new THREE.MeshBasicMaterial({ color: '#FFB347' }), 0, 0.08, 0, flame);
   return bake(g) as THREE.Group;
+}
+
+/**
+ * Noor's lighthouse on the hill (story "The Last Light"). A weathered stone tower with a red band, a gallery and a
+ * glass lamp room. The lamp itself and its beam are separate parts: the view lights them as the story goes on.
+ */
+export function lighthouse(): THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } } {
+  const g = grp(), S = '#E9E2D0', S2 = '#CFC6B0', R = '#B5483A', D = '#4A4038';
+  add(CYL(0.6, 0.72, 0.16, 12), M('#8F8878'), 0, 0.04, 0, g);
+  for (let i = 0; i < 11; i++) { const a = i * 0.571; add(SPH(0.12 + hash(i + 40) * 0.09, 6, 4), M(i % 2 ? '#8B8578' : '#9C9588'), Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.7, g); }
+  const at = (y: number) => 0.46 - y * 0.075;                                       // the tower narrows upwards
+  for (let i = 0; i < 6; i++) { const y = 0.1 + i * 0.44; add(CYL(at(y + 0.44), at(y), 0.44, 14), M(i === 2 || i === 4 ? R : i % 2 ? S : S2), 0, y + 0.22, 0, g); }
+  for (let i = 0; i < 14; i++) { const y = 0.25 + hash(i + 9) * 2.2, a = hash(i + 77) * 6.28; add(BOX(0.13, 0.07, 0.05), M(i % 3 ? S2 : '#B9AF98'), Math.cos(a) * at(y), y, Math.sin(a) * at(y), g).rotation.y = -a + Math.PI / 2; }
+  add(RB(0.24, 0.42, 0.08, 0.03), M('#6B4426'), 0.27, 0.34, 0.36, g).rotation.y = 0.64;     // door
+  for (const [y, a] of [[1.05, 0.3], [1.75, 1.1]] as const) { add(BOX(0.13, 0.18, 0.06), M(D), Math.sin(a) * at(y), y, Math.cos(a) * at(y), g).rotation.y = a; }
+  add(CYL(0.44, 0.36, 0.1, 14), M(S2), 0, 2.78, 0, g);                                 // gallery
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; add(CYL(0.012, 0.012, 0.2, 4), M(D), Math.cos(a) * 0.4, 2.92, Math.sin(a) * 0.4, g); }
+  add(TOR(0.4, 0.014, 5, 20), M(D), 0, 3.02, 0, g).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; add(CYL(0.018, 0.018, 0.42, 4), M(D), Math.cos(a) * 0.22, 3.04, Math.sin(a) * 0.22, g); }
+  add(CONE(0.34, 0.3, 14), M(R), 0, 3.4, 0, g); add(SPH(0.05, 8, 6), M(D), 0, 3.57, 0, g);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: '#3B3A38' })); lamp.position.y = 3.04; lamp.userData.keep = true;
+  const beam = part(grp(0, 3.04, 0));
+  bake(g);
+  g.add(lamp, beam);
+  g.userData = { lamp, beam };
+  g.name = 'lighthouse';
+  return g as THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } };
 }
