@@ -12,7 +12,7 @@ import { wait } from './mentor';
 import type { Stage } from './placement';
 import { BUCKET_L, emptyKg, tankKg, safeLitres, HUT_ROOF_M2, ROOF_LOSS, needs, needsInBuckets, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
 import { deliveryProblem, rateProblem, loadProblem, routeProblem, droughtProblem, optimiseProblem, OPTIMISE, check, amountOf, tierOf, nextTier, type Problem, type Demo, type Family } from './problems';
-import { levelOf, type Terrain, type Placed } from './world';
+import { N, levelOf, type Terrain, type Placed } from './world';
 
 export interface WaterCtx {
   mentor: Mentor;
@@ -184,7 +184,7 @@ function applyWater(f: Farm, n: ReturnType<typeof needs>, frac: number) {
 
 function nearestRiver(t: Terrain, pen: Placed): [number, number] {
   let best: [number, number] = [pen.x, pen.z], bd = Infinity;
-  t.river.forEach((r, i) => { if (!r || !t.h[i]) return; const x = i % 24, z = (i / 24) | 0, dd = Math.abs(x - pen.x) + Math.abs(z - pen.z); if (dd < bd) { bd = dd; best = [x, z]; } });
+  t.river.forEach((r, i) => { if (!r || !t.h[i]) return; const x = i % N, z = (i / N) | 0, dd = Math.abs(x - pen.x) + Math.abs(z - pen.z); if (dd < bd) { bd = dd; best = [x, z]; } });
   return best;
 }
 

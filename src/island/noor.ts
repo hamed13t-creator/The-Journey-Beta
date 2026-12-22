@@ -15,10 +15,10 @@ export const pagesOf = (q: Pick<Quest, 'finds'>) => PAGE_IDS.filter((id) => q.fi
 export function storyLight(q: Quest): number {
   if (q.relit) return 1;
   const k = (q.fireLit ? 0.08 : 0) + (q.shelter >= 2 ? 0.12 : 0) + (q.waterDone ? 0.12 : 0) + ((q.pathStep ?? 0) >= 2 ? 0.12 : 0) + pagesOf(q) * 0.05 + (q.mill ? 0.1 : 0);
-  return Math.min(0.78, k);
+  return Math.min(0.78, k + (q.made?.length ?? 0) * 0.02);
 }
 /** The fog melts around the lighthouse as far as its light reaches (tiles). */
-export const lightReach = (k: number) => (k <= 0 ? 0 : k >= 1 ? 99 : 1.5 + k * 9);
+export const lightReach = (k: number) => (k <= 0 ? 0 : k >= 1 ? 99 : 1.5 + k * 11);
 
 /* ---------- Noor's clues: each page needs something the child knows ---------- */
 /** The steps east on Noor's little map, from page 2 to the sea cave: how the map says it, by age. */

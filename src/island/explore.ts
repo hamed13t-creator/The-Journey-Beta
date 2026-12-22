@@ -10,7 +10,8 @@
  */
 import type { House } from './shelter';
 import type { Piece } from './interior';
-import { N, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
+import type { Res } from './resources';
+import { N, OLD_N, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
 import { SeededRandom } from '../core/rng';
@@ -25,7 +26,9 @@ export const GOAL_INFO: Record<Goal, { emoji: string; name: string }> = {
 /** The stepping stones across the river (west of the shelter): its east and west sides are land. */
 export const FORD = idx(7, 14);
 
-export type FindId = 'woods' | 'stream' | 'figs' | 'rocks' | 'fishing' | 'soil' | 'spring' | 'oldwell' | 'windmill'
+/** What can be gathered in the far parts of the island (rules in resources.ts). */
+export type SiteId = 'bamboo' | 'olives' | 'quarry' | 'clay' | 'salt' | 'bees' | 'dates' | 'wreck';
+export type FindId = SiteId | 'lookout' | 'woods' | 'stream' | 'figs' | 'rocks' | 'fishing' | 'soil' | 'spring' | 'oldwell' | 'windmill'
   | 'page1' | 'page2' | 'page3' | 'page4' | 'page5';
 export interface Find {
   id: FindId;
@@ -75,6 +78,15 @@ export const FINDS: Find[] = [
   { id: 'windmill', x: 17, z: 11, emoji: '🌬️', name: 'A broken windmill', goal: 'tools',
     say: 'The storm tore off a sail. Maybe one day we can fix it.' },
   { id: 'page5', x: 16, z: 10, emoji: '📜', name: 'A journal page', page: 5, say: 'The last page, pinned under a rock by the windmill. And a key!' },
+  { id: 'bamboo', x: 23, z: 14, emoji: '🎋', name: 'Bamboo grove', say: 'Bamboo! It is a grass, not a tree, and some kinds grow taller than a hand is long in one single day.' },
+  { id: 'olives', x: 28, z: 8, emoji: '🫒', name: 'Old olive trees', say: 'Somebody planted these long ago, in rows. Olives give oil for food, and for lamps.' },
+  { id: 'lookout', x: 33, z: 8, emoji: '🔭', name: 'The high lookout', say: 'You can see everything from here! The whole Highlands, and far away in the south a coast full of palms.' },
+  { id: 'quarry', x: 36, z: 11, emoji: '⛏️', name: 'White stone quarry', say: 'Limestone, in flat pieces. It is made of tiny sea shells, pressed together for millions of years. Good for building.' },
+  { id: 'clay', x: 31, z: 20, emoji: '🟠', name: 'Clay bank', say: 'Sticky red clay. It keeps the shape you give it, and fire makes it hard for good.' },
+  { id: 'salt', x: 22, z: 30, emoji: '🧂', name: 'Salt pans', say: 'The sea comes in, the sun dries the water, and the salt stays. Salt keeps food from going bad.' },
+  { id: 'bees', x: 30, z: 26, emoji: '🐝', name: 'Wild bees', say: 'Hear them? We stay calm and only take a little from the empty side. Bees need their honey for the winter. In real life, only a beekeeper does this.' },
+  { id: 'dates', x: 27, z: 33, emoji: '🌴', name: 'Date palms', say: 'Dates! Sweet, full of energy, and when they are dry they keep for months.' },
+  { id: 'wreck', x: 33, z: 33, emoji: '🚢', name: 'An old shipwreck', say: 'An old ship, asleep in the sand. No light guided this one. Its sails and ropes can still help us.' },
 ];
 export const FIND = Object.fromEntries(FINDS.map((f) => [f.id, f])) as Record<FindId, Find>;
 
@@ -314,6 +326,9 @@ export interface Quest {
   told?: string[];            // evenings already told (noor.ts), and 'id+' once somebody remembered a choice
   chose?: Record<string, number>;   // the choices people remember
   sniffDay?: number;          // the farm day the pet last led to a page
+  res?: Partial<Record<Res, number>>;        // what the child gathered (resources.ts)
+  gathered?: Partial<Record<SiteId, number>>;   // the farm day of the last visit to each place
+  made?: string[];            // things made from it
   mill?: boolean;             // the windmill turns again
   relit?: boolean;            // the lighthouse shines, Noor is home
   ending?: boolean;           // the child taught the next castaway
@@ -328,11 +343,20 @@ export const newQuest = (t: Terrain): Quest => {
 /** An island that skips the story (phase 1 testers' saves, tests): no fog, nothing found yet. */
 export const openQuest = (t: Terrain): Quest => ({ ...newQuest(t), fog: fogAll(true), shelter: 2, fireLit: true });
 
+/** A save from the smaller island: the same places, now on the bigger map. */
+function growSave(q: Partial<Quest>): void {
+  const move = (i: number) => idx(i % OLD_N, (i / OLD_N) | 0), fog = fogAll(q.fog === '1'.repeat(OLD_N * OLD_N)).split('');
+  [...q.fog!].forEach((c, i) => { fog[move(i)] = c; });
+  q.fog = fog.join('');
+  if (Number.isInteger(q.at)) q.at = move(q.at!);
+  if (Number.isInteger(q.dam)) q.dam = move(q.dam!);
+}
 export function loadQuest(t: Terrain, st: Pick<Storage, 'getItem'> = localStorage): Quest | null {
   try {
     const q = JSON.parse(st.getItem(KEY) || 'null') as Partial<Quest> | null;
     if (!q || q.v !== 1) return null;
     const b = newQuest(t);
+    if (q.fog?.length === OLD_N * OLD_N) growSave(q);
     const fog = typeof q.fog === 'string' && q.fog.length === N * N && /^[01]+$/.test(q.fog) ? q.fog : b.fog;
     const at = Number.isInteger(q.at) && q.at! >= 0 && q.at! < N * N && t.h[q.at!] > 0 ? q.at! : b.at;
     return { ...b, ...q, fog, at, finds: Array.isArray(q.finds) ? q.finds.filter((f) => f in FIND) : [] } as Quest;

@@ -1,6 +1,6 @@
 /**
  * The ground as one smooth, painted surface instead of blocks: rounded beaches, grassy banks, rocky slopes and a
- * river that winds. The rules still live on the 24 x 24 tiles of world.ts: every tile is flat in its middle at the
+ * river that winds. The rules still live on the tiles of world.ts: every tile is flat in its middle at the
  * height the rules use, only the edges between two heights are rounded.
  */
 import * as THREE from 'three';
@@ -23,6 +23,7 @@ function vnoise(x: number, z: number): number {
 export class Land {
   /** The river's middle line, in tile units, from the spring to the sea. */
   readonly line: [number, number][] = [];
+  private box = [0, 0, 0, 0];
   constructor(private t: Terrain) {
     const c = t.riverPath.map((i) => [i % N + 0.5, ((i / N) | 0) + 0.5] as [number, number]);
     // the line runs through the middle of each shared edge, so the corners of the tile path become curves
@@ -32,12 +33,14 @@ export class Land {
     pts.push(last, [last[0] + (last[0] - prev[0]) * 0.9, last[1] + (last[1] - prev[1]) * 0.9]);
     const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.5);
     for (const p of curve.getPoints(pts.length * 5)) this.line.push([p.x, p.z]);
+    const xs = this.line.map((p) => p[0]), zs = this.line.map((p) => p[1]); this.box = [Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...zs) - 1, Math.max(...zs) + 1];
   }
 
   private level(x: number, z: number): number { return inside(x, z) ? this.t.h[idx(x, z)] : 0; }
 
   /** Distance (tiles) from a point to the river's middle line. */
   riverDist(x: number, z: number): number {
+    if (x < this.box[0] || x > this.box[1] || z < this.box[2] || z > this.box[3]) return 9;   // nowhere near it
     let best = 1e9;
     for (let k = 1; k < this.line.length; k++) {
       const [ax, az] = this.line[k - 1], [bx, bz] = this.line[k], dx = bx - ax, dz = bz - az;
@@ -87,7 +90,7 @@ export class Land {
 
   /** The painted ground mesh. */
   mesh(): THREE.Mesh {
-    const per = look.light ? 3 : 5, pad = 5, n = (N + pad * 2) * per, g = new THREE.BufferGeometry();
+    const per = look.light ? 2.5 : 4, pad = 5, n = (N + pad * 2) * per, g = new THREE.BufferGeometry();
     const P = new Float32Array((n + 1) * (n + 1) * 3), C = new Float32Array((n + 1) * (n + 1) * 3);
     const col = (h: string) => new THREE.Color(h);
     const sand = col('#EBCF95'), wet = col('#B99763'), sea = col('#A9A07A'), g1 = col('#6E9C3B'), g2 = col('#8DB34A'), g3 = col('#557F33'), dry = col('#B7B152'), hill = col('#5F8A3A'), earth = col('#8C6A45'), rock = col('#8B8578'), mud = col('#7A6A48'), c = new THREE.Color();
@@ -143,7 +146,7 @@ float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mi
   }
 
   /** Ground heights as a small texture (for the shore foam and the colour of shallow water). 0 = DEEP, 1 = 0.35. */
-  heightMap(size = 192, span = N + 10): THREE.DataTexture {
+  heightMap(size = 256, span = N + 10): THREE.DataTexture {
     const d = new Uint8Array(size * size);
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) d[j * size + i] = Math.max(0, Math.min(255, ((this.at(((i + 0.5) / size - 0.5) * span, ((j + 0.5) / size - 0.5) * span) - DEEP) / (0.35 - DEEP)) * 255));
     const t = new THREE.DataTexture(d, size, size, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
@@ -196,7 +199,7 @@ void main(){
     const span = N + 10;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: true,
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: time, uSky: sky, uLit: lit, uH: { value: this.heightMap(192, span) } },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: time, uSky: sky, uLit: lit, uH: { value: this.heightMap(256, span) } },
       vertexShader: `varying vec2 vP; varying vec3 vV;
 #include <fog_pars_vertex>
 void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; vV = cameraPosition - w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;

@@ -1,5 +1,5 @@
 /**
- * The island as data: a 24 x 24 tile grid with heights, a river from a spring on the hill to the sea,
+ * The island as data: a 40 x 40 tile grid with heights, a river from a spring on the hill to the sea,
  * and the things the child has placed. Pure TypeScript (no 3D), so the rules can be tested in Node.
  *
  * Heights: 0 = sea, 1 = shore (sand), 2 = plain (grass), 3 = hill.
@@ -7,7 +7,8 @@
  */
 import { cellsOf, turnCell, goodShape, type Shape } from './shape';
 
-export const N = 24;
+/** The first beta was 24 x 24; the west part of the map still has the same places on the same tiles. */
+export const N = 40, OLD_N = 24;
 export type Level = 0 | 1 | 2 | 3;
 export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
@@ -52,10 +53,16 @@ export const LIGHT = { x: 15, z: 7 };
 export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
+const LANDS = [
+  { x: 31, z: 11, r: 8, flat: 1, w: 0.7 }, { x: 23, z: 13, r: 3.4, flat: 1.1, w: 2 },
+  { x: 28, z: 29, r: 8.4, flat: 1.15, w: 2.6 }, { x: 31, z: 20, r: 3.8, flat: 0.8, w: 1 },
+];
+const HILLS = [{ x: 33, z: 10, rx: 3.9, rz: 3.4 }, { x: 31.5, z: 29.5, rx: 2.4, rz: 2 }];
+
 /** The island is the same for every child in phase 1 (their placement makes it theirs). */
 export function makeTerrain(): Terrain {
   const h: Level[] = new Array(N * N).fill(0);
-  const c = (N - 1) / 2;
+  const c = (OLD_N - 1) / 2;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const dx = x - c, dz = z - c - 2, a = Math.atan2(dz, dx);
     const r = 9.9 * (1 + 0.1 * Math.sin(3 * a + 0.4) + 0.06 * Math.cos(5 * a + 1.3));
@@ -63,6 +70,10 @@ export function makeTerrain(): Terrain {
     let l: Level = d > 1 ? 0 : d > 0.8 ? 1 : 2;
     // the hill: an oval in the north-east
     if (l === 2 && ((x - 15.5) / 4.2) ** 2 + ((z - 9.5) / 3.6) ** 2 < 1) l = 3;
+    // the Highlands in the east and the Palm Coast in the south-east, joined by narrow necks of land
+    const e = Math.max(...LANDS.map((o) => { const ex = x - o.x, ez = z - o.z, ea = Math.atan2(ez, ex); return 1 - Math.hypot(ex, ez * o.flat) / (o.r * (1 + 0.1 * Math.sin(3 * ea + o.w) + 0.07 * Math.cos(5 * ea + o.w * 2))); }));
+    if (e > 0) l = Math.max(l, e > 0.16 ? 2 : 1) as Level;
+    if (l === 2 && HILLS.some((o) => ((x - o.x) / o.rx) ** 2 + ((z - o.z) / o.rz) ** 2 < 1)) l = 3;
     h[idx(x, z)] = l;
   }
   const spring = idx(15, 9);
@@ -148,14 +159,14 @@ export type Decor = 'palm' | 'tree' | 'pine' | 'rock';
 export const WOODS = { x: 17, z: 15, r: 2.3 };
 const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
 export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
-  const l = t.h[i], x = i % N, z = (i / N) | 0;
+  const l = t.h[i], x = i % N, z = (i / N) | 0, s = x < OLD_N && z < OLD_N ? z * OLD_N + x : 1000 + i;   // the first part of the island keeps its trees
   if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i) || (Math.abs(x - LIGHT.x) <= 1 && Math.abs(z - LIGHT.z) <= 1)) return null;
   const bx = t.boat % N, bz = (t.boat / N) | 0;
   if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
-  const r = hash01(i * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r;
-  if (l === 1) return r < 0.1 ? 'palm' : r > 0.95 ? 'rock' : null;
-  if (woods) return r < 0.62 ? (hash01(i + 7) < 0.3 ? 'pine' : 'tree') : null;
-  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(i + 7) < 0.35 ? 'pine' : 'tree';
+  const r = hash01(s * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r || Math.hypot(x - 35, z - 15) < 2.2;
+  if (l === 1) return r < (z > OLD_N ? 0.26 : 0.1) ? 'palm' : r > 0.95 ? 'rock' : null;
+  if (woods) return r < 0.62 ? (hash01(s + 7) < 0.3 ? 'pine' : 'tree') : null;
+  if (r < (l === 3 ? 0.3 : 0.12)) return l === 3 || hash01(s + 7) < 0.35 ? 'pine' : 'tree';
   return r > 0.95 ? 'rock' : null;
 }
 

@@ -573,7 +573,7 @@ export class IslandView {
     this.hemi.intensity = 1.55 - this.sky * 0.15;
     this.sun.intensity = 3.1 - this.sky * 2.6;
     this.sun.color.copy(mix3('#FFE9C2', '#FF9F5E', '#7FA2FF'));
-    this.sun.position.set(-9 - this.sky * 7, 13 - this.sky * 7, 7 + this.sky * 2);   // S5: a low evening sun, long shadows
+    this.placeSun();   // S5: a low evening sun, long shadows
     if (fireAt) { const f = tileCenter(fireAt.x, fireAt.z); this.fire.position.set(f.x, TOP[this.t.h[idx(fireAt.x, fireAt.z)]] + 0.4, f.z); }
     this.fire.intensity = this.sky > 0.6 ? 6 * (this.sky - 0.5) : 0;
     if (this.sky > 0.7 && !this.stars) {                      // S5: the night sky (one draw call, only at night)
@@ -615,22 +615,27 @@ export class IslandView {
     const clampT = N / 2 - 2;
     this.target.x = THREE.MathUtils.clamp(this.target.x, -clampT, clampT);
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
-    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 46 : 32);
+    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 78 : 52);
     const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
     this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
     this.cam.lookAt(this.target.x, 0.5, this.target.y);
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
     this.dome.position.copy(this.cam.position);
+    // shadows are sharp around what the child looks at: the sun's window follows the camera in steps
+    const sx = Math.round(this.target.x / 3) * 3, sz = Math.round(this.target.y / 3) * 3, sw = this.dist > 26 ? 24 : 14, sc = this.sun.shadow.camera;
+    if (sx !== this.sunAt.x || sz !== this.sunAt.y || sc.right !== sw) { this.sunAt.set(sx, sz); sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.updateProjectionMatrix(); this.placeSun(); this.rn.shadowMap.needsUpdate = true; }
   }
 
+  private sunAt = new THREE.Vector2(0, 0);
+  private placeSun() { this.sun.position.set(this.sunAt.x - 9 - this.sky * 7, 13 - this.sky * 7, this.sunAt.y + 7 + this.sky * 2); this.sun.target.position.set(this.sunAt.x, 0, this.sunAt.y); this.sun.target.updateMatrixWorld(); }
   zoomBy(k: number) { this.dist *= k; this.kick(); }
   centerOn(x: number, z: number) { const c = tileCenter(x, z); this.target.set(c.x, c.z); this.kick(); }
   /** Show the whole island (first view; portrait needs more distance). */
   overview() {
-    // fit about 22 tiles across the screen width (portrait) or 15 tiles of height (landscape)
+    // the whole island across the screen width (portrait) or its height (landscape)
     const vf = THREE.MathUtils.degToRad(this.cam.fov) / 2, hf = Math.atan(Math.tan(vf) * this.cam.aspect);
-    this.target.set(0, 1.5);
-    this.dist = Math.max(11 / Math.tan(hf), 7.5 / Math.tan(vf));
+    this.target.set(-0.5, 0);
+    this.dist = Math.max(17.5 / Math.tan(hf), 12 / Math.tan(vf));
     this.kick();
   }
   camState() { return { x: this.target.x, z: this.target.y, dist: this.dist }; }
