@@ -99,7 +99,7 @@ export function parentSetup(ctx: StoryCtx): Promise<void> {
 
 /* ====================================================================== child profile */
 const PARTS: [keyof Look & string, string][] = [['skin', 'Skin'], ['hair', 'Hair'], ['hc', 'Hair colour'], ['top', 'Top'], ['tc', 'Top colour'], ['bottom', 'Bottom'], ['bc', 'Bottom colour'], ['hat', 'Hat'], ['glasses', 'Glasses']];
-const LABEL: Record<string, string> = { none: 'None', buns: 'Buns', pony: 'Ponytail', tee: 'T-shirt', stripes: 'Stripes', abaya: 'Abaya', band: 'Headband', headphones: 'Headphones', sun: 'Sunglasses' };
+const LABEL: Record<string, string> = { none: 'None', tunic: 'Explorer tunic', ranger: 'Ranger coat', buns: 'Buns', pony: 'Ponytail', tee: 'T-shirt', stripes: 'Stripes', abaya: 'Abaya', band: 'Headband', headphones: 'Headphones', sun: 'Sunglasses' };
 const nice = (v: string) => LABEL[v] ?? v[0].toUpperCase() + v.slice(1);
 
 export function profileSetup(ctx: StoryCtx): Promise<void> {

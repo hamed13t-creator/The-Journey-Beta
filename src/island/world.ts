@@ -29,13 +29,14 @@ export const KINDS: Record<Kind, KindInfo> = {
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
-export type Why = 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
+export type Why = 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {
   edge: 'That is off the island.',
   sea: 'That is in the sea. Build on land.',
   river: 'That is the river. Water would flood it.',
   slope: 'The ground is not flat there. Pick ground at one height.',
   taken: 'Something is already there.',
+  light: 'The old lighthouse stands there.',
   boat: 'Your boat is there. Keep the beach free.',
   limit: 'You already have enough of these for now.',
 };
@@ -43,6 +44,8 @@ export const WHY_TEXT: Record<Why, string> = {
 export interface Terrain { h: Level[]; river: boolean[]; spring: number; boat: number; riverPath: number[] }
 
 export const idx = (x: number, z: number) => z * N + x;
+/** Noor's lighthouse stands here, on the north edge of the hill (story "The Last Light"). Nothing is built or grows on it. */
+export const LIGHT = { x: 15, z: 7 };
 export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -107,6 +110,7 @@ export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id
   if (tiles.some(([x, z]) => t.h[idx(x, z)] === 0)) return 'sea';
   if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
   if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
+  if (tiles.some(([x, z]) => x === LIGHT.x && z === LIGHT.z)) return 'light';
   const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
   const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r, o).map(([x, z]) => idx(x, z))));
@@ -141,7 +145,7 @@ export const WOODS = { x: 17, z: 15, r: 2.3 };
 const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
 export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
   const l = t.h[i], x = i % N, z = (i / N) | 0;
-  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i)) return null;
+  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i) || (Math.abs(x - LIGHT.x) <= 1 && Math.abs(z - LIGHT.z) <= 1)) return null;
   const bx = t.boat % N, bz = (t.boat / N) | 0;
   if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
   const r = hash01(i * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r;

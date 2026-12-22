@@ -311,13 +311,28 @@ export function tree(seed: number, pine: boolean): THREE.Group {
 }
 
 export function palm(seed: number): THREE.Group {
-  const g = grp(), s = 0.8 + hash(seed) * 0.4, lean = (hash(seed + 3) - 0.5) * 0.5;
-  for (let i = 0; i < 5; i++) add(CYL(0.05, 0.06, 0.2, 6), M(C.trunk), lean * i * 0.05, 0.1 + i * 0.19 * s, 0, g);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2, leaf = add(BOX(0.5 * s, 0.02, 0.12), M(C.leaf), lean * 0.25 + Math.cos(a) * 0.22, 1.0 * s, Math.sin(a) * 0.22, g);
-    leaf.rotation.y = -a; leaf.rotation.z = -0.35;
+  const g = grp(), s = 1.25 + hash(seed) * 0.5, lean = (hash(seed + 3) - 0.5) * 0.9 + 0.15, n = 9;
+  const at = (k: number) => ({ x: lean * k * k * 0.55 * s, y: k * 1.25 * s });
+  for (let i = 0; i < n; i++) {                                                   // a ringed trunk that curves towards the light
+    const a = at(i / n), b = at((i + 1) / n), l = Math.hypot(b.x - a.x, b.y - a.y), r = 0.075 - i * 0.004;
+    add(CYL(r * 0.86, r * 1.12, l * 1.12, 7), M(i % 2 ? '#8A6B48' : '#9C7C56'), (a.x + b.x) / 2, (a.y + b.y) / 2, 0, g).rotation.z = -Math.atan2(b.x - a.x, b.y - a.y);
   }
+  const top = at(1), leaves = 9;
+  for (let i = 0; i < leaves; i++) add(frond(), M(i % 3 ? '#6FA63C' : '#558B35', { side: THREE.DoubleSide }), top.x, top.y - 0.02, 0, g).rotation.set(0, (i / leaves) * 6.283 + hash(seed + i) * 0.4, (i % 2 ? 0.28 : -0.12) + hash(seed + i * 3) * 0.2, 'YXZ');
+  [0, 2.1, 4.2].forEach((a) => add(SPH(0.055, 7, 5), M('#6B4A2A'), top.x + Math.cos(a) * 0.07, top.y - 0.08, Math.sin(a) * 0.07, g));
   return g;
+}
+let FROND: THREE.BufferGeometry | null = null;
+/** One palm leaf: a drooping spine with cut leaflets on both sides. */
+function frond(): THREE.BufferGeometry {
+  if (FROND) return FROND;
+  const P: number[] = [], n = 9, L = 0.95, sp = (k: number) => [k * L, 0.24 * Math.sin(k * 2.2) - k * k * 0.42, 0];
+  for (let i = 0; i < n; i++) for (const sd of [-1, 1]) {
+    const a = sp(i / n), b = sp((i + 0.85) / n), k = (i + 0.5) / n, w = 0.24 * Math.sin(Math.PI * Math.min(1, k * 0.85 + 0.12)), tip = [a[0] + 0.17, a[1] - w * 0.45, sd * w];
+    const tri = sd > 0 ? [a, tip, b] : [a, b, tip]; for (const v of tri) P.push(...v);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  return (FROND = g);
 }
 
 export function rock(seed: number): THREE.Group {
@@ -351,4 +366,31 @@ export function shelter(parts: number[], roof: boolean): THREE.Group {
   const flame = part(grp(1.2, 0.12, 1.3, g));
   add(CONE(0.1, 0.25, 6), new THREE.MeshBasicMaterial({ color: '#FFB347' }), 0, 0.08, 0, flame);
   return bake(g) as THREE.Group;
+}
+
+/**
+ * Noor's lighthouse on the hill (story "The Last Light"). A weathered stone tower with a red band, a gallery and a
+ * glass lamp room. The lamp itself and its beam are separate parts: the view lights them as the story goes on.
+ */
+export function lighthouse(): THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } } {
+  const g = grp(), S = '#E9E2D0', S2 = '#CFC6B0', R = '#B5483A', D = '#4A4038';
+  add(CYL(0.6, 0.72, 0.16, 12), M('#8F8878'), 0, 0.04, 0, g);
+  for (let i = 0; i < 11; i++) { const a = i * 0.571; add(SPH(0.12 + hash(i + 40) * 0.09, 6, 4), M(i % 2 ? '#8B8578' : '#9C9588'), Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.7, g); }
+  const at = (y: number) => 0.46 - y * 0.075;                                       // the tower narrows upwards
+  for (let i = 0; i < 6; i++) { const y = 0.1 + i * 0.44; add(CYL(at(y + 0.44), at(y), 0.44, 14), M(i === 2 || i === 4 ? R : i % 2 ? S : S2), 0, y + 0.22, 0, g); }
+  for (let i = 0; i < 14; i++) { const y = 0.25 + hash(i + 9) * 2.2, a = hash(i + 77) * 6.28; add(BOX(0.13, 0.07, 0.05), M(i % 3 ? S2 : '#B9AF98'), Math.cos(a) * at(y), y, Math.sin(a) * at(y), g).rotation.y = -a + Math.PI / 2; }
+  add(RB(0.24, 0.42, 0.08, 0.03), M('#6B4426'), 0.27, 0.34, 0.36, g).rotation.y = 0.64;     // door
+  for (const [y, a] of [[1.05, 0.3], [1.75, 1.1]] as const) { add(BOX(0.13, 0.18, 0.06), M(D), Math.sin(a) * at(y), y, Math.cos(a) * at(y), g).rotation.y = a; }
+  add(CYL(0.44, 0.36, 0.1, 14), M(S2), 0, 2.78, 0, g);                                 // gallery
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; add(CYL(0.012, 0.012, 0.2, 4), M(D), Math.cos(a) * 0.4, 2.92, Math.sin(a) * 0.4, g); }
+  add(TOR(0.4, 0.014, 5, 20), M(D), 0, 3.02, 0, g).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; add(CYL(0.018, 0.018, 0.42, 4), M(D), Math.cos(a) * 0.22, 3.04, Math.sin(a) * 0.22, g); }
+  add(CONE(0.34, 0.3, 14), M(R), 0, 3.4, 0, g); add(SPH(0.05, 8, 6), M(D), 0, 3.57, 0, g);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: '#3B3A38' })); lamp.position.y = 3.04; lamp.userData.keep = true;
+  const beam = part(grp(0, 3.04, 0));
+  bake(g);
+  g.add(lamp, beam);
+  g.userData = { lamp, beam };
+  g.name = 'lighthouse';
+  return g as THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } };
 }

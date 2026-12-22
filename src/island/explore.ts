@@ -9,7 +9,7 @@
  * 1 tile = 1 m, as in phase 1. North is the top of the map (smaller z).
  */
 import type { House } from './shelter';
-import { N, idx, inside, footprint, decorAt, shelterSpot, type Terrain, type Placed } from './world';
+import { N, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
 import { SeededRandom } from '../core/rng';
@@ -125,7 +125,7 @@ export function blockedSet(t: Terrain, items: Placed[]): Set<number> {
   for (const p of items) for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) used.add(idx(x, z));
   for (let i = 0; i < N * N; i++) { const d = used.has(i) ? null : decorAt(t, i, keep); if (d && d !== 'rock') b.add(i); }
   for (const p of items) if (p.kind !== 'pipe' && p.kind !== 'channel') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) b.add(idx(x, z));
-  b.add(t.boat);
+  b.add(t.boat); b.add(idx(LIGHT.x, LIGHT.z));
   return b;
 }
 export const canStand = (t: Terrain, blocked: Set<number>, i: number) => t.h[i] > 0 && (!t.river[i] || i === FORD) && !blocked.has(i);

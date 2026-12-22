@@ -224,3 +224,27 @@
 .al-photo figcaption { display: flex; flex-direction: column; font-size: 13px; margin-top: 4px; }
 .al-photo small { color: #777; }
 .wp-hear { min-width: 0; padding: 6px 10px; }
+
+/* ---------- "The Last Light" skin: an explorer's field kit (oiled wood, parchment, brass) ---------- */
+:root { --wood: #2f2a24; --wood2: #40382e; --paper: #f7edd6; --ink: #33291d; --brass: #d99a3d; --brass2: #b9772a; --moss: #5d8f3a; --moss2: #456e29; --line: #cdb68a; }
+.is-screen { background: #cfe6ea; color: var(--ink); }
+.is-title, .is-chip, .is-board, .is-plan { background: #2f2a24d9; color: #f6ecd8; box-shadow: 0 2px 10px #0004, inset 0 0 0 1px #ffffff1f; }
+.is-title { border-left: 4px solid var(--brass); border-radius: 12px; } .is-title strong { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
+.is-sub { color: #d9c9a8; } .is-chip { border-radius: 12px; } .is-chip:active { transform: translateY(1px); }
+.is-plan-i { color: #f0e4cc; } .is-plan-i.done { color: #a8cc83; }
+.is-goalchip { background: #ffffff14; } .is-goalchip i { box-shadow: 0 0 0 2px #2f2a24; background: #8b8272; } .is-goalchip[data-state="1"] i { background: #f0b040; } .is-goalchip[data-state="2"] i { background: #a5cf5a; } .is-goalchip[data-state="3"] i { background: #63c155; }
+.is-tray, .is-bar { background: linear-gradient(#40382e, #2a251f); box-shadow: 0 -3px 14px #0005, inset 0 2px 0 #ffffff1a; color: #f6ecd8; }
+.is-card { background: linear-gradient(#f9f0da, #ecdcb8); color: var(--ink); border-radius: 12px; box-shadow: 0 3px 0 #0006, inset 0 0 0 1px #fff8; }
+.is-card small { color: #6b5a3f; } .is-card:disabled { background: #6a6052; color: #e9dec8; opacity: .75; } .is-card:disabled small { color: #cfc2a8; }
+.is-what small { color: #dccdae; }
+.is-btn, .mt-btn, .ob-btn { background: #ead9b3; color: var(--ink); box-shadow: 0 3px 0 #0003, inset 0 1px 0 #fff9; border-radius: 13px; }
+.is-btn.ok, .mt-btn.go, .ob-btn.go, .pad-key.go { background: linear-gradient(#6fa648, var(--moss)); color: #fff; box-shadow: 0 3px 0 var(--moss2), inset 0 1px 0 #ffffff55; }
+.is-job { background: linear-gradient(#e8ad4f, var(--brass)); color: #2b1d08; box-shadow: 0 4px 0 var(--brass2), 0 8px 20px #0004, inset 0 1px 0 #fff8; border-radius: 16px; }
+.mt { background: linear-gradient(#fbf3df, #f1e3c2); border-radius: 18px; box-shadow: 0 10px 30px #0006, inset 0 0 0 2px #d9c290; }
+.mt-pic { background: radial-gradient(circle at 50% 30%, #f6d9a0, #7fa6a0); box-shadow: 0 0 0 3px var(--brass); } .mt-name { font-family: Georgia, 'Times New Roman', serif; }
+.mt-hear { background: #e6d5ae; }
+.ob-page { background: linear-gradient(#17323fE8, #3b5a4bE8); } .ob-card { background: linear-gradient(#fbf4e2, #f3e6c8); box-shadow: 0 14px 40px #0007, inset 0 0 0 2px #d9c290; border-radius: 18px; } .ob-card h1, .ob-card h2 { font-family: Georgia, 'Times New Roman', serif; }
+.ob-chip, .ob-tab, .pad-key, .task-choice { background: #ecdcb6; color: var(--ink); } .ob-chip[aria-pressed=true] { border-color: var(--brass2); background: #ffe3a1; } .ob-tab[aria-pressed=true] { background: var(--wood); }
+.ob-input { border-color: var(--line); background: #fffaf0; } .task-choice { box-shadow: 0 3px 0 #0002, inset 0 1px 0 #fff9; border-radius: 13px; }
+.wp-card, .bd-row, .lib-trail, .jr-card { background: #fffaf0; border-color: var(--line); } .badge { background: #2f2a24e6; color: #f6ecd8; } .is-goal, .is-toast { background: #2f2a24ee; }
+.storm { background: linear-gradient(#0b1424f2, #22354ad9); } .storm-text { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; }

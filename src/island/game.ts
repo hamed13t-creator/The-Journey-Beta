@@ -895,7 +895,7 @@ export function islandGame(root: HTMLElement): () => void {
   (window as unknown as { __island: unknown }).__island = {
     quest: () => JSON.parse(JSON.stringify(quest)), house: () => quest.house && { ...quest.house }, walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
     items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
-    snap: () => view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
+    v3: () => view, snap: () => view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
   return () => { clearInterval(tick); mentor.hush(); view?.destroy(); };
 }
