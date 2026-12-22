@@ -1,31 +1,30 @@
 /**
- * Story beta S2, the screens: draw the hut on squared paper, work out its materials, gather them day by day,
+ * Building the hut, day by day: the child decides the load and the trips, the walls show the result,
  * and the first storm (a leak is an honest mistake: the mentor shows why and the child fixes it).
  * The rules and numbers are in shelter.ts.
  */
 import { h } from '../game/dom';
-import { SeededRandom, randomSeed } from '../core/rng';
 import type { Mentor } from './mentor';
 import { wait } from './mentor';
-import type { Stage } from './placement';
-import type { Problem } from './problems';
+import type { Stage, Skill } from './placement';
 import { sfx } from './sfx';
 import {
-  MIN_SIDE, MAX_SIDE, PITCHES, LOG_TRIP_M, REED_TRIP_M2, TRIPS_PER_DAY, MIN_PITCH, MIN_LAYERS,
-  clampSide, logsNeeded, thatchNeeded, tripsFor, newHouse, daysLeft, planQuestions, gatherQuestion, gatherDay,
-  progress, leaks, leakWhy, fixPlan, type Plan, type Pitch, type House, type Rates,
+  TRIPS_PER_DAY, MIN_PITCH, MIN_LAYERS, thatchNeeded, progress, leaks, leakWhy, fixPlan,
+  haul, haulNow, leftNow, fairLoad, pieceOf, type House, type Rates,
 } from './shelter';
+import { dial } from './act';
 
 export interface HutCtx {
   mentor: Mentor;
-  root: HTMLElement;
   stage: () => Stage;
   nick: () => string;
   house: () => House | undefined;
   setHouse: (h: House) => void;
-  /** Ask a problem in the mentor bubble (logs it and moves the level); true when right the first time. */
-  ask: (p: Problem) => Promise<boolean>;
-  level: (family: Problem['family']) => number;
+  /** Pictures instead of numbers. */
+  easy: () => boolean;
+  /** Quiet evidence for the starting level: what the child just did made sense (or not yet). */
+  noticed: (skill: Skill, ok: boolean) => void;
+  donkey: () => boolean;
   /** Walk a person to a tile and back, `trips` times. */
   walk: (id: string, from: [number, number], to: [number, number], trips: number, prop?: 'log' | 'reeds') => Promise<void>;
   /** S3: what one trip brings with the tools made and the donkey. */
@@ -45,111 +44,46 @@ export interface HutCtx {
   focus: () => void;
 }
 
-/* ====================================================================== the plan on squared paper */
-const SIZES: [string, string, number][] = [['small', '🛖 Small', 2], ['medium', '🏠 Medium', 3], ['big', '🏡 Big', 4]];
-
-/** The planning page. Helpers pick small, medium or big; others tap the grid; builders also pick thatch layers, older ones the roof slope. */
-export function planPage(root: HTMLElement, stage: Stage): Promise<Plan> {
-  return new Promise((done) => {
-    const plan: Plan = { w: 3, d: 2, pitch: 45, layers: stage === 'helper' ? 2 : 1, ...(stage === 'helper' ? { w: 2, d: 2 } : {}) };
-    const helper = stage === 'helper', slope = stage === 'engineer' || stage === 'planner';
-    const grid = h('div.hp-grid', { role: 'group', 'aria-label': 'Squared paper: 1 square is 1 metre' });
-    const size = h('p.hp-size');
-    const side = h('div.hp-side');
-    const cells: HTMLElement[] = [];
-    for (let j = MAX_SIDE - 1; j >= 0; j--) for (let i = 0; i < MAX_SIDE; i++) {
-      const c = h('button.hp-cell', { type: 'button', 'data-cell': `${i},${j}`, 'aria-label': `${i + 1} by ${j + 1}` });
-      c.addEventListener('click', () => set(i + 1, j + 1));
-      c.addEventListener('pointerenter', (e) => { if ((e as PointerEvent).buttons) set(i + 1, j + 1); });
-      cells.push(c); grid.append(c);
-    }
-    const set = (w: number, d: number) => { plan.w = clampSide(w); plan.d = clampSide(d); draw(); sfx.tap(); };
-    const chips = (label: string, attr: string, vals: (string | number)[], names: string[], now: () => string | number, pick: (v: string) => void) => {
-      const row = h('div.ob-chips');
-      vals.forEach((v, k) => row.append(h('button.ob-chip', { type: 'button', [attr]: String(v), onclick: () => { pick(String(v)); draw(); } }, names[k])));
-      return { row, el: h('div.hp-opt', h('h2', label), row), sync: () => row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(now())))) };
-    };
-    const sizes = chips('How big?', 'data-size', SIZES.map((s) => s[0]), SIZES.map((s) => s[1]), () => SIZES.find((s) => s[2] === plan.w && s[2] === plan.d)?.[0] ?? '', (v) => { const n = SIZES.find((s) => s[0] === v)![2]; plan.w = n; plan.d = n; });
-    const layers = chips('Layers of reeds on the roof', 'data-layers', [1, 2, 3], ['1 layer', '2 layers', '3 layers'], () => plan.layers, (v) => { plan.layers = Number(v); });
-    const pitch = chips('Roof slope', 'data-pitch', [...PITCHES], PITCHES.map((p) => `${p}°`), () => plan.pitch, (v) => { plan.pitch = Number(v) as Pitch; });
-    const note = h('p.small.muted');
-    function draw() {
-      cells.forEach((c) => { const [i, j] = c.dataset.cell!.split(',').map(Number); c.classList.toggle('on', i < plan.w && j < plan.d); });
-      size.textContent = helper ? '' : `${plan.w} m wide × ${plan.d} m deep`;
-      side.innerHTML = sideView(plan);
-      sizes.sync(); layers.sync(); pitch.sync();
-      note.textContent = helper ? 'A bigger hut has more room, but needs more logs and more days of work.'
-        : `Bigger means more room, but more logs and more days of work.${slope ? ' A steeper roof sheds rain faster but needs more reeds.' : ' More layers keep out more rain but need more reeds.'}`;
-    }
-    const go = h('button.ob-btn.go', { type: 'button', 'data-act': 'plan', onclick: () => { page.remove(); done({ ...plan }); } }, helper ? 'This one! ▸' : 'Plan it ▸');
-    const page = h('div.ob-page.hp-page', h('div.ob-card',
-      h('h1', '✏️ Design your hut'),
-      h('p.muted', helper ? 'Pick the size of your hut.' : 'Tap a square to stretch your hut. 1 square = 1 metre. The door is at the front (bottom).'),
-      h('div.hp-wrap', h('div.hp-paper', grid, size, h('p.hp-door', '🚪 front')), side),
-      helper ? sizes.el : null,
-      helper ? null : layers.el,
-      slope ? pitch.el : null,
-      note, go));
-    root.append(page);
-    draw();
-  });
-}
-
-/** A side view of the hut: walls, the roof at its slope, and the thatch as thick as its layers. */
-function sideView(p: Plan): string {
-  const W = 170, H = 120, base = 108, wallH = 34, half = Math.min(70, 18 * p.d) / 2 + 8, cx = W / 2;
-  const rise = Math.min(80, (half - 4) * Math.tan((p.pitch * Math.PI) / 180)), top = base - wallH;
-  const th = 2 + p.layers * 3;
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Side view of the hut">
-    <line x1="4" y1="${base}" x2="${W - 4}" y2="${base}" stroke="#7B5232" stroke-width="3"/>
-    <rect x="${cx - half + 6}" y="${top}" width="${2 * half - 12}" height="${wallH}" fill="#A86A3A" stroke="#7A4A26" stroke-width="2"/>
-    <polyline points="${cx - half - 4},${top + 4} ${cx},${top - rise} ${cx + half + 4},${top + 4}" fill="none" stroke="#E2B85C" stroke-width="${th}" stroke-linejoin="round"/>
-    <path d="M ${cx - half + 14} ${top} A 12 12 0 0 1 ${cx - half + 6 + 12 * Math.cos((p.pitch * Math.PI) / 180)} ${top - 12 * Math.sin((p.pitch * Math.PI) / 180)}" fill="none" stroke="#1e3a5f" stroke-width="1.5"/>
-    <text x="${cx - half + 18}" y="${top - 4}" font-size="11" fill="#1e3a5f">${p.pitch}°</text>
-  </svg>`;
-}
-
-/** After drawing: the planning questions (none for helpers), then the materials list. */
-export async function planHut(c: HutCtx): Promise<House> {
-  const m = c.mentor, stg = c.stage();
-  const p = await planPage(c.root, stg);
-  await m.say('tamo', stg === 'helper' ? `A ${p.w === 2 ? 'small and cosy' : p.w === 3 ? 'nice medium' : 'big'} hut! Let's count what we need.` : `A hut ${p.w} m by ${p.d} m. Before we chop anything, let's work out what we need.`, ['OK ▸']);
-  for (const q of planQuestions(stg, c.level('house'), p, new SeededRandom(randomSeed()))) {
-    const ok = await c.ask(q);
-    await m.say('tamo', ok ? `Yes! ${q.explain}` : `Let's check together: ${q.explain}`, ['Next ▸']);
-  }
-  c.learn('area');
-  const hs = newHouse(p), L = logsNeeded(p), R = thatchNeeded(p), days = daysLeft(hs);
-  await m.say('tamo', stg === 'helper'
-    ? `To build it we need lots of 🪵 logs for the walls and 🌾 reeds for the roof. We'll carry them together, a bit every day: about ${days} days of work!`
-    : `Our materials list: 🪵 ${L} m of log for the walls (${tripsFor(L, LOG_TRIP_M)} trips of ${LOG_TRIP_M} m) and 🌾 ${R} m² of reeds for the roof (${tripsFor(R, REED_TRIP_M2)} trips). At ${TRIPS_PER_DAY} trips a day, that's about ${days} days of work.`, ['Where does it go? ▸']);
-  return hs;
-}
-
 /* ====================================================================== a day of gathering */
+/** The dial for one trip's load or the number of trips, in the words of each age. */
+async function gatherPlan(c: HutCtx, hs: House, rates: Rates): Promise<{ load: number; trips: number }> {
+  const m = c.mentor, easy = c.easy(), what = haulNow(hs), fair = fairLoad(what, rates), left = leftNow(hs), icon = what === 'logs' ? '🪵' : '🌾';
+  const per = pieceOf(what), donkey = c.donkey(), friend = donkey ? 'Dusty' : 'Tamo';
+  const face = (n: number) => (n > fair ? `${friend}: 😣` : n >= fair - 1 ? `${friend}: 😀` : `${friend}: 🙂`);
+  const load = await dial(m, 'tamo', easy
+    ? `${what === 'logs' ? 'To the woods! Load the logs.' : 'To the stream! Load the reeds.'} Not too heavy for ${friend}!`
+    : `${what === 'logs' ? 'The poles are 2 m long' : 'Each bundle covers 1 m² of roof'}. Load up for each trip. ${donkey ? 'Dusty takes a fair share, but she sits down when it is too much.' : 'We carry them on our shoulders, you and me.'}`,
+    { icon, min: 1, max: fair + 4, start: 1, unit: what === 'logs' ? 'poles a trip' : 'bundles a trip', pictures: easy, live: face, go: 'Load up ▸' });
+  if (easy) return { load, trips: TRIPS_PER_DAY };
+  const trips = await dial(m, 'tamo', `${what === 'logs' ? 'The walls still need' : 'The roof still needs'} ${left} ${what === 'logs' ? 'm of poles' : 'm² of reeds'}. How often do we go before dark? There is light for ${TRIPS_PER_DAY} trips.`,
+    { icon: '👣', min: 1, max: TRIPS_PER_DAY, start: 1, unit: 'trips', go: 'Off we go ▸' });
+  const guess = load * per * trips;                                     // evidence for the hidden level finding: a sensible plan
+  c.noticed('number', load <= fair && (trips === TRIPS_PER_DAY || (guess >= left && guess - left < load * per)));
+  return { load, trips };
+}
+
 export async function gatherScene(c: HutCtx): Promise<void> {
   c.focus();
   await c.morning();
-  const m = c.mentor, stg = c.stage(), h0 = c.house()!, rates = c.rates();
-  const logs = h0.logs < logsNeeded(h0);
-  const q = gatherQuestion(stg, c.level('gather'), h0, new SeededRandom(randomSeed()), rates);
-  if (q) {
-    const ok = await c.ask(q);
-    await m.say('tamo', `${ok ? 'Right! ' : 'Nearly. '}${q.explain} ${logs ? 'To the woods!' : 'To the stream bank!'}`, ['Off we go ▸']);
-  } else await m.say('tamo', logs ? 'Let\'s carry logs from the woods for our walls! Count the trips with me.' : 'The walls are up! Now reeds from the stream bank for the roof.', ['Off we go ▸']);
+  const m = c.mentor, h0 = c.house()!, rates = c.rates(), easy = c.easy();
+  const { load, trips } = await gatherPlan(c, h0, rates);
   m.hide();
-  const from = c.hutTile(), to = logs ? c.woods : c.reeds();
-  const prop = logs ? 'log' : 'reeds';
-  await Promise.all([c.walk('kid', from, to, 3, prop), c.walk('tamo', [from[0] + 1, from[1]], to, 3, prop)]);
-  const r = gatherDay(h0, rates), hs: House = { ...r.house, day: c.day() };
+  const from = c.hutTile(), r = haul(h0, load, trips, rates), logs = r.what === 'logs', to = logs ? c.woods : c.reeds(), prop = logs ? 'log' : 'reeds';
+  const shown = Math.min(3, r.trips);
+  await Promise.all([c.walk('kid', from, to, shown, prop), c.walk('tamo', [from[0] + 1, from[1]], to, shown, prop)]);
+  const hs: House = { ...r.house, day: c.day() };
   c.setHouse(hs); c.refresh(); sfx.place();
-  const pr = progress(hs);
+  const pr = progress(hs), unit = logs ? 'm' : 'm²', per = pieceOf(r.what), fair = fairLoad(r.what, rates), carried = Math.min(load, fair);
+  if (r.tired) await m.say('tamo', c.donkey()
+    ? `Dusty sat down in the path and would not move! ${easy ? 'Too heavy.' : `${load} was too much for one trip, so we managed only ${r.trips} trips.`} Look at her face. A lighter load gets more done.`
+    : `Oof! My back! ${easy ? 'Too heavy for us.' : `${load} was too much for one trip, so we managed only ${r.trips} trips.`} A lighter load gets more done.`, ['Sorry! ▸']);
   if (pr.done) { await stormTest(c); return; }
+  const sum = easy ? '' : `${carried}${logs ? ' poles × 2 m' : ' bundles'} × ${r.trips} trips = ${carried * per * r.trips} ${unit}. `;
   const wallsJustDone = logs && pr.walls >= 1;
-  const left = daysLeft(hs, rates);
-  await m.say('tamo', stg === 'helper'
-    ? `${logs ? 'Look, the walls are growing! 🪵' : 'The roof is getting thicker! 🌾'} ${wallsJustDone ? 'The walls are finished! Next time: reeds for the roof.' : ''} That's enough for today.`
-    : `+${r.got} ${logs ? 'm of log' : 'm² of reeds'}. ${logs ? `Walls: ${hs.logs} of ${logsNeeded(hs)} m.` : `Roof: ${hs.thatch} of ${thatchNeeded(hs)} m².`} ${wallsJustDone ? 'The walls are up! Next: reeds for the roof. ' : ''}${TRIPS_PER_DAY} trips is a full day's work. About ${left} more day${left === 1 ? '' : 's'}.`, ['OK ▸']);
+  const see = wallsJustDone ? `The walls are up!${r.over ? ` ${easy ? 'Some logs are left' : `${r.over} m is left over`}: good firewood.` : ' Not a stick left over.'} Next: reeds for the roof.`
+    : logs ? `Look, the walls are ${pr.walls > 0.6 ? 'over my head' : pr.walls > 0.3 ? 'up to my belt' : 'up to my knees'}.${easy ? '' : ` ${r.short} m to go.`}`
+      : `The roof is growing from the bottom up, like fish scales.${easy ? '' : ` ${r.short} m² to go.`}`;
+  await m.say('tamo', `${sum}${see}`, ['Rest now ▸']);
 }
 
 /* ====================================================================== the first storm */
@@ -195,4 +129,3 @@ export async function stormTest(c: HutCtx): Promise<void> {
   c.storm(false);
 }
 
-export { MIN_SIDE };

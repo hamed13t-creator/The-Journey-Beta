@@ -5,10 +5,12 @@
  * It draws only when something changes or moves, to save battery.
  */
 import * as THREE from 'three';
-import { look, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
+import { look, geo, grp, add, BOX, CYL, SPH, TOR, M, bake, drop, hash } from './kit';
+import { cellsOf, edgesOf, edgeKey, STEP, type Shape, type Side } from './shape';
+import type { Piece } from './interior';
 import { Land, TOP, skyDome } from './land';
 import { Nature, dropNature, type ModelName, type Spot } from './nature';
-import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, lighthouse, type ModelOpts } from './models';
+import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, lighthouse, pieceModel, type ModelOpts } from './models';
 import { buildPerson, loadOutfits, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
@@ -18,7 +20,9 @@ import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
 export { TOP };
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
 
-export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number }
+export interface Ghost { kind: Kind; x: number; z: number; r: Turn; id?: string; ok: boolean; w?: number; d?: number; cells?: string }
+/** The hut as it is marked out on the ground: the floor squares so far, the door and the windows. */
+export interface Draft { x: number; z: number; shape: Shape; door?: string; wins: string[]; labels: boolean }
 export interface ViewEvents {
   tapTile(x: number, z: number): void;
   dragGhost(x: number, z: number): void;
@@ -331,12 +335,80 @@ export class IslandView {
       this.anchors.set(p.id, { el, obj: o, y: p.kind === 'hut' ? 1.0 + 0.25 * ((p.d ?? 2) - 2) : p.kind === 'tank' ? 1.3 : p.kind === 'pipe' ? 0.1 : 0.4 });
     }
     this.buildDecor(items);
+    if (this.insideId) { const f = this.roofPart(); if (f) f.visible = false; }
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
   }
 
+  /* ---------- the hut plan on the ground, and inside the hut ---------- */
+  private draftG: THREE.Group | null = null;
+  private draftKey = '';
+  /** Pegs and rope on the real ground: the floor squares, each wall's length, the door and the windows. */
+  setDraft(d: Draft | null) {
+    drop(this.draftG); this.draftG = null;
+    this.land.grid.value = d ? 1 : 0;
+    const key = d ? JSON.stringify([d.x, d.z, d.shape]) : '';
+    if (key !== this.draftKey) {                             // the grass and trees make room for the floor
+      this.draftKey = key; const real = this.decorItems.filter((p) => p.id !== 'draft');
+      this.buildDecor(d ? [...real, { id: 'draft', kind: 'hut', x: d.x, z: d.z, r: 0, ...d.shape }] : real); this.rn.shadowMap.needsUpdate = true;
+    }
+    if (d) {
+      const g = grp(), y = TOP[this.t.h[idx(d.x, d.z)] as Level], c = tileCenter(d.x, d.z); g.position.set(c.x - 0.5, y, c.z - 0.5);
+      for (const [i, j] of cellsOf(d.shape)) add(BOX(0.94, 0.03, 0.94), M('#D9B878'), i + 0.5, 0.02, j + 0.5, g);
+      const seen = new Set<string>();
+      for (const e of edgesOf(d.shape)) {
+        const [sx, sz] = STEP[e.s], x = e.i + 0.5 + sx * 0.5, z = e.j + 0.5 + sz * 0.5, flat = sz !== 0, key = edgeKey(e);
+        const isDoor = d.door === key, isWin = d.wins.includes(key);
+        if (isDoor) { add(BOX(flat ? 0.56 : 0.1, 0.62, flat ? 0.1 : 0.56), M('#8A5A30'), x, 0.31, z, g); add(SPH(0.03, 6, 5), M('#F2C14E'), x + (flat ? 0.17 : sx * 0.07), 0.31, z + (flat ? sz * 0.07 : 0.17), g); }
+        else if (isWin) add(BOX(flat ? 0.5 : 0.08, 0.3, flat ? 0.08 : 0.5), M('#6FB7D6'), x, 0.36, z, g);
+        add(BOX(flat ? 1 : 0.035, 0.035, flat ? 0.035 : 1), M('#FFF3D0'), x, 0.16, z, g);
+        for (const s of [-0.5, 0.5]) { const px = x + (flat ? s : 0), pz = z + (flat ? 0 : s), k = `${px},${pz}`; if (!seen.has(k)) { seen.add(k); add(CYL(0.03, 0.022, 0.3, 6), M('#7A4A26'), px, 0.12, pz, g); } }
+      }
+      bake(g, false);
+      if (d.labels) for (const run of runsOf(d.shape)) { const [sx, sz] = STEP[run.s], t = textSprite(`${run.len} m`); t.position.set(run.x + sx * 0.42, 0.42, run.z + sz * 0.42); g.add(t); }
+      this.draftG = g; this.scene.add(g);
+    }
+    this.kick();
+  }
+  private insideId: string | null = null;
+  private roofPart() { return this.insideId ? this.itemsG.getObjectByName(this.insideId)?.getObjectByName('roof') ?? null : null; }
+  /** Go into a hut: the roof lifts off and the camera comes down. `null` = out again, the roof comes back. */
+  enter(id: string | null): Promise<void> {
+    const out = this.roofPart();
+    if (!id) { this.insideId = null; if (out) { out.visible = true; } this.rn.shadowMap.needsUpdate = true; this.kick(); return Promise.resolve(); }
+    this.insideId = id;
+    const roof = this.roofPart(); if (!roof) return Promise.resolve();
+    const y0 = roof.position.y, t0 = performance.now(), ms = matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1 : 900;
+    return new Promise((done) => {
+      const step = () => {
+        const k = Math.min(1, (performance.now() - t0) / ms); roof.position.y = y0 + k * k * 4;
+        if (k < 1) { this.kick(); requestAnimationFrame(step); return; }
+        roof.visible = false; roof.position.y = y0; this.rn.shadowMap.needsUpdate = true; this.kick(); done();
+      };
+      step();
+    });
+  }
+  private roomG: THREE.Group | null = null;
+  /**
+   * The furniture in the open hut, and the half-metre squares the piece in hand would cover (green: it fits).
+   * Squares are counted from the hut's north-west corner before it was turned.
+   */
+  setRoom(hut: Placed | null, pieces: Piece[] = [], hint: [number, number][] = [], ok = true) {
+    drop(this.roomG); this.roomG = null;
+    if (hut) {
+      const s = { w: hut.w ?? 2, d: hut.d ?? 2, cells: hut.cells }, t = turnedSize('hut', hut.r, hut), g = grp(), still = grp(0, 0, 0, g);
+      const c = tileCenter(hut.x, hut.z); g.position.set(c.x - 0.5 + t.w / 2, TOP[this.t.h[idx(hut.x, hut.z)]] + 0.01, c.z - 0.5 + t.d / 2); g.rotation.y = hut.r * (Math.PI / 2);
+      for (const p of pieces) still.add(pieceModel(p, s));
+      bake(still);
+      const m = new THREE.MeshBasicMaterial({ color: ok ? '#58D07A' : '#F0604D', transparent: true, opacity: 0.5, depthWrite: false, depthTest: false });
+      for (const [x, z] of hint) { const q = add(geo('hint', () => new THREE.PlaneGeometry(0.46, 0.46)), m, -s.w / 2 + x / 2 + 0.25, 0.1, -s.d / 2 + z / 2 + 0.25, g); q.rotation.x = -Math.PI / 2; q.renderOrder = 4; }
+      this.roomG = g; this.scene.add(g);
+    }
+    this.rn.shadowMap.needsUpdate = true; this.kick();
+  }
+
   private model(kind: Kind, x: number, z: number, r: Turn, mo?: ModelOpts, size?: Size): THREE.Group {
-    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
+    const o = BUILD[kind](kind === 'hut' && size?.w && !mo?.house ? { house: { w: size.w, d: size.d ?? size.w, cells: size.cells, pitch: 45, layers: 2, walls: 1, roof: 1 } } : mo), { w, d } = turnedSize(kind, r, size);
     const c = tileCenter(x, z);
     o.position.set(c.x - 0.5 + w / 2, TOP[this.t.h[idx(x, z)]] ?? 0, c.z - 0.5 + d / 2);
     o.rotation.y = r * (Math.PI / 2);
@@ -543,8 +615,8 @@ export class IslandView {
     const clampT = N / 2 - 2;
     this.target.x = THREE.MathUtils.clamp(this.target.x, -clampT, clampT);
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
-    this.dist = THREE.MathUtils.clamp(this.dist, 6, this.cam.aspect < 0.8 ? 46 : 32);
-    const pt = pitchAt(this.dist), c = Math.cos(pt) * this.dist;
+    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 46 : 32);
+    const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
     this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
     this.cam.lookAt(this.target.x, 0.5, this.target.y);
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
@@ -600,6 +672,23 @@ export class IslandView {
 
   /* ---------- input: pan, pinch, wheel, tap, ghost drag ---------- */
   ghostAt: ((x: number, z: number) => boolean) | null = null;
+  /**
+   * Drawing on the ground (the hut plan, furniture): one finger paints instead of moving the camera; two fingers still
+   * zoom and pan. Gets the point in map metres (a tile's middle is .5) and whether the finger just went down.
+   */
+  paint: ((x: number, z: number, down: boolean) => void) | null = null;
+  paintY = TOP[2];
+  private groundAt(clientX: number, clientY: number, y: number): [number, number] | null {
+    const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.cam);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), hit) ? [hit.x + N / 2, hit.z + N / 2] : null;
+  }
+  /** Screen position of a point in map metres (for tests). */
+  pointToScreen(x: number, z: number, y = this.paintY): { x: number; y: number } {
+    this.placeCam(); this.cam.updateMatrixWorld();
+    const v = new THREE.Vector3(x - N / 2, y, z - N / 2).project(this.cam), r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
 
   private bindInput() {
     const el = this.canvas, pts = new Map<number, { x: number; y: number }>();
@@ -609,6 +698,7 @@ export class IslandView {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
         start = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = false;
+        if (this.paint) { const g = this.groundAt(e.clientX, e.clientY, this.paintY); grab = null; dragGhost = false; if (g) this.paint(g[0], g[1], true); return; }
         const tile = this.pick(e.clientX, e.clientY);
         dragGhost = !!(tile && this.ghostAt?.(tile[0], tile[1]));
         grab = dragGhost ? null : this.ground(e.clientX, e.clientY);
@@ -627,6 +717,7 @@ export class IslandView {
       if (!start) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
       moved = true;
+      if (this.paint) { const g = this.groundAt(e.clientX, e.clientY, this.paintY); if (g) this.paint(g[0], g[1], false); return; }
       if (dragGhost) { const tile = this.pick(e.clientX, e.clientY); if (tile) this.ev.dragGhost(tile[0], tile[1]); return; }
       if (grab) {
         const now = this.ground(e.clientX, e.clientY);
@@ -636,7 +727,7 @@ export class IslandView {
     const up = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
-      if (pts.size === 0 && start && !moved && performance.now() - start.t < 600) {
+      if (pts.size === 0 && start && !moved && !this.paint && performance.now() - start.t < 600) {
         const tile = this.pick(e.clientX, e.clientY);
         if (tile) this.ev.tapTile(tile[0], tile[1]);
       }
@@ -901,6 +992,31 @@ export class IslandView {
 
 export function hasWebGL(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+
+/** Straight wall runs of a shape, with the middle and the length of each (for the labels). */
+function runsOf(p: Shape): { x: number; z: number; len: number; s: Side }[] {
+  const out: { x: number; z: number; len: number; s: Side }[] = [], has = new Set(edgesOf(p).map(edgeKey));
+  for (const e of edgesOf(p)) {
+    const [sx, sz] = STEP[e.s], ax = sz !== 0 ? 1 : 0, az = sz !== 0 ? 0 : 1;
+    if (has.has(edgeKey({ i: e.i - ax, j: e.j - az, s: e.s }))) continue;                       // not the start of a run
+    let len = 1; while (has.has(edgeKey({ i: e.i + ax * len, j: e.j + az * len, s: e.s }))) len++;
+    out.push({ x: e.i + 0.5 + sx * 0.5 + (ax * (len - 1)) / 2, z: e.j + 0.5 + sz * 0.5 + (az * (len - 1)) / 2, len, s: e.s });
+  }
+  return out;
+}
+const TEXTS = new Map<string, THREE.SpriteMaterial>();
+/** A small paper label in the 3D view. */
+function textSprite(text: string): THREE.Sprite {
+  let m = TEXTS.get(text);
+  if (!m) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff6df'; g.strokeStyle = '#8a6a3a'; g.lineWidth = 4; g.beginPath(); g.roundRect(6, 6, 116, 52, 16); g.fill(); g.stroke();
+    g.fillStyle = '#3a2c18'; g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 34);
+    m = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, toneMapped: false }); TEXTS.set(text, m);
+  }
+  const s = new THREE.Sprite(m); s.scale.set(0.6, 0.3, 1); s.renderOrder = 6;
+  return s;
 }
 
 /** The pack's rocks are dark; ours are warm grey limestone. */

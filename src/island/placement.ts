@@ -1,7 +1,9 @@
 /**
- * The hidden placement adventure: 4 small story tasks that quietly find a starting level.
- * Each task is a staircase over 5 levels (right answer = one level up, a miss = one level down), 4 items long.
- * No score is ever shown to the child. Pure TypeScript, seeded, so it can be tested.
+ * The hidden starting level (Ak, 2026-12-22: no quiz screens). The child never sees a task: what they do in the story
+ * is quietly noticed. Opening the crate with the right label is reading, planning a load is number sense, following
+ * Noor's marks over the stones is logic, sending her lamp signal is memory.
+ * Each skill is a staircase over 5 levels (it worked = one level up, not yet = one level down). It starts from the age
+ * and the school year the parent gave. No score is ever shown to the child. Pure TypeScript, seeded, so it can be tested.
  */
 import { SeededRandom } from '../core/rng';
 
@@ -9,7 +11,8 @@ export type TaskId = 'labels' | 'crates' | 'path' | 'route';
 export type Skill = 'reading' | 'number' | 'logic' | 'memory';
 export const TASK_SKILL: Record<TaskId, Skill> = { labels: 'reading', crates: 'number', path: 'logic', route: 'memory' };
 export const SKILL_NAME: Record<Skill, string> = { reading: 'Reading', number: 'Number sense', logic: 'Logic and patterns', memory: 'Memory' };
-export const ITEMS_PER_TASK = 4;
+/** After this many noticed moments a skill is settled for the start. */
+export const ENOUGH = 8;
 
 export type Stage = 'helper' | 'builder' | 'engineer' | 'planner';
 export const STAGE_NAME: Record<Stage, string> = { helper: 'Helper', builder: 'Builder', engineer: 'Engineer', planner: 'Planner' };
@@ -17,30 +20,26 @@ const STAGES: Stage[] = ['helper', 'builder', 'engineer', 'planner'];
 export const stageForAge = (age: number): Stage => (age <= 7 ? 'helper' : age <= 10 ? 'builder' : age <= 14 ? 'engineer' : 'planner');
 /** The level a child of this age is expected to reach (1 to 5). */
 export const expectedLevel = (age: number): number => (age <= 6 ? 1 : age <= 8 ? 2 : age <= 10 ? 3 : age <= 13 ? 4 : 5);
-
-export interface Item {
-  task: TaskId;
-  level: number;
-  prompt: string;        // read aloud by the mentor
-  show?: string;         // what is shown but NOT read aloud (a crate label for the reading task)
-  pictures?: string[];   // crates to count, the stones of a pattern
-  choices: string[];     // answers to tap
-  answer: number;        // index in choices; for the route task, the sequence is in `route`
-  route?: string[];      // arrows to remember
+/** The usual age in a school year (Grade 1 = 6), or null when the parent did not say. */
+export function gradeAge(grade?: string): number | null {
+  const g = grade ? /^Grade (\d+)$/.exec(grade) : null;
+  return g ? Number(g[1]) + 5 : grade === 'Not in school yet' ? 4 : grade === 'Kindergarten' ? 5 : grade === 'College or work' ? 18 : null;
 }
+/** Where a child starts: the middle of their age and their school year, so a Grade 2 child of 10 gets a gentler start. */
+export const startLevel = (age: number, grade?: string): number => { const g = gradeAge(grade); return expectedLevel(g === null ? age : Math.round((age + g) / 2)); };
+/** Pictures and voice instead of digits and reading: ages 5 to 7, and any child who does not read alone yet. */
+export const isEasy = (p: { age?: number; readsAlone?: string }): boolean => stageForAge(p.age ?? 8) === 'helper' || p.readsAlone === 'no';
+
+/** One small moment in the story: things to choose from, and the one that works (or a signal to repeat). */
+export interface Item { level: number; ask?: string; seen?: string[]; choices: string[]; answer: number; route?: string[] }
 
 const shuffleIn = (rng: SeededRandom, right: string, wrong: string[]): { choices: string[]; answer: number } => {
   const all = [right, ...wrong.filter((w, i, a) => w !== right && a.indexOf(w) === i).slice(0, 3)];
   for (let i = all.length - 1; i > 0; i--) { const j = rng.range(0, i); [all[i], all[j]] = [all[j], all[i]]; }
   return { choices: all, answer: all.indexOf(right) };
 };
-const numberChoices = (rng: SeededRandom, right: number, spread: number) => {
-  const wrong = new Set<number>();
-  for (let n = 0; wrong.size < 3 && n < 50; n++) { const w = right + (rng.range(0, 1) ? 1 : -1) * rng.range(1, spread); if (w >= 0 && w !== right) wrong.add(w); }
-  return shuffleIn(rng, String(right), [...wrong].map(String));
-};
-
-/* ---- 1. labels on washed-up crates (reading; the label itself is never read aloud) ---- */
+/* ---- the crates on the beach: Tamo says what we need, the labels are only written (reading) ---- */
+/** The label on a crate, and what is in it. */
 const WORDS: [string, string][][] = [
   [['cat', '🐱'], ['sun', '☀️'], ['egg', '🥚'], ['hat', '🎩'], ['cup', '🥤'], ['dog', '🐶'], ['bus', '🚌']],
   [['fish', '🐟'], ['tree', '🌳'], ['milk', '🥛'], ['boat', '⛵'], ['rope', '🪢'], ['corn', '🌽'], ['star', '⭐']],
@@ -48,70 +47,60 @@ const WORDS: [string, string][][] = [
   [['a fruit that grows on trees', '🍎'], ['a tool for cutting wood', '🪚'], ['something that keeps rain off', '☂️'], ['an animal that gives wool', '🐑'], ['a light for the night', '🔦'], ['a drink from cows', '🥛']],
   [['what you need to fix a loose nail', '🔨'], ['a seed that turns into bread', '🌾'], ['something that shows the way north', '🧭'], ['a thing that stops a boat from drifting', '⚓'], ['what keeps a cut clean', '🩹'], ['something that measures how hot it is', '🌡️']],
 ];
-function labelsItem(rng: SeededRandom, level: number): Item {
-  const set = WORDS[level - 1], k = rng.range(0, set.length - 1), [word, pic] = set[k];
-  const others = set.filter((_, i) => i !== k).map(([, p]) => p);
-  const { choices, answer } = shuffleIn(rng, pic, [others[rng.range(0, others.length - 1)], ...others]);
-  return { task: 'labels', level, prompt: 'Read the label on this crate. What is inside?', show: level >= 4 ? `Inside: ${word}` : word.toUpperCase(), choices, answer };
+const NEED: Record<string, string> = { '🥚': 'something for breakfast', '🥤': 'something to drink from', '🎩': 'something for your head in the sun', '🪢': 'something to tie the poles with', '🥛': 'something to drink', '🌽': 'something to eat', '🐟': 'something to eat', '🔨': 'something to hit pegs into the ground', '🪣': 'something to carry water in', '🕯️': 'a light for tonight', '🪚': 'something to cut the poles with', '☂️': 'something to keep the rain off', '🔦': 'a light for tonight', '🍎': 'something to eat', '🧭': 'something to find our way', '⚓': 'something to hold the raft in place', '🩹': 'something for a scratch', '🌾': 'something to sow later' };
+/** Three crates; the text says what we need, never the word on the label. */
+export function crateItem(rng: SeededRandom, level: number): Item {
+  const set = WORDS[level - 1], able = set.filter(([, p]) => NEED[p]), [word, pic] = able[rng.range(0, able.length - 1)];
+  const others = set.filter(([, p]) => p !== pic && NEED[p] !== NEED[pic]).map(([w]) => w);
+  const a = others.splice(rng.range(0, others.length - 1), 1)[0], b = others[rng.range(0, others.length - 1)];
+  const { choices, answer } = shuffleIn(rng, word, [a, b]);
+  return { level, ask: NEED[pic], choices, answer };
 }
+/** What is inside a crate, by its label. */
+export const insideCrate = (label: string) => WORDS.flat().find(([w]) => w === label)?.[1] ?? '📦';
 
-/* ---- 2. counting crates (number sense) ---- */
-function cratesItem(rng: SeededRandom, level: number): Item {
-  if (level === 1) { const n = rng.range(2, 5); return { task: 'crates', level, prompt: 'How many crates washed up?', pictures: Array(n).fill('📦'), ...numberChoices(rng, n, 2) }; }
-  if (level === 2) { const n = rng.range(6, 10); return { task: 'crates', level, prompt: 'How many crates washed up?', pictures: Array(n).fill('📦'), ...numberChoices(rng, n, 3) }; }
-  if (level === 3) { const a = rng.range(12, 25), b = rng.range(5, 9); return { task: 'crates', level, prompt: `One pile has ${a} planks. Another has ${b}. How many planks in all?`, ...numberChoices(rng, a + b, 10) }; }
-  if (level === 4) { const g = rng.range(3, 6), e = rng.range(4, 8); return { task: 'crates', level, prompt: `There are ${g} crates with ${e} cans in each. How many cans?`, ...numberChoices(rng, g * e, 6) }; }
-  const need = rng.range(5, 12) * 10, have = rng.range(2, need / 10 - 2) * 10 + rng.range(1, 9);
-  return { task: 'crates', level, prompt: `The shelter needs ${need} nails. We found ${have}. How many more do we need?`, ...numberChoices(rng, need - have, 10) };
-}
-
-/* ---- 3. safe path across the river stones (logic: what comes next) ---- */
-function pathItem(rng: SeededRandom, level: number): Item {
+/* ---- Noor's marks on the stepping stones (logic: which stone comes next) ---- */
+export function stoneItem(rng: SeededRandom, level: number): Item {
   let seq: string[], right: string, wrong: string[];
   if (level === 1) { const [a, b] = rng.range(0, 1) ? ['🔴', '🔵'] : ['🟡', '🟢']; seq = [a, b, a, b, a]; right = b; wrong = [a, '🟣', '🟠']; }
   else if (level === 2) { const s = rng.range(1, 5); seq = [s, s + 1, s + 2, s + 3].map(String); right = String(s + 4); wrong = [s + 5, s + 3, s + 6].map(String); }
   else if (level === 3) { const st = rng.range(2, 5), s = rng.range(1, 4) * st; seq = [0, 1, 2, 3].map((i) => String(s + i * st)); right = String(s + 4 * st); wrong = [s + 4 * st + 1, s + 3 * st + 1, s + 5 * st].map(String); }
   else if (level === 4) { const s = rng.range(1, 3); seq = [0, 1, 2, 3].map((i) => String(s * 2 ** i)); right = String(s * 16); wrong = [s * 10, s * 12, s * 14].map(String); }
   else { const s = rng.range(1, 3); seq = [0, 1, 2, 3].map((i) => String((s + i) ** 2)); right = String((s + 4) ** 2); wrong = [(s + 4) ** 2 - 1, (s + 3) ** 2 + 2 * (s + 3), (s + 3) ** 2 + 4].map(String); }
-  return { task: 'path', level, prompt: 'Only the stones that follow the pattern are safe. Which stone comes next?', pictures: seq, ...shuffleIn(rng, right, wrong) };
+  return { level, seen: seq, ...shuffleIn(rng, right, wrong) };
 }
 
-/* ---- 4. remember the route back to the spring (memory) ---- */
-const ARROWS = ['⬆️', '➡️', '⬇️', '⬅️'];
-function routeItem(rng: SeededRandom, level: number): Item {
-  const len = level + 1, route: string[] = [];
-  for (let i = 0; i < len; i++) { let a: string; do a = ARROWS[rng.range(0, 3)]; while (a === route[i - 1]); route.push(a); }
-  return { task: 'route', level, prompt: 'Watch the way to the spring, then tap the same steps.', route, choices: ARROWS, answer: -1 };
+/* ---- Noor's lamp signal, short and long flashes (memory) ---- */
+export function signalItem(rng: SeededRandom, level: number): Item {
+  const route = Array.from({ length: level + 2 }, () => (rng.range(0, 1) ? '●' : '▬'));
+  if (new Set(route).size === 1) route[route.length - 1] = route[0] === '●' ? '▬' : '●';
+  return { level, route, choices: ['●', '▬'], answer: -1 };
 }
 
-const MAKERS: Record<TaskId, (rng: SeededRandom, level: number) => Item> = { labels: labelsItem, crates: cratesItem, path: pathItem, route: routeItem };
+export interface TaskRun { task: TaskId; level: number; asked: number; best: number; answers: { level: number; ok: boolean; ms: number }[] }
 
-export interface TaskRun { task: TaskId; seed: number; level: number; asked: number; best: number; answers: { level: number; ok: boolean; ms: number }[] }
-
-export const startTask = (task: TaskId, age: number, seed: number): TaskRun => ({ task, seed, level: expectedLevel(age), asked: 0, best: 0, answers: [] });
-
-/** The next item, or null when the task is done. Same seed and answers = same items. */
-export function nextItem(run: TaskRun): Item | null {
-  if (run.asked >= ITEMS_PER_TASK) return null;
-  const rng = new SeededRandom(run.seed * 31 + run.asked * 7 + run.level);
-  return MAKERS[run.task](rng, run.level);
-}
-
-/** Check an answer: an index for choice tasks, the tapped arrows for the route task. */
-export const isRight = (item: Item, given: number | string[]): boolean =>
-  item.task === 'route' ? Array.isArray(given) && given.join() === item.route!.join() : given === item.answer;
-
-export function answer(run: TaskRun, item: Item, ok: boolean, ms: number): TaskRun {
-  const answers = [...run.answers, { level: item.level, ok, ms }];
-  return { ...run, answers, asked: run.asked + 1, best: ok ? Math.max(run.best, item.level) : run.best, level: Math.min(5, Math.max(1, run.level + (ok ? 1 : -1))) };
+const TASK_OF: Record<Skill, TaskId> = { reading: 'labels', number: 'crates', logic: 'path', memory: 'route' };
+export type Runs = Partial<Record<TaskId, TaskRun>>;
+export interface Who { age?: number; grade?: string }
+export const startTask = (task: TaskId, who: Who): TaskRun => ({ task, level: startLevel(who.age ?? 8, who.grade), asked: 0, best: 0, answers: [] });
+/** The level to use for the next moment of this skill. */
+export const levelNow = (runs: Runs, skill: Skill, who: Who): number => runs[TASK_OF[skill]]?.level ?? startLevel(who.age ?? 8, who.grade);
+/** Something the child did worked, or not yet: one step on that skill's staircase. */
+export function notice(runs: Runs, skill: Skill, ok: boolean, who: Who, ms = 0): Runs {
+  const task = TASK_OF[skill], r = runs[task] ?? startTask(task, who);
+  if (r.asked >= ENOUGH) return runs;
+  return { ...runs, [task]: { ...r, answers: [...r.answers, { level: r.level, ok, ms }], asked: r.asked + 1, best: ok ? Math.max(r.best, r.level) : r.best, level: Math.min(5, Math.max(1, r.level + (ok ? 1 : -1))) } };
 }
 
 export interface StartPoint { stage: Stage; levels: Record<Skill, number>; strengths: Skill[]; grow: Skill; at: string }
 
-/** Starting point from the 4 tasks: the age's stage, one stage lower if number sense and logic are well below the age. */
-export function startPoint(age: number, runs: Partial<Record<TaskId, TaskRun>>, now = new Date()): StartPoint {
+/**
+ * Starting point from what was noticed: the age's stage, one stage lower if number sense and logic were both well below
+ * the age. A skill nobody saw yet counts as the level expected from the age and the school year.
+ */
+export function startPoint(age: number, runs: Runs, grade?: string, now = new Date()): StartPoint {
   const levels = { reading: 0, number: 0, logic: 0, memory: 0 } as Record<Skill, number>;
-  for (const t of Object.keys(TASK_SKILL) as TaskId[]) levels[TASK_SKILL[t]] = runs[t]?.best ?? 0;
+  for (const t of Object.keys(TASK_SKILL) as TaskId[]) levels[TASK_SKILL[t]] = runs[t] ? runs[t]!.best || runs[t]!.level : startLevel(age, grade);
   const exp = expectedLevel(age);
   let stage = stageForAge(age);
   if ((levels.number + levels.logic) / 2 <= exp - 2 && stage !== 'helper') stage = STAGES[STAGES.indexOf(stage) - 1];

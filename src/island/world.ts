@@ -5,14 +5,17 @@
  * Heights: 0 = sea, 1 = shore (sand), 2 = plain (grass), 3 = hill.
  * Water rule 1 ("water flows downhill") lives here too: water moves from a tile to a neighbour of the same or lower height.
  */
+import { cellsOf, turnCell, goodShape, type Shape } from './shape';
+
 export const N = 24;
 export type Level = 0 | 1 | 2 | 3;
 export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
 
 /** A placed thing. A hut the child drew has its own size (w, d in tiles = metres); everything else uses KINDS. */
-export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn; w?: number; d?: number }
-export type Size = { w?: number; d?: number };
+export interface Placed { id: string; kind: Kind; x: number; z: number; r: Turn; w?: number; d?: number; cells?: string }
+/** `cells` = which squares of the w x d box are floor (a hut drawn as an L, a T...); see shape.ts. */
+export type Size = { w?: number; d?: number; cells?: string };
 
 export interface KindInfo { name: string; w: number; d: number; max: number; emoji: string; hint: string }
 export const KINDS: Record<Kind, KindInfo> = {
@@ -97,6 +100,7 @@ export function turnedSize(kind: Kind, r: Turn, s?: Size): { w: number; d: numbe
 /** Tiles covered by a thing (width and depth swap when it is turned a quarter). */
 export function footprint(kind: Kind, x: number, z: number, r: Turn, s?: Size): [number, number][] {
   const { w, d } = turnedSize(kind, r, s), out: [number, number][] = [];
+  if (s?.cells && s.w && s.d) return cellsOf({ w: s.w, d: s.d, cells: s.cells }).map(([i, j]) => { const [a, b] = turnCell(i, j, s.w!, s.d!, r); return [x + a, z + b] as [number, number]; });
   for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push([x + i, z + j]);
   return out;
 }
@@ -167,7 +171,10 @@ export function cleanItems(t: Terrain, raw: unknown): Placed[] {
     const o = r as Record<string, unknown>;
     if (typeof o.kind !== 'string' || !(o.kind in KINDS)) continue;
     const p: Placed = { id: String(o.id ?? ''), kind: o.kind as Kind, x: Number(o.x) | 0, z: Number(o.z) | 0, r: ((Number(o.r) | 0) & 3) as Turn };
-    if (p.kind === 'hut' && o.w !== undefined) { p.w = Math.max(2, Math.min(4, Number(o.w) | 0)); p.d = Math.max(2, Math.min(4, Number(o.d) | 0)); }
+    if (p.kind === 'hut' && o.w !== undefined) {
+      const s: Shape = { w: Number(o.w) | 0, d: Number(o.d) | 0, ...(typeof o.cells === 'string' ? { cells: o.cells } : {}) };
+      if (goodShape(s)) Object.assign(p, s); else { p.w = Math.max(2, Math.min(4, s.w)); p.d = Math.max(2, Math.min(4, s.d)); }
+    }
     if (!p.id || out.some((q) => q.id === p.id)) p.id = newId(p.kind, out);
     if (whyNot(t, out, { ...p, id: undefined }) === null) out.push(p);
   }

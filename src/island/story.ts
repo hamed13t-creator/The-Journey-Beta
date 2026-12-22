@@ -1,20 +1,17 @@
 /**
- * Phase 1, milestone 2: onboarding. Parent setup -> child profile (nickname, avatar, interests) -> storm opening ->
- * shelter before dark with Tamo (he shows, you build together, then alone) -> placement tasks at dusk -> night ->
- * placement tasks in the morning -> starting point set, Mira arrives, free building opens.
+ * Onboarding: parent setup -> child profile (nickname, avatar, interests, animal friend) -> the first day (opening.ts,
+ * a different one for each age and interest) -> Mira arrives, and free building opens.
  */
 import { h, clear } from '../game/dom';
 import { SeededRandom, randomSeed } from '../core/rng';
 import type { IslandView } from './view';
-import { Mentor, wait } from './mentor';
-import { LOOKS, KID0, TAMO, MIRA, normLook, snap, type Look } from './people';
+import type { Mentor } from './mentor';
+import { LOOKS, KID0, MIRA, normLook, snap, type Look } from './people';
 import { cleanNickname, grownUpQuestion, INTERESTS, type Profile } from './profile';
-import { startTask, nextItem, answer, isRight, startPoint, stageForAge, STAGE_NAME, type TaskId, type Item, type Stage } from './placement';
+import { startPoint, STAGE_NAME, type Stage, type Skill } from './placement';
 import { shelterSpot, idx, N, type Terrain } from './world';
 import { PETS, PET_NAMES, type Pet } from './animals';
-import { FIND, type FindId, type Quest } from './explore';
-import { sfx } from './sfx';
-import type { Problem } from './problems';
+import type { FindId, Quest } from './explore';
 
 export interface StoryCtx {
   root: HTMLElement;          // full-screen layer for pages (parent setup, profile)
@@ -33,10 +30,15 @@ export interface StoryCtx {
   waitFinds: (ids: FindId[]) => Promise<void>;
   /** The small goal line at the top ("Find: wood, water"), and an arrow over a place for helpers. */
   goal: (text: string | null, at?: { x: number; z: number } | null) => void;
-  /** Open the map; with a question when asked. */
-  openMap: (question: boolean) => Promise<void>;
-  /** Ask a problem in the mentor bubble and log the answer. */
-  ask: (p: Problem) => Promise<boolean>;
+  /** Resolves when the explorer stands on or next to this tile (the child walks there freely). */
+  arrive: (tile: number) => Promise<void>;
+  openMap: () => Promise<void>;
+  /** The age stage for the first day, and whether to use pictures and voice instead of digits and reading. */
+  stage: () => Stage;
+  easy: () => boolean;
+  /** Quiet evidence for the starting level (never shown to the child), and the level to use for the next moment. */
+  noticed: (skill: Skill, ok: boolean, ms?: number) => void;
+  level: (skill: Skill) => number;
   /** Add a Field Journal card. */
   learn: (id: string) => void;
 }
@@ -164,267 +166,10 @@ export function profileSetup(ctx: StoryCtx): Promise<void> {
   });
 }
 
-/* ====================================================================== storm opening */
-export async function stormOpening(ctx: StoryCtx): Promise<void> {
-  const v = ctx.view(), t = ctx.terrain, bx = t.boat % N, bz = (t.boat / N) | 0;
-  const storm = h('div.storm', h('div.rain'), h('div.storm-text'));
-  ctx.root.append(storm);
-  const line = storm.querySelector('.storm-text')!;
-  const skip = h('button.ob-skip', { type: 'button', onclick: () => { skipped = true; } }, 'Skip ▸▸');
-  let skipped = false;
-  if (ctx.profile().sessions > 1) storm.append(skip);
-  v.setSky(0.55);
-  v.flyTo(bx, bz + 6, 7, 0);
-  for (const s of ['A storm. Wind. Waves.', 'Your little boat is thrown onto a beach…', '…of an island no one lives on.']) {
-    if (skipped) break;
-    line.textContent = s; ctx.mentor.speak(s); await wait(2600);
-  }
-  storm.classList.add('clear');
-  v.setSky(0.25);
-  v.flyTo(12, 12, 30, skipped ? 0 : 3200);
-  await wait(skipped ? 300 : 3400);
-  storm.remove();
-  const p = ctx.profile(), pet = p.pet ?? { kind: 'dog' as Pet, name: PET_NAMES.dog }, kidAt = idx(bx, bz - 1);
-  v.setPerson('kid', p.look ?? KID0, bx, bz - 1, [bx, bz - 4]);
-  v.flyTo(bx, bz - 1, 7);
-  await wait(skipped ? 200 : 1300);
-  // the animal friend climbs out of the boat
-  const kind = PETS.find((a) => a.id === pet.kind)!;
-  v.setPet(pet.kind, t.boat);
-  await ctx.mentor.say('tamo', `Something moves in the boat… It's ${pet.name}, your ${kind.name.toLowerCase()}! ${pet.name} made it through the storm too.`, ['Hug ' + pet.name + ' ▸'], undefined, { quiet: false });
-  await v.petWalk([idx(bx + 1, bz), idx(bx + 1, bz - 1)]);
-  v.petJoy(); sfx.right();
-  await wait(600);
-  v.setPerson('tamo', TAMO, bx + 2, bz - 2, [bx, bz - 1]);
-  v.flyTo(bx + 1, bz - 2, 8);
-  await wait(900);
-  v.wave('tamo');
-  await ctx.mentor.say('tamo', `Hello! Are you all right? I'm Tamo, I build things. My boat broke in the storm too. You must be ${p.nickname}, and who is this? ${pet.name}! Hello, ${pet.name}.`);
-  ctx.setQuest({ ...ctx.quest(), at: kidAt });
-  ctx.save({ ...ctx.profile(), step: 'explore' });
-}
-
-/* ====================================================================== day 1: explore before dark */
-export async function exploreDay1(ctx: StoryCtx): Promise<void> {
-  const m = ctx.mentor, stage = stageForAge(ctx.profile().age ?? 8), pet = ctx.profile().pet?.name ?? 'your friend';
-  await m.say('tamo', 'Five things keep us alive on an island: shelter, water, food, fire and tools. Look at the board at the top: it shows how we are doing.', ['I see it ▸']);
-  const need: FindId[] = ['woods', 'stream'];
-  const missing = () => need.filter((id) => !ctx.quest().finds.includes(id));
-  if (missing().length) {
-    await m.say('tamo', `The sun is going down. Before dark we need wood for a shelter and fresh water. Tap the ground to walk, and ${pet} will follow. I'll wait by the beach.`, ['Let\'s explore ▸']);
-    m.hide();
-    const show = () => {
-      const left = missing();
-      const help = stage === 'helper' ? left.map((id) => FIND[id])[0] : null;
-      ctx.goal(left.length ? `Find: ${left.map((id) => (id === 'woods' ? '🌳 wood' : '💧 fresh water')).join(' · ')}` : null, help ? { x: help.x, z: help.z } : null);
-    };
-    show();
-    for (const id of need) { await ctx.waitFinds([id]); show(); }
-    ctx.goal(null, null);
-  }
-  // the first map, drawn from what we saw
-  await m.say('tamo', 'Let\'s draw what we found on a map, so we never get lost. North is always at the top.', ['🗺️ Open the map']);
-  m.hide();
-  await ctx.openMap(true);
-  const spot = shelterSpot(ctx.terrain);
-  await m.say('tamo', 'Now back to the beach: we build our shelter there, near the woods and not too far from the water.', ['Walk back ▸']);
-  m.hide();
-  await ctx.walkKid(idx(spot.x - 1, spot.z + 2));
-  ctx.save({ ...ctx.profile(), step: 'shelter' });
-}
-
-/* ====================================================================== shelter before dark: a lean-to */
-// A lean-to: a ridge pole on two forked posts, branches leaned on it steeply (bushcraft guides lean them at about
-// 60 degrees; grass thatch needs at least 45, FAO), then leaves and grass on top. 4 sections of n branches.
-const LOGS_PER_WALL: Record<Stage, number> = { helper: 3, builder: 5, engineer: 6, planner: 8 };
-
-export async function shelterBuild(ctx: StoryCtx): Promise<void> {
-  const v = ctx.view(), m = ctx.mentor, p = ctx.profile(), stage = stageForAge(p.age ?? 8), n = LOGS_PER_WALL[stage];
-  const spot = shelterSpot(ctx.terrain), logs = [0, 0, 0, 0];
-  const show = (roof = false) => v.setShelter(spot, logs, n, roof);
-  v.setPerson('kid', p.look ?? KID0, spot.x - 1, spot.z + 2, [spot.x, spot.z]);
-  v.setPerson('tamo', TAMO, spot.x + 2, spot.z + 2, [spot.x, spot.z]);
-  v.flyTo(spot.x + 1, spot.z + 1, 8);
-  v.setSky(0.3, { x: spot.x + 2, z: spot.z + 2 });
-  show();
-
-  // 1. Tamo shows
-  await m.say('tamo', `It's late, so tonight we build a lean-to: quick and dry. I tied a long pole between two forked posts. Now we lean branches on it, steep like a slide, so the rain runs off. It has 4 parts, and each part needs ${n} branches. Watch me do the first part, and count with me.`);
-  for (let i = 1; i <= n; i++) {
-    logs[0] = i; show();
-    m.say('tamo', `${i}…`, [], undefined, { quiet: true }); m.speak(String(i));
-    await wait(750);
-  }
-  v.setSky(0.4);
-  await m.say('tamo', `${n} branches. The first part is done!`);
-
-  // 2. together
-  await new Promise<void>((done) => {
-    const carry = h('button.mt-btn.go.big', { type: 'button', 'data-act': 'carry', onclick: () => {
-      logs[1]++; show(); m.speak(String(logs[1]));
-      count.textContent = `${logs[1]} of ${n}`;
-      if (logs[1] >= n) done();
-    } }, '🪵 Carry a branch');
-    const count = h('p.mt-count', `0 of ${n}`);
-    m.say('tamo', 'Now we build the second part together. Tap to carry a branch. I will count.', [], h('div.mt-extra', count, carry));
-  });
-  v.setSky(0.5);
-  await m.say('tamo', `That's ${n}! Part two is done. You are a real builder.`);
-
-  // 3. alone
-  if (stage === 'helper') {
-    for (const w of [2, 3]) {
-      await m.say('tamo', `Now you build part ${w + 1} alone. Lean ${n} branches, then press Done.`, ['OK ▸']);
-      for (;;) {
-        await new Promise<void>((done) => {
-          const carry = h('button.mt-btn.big', { type: 'button', 'data-act': 'carry', onclick: () => { logs[w]++; show(); } }, '🪵 Carry a branch');
-          const back = h('button.mt-btn', { type: 'button', 'data-act': 'back', onclick: () => { logs[w] = Math.max(0, logs[w] - 1); show(); } }, '↩ Take one off');
-          const fin = h('button.mt-btn.go', { type: 'button', 'data-act': 'done', onclick: () => done() }, '✓ Done');
-          m.say('tamo', `Part ${w + 1}: ${n} branches.`, [], h('div.mt-extra', back, carry, fin));
-        });
-        if (logs[w] === n) { await m.say('tamo', `Yes! ${n} branches, no gaps.`); break; }
-        if (logs[w] < n) await m.say('tamo', `Look, there is a gap: the rain would come in there. Count the branches with me: you put ${logs[w]}. A part needs ${n}. Add more!`, ['Try again ▸']);
-        else { await m.say('tamo', `Too many: they push into the next part and slide off. You put ${logs[w]}, a part needs ${n}. Take some off!`, ['Try again ▸']); }
-      }
-    }
-  } else {
-    const roofLogs = stage === 'builder' ? 0 : 2;
-    const right = 2 * n + roofLogs;
-    const ask = stage === 'builder'
-      ? `Parts three and four still need ${n} branches each. How many branches do we carry from the woods?`
-      : `Parts three and four still need ${n} branches each. We also need 4 pegs to hold the branches down in the wind, and we cut 2 pegs from one branch. How many branches do we carry?`;
-    for (let tries = 0; ; tries++) {
-      const rng = new SeededRandom(n * 13 + tries);
-      const choices = [...new Set([right, right - n, right + 2, roofLogs ? 2 * n + 4 : 2 * n - 2, n + 2].filter((x) => x > 0))].slice(0, 4);
-      for (let i = choices.length - 1; i > 0; i--) { const j = rng.range(0, i); [choices[i], choices[j]] = [choices[j], choices[i]]; }
-      const pick = choices[await m.say('tamo', ask, choices.map(String))];
-      if (pick === right) {
-        for (let i = 1; i <= n; i++) { logs[2] = i; logs[3] = i; show(); await wait(220); }
-        await m.say('tamo', `${right} branches, exactly right. ${roofLogs ? `${n} + ${n} for the two parts, and 2 branches make the 4 pegs.` : `${n} + ${n} = ${right}.`} Great planning!`);
-        break;
-      }
-      const forWalls = Math.min(pick, 2 * n);
-      logs[2] = Math.min(n, forWalls); logs[3] = Math.max(0, forWalls - n); show();
-      if (pick < right) await m.say('tamo', `We carried ${pick} branches… but look, ${logs[3] < n ? 'part four stopped with a gap' : 'there is nothing left for the pegs'}. We were ${right - pick} short. ${roofLogs ? 'Count the parts and the pegs.' : `Two parts with ${n} branches each.`}`, ['Plan again ▸']);
-      else await m.say('tamo', `We carried ${pick} branches: ${pick - right} too many. Our arms are tired! ${roofLogs ? `Parts: ${n} + ${n}. Pegs: 4, 2 from each branch.` : `Two parts with ${n} branches each.`}`, ['Plan again ▸']);
-      if (tries >= 1) { logs[2] = n; logs[3] = n; show(); await m.say('tamo', `Let me show you: ${n} + ${n} = ${2 * n}${roofLogs ? `, plus 2 branches for 4 pegs = ${right}` : ''}. Next time you'll get it!`); break; }
-    }
-  }
-
-  // 4. the roof, then dusk
-  show(true);
-  v.setSky(0.75, { x: spot.x + 2, z: spot.z + 2 });
-  await m.say('tamo', `Now leaves and dry grass on top, from the bottom up like fish scales… Just in time! The sun is setting.${stage === 'helper' ? '' : ' Feel how steep it is: about 60°. Rain slides off a steep roof before it can soak in.'}`);
-  ctx.save({ ...ctx.profile(), step: 'tasks1' });
-}
-
-/* ====================================================================== placement tasks */
-const TASK_INTRO: Record<TaskId, [string, string]> = {
-  labels: ['tamo', 'Some crates washed up from your boat. Help me find what is in them. Read each label.'],
-  crates: ['tamo', 'Let\'s count what we saved from the storm.'],
-  path: ['tamo', 'Good morning! The way up to the spring is slippery. Only some stones are safe to step on: they follow a pattern.'],
-  route: ['tamo', 'Now remember the way back from the spring, so you can find water any time.'],
-};
-
-export async function placementTasks(ctx: StoryCtx, tasks: TaskId[]): Promise<void> {
-  const m = ctx.mentor;
-  for (const task of tasks) {
-    const p = ctx.profile();
-    let run = p.runs[task];
-    if (run && run.asked >= 4) continue;
-    run ??= startTask(task, p.age ?? 8, randomSeed());
-    await m.say(TASK_INTRO[task][0] as 'tamo', TASK_INTRO[task][1]);
-    for (let item = nextItem(run); item; item = nextItem(run)) {
-      const t0 = performance.now();
-      const ok = await askItem(m, item);
-      run = answer(run, item, ok, performance.now() - t0);
-      ctx.save({ ...ctx.profile(), runs: { ...ctx.profile().runs, [task]: run } });
-      m.say('tamo', ok ? 'Yes! 🎉' : 'Good try. Here is another one.', [], undefined, { quiet: !ok });
-      await wait(900);
-    }
-  }
-}
-
-function askItem(m: Mentor, item: Item): Promise<boolean> {
-  if (item.task === 'route') return askRoute(m, item);
-  return new Promise((done) => {
-    const extra = h('div.mt-extra.col');
-    if (item.show) extra.append(h('div.task-label', item.show));
-    if (item.pictures) extra.append(h('div.task-pics' + (item.task === 'path' ? '.stones' : ''), ...item.pictures.map((x) => h('span', x)), item.task === 'path' ? h('span.q', '?') : null));
-    const ch = h('div.task-choices');
-    item.choices.forEach((c, i) => ch.append(h('button.task-choice', { type: 'button', 'data-choice': i, onclick: () => done(isRight(item, i)) }, c)));
-    extra.append(ch);
-    m.say('tamo', item.prompt, [], extra);
-  });
-}
-
-async function askRoute(m: Mentor, item: Item): Promise<boolean> {
-  const route = item.route!;
-  const shown = h('div.task-pics.route');
-  m.say('tamo', item.prompt, [], h('div.mt-extra.col', shown));
-  await wait(600);
-  for (const a of route) { clear(shown); shown.append(h('span.flash', a)); await wait(800); clear(shown); await wait(200); }
-  return new Promise((done) => {
-    const got: string[] = [];
-    const tray = h('div.task-pics.route');
-    const pads = h('div.task-choices.arrows');
-    item.choices.forEach((a) => pads.append(h('button.task-choice', { type: 'button', 'data-arrow': a, onclick: () => {
-      got.push(a); tray.append(h('span', a));
-      if (got.length === route.length) setTimeout(() => done(isRight(item, got)), 300);
-    } }, a)));
-    m.say('tamo', `Your turn: tap the ${route.length} steps in the same order.`, [], h('div.mt-extra.col', tray, pads), { quiet: false });
-  });
-}
-
-/* ====================================================================== night and morning */
-export async function nightScene(ctx: StoryCtx): Promise<void> {
-  const v = ctx.view(), m = ctx.mentor, spot = shelterSpot(ctx.terrain), p = ctx.profile(), stage = stageForAge(p.age ?? 8);
-  v.setShelter(spot, [1, 1, 1, 1], 1, true);
-  v.setPerson('kid', p.look ?? KID0, spot.x + 2, spot.z + 3, [spot.x + 2, spot.z + 2]);
-  v.setPerson('tamo', TAMO, spot.x + 3, spot.z + 2, [spot.x + 2, spot.z + 2]);
-  v.petTo(idx(spot.x + 1, spot.z + 3));
-  v.flyTo(spot.x + 2, spot.z + 2, 7);
-  v.setSky(0.92);
-  if (!ctx.quest().fireLit) {
-    await m.say('tamo', 'Now a signal fire! If a ship passes in the night, it will see our light. But first: what does a fire need?');
-    let ok = true;
-    if (stage === 'helper') {
-      const want = [['🪵', 'wood'], ['✨', 'a spark'], ['💨', 'air']];
-      await new Promise<void>((done) => {
-        const got = new Set<string>();
-        const row = h('div.task-choices.three');
-        for (const [e, name] of want) row.append(h('button.task-choice.big', { type: 'button', 'data-fire': name, onclick: (ev: Event) => {
-          got.add(name); (ev.currentTarget as HTMLButtonElement).disabled = true; sfx.tap(); m.speak(name);
-          v.setSky(0.92 + got.size * 0.02, { x: spot.x + 2, z: spot.z + 2 });
-          if (got.size === 3) setTimeout(done, 500);
-        } }, h('span', e), ' ', name));
-        m.say('tamo', 'A fire needs three friends. Tap them all: wood to burn, a spark to light it, and air to breathe.', [], h('div.mt-extra.col', row));
-      });
-    } else {
-      const q: Problem = stage === 'builder'
-        ? { family: 'fire', level: 2, input: 'choice', text: 'A fire needs fuel (wood), heat (a spark) and one more thing. What is it?', choices: ['Water', 'Air (oxygen)', 'Sand'], answer: 1, explain: 'Fire needs fuel, heat and oxygen from the air. Take one away and it goes out.', demo: 'short' }
-        : stage === 'engineer'
-          ? { family: 'fire', level: 3, input: 'choice', text: 'Fire needs fuel, heat and oxygen. Before we sleep we must put it out. Covering it with earth works because it takes away…', choices: ['the fuel', 'the oxygen', 'the light'], answer: 1, explain: 'Earth or sand cuts off the air, so the oxygen is gone. Water mostly takes away the heat.', demo: 'short' }
-          : { family: 'fire', level: 4, input: 'choice', text: 'To put a campfire out we pour water, stir the ashes and pour again, until it is cold to the touch. Which side of the fire triangle does the water mostly remove?', choices: ['Heat', 'Fuel', 'Oxygen'], answer: 0, explain: 'Water cools the burning wood below the heat it needs to keep burning. Stirring finds the hidden hot coals.', demo: 'short' };
-      ok = await ctx.ask(q);
-      if (!ok) await m.say('tamo', q.explain);
-    }
-    v.setSky(1, { x: spot.x + 2, z: spot.z + 2 });
-    sfx.right();
-    ctx.setQuest({ ...ctx.quest(), fireLit: true });
-    ctx.learn('firetri');
-    await m.say('tamo', `${ok ? 'Right! ' : ''}Fuel, heat and air: our fire burns bright. ${(p.age ?? 8) < 12 ? 'In real life, only light a fire with a grown-up.' : 'In real life, always clear the ground and keep water close.'}`);
-  }
-  v.setSky(1, { x: spot.x + 2, z: spot.z + 2 });
-  await m.say('tamo', `The fire is warm, and the shelter will keep the rain off. You did great today, ${p.nickname}. ${p.pet?.name ?? 'Your friend'} is already asleep. Tomorrow we look for the spring where the stream begins.`, ['☀️ Next morning']);
-  v.setSky(0);
-  ctx.save({ ...ctx.profile(), step: 'tasks2' });
-}
-
 /* ====================================================================== starting point and Mira */
 export async function reportScene(ctx: StoryCtx): Promise<void> {
   const p = ctx.profile(), v = ctx.view(), spot = shelterSpot(ctx.terrain);
-  const start = startPoint(p.age ?? 8, p.runs);
+  const start = startPoint(p.age ?? 8, p.runs, p.grade);
   ctx.save({ ...p, start });
   ctx.setQuest({ ...ctx.quest(), at: idx(spot.x - 1, spot.z + 2) });
   v.setPerson('kid', p.look ?? KID0, spot.x - 1, spot.z + 2, [spot.x, spot.z]);
@@ -433,12 +178,12 @@ export async function reportScene(ctx: StoryCtx): Promise<void> {
   v.setPerson('mira', MIRA, spot.x - 2, spot.z + 1, [spot.x, spot.z]);
   v.flyTo(spot.x, spot.z + 1, 9);
   v.wave('mira');
-  await ctx.mentor.say('mira', `Hello there! I'm Mira, the farmer. I saw your signal fire last night from my raft, so I came. I brought two goats and four hens.`);
-  await ctx.mentor.say('mira', 'They need a home and fresh water every day. The river is far from here, so plan well: where will the goat pen go?');
+  await ctx.mentor.say('mira', `Hello there! I'm Mira, a farmer. I was lost out there on my raft. No lighthouse, only black water. Then I saw your little fire.`);
+  await ctx.mentor.say('mira', 'I lost my farm to the drought. These two goats and four hens are all I have. May we stay?', ['Welcome, Mira! ▸']);
   ctx.leantoAt(spot.x, spot.z);
   v.setShelter(null);
   ctx.setQuest({ ...ctx.quest(), shelter: 1 });
-  await ctx.mentor.say('tamo', `And us? Our lean-to is fine for a few nights, but the rainy season is coming. We need a real hut. You design it, ${p.nickname}: let's draw it on squared paper.`, ['✏️ Draw my hut']);
+  await ctx.mentor.say('tamo', `That makes three of us, and the rainy season is coming. The lean-to is too small. You design our hut, ${p.nickname}. Not on paper: let's mark it right here on the ground!`, ['📐 Mark my hut']);
   ctx.save({ ...ctx.profile(), step: 'hut' });
 }
 export const STAGE_TIP: Record<Stage, string> = {

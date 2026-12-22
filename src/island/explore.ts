@@ -3,12 +3,13 @@
  * - Fog of war: the island starts hidden; every step the child walks clears the fog around them.
  * - Walking: tap a tile, the explorer walks the shortest path on land. The river can be crossed only on the
  *   stepping stones (the ford) or by going round the spring on the hill.
- * - Finds: places to discover (wood, water, food, stone, soil, ruins, pages of a lost explorer's journal).
+ * - Finds: places to discover (wood, water, food, stone, soil, ruins, pages of Noor's journal).
  *   Each find helps a goal of the survival board.
  * - Map questions from the child's real map (distances, scale, compass), by age stage.
  * 1 tile = 1 m, as in phase 1. North is the top of the map (smaller z).
  */
 import type { House } from './shelter';
+import type { Piece } from './interior';
 import { N, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
@@ -34,7 +35,7 @@ export interface Find {
   goal?: Goal;
   /** What the mentor says when it is found (true, short). */
   say: string;
-  page?: number;          // a lost journal page (1..5)
+  page?: number;          // a page of Noor's journal (1..5)
 }
 
 /**
@@ -51,7 +52,7 @@ export interface Find {
  */
 export const FINDS: Find[] = [
   { id: 'page1', x: 15, z: 21, emoji: '📜', name: 'A journal page', page: 1,
-    say: 'A page from an old notebook, half buried in the sand! Someone was here before us.' },
+    say: 'A page from a notebook, half buried in the sand! Somebody wrote to us.' },
   { id: 'woods', x: 17, z: 15, emoji: '🌳', name: 'The woods', goal: 'shelter',
     say: 'Trees and fallen branches: wood for a shelter and for a fire.' },
   { id: 'stream', x: 8, z: 13, emoji: '🏞️', name: 'The stream', goal: 'water',
@@ -67,23 +68,23 @@ export const FINDS: Find[] = [
   { id: 'spring', x: 15, z: 9, emoji: '⛲', name: 'The spring', goal: 'water',
     say: 'This is where the stream begins: the water comes out of the hill. Still, we boil it to be safe.' },
   { id: 'page2', x: 16, z: 17, emoji: '📜', name: 'A journal page', page: 2, say: 'Another page, stuck in a bush.' },
-  { id: 'page3', x: 20, z: 13, emoji: '📜', name: 'A journal page', page: 3, say: 'A page under a stone, still dry.' },
+  { id: 'page3', x: 19, z: 19, emoji: '📜', name: 'A journal page', page: 3, say: 'A tin box on a high ledge in the cave, still dry. Inside: a page, and a blue scarf.' },
   { id: 'oldwell', x: 8, z: 7, emoji: '🕳️', name: 'An old well', goal: 'water',
-    say: 'Dry and broken. Who dug it? The journal pages may tell us.' },
+    say: 'Dry and broken. Did Noor dig it?' },
   { id: 'page4', x: 9, z: 7, emoji: '📜', name: 'A journal page', page: 4, say: 'A page tucked between the well stones.' },
   { id: 'windmill', x: 17, z: 11, emoji: '🌬️', name: 'A broken windmill', goal: 'tools',
-    say: 'Its sails are torn by a storm. Maybe one day we can fix it.' },
-  { id: 'page5', x: 16, z: 10, emoji: '📜', name: 'A journal page', page: 5, say: 'The last page, pinned under a rock by the windmill.' },
+    say: 'The storm tore off a sail. Maybe one day we can fix it.' },
+  { id: 'page5', x: 16, z: 10, emoji: '📜', name: 'A journal page', page: 5, say: 'The last page, pinned under a rock by the windmill. And a key!' },
 ];
 export const FIND = Object.fromEntries(FINDS.map((f) => [f.id, f])) as Record<FindId, Find>;
 
-/** The lost explorer's journal: what each page says (the first book of the Library). */
+/** Noor's journal, written "for whoever comes next" (the first book of the Library; the story is in noor.ts). */
 export const PAGES: { title: string; text: string; src?: string }[] = [
-  { title: 'Day 1', text: 'My boat broke on the reef. I named this place Hope Island. First rule of survival: shelter, water, fire, food, tools, in that order of worry.' },
-  { title: 'Safe water', text: 'Stream water looks clean but can make you ill. I boil it: a rolling boil for 1 minute kills the germs (3 minutes high up in the mountains).', src: 'CDC' },
-  { title: 'The fire triangle', text: 'A fire needs three friends: fuel (wood), heat (a spark) and oxygen (air). Take one away and it goes out. That is how I put my fire out every night: water and earth on it, stirred, until it is cold.', src: 'US National Park Service' },
-  { title: 'The well', text: 'I dug a well 6 m deep and fixed a hand pump on top. A hand pump that sucks from the top can only lift water about 7 m, so I did not dig deeper. Digging wells is dangerous: the walls can fall in. Only grown-ups with the right tools do it.', src: 'Akvopedia' },
-  { title: 'Sea and wind', text: 'The sea rises and falls twice a day: high tides come about 12 h 25 min apart. Here, in this sea, it moves only a little, a hand or two. The wind on the hill is strong: I built a windmill to pump water, until the storm broke it.', src: 'NOAA' },
+  { title: 'For whoever comes next', text: 'My name is Noor. I keep the light on Hope Island. If you are reading this, you stand where I once stood: wet, tired and alive. So first things first: shelter, water, fire, food, tools. I write down what I learn, so you do not have to start from nothing.' },
+  { title: 'Safe water', text: 'The stream looks clean. It still made me ill for three days. Now I boil it: a rolling boil for 1 minute kills the germs (3 minutes high up in the mountains). I keep my best things in the cave by the sea. Look at my little map.', src: 'CDC' },
+  { title: 'The night of the red light', text: 'A ship is calling out on the reef: a red light, up and down. Nobody else can hear them. I must go. The lamp has oil for two nights. If I am not back by then, please, whoever you are: do not let it stay dark. Without it I cannot find the way through the rocks.' },
+  { title: 'The well', text: 'I dug this well 6 m deep and put a hand pump on top. A pump that sucks from above can only lift water about 7 m, so I did not dig deeper. Digging wells is dangerous: the walls can fall in. Only grown-ups with the right tools do it. The wind can do the pumping: I hung the tower key at the mill.', src: 'Akvopedia' },
+  { title: 'The star that never moves', text: 'The wind on this hill is strong. My mill pumps water and presses olives into oil for the lamp. When I come home at night I look for the one star that never moves. It always stands in the north, and so does my tower.', src: 'NASA' },
 ];
 
 /* ---------------------------------------------------------------- the fog */
@@ -283,6 +284,8 @@ export function mapQuestion(stage: Stage, level: number, from: { x: number; z: n
 }
 
 /* ---------------------------------------------------------------- the quest save */
+export type KeepsakeKind = 'tracks' | 'lamp' | 'figs' | 'sundial' | 'cairn' | 'flag';
+export interface Keepsake { kind: KeepsakeKind; x: number; z: number; colour?: string }
 export interface Quest {
   v: 1;
   fog: string;
@@ -306,6 +309,14 @@ export interface Quest {
   crop?: 'beans' | 'wheat' | 'tomato';
   dam?: number;               // the river tile with the dam
   pathDay?: number;           // the farm day of the last path step (one a day)
+  keepsake?: Keepsake;        // what the first mission left at the camp (from the child's interests)
+  room?: Piece[];             // furniture inside the hut
+  told?: string[];            // evenings already told (noor.ts), and 'id+' once somebody remembered a choice
+  chose?: Record<string, number>;   // the choices people remember
+  sniffDay?: number;          // the farm day the pet last led to a page
+  mill?: boolean;             // the windmill turns again
+  relit?: boolean;            // the lighthouse shines, Noor is home
+  ending?: boolean;           // the child taught the next castaway
   today?: { day: number; did: string[] };   // S5: what we did today (campfire recap)
 }
 const KEY = 'journey.quest.v1';
