@@ -228,10 +228,11 @@ export async function lightLamp(c: NoorCtx): Promise<void> {
   m.hide();
   c.setQuest({ ...c.quest(), relit: true });
   v.setSky(1);
-  v.flyTo(12, 14, 26, 2600);
+  document.body.classList.add('cine');                              // nothing but the island and the light
+  v.flyTo(15, 9, 24, 2600);
   for (let k = 0; k <= 10; k++) { v.setLight(k / 10); await wait(170); }
   sfx.badge(); v.petJoy();
-  await wait(1200);
+  await wait(2200); document.body.classList.remove('cine');
   await m.say('tamo', 'It goes round. Over the hill, over the reef, over the black water, all the way out. Now we wait.', ['Wait together ▸']);
   await noorHome(c);
 }

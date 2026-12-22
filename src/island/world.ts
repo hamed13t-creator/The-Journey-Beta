@@ -33,10 +33,11 @@ export const KINDS: Record<Kind, KindInfo> = {
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
-export type Why = 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
+export type Why = 'find' | 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {
   edge: 'That is off the island.',
   sea: 'That is in the sea. Build on land.',
+  find: 'Something special is here. Build next to it, so everybody can still find it.',
   river: 'That is the river. Water would flood it.',
   slope: 'The ground is not flat there. Pick ground at one height.',
   taken: 'Something is already there.',
@@ -117,7 +118,9 @@ export function footprint(kind: Kind, x: number, z: number, r: Turn, s?: Size): 
 }
 
 /** Can this thing go here? Returns null when it can, or the reason it cannot (shown to the child). */
-export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }): Why | null {
+/** Tiles with something to discover on them (filled by explore.ts): nothing big is built over those. */
+export const RESERVED = new Set<number>();
+export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id?: string }, saved = false): Why | null {
   const others = items.filter((o) => o.id !== p.id);
   if (!p.id && others.filter((o) => o.kind === p.kind).length >= KINDS[p.kind].max) return 'limit';
   const tiles = footprint(p.kind, p.x, p.z, p.r, p);
@@ -130,6 +133,7 @@ export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
   const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r, o).map(([x, z]) => idx(x, z))));
   if (tiles.some(([x, z]) => used.has(idx(x, z)))) return 'taken';
+  if (!saved && p.kind !== 'pipe' && p.kind !== 'channel' && tiles.some(([x, z]) => RESERVED.has(idx(x, z)))) return 'find';
   return null;
 }
 
@@ -187,7 +191,7 @@ export function cleanItems(t: Terrain, raw: unknown): Placed[] {
       if (goodShape(s)) Object.assign(p, s); else { p.w = Math.max(2, Math.min(4, s.w)); p.d = Math.max(2, Math.min(4, s.d)); }
     }
     if (!p.id || out.some((q) => q.id === p.id)) p.id = newId(p.kind, out);
-    if (whyNot(t, out, { ...p, id: undefined }) === null) out.push(p);
+    if (whyNot(t, out, { ...p, id: undefined }, true) === null) out.push(p);
   }
   return out;
 }

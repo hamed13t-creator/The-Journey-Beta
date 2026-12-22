@@ -15,7 +15,7 @@ import { buildPerson, loadOutfits, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
 import { findModel, steppingStones, seaCave, keepsakeModel, windmill, beacon } from './finds3d';
-import { FINDS, FORD, FIND, clearTiles, isSeen, type FindId, type Keepsake } from './explore';
+import { FINDS, FORD, FIND, clearTiles, isSeen, pageReady, type FindId, type Keepsake } from './explore';
 
 export { TOP };
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
@@ -149,7 +149,7 @@ export class IslandView {
       o.rotation.y = hash(i + 5) * 6.28;
       this.decorG.add(o);
     }
-    if (this.nature) { this.natureG = this.nature.build(spots); this.scene.add(this.natureG); }
+    if (this.nature) { this.natureG = this.nature.build(spots); this.scene.add(this.natureG); this.cullAt.set(1e9, 0, 0); }
     bake(this.decorG);
     // S5: trees and palms sway in the wind (a tiny vertex shader change on the decor's own material; one draw call still)
     this.decorG.traverse((o) => {
@@ -192,7 +192,7 @@ export class IslandView {
     if (l === 1) { if (hash(i * 17) < 0.3) put(pick(4, ['pebble1', 'pebble2'] as ModelName[]), 4, 0.8, 1.2); if (hash(i * 19) < 0.16 && !clear) put('grass2', 5, 0.7, 0.75); return; }
     const lush = hash(((x / 3) | 0) * 71 + ((z / 3) | 0) * 13);                                    // meadows and bare patches
     const n = Math.round((clear ? 2 : 4 + lush * 8) * few);
-    for (let k = 0; k < n; k++) put(hash(i * 61 + k) < 0.75 ? 'grass1' : 'grass2', 10 + k, 0.98, 0.7);
+    for (let k = 0; k < n; k++) put(hash(i * 61 + k) < 0.85 ? 'grass1' : 'grass2', 10 + k, 0.98, 0.7);
     if (clear) return;
     if (hash(i * 23) < (woods ? 0.5 : 0.1)) put('fern', 30, 0.8, 0.8);
     if (hash(i * 29) < (woods ? 0.3 : 0.09)) put(hash(i * 67) < 0.4 ? 'bushf' : 'bush', 31, 0.75, 0.62, leafTint());
@@ -290,7 +290,7 @@ export class IslandView {
     this.pagesG = [];
     const still = grp(0, 0, 0, this.findsG);
     for (const f of FINDS) {
-      if (f.page && have.includes(f.id)) continue;
+      if (f.page && (have.includes(f.id) || !pageReady(f, have))) continue;
       if (f.id === 'windmill' && this.millG) continue;
       const o = findModel(f.id as FindId, f.x * 7 + f.z); if (!o) continue;
       const c = tileCenter(f.x, f.z), l = this.t.h[idx(f.x, f.z)] as Level;
@@ -625,8 +625,9 @@ export class IslandView {
   flyTo(x: number, z: number, dist: number, ms = 1200) {
     // portrait screens: further back, and the subject a little higher so the mentor bubble does not cover it
     const tall = this.cam.aspect < 0.8;
-    if (tall) dist *= 1.55;
-    const c = tileCenter(x, z), to = new THREE.Vector3(c.x, dist, c.z + (tall ? dist * 0.12 : dist * 0.05));
+    if (tall) dist *= 1.45;
+    const c = tileCenter(x, z), to = new THREE.Vector3(), up = dist * (tall ? 0.13 : 0.07);
+    to.set(c.x + Math.sin(YAW) * up, dist, c.z + Math.cos(YAW) * up);          // towards the camera, so it stays in the middle
     if (ms <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.target.set(to.x, to.z); this.dist = dist; this.fly = null; this.kick(); return; }
     this.fly = { from: new THREE.Vector3(this.target.x, this.dist, this.target.y), to, t0: performance.now(), ms };
     this.kick();
@@ -648,17 +649,27 @@ export class IslandView {
     const clampT = N / 2 - 2;
     this.target.x = THREE.MathUtils.clamp(this.target.x, -clampT, clampT);
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
-    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 78 : 52);
+    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 96 : 62);
     const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
     this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
     this.cam.lookAt(this.target.x, 0.5, this.target.y);
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
     this.dome.position.copy(this.cam.position);
+    if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12)) {
+      const wide = Math.max(1, this.cam.aspect);
+      this.cullAt.set(this.target.x, this.target.y, this.dist);
+      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.1, this.target.y - this.dist * 0.15, 6 + this.dist * 0.62 * wide, this.dist > 34 ? 0 : 5 + this.dist * 0.4 * wide, this.dist > 15 ? 0.45 : 1, this.open);
+      this.rn.shadowMap.needsUpdate = true;
+    }
     // shadows are sharp around what the child looks at: the sun's window follows the camera in steps
     const sx = Math.round(this.target.x / 3) * 3, sz = Math.round(this.target.y / 3) * 3, sw = this.dist > 26 ? 24 : 14, sc = this.sun.shadow.camera;
     if (sx !== this.sunAt.x || sz !== this.sunAt.y || sc.right !== sw) { this.sunAt.set(sx, sz); sc.left = sc.bottom = -sw; sc.right = sc.top = sw; sc.updateProjectionMatrix(); this.placeSun(); this.rn.shadowMap.needsUpdate = true; }
   }
 
+  private open: { x: number; z: number; r: number } | null = null;
+  /** While the child draws the hut, bushes and trees around it do not hide the ground. */
+  setClearing(x: number, z: number, r: number) { const c = tileCenter(x, z); this.open = r ? { x: c.x, z: c.z, r } : null; this.cullAt.set(1e9, 0, 0); this.kick(); }
+  private cullAt = new THREE.Vector3(1e9, 0, 0);
   private sunAt = new THREE.Vector2(0, 0);
   private placeSun() { this.sun.position.set(this.sunAt.x - 9 - this.sky * 7, 13 - this.sky * 7, this.sunAt.y + 7 + this.sky * 2); this.sun.target.position.set(this.sunAt.x, 0, this.sunAt.y); this.sun.target.updateMatrixWorld(); }
   zoomBy(k: number) { this.dist *= k; this.kick(); }
@@ -667,8 +678,8 @@ export class IslandView {
   overview() {
     // the whole island across the screen width (portrait) or its height (landscape)
     const vf = THREE.MathUtils.degToRad(this.cam.fov) / 2, hf = Math.atan(Math.tan(vf) * this.cam.aspect);
-    this.target.set(-0.5, 0);
-    this.dist = Math.max(17.5 / Math.tan(hf), 12 / Math.tan(vf));
+    this.target.set(this.cam.aspect < 0.8 ? 1.5 : 0.5, 1.5);
+    this.dist = Math.max(21 / Math.tan(hf), 15 / Math.tan(vf));
     this.kick();
   }
   camState() { return { x: this.target.x, z: this.target.y, dist: this.dist }; }

@@ -55,7 +55,8 @@ export async function drawOnLand(c: DrawCtx): Promise<{ x: number; z: number; pl
   const tiles = new Set<number>();
   let door: Edge | null = null, wins: Edge[] = [], step: 'floor' | 'door' | 'windows' | 'roof' = 'floor', pitch: Pitch = 45, layers = stg === 'helper' ? 2 : 1;
   const spot = c.spot();
-  v.flyTo(spot.x + 1, spot.z + 1, 8);
+  v.flyTo(spot.x + 1, spot.z + 2, 9);
+  v.setClearing(spot.x + 1, spot.z + 1, 5.5);
   c.mentor.hide();
 
   const why = (i: number): string | null => {
@@ -135,7 +136,7 @@ export async function drawOnLand(c: DrawCtx): Promise<{ x: number; z: number; pl
       }
       if (!best) return;
       tiles.clear(); best.forEach((i) => tiles.add(i)); door = null; wins = []; sfx.place(); show();
-      const s = now(); v.flyTo(s.x + s.shape.w / 2 - 0.5, s.z + s.shape.d / 2, 8, 500);
+      const s = now(); v.flyTo(s.x + s.shape.w / 2 - 0.5, s.z + s.shape.d / 2 + 1, 9, 500); v.setClearing(s.x + 1, s.z + 1, 5.5);
     };
     const floorDone = () => {
       if (tiles.size < MIN_AREA) { c.say(`Too small to lie down in. Paint at least ${MIN_AREA} squares.`); return; }

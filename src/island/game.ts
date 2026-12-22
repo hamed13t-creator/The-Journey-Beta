@@ -129,6 +129,7 @@ export function islandGame(root: HTMLElement): () => void {
   const bagBtn = h('button.is-chip', { type: 'button', 'aria-label': 'My bag', onclick: () => { if (!busy) bagPage(sctx); } }, '🎒') as HTMLButtonElement;
   bagBtn.hidden = true;
   const planEl = h('div.is-plan', { role: 'status' });
+  planEl.hidden = true;
   let planOpen = !matchMedia('(orientation: landscape) and (max-height: 500px)').matches;   // folded on a sideways phone
   const undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => doUndo() }, '↶ Undo') as HTMLButtonElement;
   const top = h('div.is-top',
@@ -179,7 +180,11 @@ export function islandGame(root: HTMLElement): () => void {
     if (quest.ending) view.setFarLight(true);
     view.setLight(storyLight(quest));
     if (cam) { view.setCam(cam); if (profile.step === 'free') { placeFriends(); view.setBadges(badges()); } }
-    else view.overview();
+    else {
+      view.overview();
+      const home = items.find((q) => q.kind === 'hut') ?? items.find((q) => q.kind === 'leanto') ?? items[0];
+      if (profile.step === 'free' && home) view.flyTo(home.x + 1, home.z + 1, 17, 0);      // come home to the camp; ⌂ shows the whole island
+    }
     if (cam && profile.step !== 'free' && profile.step !== 'parent' && profile.step !== 'profile' && profile.step !== 'story') placeKid();
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   };
@@ -281,7 +286,7 @@ export function islandGame(root: HTMLElement): () => void {
     if (busy) return;
     busy = true; ghost = null; selected = null; pipeMode = false; chanMode = false; view?.setGhost(null); render();
     try { await task(); } finally {
-      busy = false; mentor.hide(); refresh();
+      busy = false; document.body.classList.remove('cine'); mentor.hide(); refresh();
       if (pendingPlace) { const k = pendingPlace; pendingPlace = null; startPlacing(k); }
     }
   }
@@ -876,7 +881,9 @@ export function islandGame(root: HTMLElement): () => void {
   }
   /** The child draws the hut on the ground; the building site is there at once. */
   async function designHut() {
-    const { x, z, plan } = await drawOnLand(dctx), id = newId('hut', items), hs: House = { ...newHouse(plan), id };
+    const at = dctx.spot(), lit = reveal(quest.fog, at.x + 1, at.z + 1, 6);        // the building site lies clear
+    if (lit.fresh.length) { quest = { ...quest, fog: lit.fog }; saveQuest(quest); view?.clearFog(lit.fresh); }
+    const { x, z, plan } = await drawOnLand(dctx).finally(() => view?.setClearing(0, 0, 0)), id = newId('hut', items), hs: House = { ...newHouse(plan), id };
     items = [...items, { id, kind: 'hut', x, z, r: 0, w: plan.w, d: plan.d, ...(plan.cells ? { cells: plan.cells } : {}) }]; saveItems(items);
     setQuest({ ...quest, house: hs }); undo.length = 0; refresh(); sfx.place();
     hctx.focus(); wctx.learn('area');

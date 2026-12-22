@@ -31,7 +31,7 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
       n = Math.max(o.min, Math.min(o.max, v));
       const k = Math.round(n / st), per = k > 24 ? Math.ceil(k / 24) : 1;
       pile.replaceChildren(...Array.from({ length: Math.ceil(k / per) }, () => h('span', o.icon)));
-      num.textContent = o.pictures ? String(n) : `${n}${o.unit ? ` ${o.unit}` : ''}`;
+      num.textContent = o.pictures ? String(n) : `${n}${o.unit ? ` ${n === 1 ? o.unit.replace(/^(\w+ch)es\b/, '$1').replace(/^(\w+)s\b/, '$1') : o.unit}` : ''}`;
       live.textContent = o.live?.(n) ?? '';
       less.toggleAttribute('disabled', n <= o.min); more.toggleAttribute('disabled', n >= o.max);
       if (!quiet) { sfx.tap(); if (o.pictures) m.speak(String(n), who); }

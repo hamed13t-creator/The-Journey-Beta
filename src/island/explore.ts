@@ -11,7 +11,7 @@
 import type { House } from './shelter';
 import type { Piece } from './interior';
 import type { Res } from './resources';
-import { N, OLD_N, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
+import { N, OLD_N, RESERVED, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
 import { SeededRandom } from '../core/rng';
@@ -126,6 +126,8 @@ export function seenShare(t: Terrain, fog: string): number {
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 /** Tiles the explorer can stand on: land, not the river (except the stepping stones), not inside a building. */
 /** Tiles kept free of trees: the finds (not the woods), the stepping stones and their banks, the first shelter. */
+for (const f of FINDS) if (!f.page && !['woods', 'stream', 'soil', 'spring'].includes(f.id)) RESERVED.add(idx(f.x, f.z));
+RESERVED.add(idx(FIND.page3.x, FIND.page3.z)); RESERVED.add(idx(14, 19));
 export function clearTiles(t: Terrain): Set<number> {
   const c = new Set<number>(FINDS.filter((f) => f.id !== 'woods').map((f) => idx(f.x, f.z)));
   for (const d of [-1, 0, 1]) c.add(FORD + d);
@@ -185,9 +187,11 @@ export function findPath(t: Terrain, blocked: Set<number>, from: number, to: num
 }
 
 /** Finds the child is close enough to see (on the tile or next to it), not found yet, and not under fog. */
+/** Noor's pages come in order: each one leads to the next, so a later page stays hidden until then. */
+export const pageReady = (f: Find, have: string[]) => !f.page || FINDS.every((g) => !g.page || g.page >= f.page! || have.includes(g.id));
 export function findsNear(x: number, z: number, have: string[], fog: string, t?: Terrain): Find[] {
   return FINDS.filter((f) => {
-    if (have.includes(f.id)) return false;
+    if (have.includes(f.id) || !pageReady(f, have)) return false;
     if (f.id === 'woods') return Math.hypot(f.x - x, f.z - z) <= 2.3;                       // the edge of the woods is enough
     if (f.id === 'stream' && t) {                                                             // any bank of the stream
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const i = idx(x + dx, z + dz); if (inside(x + dx, z + dz) && t.river[i] && t.h[i] > 0 && i !== t.spring && isSeen(fog, i)) return true; }

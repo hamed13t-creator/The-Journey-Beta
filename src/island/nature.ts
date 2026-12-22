@@ -87,6 +87,26 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.45, 1.12, 0.6
     return m;
   }
 
+  /**
+   * Draw only the copies near what the camera looks at: big things within `r`, small plants within `rs`
+   * (from far away nobody sees a blade of grass). Same number of draw calls, a fraction of the triangles.
+   */
+  cull(g: THREE.Group, x: number, z: number, r: number, rs: number, grass = 1, open?: { x: number; z: number; r: number } | null): void {
+    for (const o of g.children) {
+      const im = o as THREE.InstancedMesh, all = im.userData.all as Float32Array, tint = im.userData.tint as Float32Array, R = im.userData.small ? rs : r, step = im.name.startsWith('grass') ? grass : 1;
+      const M = im.instanceMatrix.array as Float32Array, C = im.instanceColor!.array as Float32Array;
+      let n = 0;
+      for (let k = 0; k * 16 < all.length; k++) {
+        if (step < 1 && ((k * 0.618034) % 1) > step) continue;                    // further away: thinner grass
+        const dx = all[k * 16 + 12] - x, dz = all[k * 16 + 14] - z;
+        if (dx * dx + dz * dz > R * R) continue;
+        if (open && !im.name.startsWith('grass') && Math.hypot(all[k * 16 + 12] - open.x, all[k * 16 + 14] - open.z) < open.r) continue;   // a clear building site
+        M.set(all.subarray(k * 16, k * 16 + 16), n * 16); C.set(tint.subarray(k * 3, k * 3 + 3), n * 3); n++;
+      }
+      im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; im.instanceColor!.needsUpdate = true;
+    }
+  }
+
   /** All the copies, as one group. `far` things (grass, flowers) cast no shadow. */
   build(spots: Spot[]): THREE.Group {
     const g = new THREE.Group(); g.name = 'nature';
@@ -105,7 +125,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.45, 1.12, 0.6
         });
         im.castShadow = !look.light && !small; im.receiveShadow = !look.light;
         if (leaf) im.customDepthMaterial = this.depth;
-        im.name = name;
+        im.name = name; im.frustumCulled = false;
+        im.userData = { all: (im.instanceMatrix.array as Float32Array).slice(), tint: (im.instanceColor!.array as Float32Array).slice(), small: small || name.startsWith('grass') || name.startsWith('flower') || name === 'fern' };
         g.add(im);
       }
     }
