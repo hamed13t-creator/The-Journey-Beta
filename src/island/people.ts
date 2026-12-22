@@ -36,7 +36,9 @@ export const MIRA: Look = normLook({ skin: '#F6CBA6', hair: 'braids', hc: '#B565
 export const OKI: Look = normLook({ skin: '#D09A6E', hair: 'buzz', hc: '#9A9A9A', top: 'tunic', tc: '#5C86C4', bottom: 'pants', bc: '#2F3E66', shoes: '#2A2A2A', hat: 'beanie', hatc: '#FF5A5F', glasses: 'round' });
 
 /** The keeper of the lighthouse (story "The Last Light"): seen in the pages, met at the end. */
-export const NOOR: Look = normLook({ skin: '#B47B52', hair: 'long', hc: '#2A1A14', top: 'ranger', tc: '#C9643B', bottom: 'pants', bc: '#334155', shoes: '#7C4A21', hat: 'hijab', hatc: '#E8B54A', extra: 'scarf', xc: '#E8B54A' });
+export const NOOR: Look = normLook({ skin: '#B47B52', hair: 'long', hc: '#2A1A14', top: 'ranger', tc: '#C9643B', bottom: 'pants', bc: '#334155', shoes: '#7C4A21', hat: 'hijab', hatc: '#E8B54A', extra: 'scarf', xc: '#3F74C9' });
+/** The next castaway, at the very end: the child teaches Lio. */
+export const LIO: Look = normLook({ skin: '#D09A6E', hair: 'short', hc: '#B5652B', top: 'tunic', tc: '#7AA0C9', bottom: 'shorts', bc: '#7C4A21', shoes: '#7C4A21' });
 
 export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; bend?: THREE.Object3D[] } };
 

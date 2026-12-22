@@ -54,7 +54,7 @@ export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z <
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const LANDS = [
-  { x: 31, z: 11, r: 8, flat: 1, w: 0.7 }, { x: 23, z: 13, r: 3.4, flat: 1.1, w: 2 },
+  { x: 30.6, z: 11, r: 7.6, flat: 1, w: 0.7 }, { x: 23, z: 13, r: 3.4, flat: 1.1, w: 2 },
   { x: 28, z: 29, r: 8.4, flat: 1.15, w: 2.6 }, { x: 31, z: 20, r: 3.8, flat: 0.8, w: 1 },
 ];
 const HILLS = [{ x: 33, z: 10, rx: 3.9, rz: 3.4 }, { x: 31.5, z: 29.5, rx: 2.4, rz: 2 }];

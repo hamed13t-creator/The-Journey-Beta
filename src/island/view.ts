@@ -14,8 +14,8 @@ import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, lighthouse, pi
 import { buildPerson, loadOutfits, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
-import { findModel, steppingStones, beacon } from './finds3d';
-import { FINDS, FORD, clearTiles, isSeen, type FindId } from './explore';
+import { findModel, steppingStones, seaCave, keepsakeModel, windmill, beacon } from './finds3d';
+import { FINDS, FORD, FIND, clearTiles, isSeen, type FindId, type Keepsake } from './explore';
 
 export { TOP };
 export const tileCenter = (x: number, z: number) => new THREE.Vector3(x + 0.5 - N / 2, 0, z + 0.5 - N / 2);
@@ -285,11 +285,13 @@ export class IslandView {
   private pagesG: THREE.Object3D[] = [];
   /** The places to discover. Pages already picked up are not drawn. */
   setFinds(have: string[]) {
+    this.have = have;
     drop(this.findsG); this.findsG = grp(); this.findsG.name = 'finds'; this.scene.add(this.findsG);
     this.pagesG = [];
     const still = grp(0, 0, 0, this.findsG);
     for (const f of FINDS) {
       if (f.page && have.includes(f.id)) continue;
+      if (f.id === 'windmill' && this.millG) continue;
       const o = findModel(f.id as FindId, f.x * 7 + f.z); if (!o) continue;
       const c = tileCenter(f.x, f.z), l = this.t.h[idx(f.x, f.z)] as Level;
       o.position.set(c.x, TOP[l], c.z);
@@ -297,9 +299,40 @@ export class IslandView {
     }
     const st = steppingStones(), fc = tileCenter(FORD % N, (FORD / N) | 0);
     st.position.set(fc.x, TOP[this.t.h[FORD] as Level] - 0.1, fc.z); still.add(st);
+    const cv = seaCave(), cc = tileCenter(FIND.page3.x, FIND.page3.z); cv.position.set(cc.x, TOP[this.t.h[idx(FIND.page3.x, FIND.page3.z)] as Level], cc.z); still.add(cv);
     bake(still);
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
+  }
+  private have: string[] = [];
+  private put(o: THREE.Object3D, x: number, z: number): THREE.Object3D { const c = tileCenter(x, z); o.position.set(c.x, TOP[this.t.h[idx(x, z)] as Level], c.z); this.scene.add(o); this.rn.shadowMap.needsUpdate = true; this.kick(); return o; }
+  private keepG: THREE.Object3D | null = null;
+  /** The thing the first mission left at the camp (or none). */
+  setKeepsake(k: Keepsake | null) {
+    if (this.keepG) { drop(this.keepG); this.keepG = null; }
+    if (k) this.keepG = this.put(keepsakeModel(k.kind, k.colour), k.x, k.z);
+  }
+  private millG: THREE.Object3D | null = null;
+  /** The mill with all four sails, turning in the wind. */
+  setMill(on: boolean) {
+    if (this.millG) { drop(this.millG); this.millG = null; }
+    if (on) { const w = FIND.windmill; this.millG = this.put(windmill(true), w.x, w.z); }
+    this.setFinds(this.have);
+  }
+  private farG: THREE.Sprite | null = null;
+  /** A small light that blinks on the horizon: the next island. */
+  setFarLight(on: boolean) {
+    if (this.farG) { this.farG.removeFromParent(); this.farG = null; }
+    if (on) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#FFE3A0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.position.set(-26, 1.2, -34); s.scale.setScalar(3.4); this.farG = s; this.scene.add(s); }
+    this.kick();
+  }
+  private sail: { o: THREE.Object3D; t0: number; a: THREE.Vector3; b: THREE.Vector3; done: () => void } | null = null;
+  /** Noor's boat comes in from the dark sea to the beach. */
+  sailIn(): Promise<void> {
+    const o = boat(); o.rotation.set(0, 0.35, 0); o.scale.setScalar(1.15);
+    const c = tileCenter(this.t.boat % N, (this.t.boat / N) | 0), b = new THREE.Vector3(c.x + 1.8, 0.02, c.z + 1.7), a = new THREE.Vector3(c.x + 7, 0.02, c.z + 13);
+    o.position.copy(a); this.scene.add(o);
+    return new Promise((done) => { this.sail = { o, t0: performance.now(), a, b, done }; this.kick(); });
   }
   private beaconG: THREE.Object3D | null = null;
   /** A bouncing arrow over a tile ("go here"), or none. */
@@ -768,6 +801,14 @@ export class IslandView {
       this.windT.value = T;
       if (this.house && this.glow >= 0.3) this.house.userData.beam.rotation.y = T * 0.35;
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
+    }
+    if (this.millG && (idle || this.need > 0)) { const s = this.millG.getObjectByName('sails'); if (s) s.rotation.z = 0.35 - T * 0.9; }
+    if (this.farG) this.farG.material.opacity = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0][Math.floor(T * 2.4) % 10];
+    if (this.sail) {
+      const s = this.sail, k = Math.min(1, (now - s.t0) / 5200), e = 1 - (1 - k) ** 2;
+      s.o.position.lerpVectors(s.a, s.b, e); s.o.position.y += Math.sin(T * 2.1) * 0.05; s.o.rotation.z = Math.sin(T * 1.6) * 0.06;
+      this.need = Math.max(this.need, 2);
+      if (k >= 1) { this.sail = null; s.done(); }
     }
     if (this.fly) {
       const k = Math.min(1, Math.max(0, (now - this.fly.t0) / this.fly.ms)), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;

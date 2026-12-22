@@ -9,7 +9,7 @@ import type { Mentor } from './mentor';
 import { LOOKS, KID0, MIRA, normLook, snap, type Look } from './people';
 import { cleanNickname, grownUpQuestion, INTERESTS, type Profile } from './profile';
 import { startPoint, STAGE_NAME, type Stage, type Skill } from './placement';
-import { shelterSpot, idx, N, type Terrain } from './world';
+import { shelterSpot, idx, type Terrain } from './world';
 import { PETS, PET_NAMES, type Pet } from './animals';
 import type { FindId, Quest } from './explore';
 

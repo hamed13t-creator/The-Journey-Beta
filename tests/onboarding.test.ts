@@ -1,56 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { startTask, nextItem, answer, isRight, startPoint, stageForAge, expectedLevel, ITEMS_PER_TASK, type TaskId, type TaskRun } from '../src/island/placement';
+import { SeededRandom } from '../src/core/rng';
+import { crateItem, insideCrate, stoneItem, signalItem, notice, levelNow, startLevel, startPoint, stageForAge, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
 import { blank, loadProfile, saveProfile, cleanNickname, addPlay, minutesLeft, grownUpQuestion, localDate } from '../src/island/profile';
-import { makeTerrain, shelterSpot, whyNot } from '../src/island/world';
+import { makeTerrain, shelterSpot, whyNot, N } from '../src/island/world';
 
-const TASKS: TaskId[] = ['labels', 'crates', 'path', 'route'];
-const play = (task: TaskId, age: number, seed: number, right: (i: number) => boolean): TaskRun => {
-  let run = startTask(task, age, seed);
-  for (let i = 0, item = nextItem(run); item; i++, item = nextItem(run)) run = answer(run, item, right(i), 1000);
-  return run;
-};
+const SKILLS: Skill[] = ['reading', 'number', 'logic', 'memory'];
+const seen = (ok: (s: Skill) => boolean, age: number): Runs => { let r: Runs = {}; for (const s of SKILLS) for (let i = 0; i < 4; i++) r = notice(r, s, ok(s), { age }); return r; };
 
-describe('placement tasks', () => {
-  it('every task and level makes a valid item with the right answer among the choices', () => {
-    for (const task of TASKS) for (let level = 1; level <= 5; level++) for (let seed = 1; seed < 40; seed++) {
-      const item = nextItem({ ...startTask(task, 8, seed), level })!;
-      expect(item.level).toBe(level);
-      if (task === 'route') { expect(item.route).toHaveLength(level + 1); expect(isRight(item, item.route!)).toBe(true); continue; }
-      expect(new Set(item.choices).size).toBe(item.choices.length);
-      expect(item.choices.length).toBeGreaterThanOrEqual(3);
-      expect(item.answer).toBeGreaterThanOrEqual(0);
-      expect(isRight(item, item.answer)).toBe(true);
+describe('levels are noticed from what the child does', () => {
+  it('crates and stones have one right answer among different choices, at every level', () => {
+    for (let level = 1; level <= 5; level++) for (let seed = 1; seed < 60; seed++) for (const make of [crateItem, stoneItem]) {
+      const it = make(new SeededRandom(seed), level);
+      expect(new Set(it.choices).size).toBe(it.choices.length); expect(it.choices.length).toBeGreaterThanOrEqual(3);
+      expect(it.answer).toBeGreaterThanOrEqual(0); expect(it.answer).toBeLessThan(it.choices.length);
+      if (make === crateItem) { expect(insideCrate(it.choices[it.answer])).not.toBe('📦'); expect(it.ask).not.toContain(it.choices[it.answer]); }
     }
   });
-  it('the crate maths is right', () => {
-    for (let seed = 1; seed < 30; seed++) {
-      const it4 = nextItem({ ...startTask('crates', 8, seed), level: 4 })!;
-      const [g, e] = it4.prompt.match(/\d+/g)!.map(Number);
-      expect(Number(it4.choices[it4.answer])).toBe(g * e);
-      const it5 = nextItem({ ...startTask('crates', 8, seed), level: 5 })!;
-      const [need, have] = it5.prompt.match(/\d+/g)!.map(Number);
-      expect(Number(it5.choices[it5.answer])).toBe(need - have);
-    }
+  it('the lamp signal gets longer and always has both flashes', () => {
+    for (let l = 1; l <= 5; l++) for (let s = 1; s < 30; s++) { const r = signalItem(new SeededRandom(s), l).route!; expect(r).toHaveLength(l + 2); expect(new Set(r).size).toBe(2); }
   });
-  it('is a staircase: right goes up, a miss goes down, 4 items, same seed = same items', () => {
-    const up = play('crates', 8, 5, () => true);
-    expect(up.asked).toBe(ITEMS_PER_TASK);
-    expect(up.best).toBe(5);
-    const down = play('crates', 8, 5, () => false);
-    expect(down.best).toBe(0);
-    expect(down.level).toBe(1);
-    expect(nextItem(startTask('path', 10, 77))).toEqual(nextItem(startTask('path', 10, 77)));
+  it('is a quiet staircase that stops when it has seen enough', () => {
+    let r: Runs = {}; const who = { age: 9 };
+    expect(levelNow(r, 'number', who)).toBe(3);
+    r = notice(r, 'number', true, who); expect(levelNow(r, 'number', who)).toBe(4);
+    r = notice(r, 'number', false, who); expect(levelNow(r, 'number', who)).toBe(3);
+    for (let i = 0; i < 20; i++) r = notice(r, 'number', true, who);
+    expect(r.crates!.asked).toBe(ENOUGH);
   });
-  it('starts at the level expected for the age', () => {
-    expect(startTask('labels', 5, 1).level).toBe(1);
-    expect(startTask('labels', 9, 1).level).toBe(3);
-    expect(startTask('labels', 17, 1).level).toBe(5);
-    expect(expectedLevel(12)).toBe(4);
+  it('age sets the first level, and the school year moves it', () => {
+    expect([5, 9, 12, 17].map((a) => startLevel(a))).toEqual([1, 3, 4, 5]);
+  });
+  it('pictures and voice for the youngest and for anybody who does not read alone', () => {
+    expect(isEasy({ ...blank(), age: 6 })).toBe(true);
+    expect(isEasy({ ...blank(), age: 9, readsAlone: 'yes' })).toBe(false);
+    expect(isEasy({ ...blank(), age: 9, readsAlone: 'no' })).toBe(true);
   });
 });
 
 describe('starting point', () => {
-  const runs = (ok: boolean, age: number) => Object.fromEntries(TASKS.map((t) => [t, play(t, age, 3, () => ok)]));
+  const runs = (ok: boolean, age: number) => seen(() => ok, age);
   it('uses the stage of the age when the child does fine', () => {
     expect(startPoint(6, runs(true, 6)).stage).toBe('helper');
     expect(startPoint(9, runs(true, 9)).stage).toBe('builder');
@@ -62,7 +50,7 @@ describe('starting point', () => {
     expect(startPoint(6, runs(false, 6)).stage).toBe('helper');
   });
   it('names 2 strengths and 1 area to grow', () => {
-    const r = { ...runs(true, 9), route: play('route', 9, 3, () => false) };
+    const r = seen((k) => k !== 'memory', 9);
     const s = startPoint(9, r);
     expect(s.strengths).toHaveLength(2);
     expect(s.grow).toBe('memory');
@@ -111,7 +99,7 @@ describe('shelter spot', () => {
   it('is a free 2 x 2 spot near the boat', () => {
     const t = makeTerrain(), s = shelterSpot(t);
     expect(whyNot(t, [], { kind: 'hut', ...s, r: 0 })).toBeNull();
-    const bx = t.boat % 24, bz = Math.floor(t.boat / 24);
+    const bx = t.boat % N, bz = Math.floor(t.boat / N);
     expect(Math.hypot(s.x - bx, s.z - bz)).toBeLessThan(6);
   });
 });

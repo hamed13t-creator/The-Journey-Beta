@@ -17,6 +17,8 @@ export interface DialOpts {
   /** A short live line under the pile ("Dusty looks happy"). It must not give the answer away to older explorers. */
   live?: (n: number) => string;
   go: string;
+  /** Something to look at above the pile (who is thirsty). */
+  look?: HTMLElement;
 }
 
 /** Load, fill or stack an amount with - and +. Resolves with the amount when the child presses the go button. */
@@ -45,7 +47,7 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
     const more = h('button.dl-btn', { type: 'button', 'data-act': 'more', 'aria-label': 'One more' }, '+');
     held(less, -st); held(more, st);
     const go = h('button.mt-btn.go.big', { type: 'button', 'data-act': 'go', onclick: () => done(n) }, o.go);
-    m.say(who, text, [], h('div.mt-extra.col.dl', pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
+    m.say(who, text, [], h('div.mt-extra.col.dl', o.look ?? null, pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
     set(n, true);
   });
 }

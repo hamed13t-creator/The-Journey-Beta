@@ -19,7 +19,7 @@ export interface ModelOpts {
   crop?: 'beans' | 'wheat' | 'tomato';                // field: what grows (S4 Land path); carrots when unset
 }
 /** A drawn hut: size in m, roof slope in degrees, thatch layers, and how far the walls and the roof have come (0..1). */
-export interface HouseLook extends Shape { pitch: number; layers: number; walls: number; roof: number; door?: string; wins?: string[] }
+export interface HouseLook extends Shape { pitch: number; layers: number; walls: number; roof: number; stone?: boolean; door?: string; wins?: string[] }
 
 const C = {
   log: '#A86A3A', logD: '#7A4A26', plank: '#D2A06A', thatch: '#E2B85C', thatchD: '#C99A3E',
@@ -210,8 +210,14 @@ export function house(hs: HouseLook): THREE.Group {
       const m = add(CYL(0.065, 0.065, to - from, 7), M(c), px + (flat ? (from + to) / 2 : 0), y, pz + (flat ? 0 : (from + to) / 2), g);
       if (flat) m.rotation.z = Math.PI / 2; else m.rotation.x = Math.PI / 2;
     };
+    /** Stone house: the lowest rows are blocks of limestone. */
+    const block = (from: number, to: number, i: number) => {
+      const n = Math.max(1, Math.round((to - from) / 0.24)), L = (to - from) / n;
+      for (let k = 0; k < n; k++) { const at = from + (k + 0.5) * L, o = add(RB(L - 0.015, gap - 0.01, 0.17, 0.02), M((k + i + e.i) % 2 ? '#E4DCC8' : '#CFC5AE'), px + (flat ? at : 0), 0.13 + i * gap, pz + (flat ? 0 : at), g); if (!flat) o.rotation.y = Math.PI / 2; }
+    };
     const isDoor = key === door, isWin = wins.has(key) && !isDoor;
     for (let i = 0; i < rows; i++) {
+      if (hs.stone && i < 2) { if (isDoor) { block(a, -0.26, i); block(0.26, b, i); } else block(a, b, i); continue; }
       const y = 0.14 + i * gap + (flat ? 0 : gap / 2 - 0.02), c = (i + (flat ? 0 : 1)) % 2 ? C.log : C.logD;
       if ((isDoor && i < 5) || (isWin && (i === 2 || i === 3))) { const o = isDoor ? 0.26 : 0.2; log(a, -o, y, c); log(o, b, y, c); }
       else log(a, b, y, c);
@@ -225,6 +231,11 @@ export function house(hs: HouseLook): THREE.Group {
   // the woodpile shrinks as the walls rise
   const pile = Math.max(0, Math.round(6 * (1 - hs.walls)));
   for (let i = 0; i < pile; i++) add(CYL(0.07, 0.07, 0.9, 8), M(C.log), hs.w / 2 + 0.45, 0.08 + Math.floor(i / 3) * 0.13, -0.3 + (i % 3) * 0.16, g).rotation.z = Math.PI / 2;
+  if (hs.stone) {                                            // a clay chimney against the back wall
+    const [ci, cj] = cellsOf(hs)[0], x = ox + ci + 0.25, z = oz + cj - 0.16;
+    for (let k = 0; k < 8; k++) add(RB(0.3 - k * 0.008, 0.2, 0.26, 0.03), M(k % 2 ? '#B5623A' : '#C97648'), x, 0.12 + k * 0.2, z, g);
+    add(RB(0.36, 0.06, 0.32, 0.02), M('#8E4B2B'), x, 1.7, z, g);
+  }
   if (hs.walls >= 1) { const r = roofOf(hs); r.position.y = 0.14 + ROWS * gap - 0.02; r.name = 'roof'; g.add(part(r)); }
   return bake(g) as THREE.Group;
 }
