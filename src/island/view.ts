@@ -637,7 +637,7 @@ export class IslandView {
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 1 : 2));
+    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 0.85 : 2));
     this.rn.setSize(w, h, false);
     this.cam.aspect = w / h;
     // portrait screens need the camera further back to show the same width of island
@@ -658,7 +658,7 @@ export class IslandView {
     if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12)) {
       const wide = Math.max(1, this.cam.aspect);
       this.cullAt.set(this.target.x, this.target.y, this.dist);
-      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.1, this.target.y - this.dist * 0.15, 6 + this.dist * 0.62 * wide, this.dist > 34 ? 0 : 5 + this.dist * 0.4 * wide, this.dist > 15 ? 0.45 : 1, this.open);
+      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.1, this.target.y - this.dist * 0.15, 6 + this.dist * 0.62 * wide, this.dist > (look.light ? 22 : 34) ? 0 : 5 + this.dist * (look.light ? 0.25 : 0.4) * wide, this.dist > 15 || look.light ? 0.45 : 1, this.open);
       this.rn.shadowMap.needsUpdate = true;
     }
     // shadows are sharp around what the child looks at: the sun's window follows the camera in steps

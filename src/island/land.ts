@@ -129,6 +129,7 @@ export class Land {
   readonly season = { value: 0 };
   private mat() {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (look.light) m.defines = { LOW: 1 };
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uGrid = this.grid; sh.uniforms.uDry = this.season;
       sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
@@ -137,7 +138,10 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345);
 float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   float green = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 9.0, 0.0, 1.0);
-  float blades = n21(vW.xz * vec2(31.0, 17.0) + n21(vW.xz * 6.0) * 1.5), fine = n21(vW.xz * 34.0);
+  float blades = 0.5, fine = 0.5;
+#ifndef LOW
+  blades = n21(vW.xz * vec2(31.0, 17.0) + n21(vW.xz * 6.0) * 1.5); fine = n21(vW.xz * 34.0);
+#endif
   diffuseColor.rgb *= mix(0.95 + fine * 0.1, 0.9 + blades * 0.2, green);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.45, 1.12, 0.62), uDry * green * 0.75);
   if (uGrid > 0.01 && vW.y > 0.1) { vec2 q = abs(fract(vW.xz) - 0.5), w = fwidth(vW.xz) * 1.2; float l = max(smoothstep(0.5 - w.x - 0.012, 0.5, q.x), smoothstep(0.5 - w.y - 0.012, 0.5, q.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.86), l * 0.5 * uGrid); }`);
@@ -198,7 +202,7 @@ void main(){
   sea(time: { value: number }, sky: { value: THREE.Color }, lit: { value: number }): THREE.Mesh {
     const span = N + 10;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, fog: true,
+      transparent: true, depthWrite: false, fog: true, defines: look.light ? { LOW: 1 } : {},
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: time, uSky: sky, uLit: lit, uH: { value: this.heightMap(256, span) } },
       vertexShader: `varying vec2 vP; varying vec3 vV;
 #include <fog_pars_vertex>
@@ -220,7 +224,10 @@ void main(){
   vec3 V = normalize(vV); float fres = pow(1.0 - max(V.y, 0.0), 3.0);
   c = mix(c, uSky, clamp(fres * 0.8 + 0.06, 0.0, 0.75));
   c += vec3(0.05, 0.075, 0.07) * smoothstep(0.52, 0.8, r);
-  float glint = smoothstep(0.86, 0.93, n21(vP * vec2(7.0, 11.0) + uT * 0.6) * 0.62 + b * 0.42); c += glint * 0.3;
+  float glint = 0.0;
+#ifndef LOW
+  glint = smoothstep(0.86, 0.93, n21(vP * vec2(7.0, 11.0) + uT * 0.6) * 0.62 + b * 0.42); c += glint * 0.3;
+#endif
   float edge = depth + (n21(vP * 5.0 + uT * 0.25) - 0.5) * 0.05;
   float foam = (1.0 - smoothstep(0.015, 0.06, edge)) * 0.95;
   float ring = depth - 0.13 - sin(uT * 0.55 + a * 2.0) * 0.05; foam = max(foam, (1.0 - smoothstep(0.0, 0.028, abs(ring) + (b - 0.5) * 0.03)) * 0.5);
