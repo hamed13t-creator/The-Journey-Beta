@@ -58,7 +58,7 @@ export function islandGame(root: HTMLElement): () => void {
     enterHome: () => arrival.visit(), repair: (id) => arrival.repair(id),
     run: async (task) => {
       if (g.busy) return; g.busy = true; g.build.drop(); g.build.render();
-      try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); g.jobs.after(); }
+      try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); }
     },
     refresh: () => {
       const free = g.profile.step === 'free', state = { terrain, items: g.items, farm: g.farm, quest: g.quest }, season = seasonOf(g.farm.day);
@@ -112,7 +112,7 @@ export function islandGame(root: HTMLElement): () => void {
     }, chooseLook(), g.story.done);
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
-    v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.dam !== undefined) v.setDam(g.quest.dam); if (g.quest.mill) v.setMill(true);
+    v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.mill) v.setMill(true);
     v.setLight(0); g.refresh(); g.walk.show();
     if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
@@ -136,7 +136,7 @@ export function islandGame(root: HTMLElement): () => void {
     const back = first.step === 'free', quiz = dueCards(g.farm, localDate()).length > 0 && g.farm.lastQuiz !== localDate();
     if (back) await g.run(async () => {
       while (g.view && !g.view.frames) await wait(120); await wait(400);          // first the island, then the words
-      await mentor.say('tamo', storySoFar(g.quest, g.name(), g.dog()), ['Let\'s go on ▸']);
+      await mentor.say('tamo', storySoFar(g.quest, g.story.done, g.name(), g.dog()), ['Let\'s go on ▸']);
       if (quiz) await journalQuiz(mentor, g.farm, localDate(), g.setFarm);
     });
     if (g.quest.house && !g.quest.house.id) g.build.start('hut');

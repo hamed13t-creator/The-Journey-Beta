@@ -30,7 +30,7 @@ export const KINDS: Record<Kind, KindInfo> = {
   channel: { name: 'Channel', w: 1, d: 1, max: 40, emoji: '🏞️', hint: 'A ditch that brings stream water, downhill all the way' },
   raft: { name: 'Raft', w: 1, d: 2, max: 1, emoji: '🛶', hint: 'Logs tied with rope: it floats because wood is lighter than water' },
 };
-export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
+export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'channel', 'shed'];
 
 export type Why = 'find' | 'home' | 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {

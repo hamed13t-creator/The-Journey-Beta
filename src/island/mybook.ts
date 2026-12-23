@@ -50,8 +50,8 @@ export function writePage(root: HTMLElement, m: Mentor, o: { day: number; easy: 
 /** After something big was done: a page about it, once for each. */
 const ABOUT: [string, (q: Quest) => boolean, string][] = [
   ['hut', (q) => !!q.house?.tested, 'You built a hut that stays dry. Draw it! What was the hard part?'],
-  ['water', (q) => !!q.waterDone, 'You brought water closer. Draw how you did it.'],
-  ['path', (q) => (q.pathStep ?? 0) >= 2, 'Food for the whole island! What is your best trick?'],
+  ['water', (q) => !!q.waterDone, 'You brought the old well back. Draw how you did it.'],
+  ['field', (q) => !!q.crop, 'Food for the whole island! What is your best trick?'],
 ];
 export interface DiaryCtx { root: HTMLElement; mentor: Mentor; day: () => number; easy: () => boolean; quest: () => Quest; setQuest: (q: Quest) => void; say: (text: string) => void }
 export async function offerPage(c: DiaryCtx): Promise<void> {

@@ -2,7 +2,7 @@
 import { needs, overloaded, pipeNet, seasonOf, type Farm } from './farm';
 import type { Quest } from './explore';
 import type { ModelOpts } from './models';
-import { channelNet } from './paths';
+import { channelNet } from './channel';
 import { progress } from './shelter';
 import { footprint, idx, inside, type Placed, type Terrain } from './world';
 

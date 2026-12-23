@@ -3,7 +3,7 @@ import { h, clear } from '../game/dom';
 import type { Isle } from './isle';
 import { pipesFree, STAND } from './farm';
 import { comfort } from './interior';
-import { channelNet } from './paths';
+import { channelNet } from './channel';
 import { sfx } from './sfx';
 import { small } from './topbar';
 import type { Ghost } from './view';
@@ -139,7 +139,7 @@ export class Builder {
   }
   private cards(): HTMLElement[] {
     const { g } = this, hs = g.quest.house;
-    return [...KIND_ORDER, ...(g.quest.water === 'channel' ? ['channel' as Kind] : [])].map((k) => {
+    return KIND_ORDER.map((k) => {
       const left = KINDS[k].max - g.items.filter((p) => p.kind === k).length, draw = k === 'hut' && !hs, building = k === 'hut' && !!hs?.id && !hs.tested;
       return h('button.is-card', { type: 'button', 'data-kind': k, disabled: left <= 0, onclick: () => (draw ? void g.run(() => g.jobs.designHut()) : this.start(k)) },
         h('span.is-emoji', KINDS[k].emoji), h('span', KINDS[k].name), h('small', draw ? 'Draw it on the ground' : building ? 'Building' : left > 0 ? `${left} to build` : 'Built'));

@@ -21,6 +21,6 @@ for (const [name, [age, ids, done]] of Object.entries(RUNS)) {
     }
     await T.reload(); await T.when(() => window.__island.view()); await T.step(1500); await T.shot('at-the-end'); ok((await R.done(T)).length === done.length + ids.length, `${name}: everything is still repaired after closing the game`); const v = await T.game(() => window.__island.view()); ok(v.calls < 120, `${name}: the island needs ${v.calls} draw calls (under 120)`);
   } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
-  ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: ${T.said.length} spoken lines, robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
+  ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); const where = await T.game(() => window.__island.items().map((i) => `${i.kind} ${i.x},${i.z}`).join(' ')); console.log(`     ${name}: ${where}, ${T.said.length} spoken lines, robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
 }
 await S.close(); process.exit(failures() ? 1 : 0);

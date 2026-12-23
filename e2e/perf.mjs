@@ -5,6 +5,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { AFTER } from './lib/seeds.mjs';
 
 const DIST = process.env.DIST ?? 'dist', PORT = Number(process.env.PORT) || 4179, url = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIST, '-b', '127.0.0.1'], { stdio: 'ignore' });
@@ -20,12 +21,13 @@ const only = process.env.ONLY;           // island, sea or house
 if (!only || only === 'island') {
 const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
-const DONE = { v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream'], at: 18 * 40 + 12, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, water: 'well', waterDone: true, path: 'sea', pathStep: 2, mill: true, made: ['oil'], house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'away' } };
-await page.addInitScript((q) => {
+const DONE = { v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream'], at: 18 * 40 + 12, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, waterDone: true, sea: 2, mill: true, made: ['oil'], house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'away' } };
+await page.addInitScript(([q, story]) => {
+  localStorage.setItem('journey.story.v1', JSON.stringify(story));
   localStorage.setItem('journey.quest.v2', JSON.stringify(q));
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
   localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
-}, DONE);
+}, [DONE, AFTER]);
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
 const t0 = Date.now();

@@ -17,7 +17,7 @@
  * - roof rain: litres = roof m² x rain mm x 0.8 (some is lost; roofs give 0.5 to 0.9, Warwick DTU).
  * - a child carries a 5 L bucket; a watering can holds 10 L. A 100 L plastic tank weighs about 8 kg empty, 200 L about 15 kg.
  */
-import { channelNet } from './paths';
+import { channelNet } from './channel';
 import { HOME, N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
 
 export type Season = 'rainy' | 'dry';

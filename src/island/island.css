@@ -191,13 +191,6 @@
 .hp-drips.fall span:nth-child(2) { animation-delay: .3s; } .hp-drips.fall span:nth-child(3) { animation-delay: .6s; }
 
 /* ---------- S4: choice cards (water plan, path, seeds) ---------- */
-.wp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
-.wp-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px; border-radius: 14px; border: 2px solid #e2e8f0; background: #fff; cursor: pointer; font: inherit; }
-.wp-card:hover, .wp-card:focus-visible { border-color: #43a047; }
-.wp-card strong { font-size: 16px; }
-.wp-card small { color: #475569; line-height: 1.3; }
-.wp-emoji { font-size: 30px; }
-.wp-tag { font-style: normal; font-size: 12px; background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 99px; }
 
 /* ---------- S5: day plan, campfire feelings check, photo album ---------- */
 .is-plan { margin-top: 6px; background: #ffffffe6; border-radius: 12px; padding: 4px 8px 6px; font-size: 12px; line-height: 1.35; max-width: 210px; box-shadow: 0 1px 4px #0002; pointer-events: auto; }
@@ -216,7 +209,6 @@
 .al-photo img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px; display: block; background: #cfe6ef; }
 .al-photo figcaption { display: flex; flex-direction: column; font-size: 13px; margin-top: 4px; }
 .al-photo small { color: #777; }
-.wp-hear { min-width: 0; padding: 6px 10px; }
 
 /* ---------- "The Last Light" skin: an explorer's field kit (oiled wood, parchment, brass) ---------- */
 :root { --wood: #2f2a24; --wood2: #40382e; --paper: #f7edd6; --ink: #33291d; --brass: #d99a3d; --brass2: #b9772a; --moss: #5d8f3a; --moss2: #456e29; --line: #cdb68a; }
@@ -240,7 +232,6 @@
 .ob-page { background: linear-gradient(#17323fE8, #3b5a4bE8); } .ob-card { background: linear-gradient(#fbf4e2, #f3e6c8); box-shadow: 0 14px 40px #0007, inset 0 0 0 2px #d9c290; border-radius: 18px; } .ob-card h1, .ob-card h2 { font-family: Georgia, 'Times New Roman', serif; }
 .ob-chip, .ob-tab, .pad-key, .task-choice { background: #ecdcb6; color: var(--ink); } .ob-chip[aria-pressed=true] { border-color: var(--brass2); background: #ffe3a1; } .ob-tab[aria-pressed=true] { background: var(--wood); }
 .ob-input { border-color: var(--line); background: #fffaf0; } .task-choice { box-shadow: 0 3px 0 #0002, inset 0 1px 0 #fff9; border-radius: 13px; }
-.wp-card, .bd-row, .lib-trail, .jr-card { background: #fffaf0; border-color: var(--line); } .badge { background: #2f2a24e6; color: #f6ecd8; } .is-goal, .is-toast { background: #2f2a24ee; }
 .storm { background: linear-gradient(#0b1424f2, #22354ad9); }
 
 /* ---------- act first: piles instead of number pads ---------- */
@@ -318,7 +309,7 @@ body.cine .cp { opacity: 0; pointer-events: none; }
 .is-build span { font-size: 1.4rem; } .is-card.shut { flex: 0 0 48px; justify-content: center; background: #ffffff1f; color: #f6ecd8; font-size: 1.2rem; }
 body.cine .is-build { opacity: 0; pointer-events: none; }
 @media (max-height: 500px), (max-width: 600px) {
-  .is-menu { display: block; } .is-tools { flex-wrap: nowrap; position: relative; } .is-more { display: none; }
+  .is-top:has(.is-tools.open) { z-index: 5; } .is-menu { display: block; } .is-tools { flex-wrap: nowrap; position: relative; } .is-more { display: none; }
   .is-tools.open .is-more { display: grid; position: absolute; top: 52px; right: 0; min-width: 236px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 6px; gap: 4px; border-radius: 16px; background: #2f2a24f2; box-shadow: 0 10px 30px #0008, inset 0 0 0 1px #ffffff2e; animation: dl-pop .16s ease-out; }
   .is-tools.open .is-more .is-chip { display: flex; align-items: center; gap: 10px; text-align: left; background: none; box-shadow: none; } .is-tools.open .is-more .is-chip::after { content: attr(aria-label); font-weight: 700; } .is-more .is-chip[hidden] { display: none !important; }
   .is-title::after { content: '▾'; position: absolute; right: 9px; top: 7px; font-size: .8rem; opacity: .7; } .is-title { position: relative; padding-right: 26px; } .is-title[aria-expanded=true]::after { content: '▴'; }

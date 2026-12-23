@@ -1,8 +1,7 @@
 /** What a finished repair changes on the island, and the moment when the hero sees it. */
 import type { Isle } from './isle';
 import { finish, nextRepair, repair, type RepairId } from '../story/repairs';
-import { FIND } from './explore';
-import { reveal } from './explore';
+import { FIND, reveal } from './explore';
 import { N, newId, turnedSize, type Kind } from './world';
 import { notebook } from './notebook';
 
@@ -17,9 +16,10 @@ function put(g: Isle, kind: Kind, x: number, z: number): void {
 /** Save it, and change the things of the island that belong to it. */
 export function repaired(g: Isle, id: RepairId): void {
   g.setStory({ done: finish(g.story.done, id) }); g.note(`${repair(id).name}: repaired`);
-  if (id === 'well') { const { x, z } = FIND.oldwell; if (!g.items.some((q) => q.kind === 'well')) g.setItems([...g.items, { id: 'oldwell', kind: 'well', x, z, r: 0 }]); g.setQuest({ ...g.quest, finds: g.quest.finds.includes('oldwell') ? g.quest.finds : [...g.quest.finds, 'oldwell'], water: 'well', waterDone: true, boiled: true }); g.learn('boil'); }
-  if (id === 'field') { put(g, 'field', 7, 17); put(g, 'pen', 8, 13); g.setQuest({ ...g.quest, path: 'land', pathStep: 2, crop: 'beans', food: Math.max(2, g.quest.food), fedDay: g.farm.day }); }
-  if (id === 'workshop') { put(g, 'shed', 17, 17); g.setQuest({ ...g.quest, tools: Math.max(1, g.quest.tools) as typeof g.quest.tools }); }
+  if (id === 'well') { const { x, z } = FIND.oldwell; if (!g.items.some((q) => q.kind === 'well')) g.setItems([...g.items, { id: 'oldwell', kind: 'well', x, z, r: 0 }]); g.setQuest({ ...g.quest, finds: g.quest.finds.includes('oldwell') ? g.quest.finds : [...g.quest.finds, 'oldwell'], waterDone: true, boiled: true }); g.learn('boil'); g.learn('wells'); }
+  if (id === 'field') { put(g, 'field', 7, 17); put(g, 'pen', 8, 13); g.setQuest({ ...g.quest, crop: 'beans', food: Math.max(2, g.quest.food) }); g.learn('crops'); }
+  if (id === 'workshop') put(g, 'shed', 17, 17);
+  g.setFarm({ ...g.farm, day: g.farm.day + 1, doneToday: false }); g.setQuest({ ...g.quest, fedDay: g.farm.day });          // every repair is a day's work, and there is supper and breakfast
 }
 /** The picture is back on the island: the next page of the notebook. */
 export async function showRepaired(g: Isle, id: RepairId): Promise<void> {

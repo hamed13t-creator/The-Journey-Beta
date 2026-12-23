@@ -2,7 +2,7 @@
 // deletes everything. Nothing may get stuck. Run after `BASE=/ npm run build`: node e2e/awkward.mjs   (ONLY=wake,supper PORT=4195)
 import { serve, player, ok, failures } from './lib/play.mjs';
 import { shoreWalk } from './lib/opening.mjs';
-import { profile } from './lib/seeds.mjs';
+import { AFTER, profile } from './lib/seeds.mjs';
 
 const POTS = { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, BED = [-3.1, 0.4], MORNING = { woke: false, taken: [], dropped: null, read: false, looked: false, called: false };
 const night = (more) => ({ 'journey.story.v1': { v: 1, night: { beat: 'needs', pots: POTS, bed: BED, fire: true, stove: ['log'], kettle: 'safe', drunk: true, eaten: true, lentils: true, ...more }, morning: MORNING } });
@@ -48,9 +48,9 @@ const RUNS = {
     await T.game(() => { const keep = localStorage.getItem('journey.profile.v3'); addEventListener('beforeunload', () => localStorage.setItem('journey.profile.v3', keep)); const del = () => document.querySelector('.ob-btn.danger').click(); del(); del(); }); await T.p.waitForTimeout(1500); await T.p.waitForFunction(() => window.__island, null, { timeout: 20000, polling: 200 });
     const p = await T.game(() => window.__island.profile()); ok(p.step === 'parent' && !p.nickname && !p.consentAt, `${n}: deleted is deleted, also when the game saves at the last moment`);
   }],
-  sea: [profile(9, 'free'), { 'journey.quest.v2': { v: 1, fog: '1'.repeat(1600), finds: [], at: 18 * 40 + 12, shelter: 1, fireLit: true, boiled: true, tools: 0, food: 0, fedDay: 1 } }, async (T, n) => {
+  sea: [profile(9, 'free'), { 'journey.story.v1': AFTER, 'journey.quest.v2': { v: 1, fog: '1'.repeat(1600), finds: [], at: 18 * 40 + 12, shelter: 1, fireLit: true, boiled: true, tools: 0, food: 0, fedDay: 1 } }, async (T, n) => {
     await T.when(() => window.__island.view()); await T.step(800); const at = () => T.game(() => window.__island.quest().at), a = await at(); for (const [x, z] of [[-5, 11], [44, 20], [12, 45], [0, 0]]) { await T.game(([i, k]) => window.__island.v3().ev.tapTile(i, k), [x, z]); await T.step(2500); }
-    ok((await at()) === a, `${n}: a tap on the open sea does not send the hero across the island`); await T.click('.is-job'); for (let i = 0; i < 40 && !(await T.has('[data-plan]')); i++) { await T.step(250); await T.next(); } ok(!T.said.some((t) => /hut is dry/.test(t)), `${n}: nobody speaks of a hut that was not built`);
+    ok((await at()) === a, `${n}: a tap on the open sea does not send the hero across the island`); await T.click('.is-job'); for (let i = 0; i < 40; i++) { await T.step(250); await T.next(); } ok(!T.said.some((t) => /hut is dry/.test(t)), `${n}: nobody speaks of a hut that was not built`);
   }],
 };
 

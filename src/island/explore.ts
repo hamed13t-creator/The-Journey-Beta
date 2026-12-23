@@ -302,13 +302,10 @@ export interface Quest {
   fedDay?: number;            // S3: the farm day of the last breakfast
   petJob?: boolean;           // S3: the animal friend found its farm job
   clothes?: string[];         // S3: weather clothes made ('sunhat')
-  water?: 'channel' | 'well' | 'tank' | 'dam';   // S4: the water plan the child chose
-  waterDone?: boolean;
-  path?: 'land' | 'sea';      // S4: the needs director's path
-  pathStep?: number;          // 0 chosen, 1 halfway (sea: fished), 2 done
-  crop?: 'beans' | 'wheat' | 'tomato';
-  dam?: number;               // the river tile with the dam
-  pathDay?: number;           // the farm day of the last path step (one a day)
+  waterDone?: boolean;        // the old well gives water again
+  crop?: 'beans';             // what grows in the first field
+  sea?: number;               // 1 the first fish, 2 the raft
+  seaDay?: number;            // the farm day of the last step at sea (one a day)
   room?: Piece[];             // furniture inside the hut
   told?: string[];            // the diary pages that were offered already
   res?: Partial<Record<Res, number>>;        // what the child gathered (resources.ts)

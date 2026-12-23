@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'); // local devDependency or the machine's global install
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { AFTER } from './lib/seeds.mjs';
 
 const OUT = process.env.SHOTS || 'e2e/shots';
 mkdirSync(OUT, { recursive: true });
@@ -18,9 +19,13 @@ let failed = 0;
 const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg); if (!cond) failed++; };
 
 /** A save of a player whose island is known and whose story jobs are done; the hut is drawn and waits to be put down. */
-const DONE = JSON.stringify({ v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream', 'spring'], at: 18 * 40 + 12, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, sniffDay: 1, water: 'well', waterDone: true, path: 'sea', pathStep: 2, mill: true, made: ['oil'],
+const DONE = JSON.stringify({ v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream', 'spring'], at: 18 * 40 + 12, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, sniffDay: 1, waterDone: true, sea: 2, mill: true, made: ['oil'],
   house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1 } });
-const known = (page) => page.addInitScript((q) => { if (!localStorage.getItem('journey.look')) localStorage.setItem('journey.look', 'light'); if (!localStorage.getItem('journey.quest.v2')) localStorage.setItem('journey.quest.v2', q); }, DONE);
+const known = (page) => page.addInitScript(([q, story]) => { if (!localStorage.getItem('journey.story.v1')) localStorage.setItem('journey.story.v1', story); if (!localStorage.getItem('journey.look')) localStorage.setItem('journey.look', 'light'); if (!localStorage.getItem('journey.quest.v2')) localStorage.setItem('journey.quest.v2', q); }, [DONE, JSON.stringify(AFTER)]);
+/** A button at the top; on a phone it may wait behind "More". */
+const tool = async (page, label) => { const b = page.locator(`.is-tools [aria-label="${label}"]`); if (!(await b.isVisible())) await page.click('.is-menu'); await b.click(); };
+/** On a phone the things to build are in their box. */
+const openBox = async (page) => { if (await page.locator('.is-build').isVisible()) await page.click('.is-build'); }, take = async (page, kind) => { await openBox(page); await page.click(`[data-kind=${kind}]`); };
 /** The game is open; the grandparents have told the story so far. */
 async function ready(page, talk = false) {
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
@@ -46,10 +51,10 @@ async function run(name, viewport) {
   await page.screenshot({ path: `${OUT}/${name}-2-ghost.png` });
   await page.click('text=✓ Place');
   ok((await page.evaluate(() => window.__island.items().length)) === 1, `${name}: hut placed`);
-  ok((await page.locator('.is-card').count()) === 7, `${name}: build tray shows 7 things`);
+  await openBox(page); ok((await page.locator('.is-card:not(.shut)').count()) === 8, `${name}: build tray shows 8 things`);
 
   // a goat pen dragged onto the river is refused with a reason
-  await page.click('[data-kind=pen]');
+  await take(page, 'pen');
   const t = await page.evaluate(() => window.__island.terrain());
   const riverTile = t.river.findIndex((r, i) => r && t.h[i] === 2);
   const rx = riverTile % 40, rz = Math.floor(riverTile / 40);
@@ -71,19 +76,19 @@ async function run(name, viewport) {
   await page.mouse.down(); await page.mouse.move(sx + 80, sy - 40, { steps: 6 }); await page.mouse.up();
   const c1 = await page.evaluate(() => window.__island.cam());
   ok(Math.hypot(c1.x - c0.x, c1.z - c0.z) > 0.5, `${name}: dragging pans the camera`);
-  await page.click('[aria-label="Zoom in"]');
+  await tool(page, 'Zoom in');
   const c2 = await page.evaluate(() => window.__island.cam());
   ok(c2.dist < c1.dist, `${name}: zoom in moves closer (${c1.dist.toFixed(1)} -> ${c2.dist.toFixed(1)})`);
-  await page.click('[aria-label="Whole island"]');
+  await tool(page, 'Whole island');
 
   // well, then undo
-  await page.click('[data-kind=well]'); await page.click('text=✓ Place');
+  await take(page, 'well'); await page.click('text=✓ Place');
   ok((await page.evaluate(() => window.__island.items().length)) === 2, `${name}: well placed`);
   await page.click('[aria-label=Undo]');
   ok((await page.evaluate(() => window.__island.items().length)) === 1, `${name}: undo removes the well`);
 
   // place everything else, reload: the layout is kept
-  for (const k of ['pen', 'field', 'well', 'tank']) { await page.click(`[data-kind=${k}]`); if (await page.evaluate(() => window.__island.ghost()?.ok)) await page.click('text=✓ Place'); else await page.click('[aria-label=Cancel]'); }
+  for (const k of ['pen', 'field', 'well', 'tank']) { await take(page, k); if (await page.evaluate(() => window.__island.ghost()?.ok)) await page.click('text=✓ Place'); else await page.click('[aria-label=Cancel]'); }
   const n = await page.evaluate(() => window.__island.items().length);
   ok(n === 5, `${name}: 5 things placed (got ${n})`);
   await page.waitForTimeout(300);
@@ -98,7 +103,7 @@ async function run(name, viewport) {
   await page.click('[aria-label=Close]');
 
   // light look
-  await page.click('.is-tools .is-chip:last-child');
+  await tool(page, 'Look of the island');
   await page.waitForTimeout(300);
   const info = await page.evaluate(() => window.__island.view());
   console.log(`     ${name}: draw calls ${info.calls}, triangles ${info.tris}, light ${info.light}`);
@@ -157,12 +162,12 @@ async function farmRun(name, viewport, age) {
   await ready(page);
   await page.click('text=✓ Place');
   ok(!/water the farm/i.test(await page.locator('.is-job').innerText()), `${name}: no water job before there is a pen`);
-  for (const k of ['pen', 'field']) { await page.click(`[data-kind=${k}]`); await page.click('text=✓ Place'); }
+  for (const k of ['pen', 'field']) { await take(page, k); await page.click('text=✓ Place'); }
   ok(await page.locator('.is-job').innerText().then((s) => /water the farm/i.test(s)), `${name}: the water job appears with the pen`);
   ok(await page.locator('.is-sub').innerText().then((s) => /Day 1.*rainy/i.test(s)), `${name}: day and season shown`);
 
   // a rain tank: its stand is chosen (and for 11+ the load is checked)
-  await page.click('[data-kind=tank]'); await page.click('text=✓ Place');
+  await take(page, 'tank'); await page.click('text=✓ Place');
   await page.waitForSelector('.mt.on');
   if (age >= 11) {
     await page.locator('.mt.on .mt-btn', { hasText: '200 L' }).click();
@@ -179,7 +184,7 @@ async function farmRun(name, viewport, age) {
   ok(!!tk0 && tk0.cap === (age >= 11 ? 200 : 100), `${name}: tank set up (${tk0?.cap} L, ${tk0?.stand} stand)`);
 
   // pipes: tap tiles next to the tank
-  await page.click('[data-kind=pipe]');
+  await take(page, 'pipe');
   ok(await page.locator('text=✓ Done').isVisible(), `${name}: pipe mode opens`);
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const p = await page.evaluate(([x, z]) => window.__island.tileToScreen(x, z), [tank.x + dx, tank.z + dz]);
@@ -247,7 +252,7 @@ async function farmRun(name, viewport, age) {
   await page.screenshot({ path: `${OUT}/${name}-8-day2.png` });
 
   // parents see the farm
-  await page.click('[aria-label=Parents]'); await grownUp(page); await page.click('text=Open');
+  await tool(page, 'Parents'); await grownUp(page); await page.click('text=Open');
   ok(await page.locator('h2', { hasText: 'Farm' }).isVisible(), `${name}: parent area shows the farm`);
   await page.click('text=Close');
   ok(errors.length === 0, `${name}: no JS errors ${errors.slice(0, 3).join(' | ')}`);
@@ -267,10 +272,10 @@ async function m4Run(name, viewport, age) {
   await known(page);
   await page.goto(url);
   await ready(page);
-  await page.click('text=✓ Place'); for (const k of ['pen']) { await page.click(`[data-kind=${k}]`); await page.click('text=✓ Place'); }
+  await page.click('text=✓ Place'); for (const k of ['pen']) { await take(page, k); await page.click('text=✓ Place'); }
 
   // the workshop: the first visit is the safety lesson
-  await page.click('[data-kind=shed]');
+  await take(page, 'shed');
   ok(await page.evaluate(() => window.__island.ghost()?.ok === true), `${name}: workshop ghost on a good spot`);
   await page.click('text=✓ Place');
   await waitSay(page, /Welcome to the workshop/); await next(page);
@@ -346,7 +351,7 @@ async function m4Run(name, viewport, age) {
   await page.click('.lib-page >> text=Close');
 
   // the Field Journal and a spaced quiz the next day
-  await page.click('[aria-label="Field Journal"]');
+  await tool(page, 'Field Journal');
   const cards = await page.locator('.jr-card:not(.locked)').count();
   ok(cards >= 3, `${name}: the journal shows the cards found (${cards})`);
   await page.screenshot({ path: `${OUT}/${name}-8-journal.png` });
@@ -361,7 +366,7 @@ async function m4Run(name, viewport, age) {
   await drive(page);
   ok((await page.evaluate(() => window.__island.farm())).lastQuiz !== '', `${name}: the quiz is saved`);
 
-  await page.click('[aria-label=Parents]'); await grownUp(page); await page.click('text=Open');
+  await tool(page, 'Parents'); await grownUp(page); await page.click('text=Open');
   ok(await page.locator('p', { hasText: 'Safety badge: earned' }).isVisible(), `${name}: parent area shows the badge and calls`);
   await page.click('text=Close');
   ok(errors.length === 0, `${name}: no JS errors ${errors.slice(0, 3).join(' | ')}`);
@@ -409,14 +414,15 @@ async function padRun(name, viewport) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => {
+  await page.addInitScript((story) => {
     if (localStorage.getItem('journey.quest.v2')) return;
+    localStorage.setItem('journey.story.v1', story);
     localStorage.setItem('journey.look', 'light');
     localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 }, pet: { kind: 'dog', name: 'Bo' } }));
     localStorage.setItem('journey.island.v3', JSON.stringify({ v: 1, items: [{ id: 'hut1', kind: 'hut', x: 6, z: 17, r: 0, w: 3, d: 3 }] }));
     localStorage.setItem('journey.quest.v2', JSON.stringify({ v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream', 'spring', 'figs', 'soil', 'fishing'], at: 19 * 40 + 11, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, sniffDay: 1,
       house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'hut1' } }));
-  });
+  }, JSON.stringify(AFTER));
   await page.goto(url);
   await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
   await page.click('text=Let\'s go on', { timeout: 8000 }).catch(() => {});            // the story so far

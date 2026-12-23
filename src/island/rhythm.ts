@@ -3,6 +3,7 @@
  * the morning plan, milestones that go into the photo album, the "story so far" on return,
  * and the local feelings check. Everything stays on this phone (§16: no child data leaves the device).
  */
+import { repair, type RepairId } from '../story/repairs';
 import type { Quest, SiteId } from './explore';
 import { RECIPES } from './resources';
 
@@ -27,13 +28,9 @@ export function changes(a: Quest, b: Quest): Change {
   if (b.donkey && !a.donkey) { notes.push('met Dusty the donkey'); photos.push({ id: 'donkey', caption: 'Dusty the donkey joined us' }); }
   if (b.petJob && !a.petJob) notes.push('found a job for our animal friend');
   if ((b.clothes?.length ?? 0) > (a.clothes?.length ?? 0)) notes.push('made a sun hat');
-  if (b.water && !a.water) notes.push('chose how to bring water');
-  if (b.waterDone && !a.waterDone) { notes.push('brought water closer'); photos.push({ id: 'water', caption: 'Water close to home' }); }
-  if (b.path && !a.path) notes.push(b.path === 'land' ? 'chose to farm the land' : 'chose to go to sea');
-  if ((b.pathStep ?? 0) > (a.pathStep ?? 0)) {
-    notes.push(b.path === 'land' ? (b.pathStep === 2 ? 'sowed the field' : 'ploughed the field') : (b.pathStep === 2 ? 'built a raft' : 'went fishing at the right tide'));
-    if (b.pathStep === 2) photos.push({ id: 'path', caption: b.path === 'land' ? 'Our first field is sown' : 'Our raft floats!' });
-  }
+  if (b.waterDone && !a.waterDone) { notes.push('brought the old well back'); photos.push({ id: 'water', caption: 'Water close to home' }); }
+  if (b.crop && !a.crop) { notes.push('sowed the field'); photos.push({ id: 'field', caption: 'Our first field is sown' }); }
+  if ((b.sea ?? 0) > (a.sea ?? 0)) { notes.push(b.sea === 2 ? 'built a raft' : 'went fishing at the right tide'); if (b.sea === 2) photos.push({ id: 'raft', caption: 'Our raft floats!' }); }
   if (b.mill && !a.mill) { notes.push('repaired the windmill'); photos.push({ id: 'mill', caption: 'The windmill turns again' }); }
   if ((b.room?.length ?? 0) > (a.room?.length ?? 0)) notes.push('made furniture for our house');
   if ((b.room?.length ?? 0) >= 3 && (a.room?.length ?? 0) < 3) photos.push({ id: 'room', caption: 'Our house from the inside' });
@@ -64,15 +61,14 @@ export function morningPlan(jobs: PlanItem[]): PlanItem[] {
 }
 
 /* ---------- the story so far (on return) ---------- */
-export function storySoFar(q: Quest, nick: string, petName?: string): string {
+export function storySoFar(q: Quest, done: RepairId[], nick: string, petName?: string): string {
   const bits: string[] = ['we sailed to the old island', 'slept under a leaking roof', 'found a letter'], n = q.finds.length;
   if (n) bits.push(`explored ${n} ${n === 1 ? 'place' : 'places'}`);
   if (q.house?.tested) bits.push('built a hut that stays dry');
   else if (q.house?.id) bits.push('started our hut');
   if (q.donkey) bits.push('met Dusty the donkey');
-  if (q.waterDone) bits.push('brought water closer');
-  if (q.path === 'land') bits.push((q.pathStep ?? 0) >= 2 ? 'sowed our first field' : 'started a farm');
-  if (q.path === 'sea') bits.push((q.pathStep ?? 0) >= 2 ? 'built a raft' : 'learned the tides');
+  if (done.length) bits.push(done.length > 2 ? `repaired ${done.length} things from the notebook` : `repaired ${done.map((id) => repair(id).name.replace('The', 'the')).join(' and ')}`);
+  if (q.sea) bits.push(q.sea > 1 ? 'built a raft' : 'learned the tides');
   if (q.mill) bits.push('repaired the mill');
   const said = `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;
   return `Welcome back, ${nick}! The story so far: ${said}.${petName ? ` ${petName} missed you!` : ''}`;

@@ -13,14 +13,13 @@ import { SkyLight } from './skylight';
 import { Clouds } from './clouds';
 import { bindHands } from './viewinput';
 import { draftModel, type Draft } from './draft';
-import { plough } from './oxen';
 import { blobMat } from './sprites';
 import { lighthouse, shine, type Tower } from './tower3d';
 import { Homestead } from './homestead';
 import type { RepairId } from '../story/repairs';
 import { naturalColours } from './natural';
 import { Nature, dropNature, type ModelName, type Spot } from './nature';
-import { BUILD, tree, palm, rock, springRock, dam, pieceModel, type ModelOpts } from './models';
+import { BUILD, tree, palm, rock, springRock, pieceModel, type ModelOpts } from './models';
 import { buildPerson, loadPeople, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, HOME, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildBeast, buildDonkey, type Animal, type Pet } from './animals';
@@ -986,19 +985,6 @@ export class IslandView {
     u.tail.rotation.z = Math.sin(T * 3) * 0.3;
     u.head.rotation.x = moving ? Math.sin(T * 11) * 0.06 : 0.25 + Math.sin(T * 0.8) * 0.1;      // grazes when still
   }
-
-  private damG: THREE.Object3D | null = null;
-  /** S4: the dam across the stream at a river tile, with its pond upstream (north). */
-  setDam(tile: number | null) {
-    if (this.damG) { drop(this.damG); this.damG = null; }
-    if (tile !== null) {
-      const o = dam(), x = tile % N, z = (tile / N) | 0, c = tileCenter(x, z);
-      o.position.set(c.x, TOP[this.t.h[tile] as Level] - 0.12, c.z); this.damG = o; this.scene.add(o);
-    }
-    this.rn.shadowMap.needsUpdate = true; this.kick();
-  }
-  /** Two yoked oxen plough a field, row by row. */
-  ploughField(x: number, z: number, w: number, d: number): Promise<void> { return plough(this.scene, this.at(idx(x, z)), w, d, () => this.kick()); }
 
   private placeAnchors() {
     const r = this.canvas.getBoundingClientRect(), lr = this.layer.getBoundingClientRect(), v = new THREE.Vector3();

@@ -14,7 +14,7 @@ describe('S5 day rhythm', () => {
     expect(noteDid(d, 4, 'c')).toEqual({ day: 4, did: ['c'] });
   });
   it('turns quest changes into notes and milestone photos', () => {
-    const a = newQuest(t), b = { ...a, shelter: 1 as const, donkey: true, waterDone: true, water: 'well' as const };
+    const a = newQuest(t), b = { ...a, shelter: 1 as const, donkey: true, waterDone: true };
     const ch = changes(a, b);
     expect(ch.notes).toContain('met Dusty the donkey');
     expect(ch.photos.map((p) => p.id)).toEqual(['donkey', 'water']);
@@ -32,7 +32,7 @@ describe('S5 day rhythm', () => {
   });
   it('tells the story so far', () => {
     const q = { ...newQuest(t), finds: ['spring', 'woods'], shelter: 1 as const, donkey: true };
-    expect(storySoFar(q, 'Sam', 'Pip')).toBe('Welcome back, Sam! The story so far: we sailed to the old island, slept under a leaking roof, found a letter, explored 2 places and met Dusty the donkey. Pip missed you!');
+    expect(storySoFar(q, ['well', 'roof'], 'Sam', 'Pip')).toBe('Welcome back, Sam! The story so far: we sailed to the old island, slept under a leaking roof, found a letter, explored 2 places, met Dusty the donkey and repaired the well and the roof. Pip missed you!');
   });
   it('keeps one photo per milestone and at most 12', () => {
     let a = addPhoto([], { id: 'x', caption: 'x', day: 1, src: 'data:image/jpeg;base64,AA' });
