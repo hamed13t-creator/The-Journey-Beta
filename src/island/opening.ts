@@ -219,8 +219,8 @@ export async function firstDay(ctx: StoryCtx): Promise<void> {
   const need: FindId[] = ['woods', 'stream'];
   const missing = () => need.filter((id) => !ctx.quest().finds.includes(id));
   if (missing().length) {
-    await m.say('tamo', stage === 'helper' ? `Now ${pet} wants to show you something. Tap the ground to walk, and follow the arrow!`
-      : `First ${stage === 'planner' ? 'on your list' : 'things first'}: wood for a shelter, and fresh water. Tap the ground to walk. ${pet} comes with you.`, ['Go! ▸']);
+    await m.say('tamo', stage === 'helper' ? `Now ${pet} wants to show you something. Walk with the round pad, or tap the ground. Follow the arrow!`
+      : `First ${stage === 'planner' ? 'on your list' : 'things first'}: wood for a shelter, and fresh water. Walk with the round pad, or tap the ground. ${pet} comes along until you say stay.`, ['Go! ▸']);
     m.hide();
     const show = () => {
       const left = missing(), help = easy ? left.map((id) => FIND[id])[0] : null;

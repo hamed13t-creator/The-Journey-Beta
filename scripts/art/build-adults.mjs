@@ -44,7 +44,8 @@ const PEOPLE = [
 ];
 /** A child next to a grown-up: short legs and arms, narrow shoulders, a head almost as big. [x, y, z] around each joint. */
 const SMALL = (b) => (/thigh|calf/.test(b) ? [0.74, 0.62, 0.74] : /foot|ball/.test(b) ? [0.8, 0.72, 0.74] : /upperarm|lowerarm/.test(b) ? [0.66, 0.74, 0.74] : /hand/.test(b) ? [0.74, 0.74, 0.74] : /clavicle/.test(b) ? [0.66, 0.7, 0.72] : b === 'neck_01' ? [0.62, 0.5, 0.62] : b === 'Head' ? [1.06, 1.06, 1.06] : [0.68, 0.7, 0.74]);
-const CLIPS = { idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', use: 'Interact', fix: 'Fixing_Kneeling', pick: 'PickUp_Table', sit: 'Sitting_Idle_Loop', dance: 'Dance_Loop', run: 'Jog_Fwd_Loop' };
+const CLIPS = { idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', use: 'Interact', fix: 'Fixing_Kneeling', pick: 'PickUp_Table', sit: 'Sitting_Idle_Loop', dance: 'Dance_Loop', run: 'Jog_Fwd_Loop',
+  jump: [['Jump_Start', 0.55], ['Jump_Land', 0.5]] };      // the pack's jump comes in parts: [part, seconds of it]
 
 /* ---- small maths: quaternions [x,y,z,w] and column matrices ---- */
 const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -65,9 +66,15 @@ const worldP = (n, lr, lt) => { let q = [0, 0, 0, 1], p = [0, 0, 0]; for (const 
 const restQ = (x) => x.getRotation(), restT = (x) => x.getTranslation();
 const clips = {}, FINGERS = {}, POSES = {};
 for (const [name, src] of Object.entries(CLIPS)) {
-  const a = anim.getRoot().listAnimations().find((x) => x.getName() === src), ch = new Map();
-  for (const c of a.listChannels()) ch.set(c.getTargetNode().getName() + c.getTargetPath(), { t: c.getSampler().getInput().getArray(), v: c.getSampler().getOutput().getArray() });
-  const end = Math.max(...[...ch.values()].map((c) => c.t.at(-1)));
+  const parts = [src].flat().map((part) => {
+    const [title, secs] = [part].flat(), a = anim.getRoot().listAnimations().find((x) => x.getName() === title), ch = new Map();
+    for (const c of a.listChannels()) ch.set(c.getTargetNode().getName() + c.getTargetPath(), { t: c.getSampler().getInput().getArray(), v: c.getSampler().getOutput().getArray() });
+    return { ch, end: secs ?? Math.max(...[...ch.values()].map((c) => c.t.at(-1))) };
+  });
+  const end = parts.reduce((n, c) => n + c.end, 0);
+  let ch = parts[0].ch;
+  /** Go to a moment of the whole movement: picks its part and returns the time inside that part. */
+  const seek = (time) => { let k = 0; while (k < parts.length - 1 && time >= parts[k].end) time -= parts[k++].end; ch = parts[k].ch; return time; };
   const sample = (node, path, time, size, rest) => {
     const c = ch.get(node.getName() + path); if (!c) return rest;
     let i = 0; while (i < c.t.length - 2 && c.t[i + 1] < time) i++;
@@ -76,7 +83,7 @@ for (const [name, src] of Object.entries(CLIPS)) {
   };
   const frames = Math.max(2, Math.round(end * FPS) + 1), Q = [], P = [];
   for (let f = 0; f < frames; f++) {
-    const time = (f / (frames - 1)) * end, lr = (x) => sample(x, 'rotation', time, 4, x.getRotation()), lt = (x) => sample(x, 'translation', time, 3, x.getTranslation());
+    const time = seek((f / (frames - 1)) * end), lr = (x) => sample(x, 'rotation', time, 4, x.getRotation()), lt = (x) => sample(x, 'translation', time, 3, x.getTranslation());
     const D = BONES.map((b) => mul(worldQ(b, lr), inv(worldQ(b, restQ))));
     // calmer than the pack's game hero: feet closer together when standing, eyes up when walking
     if (name === 'idle' || name === 'talk') for (const [s, z] of [['l', -0.05], ['r', 0.05]]) for (const b of ['thigh_', 'calf_']) { const i = BONES.indexOf(b + s); D[i] = mul([0, 0, Math.sin(z), Math.cos(z)], D[i]); }

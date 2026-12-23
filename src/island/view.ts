@@ -18,6 +18,7 @@ import { buildAnimal, buildBeast, buildDonkey, buildOx, type Animal, type Pet } 
 import type { Adult } from './adults';
 import { hasBeast, loadBeasts, type Beast } from './beasts';
 import { findModel, steppingStones, seaCave, keepsakeModel, windmill, beacon } from './finds3d';
+import { toWorld, step, tileAt, nearTurn, jumpHeight, JUMP, STROLL, RUN } from './steer';
 import { FINDS, FORD, FIND, clearTiles, isSeen, pageReady, type FindId, type Keepsake } from './explore';
 
 export { TOP };
@@ -31,10 +32,23 @@ export interface ViewEvents {
   dragGhost(x: number, z: number): void;
   tapItem(id: string): void;
   slow(): void;
+  /** May the explorer be walked with the pad right now (no story scene, nothing being placed)? */
+  mayDrive(): boolean;
+  /** Can somebody stand on this tile? */
+  open(tile: number): boolean;
+  /** The explorer, walked with the pad, comes onto a tile; lets go of the pad; or keeps pushing against something. */
+  entered(tile: number): void;
+  parked(): void;
+  stuck(tile: number): void;
 }
+/** An animal that has its own life and comes along only when called (`called`) or when a scene needs it (`needed`). */
+interface Mate { called: boolean; needed: boolean; home: THREE.Vector3 | null; to: THREE.Vector3 | null; until: number; route?: Route }
+const mate = (): Mate => ({ called: false, needed: false, home: null, to: null, until: 0 });
+export type Friend = 'pet' | 'donkey';
 
 /** The camera looks down from far away and comes lower, closer to the explorer's eyes, when it is near. */
 const pitchAt = (dist: number) => THREE.MathUtils.degToRad(33 + 17 * THREE.MathUtils.smoothstep(dist, 7, 20));
+/** Where the camera stands at first and in story scenes (a little to the east of south). */
 const YAW = THREE.MathUtils.degToRad(35);
 interface Route { pts: THREE.Vector3[]; tiles: number[]; k: number; t0: number; ms: number; step?: (i: number) => void; done: () => void; ended?: boolean }
 
@@ -49,6 +63,15 @@ export class IslandView {
   private people = new Map<string, { p: Person; wave: number; route?: Route }>();
   private pet: { a: Animal; joy: number; moving: boolean; route?: Route } | null = null;
   private follow = false;
+  /** The pad: how hard and since when it is pushed. */
+  private stick: { x: number; y: number; t0: number; held: number; told: boolean } | null = null;
+  private glide: { x: number; y: number } | null = null;
+  private yaw = YAW; private yawGoal = YAW;
+  /** Called when the camera turns (radians), for the compass. */
+  onTurn: ((yaw: number) => void) | null = null;
+  private turned = NaN;
+  private hopAt = -1e9;
+  private mates: Record<Friend, Mate> = { pet: mate(), donkey: mate() };
   private shelterG: THREE.Object3D | null = null;
   private fly: { from: THREE.Vector3; to: THREE.Vector3; t0: number; ms: number } | null = null;
   private sky = 0;
@@ -421,7 +444,11 @@ export class IslandView {
     a.position.y += (y - a.position.y) * 0.35;
   }
   /** The camera follows the explorer unless the child has moved it. */
-  private camAfter(o: THREE.Object3D) { if (this.follow) { this.target.x += (o.position.x - this.target.x) * 0.08; this.target.y += (o.position.z + 1.2 - this.target.y) * 0.08; } }
+  private camAfter(o: THREE.Object3D) {
+    if (!this.follow) return;
+    const k = 1 - Math.exp(-5 * this.dt);
+    this.target.x += (o.position.x + Math.sin(this.yaw) * 1.2 - this.target.x) * k; this.target.y += (o.position.z + Math.cos(this.yaw) * 1.2 - this.target.y) * k;
+  }
   /** How fast something really moves (units per second), a little smoothed. Ask once per frame. */
   private speedOf(o: THREE.Object3D, T: number): number {
     const g = (o.userData.gait ??= { x: o.position.x, z: o.position.z, T, v: 0 }) as { x: number; z: number; T: number; v: number }, dt = T - g.T;
@@ -550,7 +577,7 @@ export class IslandView {
     const c = tileCenter(x, z), l = inside(x, z) ? this.t.h[idx(x, z)] : 1;
     e.p.position.set(c.x, TOP[l as Level] ?? TOP[1], c.z);
     // turn halfway between the thing they look at and the camera, so faces stay visible
-    const toCam = YAW, toFace = face ? (() => { const f = tileCenter(face[0], face[1]); return Math.atan2(f.x - c.x, f.z - c.z); })() : YAW;
+    const toCam = this.yawGoal, toFace = face ? (() => { const f = tileCenter(face[0], face[1]); return Math.atan2(f.x - c.x, f.z - c.z); })() : toCam;
     e.p.rotation.y = toCam + Math.atan2(Math.sin(toFace - toCam), Math.cos(toFace - toCam)) * 0.35;
     this.kick();
   }
@@ -615,7 +642,7 @@ export class IslandView {
     if (!e || !tiles.length) return Promise.resolve();
     e.route?.done();
     const reduce = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { const last = tiles[tiles.length - 1]; tiles.forEach((i) => step?.(i)); e.p.position.copy(this.at(last)); this.petTo(last); this.kick(); return Promise.resolve(); }
+    if (reduce) { const last = tiles[tiles.length - 1]; tiles.forEach((i) => step?.(i)); e.p.position.copy(this.at(last)); if (this.mates.pet.called) this.petTo(last); this.kick(); return Promise.resolve(); }
     if (id === 'kid') this.follow = true;
     return new Promise((done) => {
       const r: Route = { pts: [e.p.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, step, done: () => { if (r.ended) return; r.ended = true; if (e.route === r) e.route = undefined; done(); } };
@@ -632,24 +659,122 @@ export class IslandView {
     return inside(x, z) ? idx(x, z) : null;
   }
 
-  /** The animal friend: follows the explorer. */
+  /* ---------- the pad: walking and jumping ---------- */
+  /** Walk the explorer while the pad is pushed (right, up; up to 1 each); (0, 0) stops. */
+  steer(x: number, y: number) {
+    if (!x && !y) { if (this.stick) { this.stick = null; this.ev.parked(); } return; }
+    if (this.stick) { this.stick.x = x; this.stick.y = y; this.kick(); return; }
+    if (!this.people.has('kid') || !this.ev.mayDrive()) return;
+    this.stopWalk('kid'); this.fly = null; this.follow = true;
+    this.stick = { x, y, t0: performance.now(), held: 0, told: false };
+    this.kick();
+  }
+  /** One frame of walking with the pad. True while the explorer really moves. */
+  private drive(p: THREE.Object3D, now: number): boolean {
+    const st = this.stick; if (!st) return false;
+    if (!this.ev.mayDrive()) { this.stick = null; return false; }
+    this.need = Math.max(this.need, 2);
+    const hard = Math.min(1, Math.hypot(st.x, st.y)), top = hard > 0.8 ? STROLL + (RUN - STROLL) * Math.min(1, (now - st.t0) / 700) : STROLL * (0.5 + hard / 2);
+    const d = toWorld(st.x, st.y, this.yaw), l = Math.hypot(d.x, d.z) || 1, go = top * this.dt, from = tileAt(p.position.x, p.position.z);
+    const q = step(p.position.x, p.position.z, (d.x / l) * go, (d.z / l) * go, (to, here) => ((to !== FORD && here !== FORD) || Math.abs(to - here) === 1) && this.ev.open(to));
+    const moved = Math.hypot(q.x - p.position.x, q.z - p.position.z), to = tileAt(q.x, q.z);
+    p.position.x = q.x; p.position.z = q.z; p.position.y = this.feetY(q.x, q.z);
+    turn(p, Math.atan2(d.x, d.z), 1 - Math.exp(-12 * this.dt));
+    if (go > 0 && moved < go * 0.15) {
+      st.held += this.dt;
+      if (st.held > 0.5 && !st.told) { st.told = true; const a = tileAt(q.x + d.x / l, q.z + d.z / l); if (a >= 0) this.ev.stuck(a); }
+    } else st.held = 0;
+    if (to !== from && to >= 0) this.ev.entered(to);
+    return moved > go * 0.15;
+  }
+  /** The height of the ground under someone's feet; the stepping stones stand out of the water. */
+  private feetY(x: number, z: number): number {
+    const f = this.at(FORD), k = Math.abs(x - f.x);
+    if (Math.abs(z - f.z) > 0.5 || k > 1) return this.land.at(x, z);
+    return f.y + (this.land.at(f.x + Math.sign(x - f.x || 1), f.z) - f.y) * k;
+  }
+  /** A hop on the spot, or in the middle of a run. */
+  jump(): boolean {
+    const now = performance.now();
+    if (!this.people.has('kid') || now - this.hopAt < JUMP.all * 1000) return false;
+    this.hopAt = now; this.kick(); return true;
+  }
+
+  /* ---------- the animals that come along ---------- */
+  /** Call an animal (it runs to the explorer along `path` and stays with them), or let it go its own way. */
+  call(who: Friend, on: boolean, path: number[] = []) {
+    const m = this.mates[who], a = who === 'pet' ? this.pet?.a : this.donkey?.a;
+    m.called = on; m.home = m.to = null; m.route = undefined;
+    if (on && a && path.length > 2 && !matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const tiles = path.slice(-22, -1); if (path.length > 23) a.position.copy(this.at(path[path.length - 23]));      // very far away: it is already on its way
+      m.route = { pts: [a.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms: who === 'pet' ? 170 : 230, done: () => { m.route = undefined; } };
+    }
+    if (on && who === 'pet') this.petJoy();
+    this.kick();
+  }
+  called(who: Friend) { return this.mates[who].called; }
+  /** A scene needs an animal: it is there, or comes running from just out of sight. */
+  bring(who: Friend) {
+    const m = this.mates[who], a = who === 'pet' ? this.pet?.a : this.donkey?.a, kid = this.people.get('kid')?.p; if (!a || !kid) return;
+    m.needed = true; m.to = null;
+    const far = (p: THREE.Vector3) => Math.hypot(p.x - a.position.x, p.z - a.position.z);
+    if (!m.route && far(kid.position) > 8) {
+      let best: THREE.Vector3 | null = null;
+      for (let k = 0; k < 16; k++) { const w = (k / 16) * Math.PI * 2, i = tileAt(kid.position.x + Math.sin(w) * 5.5, kid.position.z + Math.cos(w) * 5.5); if (i >= 0 && this.ev.open(i)) { const p = this.at(i); if (!best || far(p) < far(best)) best = p; } }
+      a.position.copy(best ?? kid.position);
+    }
+    this.kick();
+  }
+  /** The scene is over: animals that were not called go their own way again, from where they are. */
+  release() { for (const m of Object.values(this.mates)) if (m.needed) { m.needed = false; m.home = m.to = null; } }
+  tileOfFriend(who: Friend): number | null { const a = who === 'pet' ? this.pet?.a : this.donkey?.a, i = a ? tileAt(a.position.x, a.position.z) : -1; return i < 0 ? null : i; }
+  /** One frame of an animal's walk: along its way, after the explorer, or strolling and resting near where it was left. */
+  private roam(who: Friend, a: Animal, kid: THREE.Object3D, now: number, T: number): boolean {
+    const m = this.mates[who], pet = who === 'pet';
+    if (m.route) { this.need = Math.max(this.need, 2); return this.stepRoute(m.route, a, now); }
+    if (m.called || m.needed) {
+      const d = (pet ? beside(kid, 0.3, 0.42) : beside(kid, 0.85, -0.6)).sub(a.position); d.y = 0;
+      const dist = d.length(); if (dist <= (pet ? 0.12 : 0.15)) return false;
+      a.position.addScaledVector(d.normalize(), Math.min(dist, (pet ? 1.6 + dist * 2.4 : 1.2 + dist * 2) * this.dt));           // quicker when left behind
+      this.footing(a, kid); turn(a, Math.atan2(d.x, d.z), pet ? 0.25 : 0.2);
+      this.need = Math.max(this.need, 2);
+      return true;
+    }
+    const home = (m.home ??= a.position.clone());
+    if (m.to) {
+      const dx = m.to.x - a.position.x, dz = m.to.z - a.position.z, d = Math.hypot(dx, dz), go = (a.userData.beast ? a.userData.beast.pace * 0.8 : 0.5) * this.dt;
+      if (d < 0.05) { m.to = null; m.until = T + 5 + Math.random() * 8; return false; }
+      a.position.x += (dx / d) * Math.min(d, go); a.position.z += (dz / d) * Math.min(d, go);
+      this.footing(a, kid); turn(a, Math.atan2(dx, dz), Math.min(1, this.dt * 5));
+      return true;
+    }
+    if (T > m.until) {
+      const w = Math.random() * 6.283, r = 0.5 + Math.random() * (pet ? 1.3 : 0.9), to = new THREE.Vector3(home.x + Math.cos(w) * r, 0, home.z + Math.sin(w) * r), i = tileAt(to.x, to.z), h = tileAt(a.position.x, a.position.z);
+      if (i >= 0 && (i === h || this.ev.open(i)) && i !== FORD) m.to = to; else m.until = T + 0.5;
+    }
+    return false;
+  }
+
+  /** The animal friend. */
   setPet(kind: Pet | null, tile?: number) {
     if (this.pet) { drop(this.pet.a); this.pet = null; }
     if (kind) {
       const a = buildAnimal(kind); this.scene.add(a); if (a.userData.beast) this.ground0(a, 0.34);
       this.pet = { a, joy: 0, moving: false };
       if (tile !== undefined) a.position.copy(this.at(tile));
-      a.rotation.y = YAW;
+      a.rotation.y = this.yawGoal;
     }
+    Object.assign(this.mates.pet, { home: null, to: null, route: undefined });
     this.kick();
   }
   /** Put the pet on a tile next to the explorer. */
-  petTo(tile: number) { if (this.pet) { const p = this.at(tile); p.x += 0.35; p.z += 0.3; this.pet.a.position.copy(p); this.kick(); } }
+  petTo(tile: number) { if (this.pet) { const p = this.at(tile); p.x += 0.35; p.z += 0.3; this.pet.a.position.copy(p); Object.assign(this.mates.pet, { home: null, to: null, route: undefined }); this.kick(); } }
   /** A happy hop and a wagging tail for two seconds. */
   petJoy() { if (this.pet) { this.pet.joy = performance.now() + 2000; this.kick(); } }
   /** Walk the pet alone along tiles (for the story: it runs out of the boat). */
   petWalk(tiles: number[], ms = 260): Promise<void> {
     const p = this.pet; if (!p || !tiles.length) return Promise.resolve();
+    this.mates.pet.route = undefined; this.mates.pet.home = this.mates.pet.to = null;
     return new Promise((done) => { const r: Route = { pts: [p.a.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, done: () => { if (r.ended) return; r.ended = true; if (p.route === r) p.route = undefined; done(); } }; p.route = r; this.kick(); });
   }
 
@@ -701,7 +826,8 @@ export class IslandView {
     if (tall) dist *= 1.45;
     const c = tileCenter(x, z), to = new THREE.Vector3(), up = dist * (tall ? 0.13 : 0.07);
     to.set(c.x + Math.sin(YAW) * up, dist, c.z + Math.cos(YAW) * up);          // towards the camera, so it stays in the middle
-    if (ms <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.target.set(to.x, to.z); this.dist = dist; this.fly = null; this.kick(); return; }
+    if (ms <= 0 || matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.target.set(to.x, to.z); this.dist = dist; this.fly = null; this.yaw = this.yawGoal = YAW; this.kick(); return; }
+    this.yawGoal = nearTurn(YAW, this.yaw); this.stick = null;              // scenes are staged for this side
     this.fly = { from: new THREE.Vector3(this.target.x, this.dist, this.target.y), to, t0: performance.now(), ms };
     this.kick();
   }
@@ -724,14 +850,17 @@ export class IslandView {
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
     this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 96 : 62);
     const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
-    this.cam.position.set(this.target.x + c * Math.sin(YAW), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(YAW));
+    const yaw = this.insideId || this.paint ? YAW : this.yaw;                  // rooms and drawings are always seen from the same side
+    this.cam.position.set(this.target.x + c * Math.sin(yaw), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(yaw));
+    if (yaw !== this.turned) { this.turned = yaw; this.onTurn?.(yaw); }
     this.cam.lookAt(this.target.x, 0.5, this.target.y);
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
     this.dome.position.copy(this.cam.position);
-    if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12)) {
+    if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12 || Math.abs(this.cullYaw - yaw) > 0.2)) {
+      this.cullYaw = yaw;
       const wide = Math.max(1, this.cam.aspect);
       this.cullAt.set(this.target.x, this.target.y, this.dist);
-      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.1, this.target.y - this.dist * 0.15, 6 + this.dist * 0.62 * wide, this.dist > (look.light ? 22 : 34) ? 0 : 5 + this.dist * (look.light ? 0.25 : 0.4) * wide, this.dist > 15 || look.light ? 0.45 : 1, this.open);
+      this.nature!.cull(this.natureG, this.target.x - this.dist * 0.18 * Math.sin(yaw), this.target.y - this.dist * 0.18 * Math.cos(yaw), 6 + this.dist * 0.62 * wide, this.dist > (look.light ? 22 : 34) ? 0 : 5 + this.dist * (look.light ? 0.25 : 0.4) * wide, this.dist > 15 || look.light ? 0.45 : 1, this.open);
       this.rn.shadowMap.needsUpdate = true;
     }
     // shadows are sharp around what the child looks at: the sun's window follows the camera in steps
@@ -742,10 +871,16 @@ export class IslandView {
   private open: { x: number; z: number; r: number } | null = null;
   /** While the child draws the hut, bushes and trees around it do not hide the ground. */
   setClearing(x: number, z: number, r: number) { const c = tileCenter(x, z); this.open = r ? { x: c.x, z: c.z, r } : null; this.cullAt.set(1e9, 0, 0); this.kick(); }
-  private cullAt = new THREE.Vector3(1e9, 0, 0);
+  private cullAt = new THREE.Vector3(1e9, 0, 0); private cullYaw = 0;
   private sunAt = new THREE.Vector2(0, 0);
   private placeSun() { this.sun.position.set(this.sunAt.x - 9 - this.sky * 7, 13 - this.sky * 7, this.sunAt.y + 7 + this.sky * 2); this.sun.target.position.set(this.sunAt.x, 0, this.sunAt.y); this.sun.target.updateMatrixWorld(); }
   zoomBy(k: number) { this.dist *= k; this.kick(); }
+  /** Turn the island clockwise on the screen (degrees). */
+  turnBy(deg: number) { this.fly = null; this.yawGoal += THREE.MathUtils.degToRad(deg); if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) this.yaw = this.yawGoal; this.kick(); }
+  /** North to the top of the screen, like on the map. */
+  northUp() { this.fly = null; this.yawGoal = nearTurn(0, this.yaw); this.kick(); }
+  /** Move the picture while a camera button is held (right, up); (0, 0) stops. */
+  slide(x: number, y: number) { this.glide = x || y ? { x, y } : null; if (this.glide) { this.fly = null; this.follow = false; } this.kick(); }
   centerOn(x: number, z: number) { const c = tileCenter(x, z); this.target.set(c.x, c.z); this.kick(); }
   /** Show the whole island (first view; portrait needs more distance). */
   overview() {
@@ -755,8 +890,8 @@ export class IslandView {
     this.dist = Math.max(21 / Math.tan(hf), 15 / Math.tan(vf));
     this.kick();
   }
-  camState() { return { x: this.target.x, z: this.target.y, dist: this.dist }; }
-  setCam(c: { x: number; z: number; dist: number }) { this.fly = null; this.target.set(c.x, c.z); this.dist = c.dist; this.kick(); }
+  camState() { return { x: this.target.x, z: this.target.y, dist: this.dist, yaw: this.yawGoal }; }
+  setCam(c: { x: number; z: number; dist: number; yaw?: number }) { this.fly = null; if (c.yaw !== undefined) this.yaw = this.yawGoal = c.yaw; this.target.set(c.x, c.z); this.dist = c.dist; this.kick(); }
 
   /** The tile under a screen point: test the top of each height, highest first. */
   pick(clientX: number, clientY: number): [number, number] | null {
@@ -814,9 +949,10 @@ export class IslandView {
 
   private bindInput() {
     const el = this.canvas, pts = new Map<number, { x: number; y: number }>();
-    let start: { x: number; y: number; t: number } | null = null, moved = false, grab: THREE.Vector3 | null = null, pinch = 0, dragGhost = false;
+    let start: { x: number; y: number; t: number } | null = null, moved = false, grab: THREE.Vector3 | null = null, pinch = 0, dragGhost = false, twist = 0, twisting = false, spin: number | null = null;
     const down = (e: PointerEvent) => {
       el.setPointerCapture(e.pointerId);
+      if (e.button === 2) { spin = e.clientX; this.fly = null; return; }                       // right mouse button: turn the camera
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
         start = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = false;
@@ -825,15 +961,20 @@ export class IslandView {
         dragGhost = !!(tile && this.ghostAt?.(tile[0], tile[1]));
         grab = dragGhost ? null : this.ground(e.clientX, e.clientY);
       } else if (pts.size === 2) {
-        const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); grab = null; dragGhost = false; moved = true;
+        const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); twist = Math.atan2(b.y - a.y, b.x - a.x); twisting = false; grab = null; dragGhost = false; moved = true;
       }
     };
     const move = (e: PointerEvent) => {
+      if (spin !== null) { this.yaw = this.yawGoal = this.yaw + (spin - e.clientX) * 0.008; spin = e.clientX; this.kick(); return; }
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) {
         const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         if (pinch > 0 && d > 0) { this.dist *= pinch / d; pinch = d; this.kick(); }
+        if (!this.paint && !this.insideId) {                                                         // two fingers turning: the island turns with them
+          const w = Math.atan2(b.y - a.y, b.x - a.x), by = Math.atan2(Math.sin(w - twist), Math.cos(w - twist));
+          if (twisting || Math.abs(by) > 0.14) { if (twisting) { this.fly = null; this.yaw = this.yawGoal = this.yaw + by; this.kick(); } twisting = true; twist = w; }
+        }
         return;
       }
       if (!start) return;
@@ -847,6 +988,7 @@ export class IslandView {
       }
     };
     const up = (e: PointerEvent) => {
+      if (spin !== null && e.button === 2) { spin = null; return; }
       if (!pts.has(e.pointerId)) return;
       pts.delete(e.pointerId);
       if (pts.size === 0 && start && !moved && !this.paint && performance.now() - start.t < 600) {
@@ -861,7 +1003,8 @@ export class IslandView {
     el.addEventListener('pointerdown', () => this.kick());
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointercancel', (e) => { spin = null; up(e); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', wheel, { passive: false });
     el.style.touchAction = 'none';
   }
@@ -904,6 +1047,8 @@ export class IslandView {
       this.target.set(v.x, v.z); this.dist = v.y;
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
+    if (Math.abs(this.yawGoal - this.yaw) > 0.002) { this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-7 * this.dt)); this.need = Math.max(this.need, 2); } else this.yaw = this.yawGoal;
+    if (this.glide) { const w = toWorld(this.glide.x, this.glide.y, this.yaw), k = this.dist * 0.75 * this.dt; this.target.x += w.x * k; this.target.y += w.z * k; this.need = Math.max(this.need, 2); }
     const tripPose = new Map<string, 'walk' | 'chop'>();
     this.walks = this.walks.filter((w) => {
       const e = this.people.get(w.id); if (!e) return false;
@@ -928,14 +1073,17 @@ export class IslandView {
     for (const [id, e] of this.people) {
       const u = e.p.userData, waving = now < e.wave;
       const pose = tripPose.get(id);
-      const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk';
+      const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk' || (id === 'kid' && this.drive(e.p, now));
+      const hop = id === 'kid' ? (now - this.hopAt) / 1000 : 9, up = jumpHeight(hop) / e.p.scale.y, hopping = hop < (moving ? JUMP.crouch + JUMP.air : JUMP.all);
+      if (hopping) this.need = Math.max(this.need, 2);
       if (u.adult) {
         const load = !!this.props.get(id)?.visible, tool = pose === 'chop' ? this.walks.find((w) => w.id === id)?.prop : undefined;
-        if (moving) u.adult.go(this.speedOf(e.p, T) / e.p.scale.x, T, load ? 'carry' : 'walk'); else { this.speedOf(e.p, T); u.adult.play(tool === 'reeds' ? 'fix' : pose === 'chop' ? 'chop' : waving ? 'wave' : 'idle', T); }
+        u.adult.root.position.y = up;
+        if (hopping) { this.speedOf(e.p, T); u.adult.play('jump', T); } else if (moving) u.adult.go(this.speedOf(e.p, T) / e.p.scale.x, T, load ? 'carry' : 'walk'); else { this.speedOf(e.p, T); u.adult.play(tool === 'reeds' ? 'fix' : pose === 'chop' ? 'chop' : waving ? 'wave' : 'idle', T); }
         this.axe(id, u.adult, tool === 'log');
         u.adult.pose(T);
         if (moving || waving || pose) this.need = Math.max(this.need, 2);
-        if (id === 'kid') { if (moving) this.camAfter(e.p); this.petFollow(e.p, now, T); this.donkeyFollow(e.p, T); }
+        if (id === 'kid') { if (moving) this.camAfter(e.p); this.petFollow(e.p, now, T); this.donkeyFollow(e.p, now, T); }
         continue;
       }
       if (pose === 'chop') {
@@ -955,10 +1103,11 @@ export class IslandView {
         u.arms[1].rotation.x = 0;
         u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
       }
+      u.body.position.y += up;
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
       u.head.rotation.y = Math.sin(T * 0.7 + e.p.position.x) * 0.2;
       if (waving) this.need = Math.max(this.need, 2);
-      if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, T); }
+      if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, now, T); }
     }
     if (this.fogGo.length && this.fogMesh) {
       const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), qq = new THREE.Quaternion();
@@ -1002,24 +1151,12 @@ export class IslandView {
   private petFollow(kid: THREE.Object3D, now: number, T: number) {
     const p = this.pet; if (!p) return;
     const a = p.a, u = a.userData;
-    let moving = false;
-    if (p.route) moving = this.stepRoute(p.route, a, now);
-    else {
-      const want = beside(kid, 0.3, 0.42);
-      const d = want.clone().sub(a.position); d.y = 0;
-      const dist = d.length();
-      if (dist > 0.12) {
-        moving = true;
-        const sp = Math.min(dist, (1.6 + dist * 2.4) * this.dt);           // quicker when left behind
-        a.position.addScaledVector(d.normalize(), sp);
-        this.footing(a, kid);
-        const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.25;
-      }
-    }
+    const own = !p.route && !this.mates.pet.called && !this.mates.pet.needed;                  // its own quiet life does not keep the phone awake
+    const moving = p.route ? this.stepRoute(p.route, a, now) : this.roam('pet', a, kid, now, T);
     const joy = now < p.joy;
     if (u.beast) {
       this.gait(a, u.beast, moving, 'idle', T); u.beast.root.position.y = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
-      if (moving || joy) this.need = Math.max(this.need, 2);
+      if ((moving && !own) || joy) this.need = Math.max(this.need, 2);
       return;
     }
     const sw = Math.sin(T * 16);
@@ -1028,32 +1165,25 @@ export class IslandView {
     u.head.rotation.y = moving ? 0 : Math.sin(T * 0.9) * 0.4;
     const hop = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
     a.children.forEach((c) => { c.userData.y0 ??= c.position.y; c.position.y = c.userData.y0 + hop; });
-    if (moving || joy) this.need = Math.max(this.need, 2);
+    if ((moving && !own) || joy) this.need = Math.max(this.need, 2);
   }
 
-  /** Dusty the donkey: she joins when the child has a rope for a halter, then walks behind the explorer. */
+  /** Dusty the donkey: she joins when the child has a rope for a halter. She grazes, and walks along when called. */
   setDonkey(on: boolean, tile?: number) {
     if (this.donkey) { drop(this.donkey.a); this.donkey = null; }
+    Object.assign(this.mates.donkey, { home: null, to: null, route: undefined });
     if (on) {
       const a = buildDonkey(); this.scene.add(a); if (a.userData.beast) this.ground0(a, 0.6); this.donkey = { a };
       const k = this.people.get('kid')?.p;
       if (tile !== undefined) a.position.copy(this.at(tile)); else if (k) a.position.set(k.position.x - 0.6, k.position.y, k.position.z - 0.3);
-      a.rotation.y = YAW;
+      a.rotation.y = this.yawGoal;
     }
     this.kick();
   }
-  private donkeyFollow(kid: THREE.Object3D, T: number) {
+  private donkeyFollow(kid: THREE.Object3D, now: number, T: number) {
     const d0 = this.donkey; if (!d0) return;
     const a = d0.a, u = a.userData;
-    const want = beside(kid, 0.85, -0.6);
-    const d = want.clone().sub(a.position); d.y = 0;
-    const dist = d.length(), moving = dist > 0.15;
-    if (moving) {
-      a.position.addScaledVector(d.normalize(), Math.min(dist, (1.2 + dist * 2) * this.dt));
-      this.footing(a, kid);
-      const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.2;
-      this.need = Math.max(this.need, 2);
-    }
+    const moving = this.roam('donkey', a, kid, now, T);
     if (u.beast) { this.gait(a, u.beast, moving, T % 14 < 9 ? 'eat' : 'idle', T); return; }                       // grazes when still
     const sw = Math.sin(T * 11);
     u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.45 : 0; });
