@@ -6,13 +6,13 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const PORT = 4179, url = `http://127.0.0.1:${PORT}/`;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', 'dist', '-b', '127.0.0.1'], { stdio: 'ignore' });
+const DIST = process.env.DIST ?? 'dist', PORT = 4179, url = `http://127.0.0.1:${PORT}/`;
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIST, '-b', '127.0.0.1'], { stdio: 'ignore' });
 for (let i = 0; i < 50; i++) { try { await fetch(url); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
 
 // first download: everything index.html needs (the classic beta is a separate page)
-const files = ['index.html', ...readdirSync('dist/assets').filter((f) => f.startsWith('main-') || f.startsWith('rng-')).map((f) => 'assets/' + f)];
-const gz = files.reduce((a, f) => a + gzipSync(readFileSync('dist/' + f)).length, 0);
+const files = ['index.html', ...readdirSync(DIST + '/assets').filter((f) => f.startsWith('main-') || f.startsWith('rng-')).map((f) => 'assets/' + f)];
+const gz = files.reduce((a, f) => a + gzipSync(readFileSync(DIST + '/' + f)).length, 0);
 console.log(`first download (gzip): ${(gz / 1024).toFixed(0)} KB  [budget 1,500 KB]`);
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -20,7 +20,7 @@ const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, de
 const page = await ctx.newPage();
 await page.addInitScript(() => {
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
-  localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+  localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
 });
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });

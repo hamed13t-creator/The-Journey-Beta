@@ -65,7 +65,8 @@ export function morningPlan(jobs: PlanItem[]): PlanItem[] {
 
 /* ---------- the story so far (on return) ---------- */
 export function storySoFar(q: Quest, nick: string, petName?: string): string {
-  const bits: string[] = ['we sailed to the old island', 'slept under a leaking roof', 'found a letter', `explored ${q.finds.length} places`];
+  const bits: string[] = ['we sailed to the old island', 'slept under a leaking roof', 'found a letter'], n = q.finds.length;
+  if (n) bits.push(`explored ${n} ${n === 1 ? 'place' : 'places'}`);
   if (q.house?.tested) bits.push('built a hut that stays dry');
   else if (q.house?.id) bits.push('started our hut');
   if (q.donkey) bits.push('met Dusty the donkey');

@@ -32,7 +32,7 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
     p, errors, said: [],
     game: (f, a) => p.evaluate(f, a),
     step: async (ms) => { if (film?.on) { for (let t = 0; t < ms; t += film.dt) { await p.evaluate((d) => window.__step(d, d / Math.max(1, Math.round(d / 50))), film.dt); await film.frame(p); } } else await p.evaluate((m) => { window.__blind = true; return window.__step(m); }, ms); },
-    shot: async (name) => { await p.evaluate(async () => { window.__blind = false; await window.__step(100); }); await p.screenshot({ path: `${OUT}/${tag}-${String(shots++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 86 }); },
+    shot: async (name) => { await p.evaluate(async () => { window.__blind = false; dispatchEvent(new Event('resize')); await window.__step(100); }); await p.screenshot({ path: `${OUT}/${tag}-${String(shots++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 86 }); },
     has: (q) => p.evaluate(usable, q),
     text: (q) => p.evaluate((s) => document.querySelector(s)?.textContent ?? '', q),
     click: async (q) => { if (film?.on) await film.tap(T, q); await p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('not there: ' + s); e.click(); }, q); },
