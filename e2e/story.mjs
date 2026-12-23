@@ -7,7 +7,7 @@ const RUNS = { age6: [6, [390, 844]], age10: [10, [844, 390]], age13: [13, [1280
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4180);
 for (const [name, [age, size]] of Object.entries(RUNS)) {
   if (only && !only.includes(name)) continue;
-  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: name }), step = () => T.game(() => window.__island.profile().step), at = () => T.game(() => performance.now() / 1000);
+  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: name, dsf: Number(process.env.DSF) || 1 }), step = () => T.game(() => window.__island.profile().step), at = () => T.game(() => performance.now() / 1000);
   try {
     await setUp(T, age); ok(await step() === 'favour', `${name}: the hero is made and the story begins`);
     await sayYes(T); ok(await step() === 'sea', `${name}: the hero said yes to the favour`);

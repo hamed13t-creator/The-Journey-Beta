@@ -71,7 +71,7 @@ export const hear = {
   bark: (n = 1) => { for (let i = 0; i < n; i++) setTimeout(() => { bend([[0, 430], [0.05, 640], [0.15, 300]], 'sawtooth', 0.09, 1700, 0.008); burst(0, 0.09, 900, 0.04); }, i * 260); },
   whine: () => bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.035, 2400, 0.06),
   scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
-  /** The far tower in the wind: like blowing over the neck of a very big bottle. */
+  /** The far tower in the wind: a long, low howl that bends with the gusts. */
   howl: (vol = 1) => { for (const [k, v] of [[1, 0.11], [1.505, 0.045], [2.01, 0.025]]) bend([[0, 118 * k], [0.9, 164 * k], [1.7, 196 * k], [2.5, 176 * k], [3.4, 186 * k], [4.6, 104 * k]], 'sine', v * vol, 900, 0.7); burst(0.2, 3.8, 210, 0.07 * vol, 5); },
   thunder: () => { burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
   splash: () => { burst(0, 0.3, 1300, 0.06); burst(0.08, 0.35, 700, 0.04); },
