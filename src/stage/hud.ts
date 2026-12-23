@@ -55,7 +55,7 @@ export class Hud {
   private frame() {
     const put = (el: HTMLElement, x: number, y: number, z: number) => { const p = this.stage.project(this.v.set(x, y, z)); el.style.visibility = p ? '' : 'hidden'; if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
     for (const { pin, el } of this.pins.values()) { put(el, pin.x, pin.y, pin.z); el.classList.toggle('near', this.near?.id === pin.id); }
-    const now = performance.now(); for (const w of this.words.slice()) { if (now > w.until) { w.el.remove(); this.words.splice(this.words.indexOf(w), 1); } else put(w.el, w.at.x, w.at.y, w.at.z); }
+    const now = performance.now(); for (const w of this.words.slice()) { if (now > w.until) { w.el.remove(); this.words.splice(this.words.indexOf(w), 1); } else { put(w.el, w.at.x, w.at.y, w.at.z); const r = w.el.getBoundingClientRect(), over = Math.min(0, innerWidth - 6 - r.right) || Math.max(0, 6 - r.left); if (over) w.el.style.transform = `translate(${over.toFixed(1)}px) ${w.el.style.transform}`; } }
   }
   destroy() { if (this.stopped) return; this.stopped = true; this.off(); this.pad.destroy(); this.mentor.hide(); this.air.destroy(); this.stage.destroy(); this.el.remove(); }
 }

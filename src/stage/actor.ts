@@ -84,8 +84,8 @@ export class Actor {
     this.obj.rotation.y = easeTurn(this.obj.rotation.y, this.heading, speed ? 10 : 6, dt);
     const hop = time < this.hopUntil ? Math.abs(Math.sin(time * 9)) * 0.09 : 0;
     if (this.adult) {
-      if (speed > 0.05 && (!this.held || this.held === 'carry')) this.adult.go(speed / this.scale, time, this.held === 'carry' ? 'carry' : 'walk');
-      else this.adult.play(this.held && this.held !== 'carry' ? this.held : 'idle', time);
+      if (speed > 0.05 && (!this.held || this.held === 'carry' || this.held === 'push')) this.adult.go(speed / this.scale, time, this.held ?? 'walk');
+      else this.adult.play(this.held && this.held !== 'carry' && this.held !== 'push' ? this.held : 'idle', time);
       this.adult.pose(time);
     } else if (this.beast) {
       if (speed > 0.05) this.beast.go(speed, time); else this.beast.play(this.rest, time);

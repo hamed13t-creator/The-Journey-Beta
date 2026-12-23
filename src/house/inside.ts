@@ -76,8 +76,8 @@ export class Inside extends Place {
     this.rain.visible = !day; this.drips.on = !day; this.morningOnly.visible = day; this.out.show(0, day);
     this.lampLight.visible = this.lampGlow.visible = this.lantern.visible = !day; if (day) this.flames.power = 0;
   }
-  /** A rainy day: grey light, no beams of sun, and the holes in the roof drip again. */
-  weather(wet: boolean) { if (!wet) return; this.rain.visible = this.drips.on = true; this.morningOnly.visible = false; this.scene.background = new THREE.Color('#8D9CA4'); (this.scene.fog as THREE.Fog).color.set('#8D9CA4'); this.sky.color.set('#CDD8E0'); this.sky.intensity = 1.7; }
+  /** A rainy day: grey light, no beams of sun, and the holes in the roof drip again while they are open. */
+  weather(wet: boolean, holes = true) { if (!wet) return; this.rain.visible = true; this.drips.on = holes; this.morningOnly.visible = false; this.scene.background = new THREE.Color('#8D9CA4'); (this.scene.fog as THREE.Fog).color.set('#8D9CA4'); this.sky.color.set('#CDD8E0'); this.sky.intensity = 1.7; }
   /** The kitchen window: loose in the wind, or shut for good. */
   closeWindow(on: boolean, now = false) { this.loose = on ? 0 : 1; if (now) this.windowAt = 0.12 * this.loose; }
   /** A flash far away: the tower shows for a moment. */

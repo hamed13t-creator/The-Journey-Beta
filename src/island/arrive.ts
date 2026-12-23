@@ -69,7 +69,7 @@ export class Arrival {
   /** Walk through the rooms by day. Whoever touches the empty nail falls into the memory, and wakes up under the same nail. */
   private async inHouse(base: CrossingCtx, after = false): Promise<void> {
     const { g } = this, { visitHouse } = await import('../house');
-    while (await visitHouse({ ...base, age: g.age(), ...this.rooms(), wet: rainsOn(g.farm.day), shut: g.story.shut, saveShut: () => g.setStory({ shut: true }), riddle: g.story.riddle, after }, (v) => this.on(v)) === 'nail') { this.black.classList.add('on'); await this.memory(base); after = true; }
+    while (await visitHouse({ ...base, age: g.age(), ...this.rooms(), wet: rainsOn(g.farm.day), dry: g.story.done.includes('roof'), shut: g.story.shut, saveShut: () => g.setStory({ shut: true }), riddle: g.story.riddle, after }, (v) => this.on(v)) === 'nail') { this.black.classList.add('on'); await this.memory(base); after = true; }
     this.black.classList.add('on');
   }
   private async memory(base: CrossingCtx): Promise<void> {

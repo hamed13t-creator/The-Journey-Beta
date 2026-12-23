@@ -5,6 +5,7 @@ import { pipesFree, STAND } from './farm';
 import { comfort } from './interior';
 import { channelNet } from './paths';
 import { sfx } from './sfx';
+import { small } from './topbar';
 import type { Ghost } from './view';
 import { KINDS, KIND_ORDER, N, WHY_TEXT, footprint, newId, turnedSize, whyNot, type Kind, type Placed, type Turn } from './world';
 
@@ -14,6 +15,9 @@ export class Builder {
   laying: 'pipe' | 'channel' | null = null;
   selected: string | null = null;
   readonly bar = h('div.is-bar'); readonly tray = h('div.is-tray');
+  /** On a phone the things to build stay in their box until somebody wants to build. */
+  readonly box = h('button.is-build', { type: 'button', 'data-act': 'build', onclick: () => { this.boxOpen = true; sfx.tap(); this.render(); } }, h('span', '🔨'), 'Build') as HTMLButtonElement;
+  private boxOpen = false;
   readonly undoBtn = h('button.is-chip', { type: 'button', 'aria-label': 'Undo', onclick: () => this.undo() }, '↶ Undo') as HTMLButtonElement;
   private past: Placed[][] = [];
   constructor(private g: Isle) {}
@@ -105,11 +109,11 @@ export class Builder {
 
   /* ---------- the bars at the bottom ---------- */
   render() {
-    const { g, bar, tray } = this, free = g.profile.step === 'free' && !g.busy;
-    this.undoBtn.disabled = !this.past.length; this.undoBtn.hidden = g.profile.step !== 'free'; clear(bar); clear(tray);
+    const { g, bar, tray } = this, free = g.profile.step === 'free' && !g.busy, open = this.boxOpen || !small.matches;
+    this.undoBtn.hidden = g.profile.step !== 'free' || !this.past.length; clear(bar); clear(tray);
     const what = free ? (this.laying ? this.layBar(this.laying) : this.ghost ? this.ghostBar(this.ghost) : this.pickBar()) : null;
-    bar.classList.toggle('on', !!what); tray.classList.toggle('off', !free || !!what);
-    if (what) bar.append(...what); else if (free) tray.append(...this.cards());
+    bar.classList.toggle('on', !!what); tray.classList.toggle('off', !free || !!what || !open); this.box.hidden = !free || !!what || open;
+    if (what) bar.append(...what); else if (free && open) tray.append(...(small.matches ? [h('button.is-card.shut', { type: 'button', 'aria-label': 'Close the box', onclick: () => { this.boxOpen = false; this.render(); } }, '✕')] : []), ...this.cards());
     g.jobs.showButton();
   }
   private btn(text: string, act: () => void, more: Record<string, unknown> = {}, ok = false) { return h('button.is-btn' + (ok ? '.ok' : ''), { type: 'button', onclick: act, ...more }, text); }

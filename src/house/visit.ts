@@ -14,14 +14,14 @@ import type { Riddle } from '../story/save';
 import { DOORSTEP, FURNITURE, HATCH } from './plan';
 import type { DripId, PotId } from './leaks';
 
-export interface VisitCtx extends HouseCtx { /** It rains, and the roof still has its holes. */ wet: boolean; /** The kitchen window was pushed shut. */ shut: boolean; saveShut: () => void; riddle: Riddle; /** Back from the memory: the hero still stands under the nail. */ after?: boolean }
+export interface VisitCtx extends HouseCtx { /** It rains. */ wet: boolean; /** The roof is repaired: rain stays outside, and the pots are back in the kitchen. */ dry: boolean; /** The kitchen window was pushed shut. */ shut: boolean; saveShut: () => void; riddle: Riddle; /** Back from the memory: the hero still stands under the nail. */ after?: boolean }
 const WINDOW = { x: -1.15, z: -3.8 }, TABLE = FURNITURE.table;
 
 export async function visitHouse(ctx: VisitCtx, onOpen: (p: HousePlay) => void): Promise<Exit> {
   await Promise.all([loadVillage(), loadPeople(), loadBeasts()]);
   const p = new HousePlay(ctx), s = p.inside, m = ctx.morning, n = ctx.night; let shut = ctx.shut; onOpen(p);
-  s.setHour('morning'); s.weather(ctx.wet); s.rollCarpet(true, true); s.bedAt(n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null); s.closeWindow(shut, true);
-  for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d); for (const b of m.taken) s.books[b].visible = false;
+  s.setHour('morning'); s.weather(ctx.wet, !ctx.dry); s.rollCarpet(true, true); s.bedAt(n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null); s.closeWindow(shut, true);
+  if (!ctx.dry) for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d); for (const b of m.taken) s.books[b].visible = false;
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.15), new THREE.MeshStandardMaterial({ color: '#F4E8C8', side: THREE.DoubleSide, roughness: 0.9 })); paper.geometry.userData.own = true; paper.position.set(TABLE.x + 0.25, 0.775, TABLE.z + 0.1); paper.rotation.set(-Math.PI / 2, 0, 0.3); paper.visible = m.read; s.scene.add(paper);
   p.hud.air.set(ctx.wet ? { rain: 0.6, wind: 0.2 } : { birds: 0.8, wind: 0.12 });
 

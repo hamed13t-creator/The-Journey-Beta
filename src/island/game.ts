@@ -6,11 +6,11 @@
 import { h, clear } from '../game/dom';
 import '../stage/stage.css';
 import { Arrival } from './arrive';
-import { boardPage, openMap } from './boardpage';
+import { openMap } from './boardpage';
 import { Builder } from './builder';
 import { albumPage } from './campfire';
 import { didYouKnow, learned, nightfall } from './evening';
-import { FINDS, GOAL_INFO, loadQuest, newQuest, openQuest, saveQuest, seenShare } from './explore';
+import { FINDS, loadQuest, newQuest, openQuest, saveQuest } from './explore';
 import { loadFarm, rainsOn, saveFarm, seasonOf } from './farm';
 import { badges, modelOpts } from './farmlook';
 import { parentArea, restPage, type GrownupsCtx } from './grownups';
@@ -24,13 +24,13 @@ import { addPlay, loadProfile, localDate, minutesLeft, saveProfile } from './pro
 import { CARD_NOTE, addPhoto, changes, loadAlbum, noteDid, saveAlbum, storySoFar, timeState } from './rhythm';
 import { hush, sound } from './sfx';
 import { bagPage } from './sites';
-import { NEED_INFO, needOf } from './tools';
+import { TopBar } from './topbar';
 import { IslandView, hasWebGL } from './view';
 import { DEEP, Walker } from './walker';
 import { DOOR, LIGHT, N, footprint, idx, inside, isHome, loadItems, makeTerrain, saveItems } from './world';
 import { Stage } from '../stage/stage';
 import { loadStory, saveStory } from '../story/save';
-import { chooseLook, lookName, nextLook, tooSlow } from './quality';
+import { chooseLook, nextLook, tooSlow } from './quality';
 
 export function islandGame(root: HTMLElement): () => void {
   clear(root);
@@ -48,7 +48,7 @@ export function islandGame(root: HTMLElement): () => void {
     setStory: (s) => { g.story = { ...g.story, ...s }; saveStory(g.story); },
     setQuest: (q) => {
       const ch = changes(g.quest, q); let t = q.today; for (const n of ch.notes) t = noteDid(t, g.farm.day, n);        // what was done today, for the evening
-      g.quest = t ? { ...q, today: t } : q; saveQuest(g.quest); renderBoard(); for (const p of ch.photos) takePhoto(p.id, p.caption);
+      g.quest = t ? { ...q, today: t } : q; saveQuest(g.quest); top?.refresh(); for (const p of ch.photos) takePhoto(p.id, p.caption);
     },
     stage: () => g.profile.start?.stage ?? stageForAge(g.age()), easy: () => isEasy(g.profile), age: () => g.profile.age ?? 8, name: () => g.profile.nickname ?? 'explorer', dog: () => g.profile.pet?.name ?? 'Pip',
     noticed: (skill, ok, ms) => g.setProfile({ ...g.profile, runs: notice(g.profile.runs, skill, ok, g.profile, ms) }),
@@ -63,35 +63,29 @@ export function islandGame(root: HTMLElement): () => void {
     refresh: () => {
       const free = g.profile.step === 'free', state = { terrain, items: g.items, farm: g.farm, quest: g.quest }, season = seasonOf(g.farm.day);
       g.view?.setItems(g.items, modelOpts(state)); g.view?.setBadges(free ? badges(state, g.build.laying) : {}); if (free) g.view?.setSeason(season === 'dry' ? 1 : 0);
-      sub.textContent = free ? `Day ${g.farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${g.farm.drought ? ' · drought' : ''}` : '';
-      top.hidden = !free;
       if (free) { rain.classList.toggle('on', rainsOn(g.farm.day)); g.goal(g.jobs.pending()); }
-      renderBoard(); renderPlan(); g.build.render();
+      top?.refresh(); g.build.render();
     },
   };
 
   /* ---------- the screen ---------- */
-  const chip = (text: string, label: string, act: () => void) => h('button.is-chip', { type: 'button', 'aria-label': label, onclick: act }, text) as HTMLButtonElement;
   const layer = h('div.is-anchors'), stage = h('div.is-stage', layer), toast = h('div.is-toast', { role: 'status', 'aria-live': 'polite' }), rain = h('div.is-rain', { 'aria-hidden': 'true' });
-  const sub = h('span.is-sub'), board = h('div.is-board', { role: 'group', 'aria-label': 'Survival board' }), goalLine = h('div.is-goal', { role: 'status' }), planEl = h('div.is-plan', { role: 'status' });
-  const speaker = () => (g.profile.voice || g.profile.sound ? '🔊' : '🔇');
-  const voiceBtn = chip(speaker(), 'Voice on or off', () => { const on = speaker() === '🔇'; g.setProfile({ ...g.profile, voice: on, sound: on }); switched(); });
-  const albumBtn = chip('📷', 'Photo album', () => albumPage(pages, album, () => {})); albumBtn.hidden = !album.length;
-  const bagBtn = chip('🎒', 'My bag', () => { if (!g.busy) bagPage(g.jobs.sites); }), lookBtn = chip('', 'Look of the island', () => cycleLook());
-  const parentsBtn = chip('👪', 'Parents', () => parentArea(grown));
+  const goalLine = h('div.is-goal', { role: 'status' }); let top: TopBar | null = null;
   g.build = new Builder(g); g.walk = new Walker(g);
   g.jobs = new Jobs(g, {
     storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || rainsOn(g.farm.day)); g.view?.setSky(on ? 0.45 : 0, undefined, on ? 0.7 : 0); },
     nightfall: () => nightfall(g, () => rest(true)), didYouKnow: () => didYouKnow(g),
   });
-  const tools = h('div.is-tools', g.build.undoBtn, chip('＋', 'Zoom in', () => g.view?.zoomBy(0.8)), chip('－', 'Zoom out', () => g.view?.zoomBy(1.25)), chip('⌂', 'Whole island', () => g.view?.overview()),
-    voiceBtn, chip('🗺️', 'Map', () => showMap()), bagBtn, chip('📔', 'Field Journal', () => { if (!g.busy) pages.append(journalPage(g.farm, () => {}, () => pages.append(libraryPage(g.farm.trails, mentor, () => {}, learned(g))))); }), albumBtn, parentsBtn, lookBtn);
   const arrival = new Arrival(g, { open: () => { makeView(); g.refresh(); }, close: () => { g.view?.destroy(); g.view = null; } }, () => parentArea(grown));
   const grown: GrownupsCtx = { pages, terrain, profile: () => g.profile, save: g.setProfile, quest: () => g.quest, farm: () => g.farm, album: () => album, switched };
-  stage.append(rain, g.jobs.button, g.walk.door, goalLine, g.walk.pad.el);
-  const top = h('div.is-top', h('div.is-left', h('div.is-title', h('strong', 'My island'), sub), board, planEl), tools);
-  root.append(h('div.is-screen', top, stage, toast, mentor.el, g.build.bar, g.build.tray, arrival.el, pages));
-  function switched() { voiceBtn.textContent = speaker(); if (!g.profile.voice) mentor.hush(); arrival.switched(); }
+  stage.append(rain, g.jobs.button, g.build.box, g.walk.door, goalLine, g.walk.pad.el);
+  top = new TopBar(g, {
+    zoom: (k) => g.view?.zoomBy(k), whole: () => g.view?.overview(), map: () => showMap(), bag: () => { if (!g.busy) bagPage(g.jobs.sites); }, look: () => cycleLook(), parents: () => parentArea(grown),
+    voice: () => { const on = !(g.profile.voice || g.profile.sound); g.setProfile({ ...g.profile, voice: on, sound: on }); switched(); }, hasAlbum: () => album.length > 0, album: () => albumPage(pages, album, () => {}),
+    journal: () => { if (!g.busy) pages.append(journalPage(g.farm, () => {}, () => pages.append(libraryPage(g.farm.trails, mentor, () => {}, learned(g))))); },
+  });
+  root.append(h('div.is-screen', top.el, stage, toast, mentor.el, g.build.bar, g.build.tray, arrival.el, pages));
+  function switched() { top?.switched(); if (!g.profile.voice) mentor.hush(); arrival.switched(); }
 
   if (!hasWebGL()) {
     clear(root); g.walk.destroy();
@@ -104,22 +98,9 @@ export function islandGame(root: HTMLElement): () => void {
   /** A photo for the album at a big moment (after the scene has drawn). */
   function takePhoto(id: string, caption: string) {
     if (album.some((p) => p.id === id)) return;
-    window.setTimeout(() => { const src = g.view?.snapshot(); if (!src) return; album = addPhoto(album, { id, caption, day: g.farm.day, src }); saveAlbum(album); albumBtn.hidden = false; say(`📷 New photo in your album: ${caption}`); }, 900);
+    window.setTimeout(() => { const src = g.view?.snapshot(); if (!src) return; album = addPhoto(album, { id, caption, day: g.farm.day, src }); saveAlbum(album); top?.switched(); say(`📷 New photo in your album: ${caption}`); }, 900);
   }
   const showMap = () => { if (!g.busy) void openMap({ pages, terrain, voice: () => g.profile.voice, stage: g.stage(), quest: () => g.quest, setQuest: g.setQuest, farm: () => g.farm, saveFarm: g.setFarm, learn: g.learn }, g.profile.step === 'free'); };
-  function renderBoard() {
-    const free = g.profile.step === 'free'; board.hidden = !free; if (!free) return;
-    const goals = g.walk.board(), need = needOf(g.quest.fedDay ?? 0, g.quest.house?.day ?? 0, g.farm.day), info = NEED_INFO[need];
-    board.replaceChildren(...goals.map((b) => h('button.is-goalchip', { type: 'button', 'data-goal': b.goal, 'data-state': b.state, 'aria-label': `${GOAL_INFO[b.goal].name}: ${b.next}`, onclick: () => pages.append(boardPage(goals, seenShare(terrain, g.quest.fog), showMap)) }, h('span', GOAL_INFO[b.goal].emoji), h('i', { 'aria-hidden': 'true' }))),
-      h('button.is-goalchip.need', { type: 'button', 'data-need': need, 'aria-label': info.text, onclick: () => say(info.text) }, h('span', info.emoji)));
-  }
-  let planOpen = !matchMedia('(max-height: 500px), (max-width: 600px)').matches;      // folded on a phone
-  /** Today's plan at the top left: tap the header to fold it. */
-  function renderPlan() {
-    if (g.profile.step !== 'free') return;
-    planEl.replaceChildren(h('button.is-plan-h', { type: 'button', 'aria-expanded': String(planOpen), onclick: () => { planOpen = !planOpen; renderPlan(); } }, `📋 Day ${g.farm.day} plan ${planOpen ? '▾' : '▸'}`),
-      ...(planOpen ? g.jobs.plan().map((it) => h('div.is-plan-i' + (it.done ? '.done' : ''), it.done ? '✓ ' : '○ ', it.text)) : []));
-  }
 
   /* ---------- the 3D view ---------- */
   function makeView() {
@@ -128,14 +109,14 @@ export function islandGame(root: HTMLElement): () => void {
       tapTile, dragGhost: (x, z) => g.build.move(x, z), tapItem: (id) => g.build.select(id),
       mayDrive: g.walk.free, open: (i) => g.walk.open(i), entered: (i) => g.walk.entered(i), parked: () => g.walk.parked(), stuck: (i) => { if (terrain.river[i]) say(DEEP); },
       slow: () => { if (!tooSlow()) return; if (g.busy || g.profile.step !== 'free') { g.view?.soften(); return; } makeView(); say('Switched to the light look so the island moves smoothly.'); },
-    }, chooseLook());
+    }, chooseLook(), g.story.done);
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.dam !== undefined) v.setDam(g.quest.dam); if (g.quest.mill) v.setMill(true);
     v.setLight(0); g.refresh(); g.walk.show();
     if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
-    lookBtn.textContent = `⚙ ${lookName()}`;
+    top?.switched();
   }
   function cycleLook() { const name = nextLook(); makeView(); say(`Look: ${name}`); }
   function tapTile(x: number, z: number) {
@@ -181,5 +162,5 @@ export function islandGame(root: HTMLElement): () => void {
     items: () => structuredClone(g.items), farm: () => structuredClone(g.farm), busy: () => g.busy, profile: () => structuredClone(g.profile), ghost: () => g.build.ghost && { ...g.build.ghost }, view: () => g.view?.info(), cam: () => g.view?.camState(),
     v3: () => g.view, scene: () => arrival.scene, steer: (x: number, y: number) => g.view?.steer(x, y), snap: () => g.view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => g.view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
-  return () => { clearInterval(tick); g.walk.destroy(); mentor.hush(); arrival.end(); g.view?.destroy(); };
+  return () => { clearInterval(tick); top?.destroy(); g.walk.destroy(); mentor.hush(); arrival.end(); g.view?.destroy(); };
 }

@@ -1,7 +1,7 @@
 // How a player gets through the opening, scene by scene. Used by the play-throughs and for the films.
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const story = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}'));
-const scene = (T) => T.until('.scene .stage3d', 60000).then(() => T.step(100));
+export const scene = (T) => T.until('.scene .stage3d', 60000).then(() => T.step(100));
 
 export async function setUp(T, age) {
   await T.until('.ob-card input[type=number]'); await T.shot('first-screen');
@@ -79,6 +79,12 @@ export async function memory(T, { look = true } = {}) {
   await T.step(1500); await T.shot('dance'); await T.click('.sc-put'); await T.until('[data-do=photo].sc-pin', 90000); await T.shot('twelve-years-later'); return { calls, still, riddle: (await story(T)).riddle };
 }
 export async function outOfTheHouse(T) { await T.press('[data-do=out].sc-pin', 90000); await T.when(() => window.__island.profile().step === 'free' && !window.__island.scene() && window.__island.view(), 90000); }
+/** On the island: `hints` times the big button, then up to the tower alone, where the riddle falls into place and the notebook opens. */
+export async function riddle(T, hints = 0) {
+  const free = () => T.when(() => !window.__island.busy() && !document.querySelector('.mt.on:not(.note)') && document.querySelector('.is-job')?.textContent.includes('light'), 60000); await free(); await T.step(600); await T.shot('where-is-such-a-light');
+  for (let i = 0; i < hints; i++) { await T.click('.is-job'); if (i === 1) { await T.until('[data-act=fold]', 30000); await T.step(600); await T.shot('the-old-photo'); await T.click('[data-act=fold]'); } if (i === 2) { await T.step(3000); await T.shot('the-dog-knows'); } await free(); }
+  await T.game(() => window.__island.walkTo(15, 8)); await T.when(() => window.__island.busy(), 60000); await T.step(2300); await T.shot('the-big-lamp'); await T.until('[data-act=close-notebook]', 60000); await T.step(700); await T.shot('the-notebook'); const said = (await story(T)).riddle; await T.click('[data-act=close-notebook]'); await T.when(() => !window.__island.busy()); return said;
+}
 /** Later: into the old house again by a tap on it, the letter once more, the window shut with a push of the foot, and out. */
 export async function visit(T) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), at = await T.game(() => window.__island.tileToScreen(12, 17)); await T.p.mouse.click(at.x, at.y);

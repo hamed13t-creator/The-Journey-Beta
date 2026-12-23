@@ -82,7 +82,7 @@ export class Jobs {
     return best;
   }
   /** The free tile nearest to (x, z) that this thing fits on. */
-  private spotFor(kind: Kind, level: number, x: number, z: number, id?: string): { x: number; z: number } | null {
+  spotFor(kind: Kind, level: number, x: number, z: number, id?: string): { x: number; z: number } | null {
     const { terrain: t, items } = this.g; let best: { x: number; z: number } | null = null, bd = Infinity;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       if (t.h[idx(a, b)] !== level || whyNot(t, items, { kind, x: a, z: b, r: 0, id }) !== null) continue;

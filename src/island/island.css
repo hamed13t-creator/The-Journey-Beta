@@ -1,7 +1,7 @@
 .is-screen { position: fixed; inset: 0; display: flex; flex-direction: column; background: #bfe9f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #2d3142; }
 .is-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 10px 8px; position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none; }
 .is-top > * { pointer-events: auto; }
-.is-title { background: #fffdf6e6; border-radius: 16px; padding: 6px 12px; box-shadow: 0 2px 0 #0001; display: flex; flex-direction: column; line-height: 1.1; }
+.is-title { border: 0; font: inherit; text-align: left; cursor: pointer; background: #fffdf6e6; border-radius: 16px; padding: 6px 12px; box-shadow: 0 2px 0 #0001; display: flex; flex-direction: column; line-height: 1.1; }
 .is-title strong { font-size: 1.15rem; }
 .is-sub { font-size: .72rem; color: #667; }
 .is-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -101,12 +101,12 @@
 @keyframes rain { to { transform: translate(-30px, 60px); } }
 @media (prefers-reduced-motion: reduce) { .rain { animation: none; } }
 
-@media (max-width: 520px) { .is-toast { top: calc(env(safe-area-inset-top) + 118px); } .is-tools { max-width: 164px; flex: none; } }
+@media (max-width: 520px) { .is-toast { top: calc(env(safe-area-inset-top) + 118px); } .is-tools { flex: none; } }
 
 /* ---------- M3: water and farm ---------- */
 .badge { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); white-space: nowrap; background: #fffdf6ee; color: #2d3142; font-size: .8rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; box-shadow: 0 2px 6px #0002; pointer-events: none; }
 .is-job { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; border: none; border-radius: 22px; min-height: 54px; padding: 0 22px; font-size: 1.05rem; font-weight: 900; background: #1e88e5; color: #fff; box-shadow: 0 4px 0 #1565c0, 0 6px 16px #0003; white-space: nowrap; }
-.is-job[hidden], .is-home[hidden] { display: none; }
+.is-job[hidden], .is-home[hidden], .is-build[hidden] { display: none; }
 .is-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1s; z-index: 1; }
 .is-rain.on { opacity: .55; }
 .is-rain::before { content: ''; position: absolute; inset: -50% -10%; background-image: repeating-linear-gradient(105deg, transparent 0 22px, #ffffff40 22px 23px); animation: rain .7s linear infinite; }
@@ -202,7 +202,7 @@
 /* ---------- S5: day plan, campfire feelings check, photo album ---------- */
 .is-plan { margin-top: 6px; background: #ffffffe6; border-radius: 12px; padding: 4px 8px 6px; font-size: 12px; line-height: 1.35; max-width: 210px; box-shadow: 0 1px 4px #0002; pointer-events: auto; }
 .is-plan[hidden] { display: none; }
-.is-plan-h { all: unset; cursor: pointer; font-weight: 800; font-size: 12px; display: block; padding: 2px 0; }
+.is-plan-h { font-size: 12px; display: block; padding: 2px 0; }
 .is-plan-i { color: #2d3142; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .is-plan-i.done { color: #4a8f4a; text-decoration: line-through; }
 .fc-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
@@ -270,7 +270,7 @@
 /* ---------- the plan for the last light ---------- */
 
 /* ---------- the pages the player draws ---------- */
-.is-screen:has(.dw-panel) .is-tools > :not([aria-label^=Zoom]) { display: none; } .is-screen:has(.dw-panel) .is-board { display: none; }
+.is-screen:has(.dw-panel) .is-tools > :not(.is-more), .is-screen:has(.dw-panel) .is-more > :not([aria-label^=Zoom]) { display: none; } .is-screen:has(.dw-panel) .is-more { display: contents !important; } .is-screen:has(.dw-panel) .is-board { display: none; }
 body.cine .is-top, body.cine .is-toast, body.cine .is-anchors { opacity: 0; transition: opacity .6s; pointer-events: none; }
 
 .mb-cv { touch-action: none; background: #fffaf0; border-radius: 12px; box-shadow: inset 0 0 0 2px #d9c290; max-width: 100%; }
@@ -311,3 +311,17 @@ body.cine .cp { opacity: 0; pointer-events: none; }
   .cp { bottom: 10px; } .cp-side { flex-direction: row; align-items: flex-end; } .cp-calls { order: 2; }
   .cp-walk { width: 120px; height: 120px; } .cp-cam { width: 112px; height: 112px; } .cp-side.right { gap: 18px; }
 }
+
+/* ---------- little room: what is not needed all the time is folded away ---------- */
+.is-more { display: contents; } .is-menu { display: none; }
+.is-build { position: absolute; left: 12px; bottom: 12px; z-index: 3; min-height: 54px; padding: 0 14px 0 10px; border: 0; border-radius: 16px; font-weight: 800; display: flex; align-items: center; gap: 6px; background: #2f2a24d9; color: #f6ecd8; box-shadow: 0 2px 10px #0004, inset 0 0 0 1px #ffffff2e; cursor: pointer; }
+.is-build span { font-size: 1.4rem; } .is-card.shut { flex: 0 0 48px; justify-content: center; background: #ffffff1f; color: #f6ecd8; font-size: 1.2rem; }
+body.cine .is-build { opacity: 0; pointer-events: none; }
+@media (max-height: 500px), (max-width: 600px) {
+  .is-menu { display: block; } .is-tools { flex-wrap: nowrap; position: relative; } .is-more { display: none; }
+  .is-tools.open .is-more { display: grid; position: absolute; top: 52px; right: 0; min-width: 236px; max-height: calc(100vh - 80px); overflow-y: auto; padding: 6px; gap: 4px; border-radius: 16px; background: #2f2a24f2; box-shadow: 0 10px 30px #0008, inset 0 0 0 1px #ffffff2e; animation: dl-pop .16s ease-out; }
+  .is-tools.open .is-more .is-chip { display: flex; align-items: center; gap: 10px; text-align: left; background: none; box-shadow: none; } .is-tools.open .is-more .is-chip::after { content: attr(aria-label); font-weight: 700; } .is-more .is-chip[hidden] { display: none !important; }
+  .is-title::after { content: '▾'; position: absolute; right: 9px; top: 7px; font-size: .8rem; opacity: .7; } .is-title { position: relative; padding-right: 26px; } .is-title[aria-expanded=true]::after { content: '▴'; }
+}
+@media (orientation: landscape) and (max-height: 500px) { .is-tools.open .is-more { grid-template-columns: 1fr 1fr; min-width: 440px; } .is-build { left: 146px; } .is-stage:has(.is-build:not([hidden])) .cp-calls { margin-bottom: 62px; } }
+@media (max-width: 600px) and (orientation: portrait) { .is-job { left: auto; right: 12px; transform: none; max-width: calc(100% - 134px); white-space: normal; line-height: 1.15; } .is-home { bottom: 78px; } }

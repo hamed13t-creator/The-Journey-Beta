@@ -152,6 +152,11 @@ make('wave', 1.6, 'idle', (t, D, p) => {
 make('carry', clips.walk.d, 'walk', (t, D, p) => {
   lean(D, 4); const J = joints(D, p), s = J[IX('upperarm_r')]; reach(D, p, 'upperarm_r', 'lowerarm_r', 'hand_r', plus(s, [0.02, 0.13, 0.27]), [-0.6, -1, 0.3]); grip(D, 'r', unit([0, 0.25, 1]));
 });
+// walking with both hands on the handles of a cart
+make('push', clips.walk.d, 'walk', (t, D, p) => {
+  lean(D, 9); const J = joints(D, p), mid = plus(J[IX('upperarm_l')], J[IX('upperarm_r')]).map((x) => x / 2);
+  for (const [s, sg] of LEGS) { reach(D, p, 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s, plus(mid, [sg * 0.2, -0.36, 0.36]), [sg * 0.5, -1, -0.6]); grip(D, s, unit([0, 0.1, 1])); }
+});
 
 /* ---- people ---- */
 /** The middle of the left eye (the right one mirrors it). */
