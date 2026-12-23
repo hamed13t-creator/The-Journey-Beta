@@ -19,7 +19,7 @@ const PAGE: Beat[][] = [
   [{ who: 'tamo', at: 'tl', text: ['You are here! We need a little help.', 'Good, you are both here! We have a small favour to ask.'] }],
   [{ who: 'mira', at: 'bl', text: ['Sail to our old island. Please bring us five things.', 'Sail to our old island. A few of our things are still in the house, and we miss them.'] }, { who: 'mira', at: 'bl', list: true, text: ['The star ball is full of little mirrors!', 'The star ball hung in the children\'s room. A ball full of little mirrors, you cannot miss it.'] }],
   [{ who: 'cousin', at: 'tr', shout: true, text: ['No! That island is HAUNTED!', 'THAT island? Never. It is HAUNTED!'], sound: () => { hear.thunder(); } }],
-  [{ who: 'hero', at: 'tl', choice: 'I\'ll go!', text: ['I\'ll go! And {dog} comes too.', 'I\'ll go. I just finished navigation school, what could go wrong? {dog}, are you coming?'], word: 'WOOF!', sound: () => hear.bark(2) }],
+  [{ who: 'hero', at: 'tl', choice: 'I\'ll go!', text: ['I\'ll go! And {dog} comes too.', 'I\'ll go. I just finished navigation school. What could go wrong?'], word: 'WOOF!', sound: () => hear.bark(2) }],
   [{ who: null, at: 'bc', text: ['They look at each other. They smile.', 'They look at each other, they smile, and they say nothing more.'] }],
 ];
 

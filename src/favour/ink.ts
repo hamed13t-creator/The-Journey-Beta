@@ -44,12 +44,12 @@ export class Ink {
         }` }));
     this.quad.frustumCulled = false; this.page.add(this.quad);
   }
-  /** Draw one picture into a canvas (it gets the size it is shown at). */
+  /** Draw one picture into a canvas (it gets the size it is shown at). `userData.side` = degrees that must fit from left to right, `shift` = how far a wide picture moves to the right. */
   draw(to: HTMLCanvasElement, scene: THREE.Scene, cam: THREE.PerspectiveCamera, s: InkStyle, t: number) {
     const k = Math.min(2, (devicePixelRatio || 1) * 1.5), w = Math.round(to.clientWidth * k), h = Math.round(to.clientHeight * k); if (!w || !h) return;
     if (to.width !== w || to.height !== h) { to.width = w; to.height = h; }
     const now = this.rn.getSize(new THREE.Vector2()); if (now.x !== w || now.y !== h) { this.rn.setSize(w, h, false); this.rt.setSize(w, h); }
-    cam.aspect = w / h; cam.updateProjectionMatrix(); const u = this.quad.material.uniforms; u.uSize.value.set(w, h); u.uNear.value = cam.near; u.uFar.value = cam.far; u.uA.value.set(s.a); u.uB.value.set(s.b); u.uAt.value.set(s.x, s.y); u.uBack.value = BACKS[s.back]; u.uT.value = t; u.uPx.value = k;
+    cam.aspect = w / h; const side = (cam.userData.side as number | undefined) ?? 0; cam.userData.fov ??= cam.fov; cam.fov = Math.max(cam.userData.fov, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(side) / 2) / cam.aspect))); cam.filmOffset = cam.aspect > 1.5 ? -((cam.userData.shift as number | undefined) ?? 0) * cam.getFilmWidth() : 0; cam.updateProjectionMatrix(); const u = this.quad.material.uniforms; u.uSize.value.set(w, h); u.uNear.value = cam.near; u.uFar.value = cam.far; u.uA.value.set(s.a); u.uB.value.set(s.b); u.uAt.value.set(s.x, s.y); u.uBack.value = BACKS[s.back]; u.uT.value = t; u.uPx.value = k;
     this.rn.setRenderTarget(this.rt); this.rn.render(scene, cam); this.rn.setRenderTarget(null); this.rn.render(this.page, this.flat);
     to.getContext('2d')!.drawImage(this.rn.domElement, 0, 0);
   }

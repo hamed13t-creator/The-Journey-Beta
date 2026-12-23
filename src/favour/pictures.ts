@@ -11,11 +11,11 @@ import type { InkStyle } from './ink';
 export interface Picture { scene: THREE.Scene; camera: THREE.PerspectiveCamera; style: InkStyle; tick: (dt: number, t: number) => void; dispose: () => void }
 const TALL = { tamo: 1.74, mira: 1.62, hero: 1.72, cousin: 1.7 };
 
-function picture(fov: number, from: [number, number, number], to: [number, number, number], style: InkStyle, actors: Actor[], also: THREE.Object3D[] = [], extra?: (t: number) => void): Picture {
+function picture(fov: number, side: number, from: [number, number, number], to: [number, number, number], style: InkStyle, actors: Actor[], also: THREE.Object3D[] = [], extra?: (t: number) => void): Picture {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 60), sun = new THREE.DirectionalLight('#FFF0D8', 2.7), at = new THREE.Vector3(...to);
   sun.position.set(-3, 4.5, 4); scene.add(new THREE.HemisphereLight('#EAF2F4', '#8A7A66', 1.25), sun, ...actors.map((a) => a.obj), ...also);
   for (const a of actors) for (const c of a.obj.children) if (c.renderOrder === 1) c.visible = false;           // the ink draws the shadows
-  camera.position.set(...from); camera.lookAt(at);
+  camera.userData.side = side; camera.position.set(...from); camera.lookAt(at);
   return { scene, camera, style, tick: (dt, t) => { wind.time.value = t; for (const a of actors) a.update(dt, t); camera.position.set(from[0] + Math.sin(t * 0.5) * 0.03, from[1] + Math.sin(t * 0.7) * 0.015, from[2] - Math.min(0.35, t * 0.05)); camera.lookAt(at); extra?.(t); }, dispose: () => freeScene(scene) };
 }
 const person = (l: Look, tall: number, x: number, z: number, turn: number, move: Parameters<Actor['hold']>[0] = null) => { const a = Actor.person(l, tall).put(x, z, turn); a.hold(move); return a; };
@@ -41,9 +41,9 @@ export function starBall(r = 0.16): THREE.Object3D {
 
 /** Every picture leaves its upper left side to the words: people stand to the right of it or below it. */
 export const PICTURES: ((hero: Look) => Picture)[] = [
-  (hero) => picture(30, [0.3, 1.75, 4.9], [0, 1.42, 0], { back: 'glow', a: '#7FB4BF', b: '#FFE2A6', x: 0.5, y: 0.45 }, [person(TAMO, TALL.tamo, -1.2, 0.05, 1.0, 'talk'), person(MIRA, TALL.mira, -0.35, -0.8, 0.35), person(hero, TALL.hero, 1.3, 0.5, -1.45), person(lookOf('cousin'), TALL.cousin, 0.78, -0.72, -0.75), Actor.dog().put(1.98, -0.55, -1.2)], [home()]),
-  () => { const ball = starBall(0.13), hang = grp(); add(CYL(0.004, 0.004, 1.2, 4), M('#14222A'), 0, 0.7, 0, hang); hang.add(ball); hang.position.set(0.15, 1.42, 0.3); return picture(24, [0.1, 1.5, 2.7], [0, 1.4, 0], { back: 'dots', a: '#F3DDA9', b: '#E9B96A', x: 0.5, y: 0.5 }, [person(MIRA, TALL.mira, 0.52, 0, -0.35, 'talk')], [hang], (t) => { ball.rotation.y = t * 0.8; hang.rotation.z = Math.sin(t * 1.3) * 0.05; }); },
-  () => picture(33, [0.1, 1.3, 2.7], [0.05, 1.62, 0], { back: 'speed', a: '#CFE0E2', b: '#17303A', x: 0.5, y: 0.35 }, [person(lookOf('cousin'), TALL.cousin, 0, 0, 0.75, 'run')]),
-  (hero) => { const d = Actor.dog().put(0.84, 0.3, -0.2, 0.72), crate = grp(); d.joy(99); add(BOX(0.62, 0.72, 0.8), M('#A8794E'), 0, 0.36, 0, crate); for (const y of [0.06, 0.66]) add(BOX(0.66, 0.1, 0.84), M('#6E4B30'), 0, y, 0, crate); crate.position.set(0.84, 0, 0.3); return picture(30, [0.35, 1.0, 3.3], [0.45, 1.36, 0], { back: 'rays', a: '#F2BD6D', b: '#F9DE9A', x: 0.55, y: 0.5 }, [person(hero, TALL.hero, 0.16, 0, 0.15, 'idle'), d], [bake(crate)]); },
-  () => picture(15, [0.1, 1.55, 3.0], [-0.12, 1.54, 0], { back: 'dots', a: '#2F7480', b: '#1F525C', x: 0.5, y: 0.5 }, [person(TAMO, TALL.tamo, 0.02, 0, 0.95), person(MIRA, TALL.mira, 0.5, 0.05, -0.95)]),
+  (hero) => picture(30, 44, [0.3, 1.75, 4.9], [0, 1.42, 0], { back: 'glow', a: '#7FB4BF', b: '#FFE2A6', x: 0.5, y: 0.45 }, [person(TAMO, TALL.tamo, -1.2, 0.05, 1.0, 'talk'), person(MIRA, TALL.mira, -0.35, -0.8, 0.35), person(hero, TALL.hero, 1.3, 0.5, -1.45), person(lookOf('cousin'), TALL.cousin, 0.78, -0.72, -0.75), Actor.dog().put(1.98, -0.55, -1.2)], [home()]),
+  () => { const ball = starBall(0.13), hang = grp(); add(CYL(0.004, 0.004, 1.2, 4), M('#14222A'), 0, 0.7, 0, hang); hang.add(ball); hang.position.set(0.15, 1.42, 0.3); return picture(24, 34, [0.1, 1.5, 2.7], [0, 1.4, 0], { back: 'dots', a: '#F3DDA9', b: '#E9B96A', x: 0.5, y: 0.5 }, [person(MIRA, TALL.mira, 0.52, 0, -0.35, 'talk')], [hang], (t) => { ball.rotation.y = t * 0.8; hang.rotation.z = Math.sin(t * 1.3) * 0.05; }); },
+  () => picture(33, 24, [0.1, 1.3, 2.7], [0.05, 1.62, 0], { back: 'speed', a: '#CFE0E2', b: '#17303A', x: 0.5, y: 0.35 }, [person(lookOf('cousin'), TALL.cousin, 0, 0, 0.75, 'run')]),
+  (hero) => { const d = Actor.dog().put(0.84, 0.3, -0.2, 0.72), crate = grp(); d.joy(99); add(BOX(0.62, 0.72, 0.8), M('#A8794E'), 0, 0.36, 0, crate); for (const y of [0.06, 0.66]) add(BOX(0.66, 0.1, 0.84), M('#6E4B30'), 0, y, 0, crate); crate.position.set(0.84, 0, 0.3); const p = picture(30, 26, [0.35, 1.0, 3.3], [0.45, 1.36, 0], { back: 'rays', a: '#F2BD6D', b: '#F9DE9A', x: 0.55, y: 0.5 }, [person(hero, TALL.hero, 0.16, 0, 0.15, 'idle'), d], [bake(crate)]); p.camera.userData.shift = 0.12; return p; },
+  () => picture(15, 24, [0.1, 1.55, 3.0], [0.02, 1.54, 0], { back: 'dots', a: '#2F7480', b: '#1F525C', x: 0.5, y: 0.5 }, [person(TAMO, TALL.tamo, 0.06, 0, 0.95), person(MIRA, TALL.mira, 0.5, 0.05, -0.95)]),
 ];
