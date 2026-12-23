@@ -34,7 +34,7 @@ export function loadBeasts(): Promise<boolean> {
   }).catch(() => false));
 }
 
-const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+const MAT = new THREE.MeshStandardMaterial({ color: '#E4DFD6', vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
 
 export class Beast {
