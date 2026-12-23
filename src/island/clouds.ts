@@ -5,6 +5,8 @@ import { TOP } from './land';
 import { isSeen } from './explore';
 import { N, type Level, type Terrain } from './world';
 
+const DAY = new THREE.Color('#FFFFFF'), NIGHT = new THREE.Color('#7F8C98');
+
 export class Clouds {
   private mesh: THREE.InstancedMesh | null = null;
   private at = new Map<number, number>();                 // tile -> instance
@@ -34,7 +36,7 @@ export class Clouds {
   }
   private night = 0;
   /** Clouds have no light of their own: they turn grey-blue in the evening. */
-  dusk(k: number) { this.night = k; const m = this.mesh?.material as THREE.MeshStandardMaterial | undefined; if (m) m.emissiveIntensity = 0.55 * (1 - Math.min(1, k * 1.15)); }
+  dusk(k: number) { this.night = k; const m = this.mesh?.material as THREE.MeshStandardMaterial | undefined; if (!m) return; const d = Math.min(1, k * 1.6); m.emissiveIntensity = 0.55 * (1 - d); m.color.copy(DAY).lerp(NIGHT, d); }
 
   /** Melt the clouds over these tiles (they were just seen). */
   clear(tiles: number[], atOnce: boolean) {

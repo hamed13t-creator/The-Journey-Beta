@@ -20,12 +20,20 @@ function hull(): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); g.userData.own = true; return g;
 }
+/** An unseen lid over the inside of the hull: the sea is drawn after it, so no wave ever stands inside the boat. */
+function lid(): THREE.Mesh {
+  const P: number[] = [], I: number[] = [], S = 18; for (let i = 0; i <= S; i++) { const { w, edge } = section(i / S), z = (i / S - 0.5) * LONG; P.push(-w * 0.97, edge - 0.05, z, w * 0.97, edge - 0.05, z); if (i < S) { const a = i * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.userData.own = true;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); m.renderOrder = 1; return m;
+}
+/** What is drawn from this order on stays outside of the boat. */
+export const OUTSIDE = 2;
 /** A sail full of wind; `flutter` moves it a little. */
 export class Sailboat {
   readonly obj = new THREE.Group(); readonly tiller = part(grp(0, 0.62, -2.15)); readonly boom = part(grp(0, 1.0, 0.75)); private cloth: THREE.BufferAttribute; private flat: Float32Array; private jib: THREE.BufferAttribute; private jibFlat: Float32Array; private sails: THREE.Object3D[];
   constructor() {
     const g = this.obj, wood = M('#8A6440'), dark = M('#5B3F28'), rope = M('#C9B283');
-    const body = new THREE.Mesh(hull(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })); body.castShadow = body.receiveShadow = true; g.add(body);
+    const body = new THREE.Mesh(hull(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })); body.castShadow = body.receiveShadow = true; g.add(body, lid());
     const model = grp(); g.add(model);
     for (let i = -6; i <= 6; i++) { const w = 2 * Math.min(inner(i * 0.32 - 0.15), inner(i * 0.32 + 0.15)) - 0.06; if (w < 0.2) continue; add(RB(w, 0.03, 0.3, 0.01), M(i % 2 ? '#A07B52' : '#94704A'), 0, 0.1, i * 0.32, model); }
     for (const z of [-1.55, 0.15]) add(RB(1.52, 0.06, 0.36, 0.02), wood, 0, 0.42, z, model);

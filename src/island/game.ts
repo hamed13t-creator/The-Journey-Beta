@@ -11,7 +11,7 @@ import { Builder } from './builder';
 import { albumPage } from './campfire';
 import { didYouKnow, learned, nightfall } from './evening';
 import { FINDS, GOAL_INFO, loadQuest, newQuest, openQuest, saveQuest, seenShare } from './explore';
-import { loadFarm, saveFarm, seasonOf } from './farm';
+import { loadFarm, rainsOn, saveFarm, seasonOf } from './farm';
 import { badges, modelOpts } from './farmlook';
 import { parentArea, restPage, type GrownupsCtx } from './grownups';
 import type { Isle } from './isle';
@@ -58,6 +58,7 @@ export function islandGame(root: HTMLElement): () => void {
     say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
     note: (text) => { g.quest = { ...g.quest, today: noteDid(g.quest.today, g.farm.day, text) }; saveQuest(g.quest); },
+    enterHome: () => arrival.visit(),
     run: async (task) => {
       if (g.busy) return; g.busy = true; g.build.drop(); g.build.render();
       try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); g.jobs.after(); }
@@ -67,7 +68,7 @@ export function islandGame(root: HTMLElement): () => void {
       g.view?.setItems(g.items, modelOpts(state)); g.view?.setBadges(free ? badges(state, g.build.laying) : {}); if (free) g.view?.setSeason(season === 'dry' ? 1 : 0);
       sub.textContent = free ? `Day ${g.farm.day} · ${season === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${g.farm.drought ? ' · drought' : ''}` : '';
       top.hidden = !free;
-      if (free) { rain.classList.toggle('on', season === 'rainy'); g.goal(g.jobs.pending()); }
+      if (free) { rain.classList.toggle('on', rainsOn(g.farm.day)); g.goal(g.jobs.pending()); }
       renderBoard(); renderPlan(); g.build.render();
     },
   };
@@ -83,14 +84,14 @@ export function islandGame(root: HTMLElement): () => void {
   const parentsBtn = chip('👪', 'Parents', () => parentArea(grown));
   g.build = new Builder(g); g.walk = new Walker(g);
   g.jobs = new Jobs(g, {
-    storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || seasonOf(g.farm.day) === 'rainy'); g.view?.setSky(on ? 0.45 : 0, undefined, on ? 0.7 : 0); },
+    storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || rainsOn(g.farm.day)); g.view?.setSky(on ? 0.45 : 0, undefined, on ? 0.7 : 0); },
     nightfall: () => nightfall(g, () => rest(true)), didYouKnow: () => didYouKnow(g),
   });
   const tools = h('div.is-tools', g.build.undoBtn, chip('＋', 'Zoom in', () => g.view?.zoomBy(0.8)), chip('－', 'Zoom out', () => g.view?.zoomBy(1.25)), chip('⌂', 'Whole island', () => g.view?.overview()),
     voiceBtn, chip('🗺️', 'Map', () => showMap()), bagBtn, chip('📔', 'Field Journal', () => { if (!g.busy) pages.append(journalPage(g.farm, () => {}, () => pages.append(libraryPage(g.farm.trails, mentor, () => {}, learned(g))))); }), albumBtn, parentsBtn, lookBtn);
   const arrival = new Arrival(g, { open: () => { makeView(); g.refresh(); }, close: () => { g.view?.destroy(); g.view = null; } }, () => parentArea(grown));
   const grown: GrownupsCtx = { pages, terrain, profile: () => g.profile, save: g.setProfile, quest: () => g.quest, farm: () => g.farm, album: () => album, switched };
-  stage.append(rain, g.jobs.button, goalLine, g.walk.pad.el);
+  stage.append(rain, g.jobs.button, g.walk.door, goalLine, g.walk.pad.el);
   const top = h('div.is-top', h('div.is-left', h('div.is-title', h('strong', 'My island'), sub), board, planEl), tools);
   root.append(h('div.is-screen', top, stage, toast, mentor.el, g.build.bar, g.build.tray, arrival.el, pages));
   function switched() { voiceBtn.textContent = speaker(); if (!g.profile.voice) mentor.hush(); arrival.switched(); }
@@ -115,7 +116,7 @@ export function islandGame(root: HTMLElement): () => void {
     board.replaceChildren(...goals.map((b) => h('button.is-goalchip', { type: 'button', 'data-goal': b.goal, 'data-state': b.state, 'aria-label': `${GOAL_INFO[b.goal].name}: ${b.next}`, onclick: () => pages.append(boardPage(goals, seenShare(terrain, g.quest.fog), showMap)) }, h('span', GOAL_INFO[b.goal].emoji), h('i', { 'aria-hidden': 'true' }))),
       h('button.is-goalchip.need', { type: 'button', 'data-need': need, 'aria-label': info.text, onclick: () => say(info.text) }, h('span', info.emoji)));
   }
-  let planOpen = !matchMedia('(orientation: landscape) and (max-height: 500px)').matches;      // folded on a sideways phone
+  let planOpen = !matchMedia('(max-height: 500px), (max-width: 600px)').matches;      // folded on a phone
   /** Today's plan at the top left: tap the header to fold it. */
   function renderPlan() {
     if (g.profile.step !== 'free') return;
@@ -136,7 +137,7 @@ export function islandGame(root: HTMLElement): () => void {
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.dam !== undefined) v.setDam(g.quest.dam); if (g.quest.mill) v.setMill(true);
     v.setLight(0); g.refresh(); g.walk.show();
-    if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) + 0.6, 11, 0); }                     // come home; ⌂ shows the whole island
+    if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   }
@@ -144,7 +145,8 @@ export function islandGame(root: HTMLElement): () => void {
   function tapTile(x: number, z: number) {
     if (g.build.active ? g.busy : !g.walk.free()) return;
     if (g.profile.step === 'free' && g.build.tap(x, z)) return;
-    void g.walk.to(isHome(x, z) ? idx(DOOR.x, DOOR.z) : idx(x, z));
+    const door = idx(DOOR.x, DOOR.z); if (!isHome(x, z)) { void g.walk.to(idx(x, z)); return; }
+    void g.walk.to(door).then(() => { if (g.profile.step === 'free' && g.quest.at === door && g.walk.free()) g.walk.goIn(); });
   }
 
   /* ---------- the way in, and today's play time ---------- */

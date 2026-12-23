@@ -64,3 +64,11 @@ export async function morning(T) {
   await go('ball'); await T.step(3000); await T.shot('nail'); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`);
   await T.when(() => window.__island.profile().step === 'free', 90000); return (await story(T)).morning;
 }
+/** Later: into the old house again by a tap on it, the letter once more, the window shut with a push of the foot, and out. */
+export async function visit(T) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), at = await T.game(() => window.__island.tileToScreen(12, 17)); await T.p.mouse.click(at.x, at.y);
+  if (await T.has('[data-act=go-home]')) await T.click('[data-act=go-home]');
+  await scene(T); await T.until('[data-do=letter].sc-pin', 60000); await T.step(1500); await T.shot('house-by-day'); await go('letter'); await T.until('[data-act=fold]', 30000); await T.click('[data-act=fold]');
+  await go('window'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).shut); await T.step(500); await T.shot('window-shut'); await T.until('[data-do=out].sc-pin', 60000); const windowGone = !(await T.has('[data-do=window].sc-pin')); await go('out');
+  await T.when(() => !window.__island.scene() && window.__island.view()); await T.step(1500); await T.shot('outside-again'); return { windowGone, at: await T.game(() => window.__island.quest().at) };
+}

@@ -1,4 +1,5 @@
 /** The hero on the island: walking with the pad or to a tapped place, the fog that lifts, places that are found, and the dog and the donkey that come when called. */
+import { h } from '../game/dom';
 import { PETS } from './animals';
 import { Controls } from './controls';
 import { FIND, GOAL_INFO, blockedSet, boardOf, canStand, findPath, findsNear, reveal, type BoardInput, type Find, type SiteId } from './explore';
@@ -10,7 +11,7 @@ import { sfx } from './sfx';
 import { progress } from './shelter';
 import { gatherAt } from './sites';
 import type { Friend } from './view';
-import { N, idx, type Placed } from './world';
+import { DOOR, N, idx, type Placed } from './world';
 
 export const DEEP = 'The water is too deep here. Cross on the stepping stones.';
 export const xz = (i: number): [number, number] => [i % N, (i / N) | 0];
@@ -18,6 +19,8 @@ const near = (a: number, b: number, d = 1) => Math.max(Math.abs((a % N) - (b % N
 
 export class Walker {
   readonly pad: Controls;
+  /** At the door of the old house: go in. */
+  readonly door = h('button.is-home', { type: 'button', hidden: true, 'data-act': 'go-home', onclick: () => this.goIn() }, '🚪 Go in') as HTMLButtonElement;
   /** A place that was found is being shown. */
   announcing = false;
   private count = 0; private steering = false;
@@ -48,6 +51,7 @@ export class Walker {
   private sync() {
     const { g } = this, v = g.view, pet = g.profile.pet, has = (w: Friend) => v?.tileOfFriend(w) != null;
     this.pad.show(this.free(), this.outside && !!v && !g.busy && !this.announcing && !this.talking && !g.pages.childElementCount);
+    this.door.hidden = !(g.profile.step === 'free' && this.free() && g.quest.at === idx(DOOR.x, DOOR.z));
     this.pad.setFriends([...(pet && has('pet') ? [{ who: 'pet' as const, emoji: PETS.find((p) => p.id === pet.kind)!.emoji, name: pet.name, called: v!.called('pet') }] : []),
       ...(g.quest.donkey && has('donkey') ? [{ who: 'donkey' as const, emoji: '🫏', name: 'Dusty', called: v!.called('donkey') }] : [])]);
   }
@@ -59,6 +63,7 @@ export class Walker {
     sfx.tap(); g.say(on ? `${name} is coming!` : `${name} stays here. Call when you need ${name}.`); this.sync();
   }
 
+  goIn() { this.door.hidden = true; void this.g.run(() => this.g.enterHome()); }
   /** Tiles nobody can walk on; worked out again only when something was built or moved. */
   solid(): Set<number> { if (this.solidOf !== this.g.items) { this.solidOf = this.g.items; this.solidSet = blockedSet(this.g.terrain, this.g.items); } return this.solidSet; }
   open(i: number) { return canStand(this.g.terrain, this.solid(), i); }

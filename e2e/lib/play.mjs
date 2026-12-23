@@ -10,7 +10,7 @@ export const ok = (cond, msg) => { console.log((cond ? 'ok   ' : 'FAIL ') + msg)
 export const failures = () => failed;
 
 export async function serve(port) {
-  const s = spawn('python3', ['-m', 'http.server', String(port), '-d', 'dist', '-b', '127.0.0.1'], { stdio: 'ignore' }), url = `http://127.0.0.1:${port}/`;
+  const s = spawn('python3', ['-m', 'http.server', String(port), '-d', process.env.DIST ?? 'dist', '-b', '127.0.0.1'], { stdio: 'ignore' }), url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 50; i++) { try { await fetch(url); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   return { url, browser, close: async () => { await browser.close(); s.kill(); } };

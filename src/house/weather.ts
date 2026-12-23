@@ -56,11 +56,13 @@ export class Flames {
       fragmentShader: `varying vec2 vU; uniform float uT, uK;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        void main(){ vec2 p = vU; float x = (p.x - 0.5) * 2.0;
-          float tongue = 0.55 + 0.45 * n(vec2(x * 2.2 + 3.0, uT * 1.7)), wob = n(vec2(p.x * 5.0, p.y * 3.5 - uT * 3.2)) - 0.5;
-          float shape = (1.0 - abs(x) * 0.9) * tongue * uK - p.y + wob * 0.42 * p.y + 0.02;
+        // five tongues: each one grows and sinks in its own time and swings at the tip
+        void main(){ vec2 p = vU; float x = (p.x - 0.5) * 2.0, shape = -1.0;
+          for (int i = 0; i < 5; i++) { float k = float(i) - 2.0, tall = (0.98 - 0.2 * abs(k)) * (0.74 + 0.26 * sin(uT * (3.3 + k * 0.45) + k * 2.3)) * uK, y = p.y / max(tall, 0.02);
+            float swing = (sin(p.y * 8.0 - uT * 7.0 + k * 1.9) * 0.13 + (n(vec2(p.y * 6.0 - uT * 4.0, k * 7.0)) - 0.5) * 0.22) * p.y, wide = 0.34 * pow(max(1.0 - y, 0.0), 0.8) * (0.72 + 0.5 * sqrt(max(y, 0.0)));
+            shape = max(shape, wide - abs(x - k * 0.3 - swing)); }
           if (shape < 0.0) discard;
-          vec3 c = shape < 0.10 ? vec3(0.80, 0.24, 0.10) : shape < 0.26 ? vec3(0.98, 0.52, 0.16) : vec3(1.0, 0.88, 0.52);
+          vec3 c = mix(vec3(0.80, 0.24, 0.10), vec3(0.98, 0.52, 0.16), smoothstep(0.045, 0.065, shape)); c = mix(c, vec3(1.0, 0.82, 0.42), smoothstep(0.125, 0.15, shape)); c = mix(c, vec3(1.0, 0.95, 0.74), smoothstep(0.215, 0.24, shape));
           gl_FragColor = vec4(c, smoothstep(0.0, 0.02, shape)); }` }));
     this.mesh.renderOrder = 4;
   }

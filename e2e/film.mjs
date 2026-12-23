@@ -18,7 +18,8 @@ const film = {
 };
 const S = await serve(4200 + Object.keys(STEP).indexOf(part)), T = await player(S.browser, S.url, { size: [w, h], film, tag: `film-${part}`, seed: { ...seed(+age, STEP[part]), ...(STORY[part] ? { 'journey.story.v1': { v: 1, ...STORY[part] } } : {}) } });
 await T.game(() => { window.__blind = false; });
-const roll = async (ms) => { film.on = true; await T.game(() => { window.__blind = false; }); await T.step(ms); }, cut = () => { film.on = false; }, go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), M = T.p.mouse;
+/** The signs are shown for a moment before one is pressed, so that a viewer sees what the player sees. */
+const roll = async (ms) => { film.on = true; await T.game(() => { window.__blind = false; }); await T.step(ms); }, cut = () => { film.on = false; }, go = async (id) => { const q = `[data-do="${id}"].sc-pin`; await T.until(q, 90000); if (film.on) await T.step(900); await T.press(q, 90000); }, M = T.p.mouse;
 /** Drag the mouse along a way while the film runs. */
 const drag = async (...way) => { await M.move(...way[0]); await M.down(); for (let i = 1; i < way.length; i++) for (let k = 1; k <= 14; k++) { await M.move(way[i - 1][0] + ((way[i][0] - way[i - 1][0]) * k) / 14, way[i - 1][1] + ((way[i][1] - way[i - 1][1]) * k) / 14); await T.step(dt); } await M.up(); };
 const chart = async () => { await T.until('.c-chart svg'); const b = await T.game(() => { const r = document.querySelector('.c-chart svg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }); return (x, y) => [b[0] + (x / 8) * b[2], b[1] + (1 - y / 9) * b[3]]; };

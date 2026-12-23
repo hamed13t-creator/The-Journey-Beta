@@ -106,7 +106,7 @@
 /* ---------- M3: water and farm ---------- */
 .badge { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); white-space: nowrap; background: #fffdf6ee; color: #2d3142; font-size: .8rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; box-shadow: 0 2px 6px #0002; pointer-events: none; }
 .is-job { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; border: none; border-radius: 22px; min-height: 54px; padding: 0 22px; font-size: 1.05rem; font-weight: 900; background: #1e88e5; color: #fff; box-shadow: 0 4px 0 #1565c0, 0 6px 16px #0003; white-space: nowrap; }
-.is-job[hidden] { display: none; }
+.is-job[hidden], .is-home[hidden] { display: none; }
 .is-rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1s; z-index: 1; }
 .is-rain.on { opacity: .55; }
 .is-rain::before { content: ''; position: absolute; inset: -50% -10%; background-image: repeating-linear-gradient(105deg, transparent 0 22px, #ffffff40 22px 23px); animation: rain .7s linear infinite; }
@@ -232,6 +232,7 @@
 .is-what small { color: #dccdae; }
 .is-btn, .mt-btn, .ob-btn { background: #ead9b3; color: var(--ink); box-shadow: 0 3px 0 #0003, inset 0 1px 0 #fff9; border-radius: 13px; }
 .is-btn.ok, .mt-btn.go, .ob-btn.go, .pad-key.go { background: linear-gradient(#6fa648, var(--moss)); color: #fff; box-shadow: 0 3px 0 var(--moss2), inset 0 1px 0 #ffffff55; }
+.is-home { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 3; min-height: 50px; padding: 0 20px; border: 3px solid var(--inky, #14222a); border-radius: 16px; background: #fff8e6; color: #14222a; font-weight: 900; font-size: 1.05rem; box-shadow: 0 4px 0 #0006; white-space: nowrap; cursor: pointer; }
 .is-job { background: linear-gradient(#e8ad4f, var(--brass)); color: #2b1d08; box-shadow: 0 4px 0 var(--brass2), 0 8px 20px #0004, inset 0 1px 0 #fff8; border-radius: 16px; }
 .mt { background: linear-gradient(#fbf3df, #f1e3c2); border-radius: 18px; box-shadow: 0 10px 30px #0006, inset 0 0 0 2px #d9c290; }
 .mt-pic { background: radial-gradient(circle at 50% 30%, #f6d9a0, #7fa6a0); box-shadow: 0 0 0 3px var(--brass); } .mt-name { font-family: Georgia, 'Times New Roman', serif; }

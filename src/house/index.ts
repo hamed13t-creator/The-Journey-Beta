@@ -7,6 +7,7 @@ import { playMorning } from './morningplay';
 import { playNight } from './nightplay';
 
 export type { HouseCtx } from './houseplay';
+export { visitHouse } from './visit';
 /** `onOpen` gets the running play, so that the game can close the house early. */
 export async function firstNight(ctx: HouseCtx, onOpen: (p: HousePlay) => void = () => {}): Promise<void> {
   await Promise.all([loadVillage(), loadPeople(), loadBeasts()]);

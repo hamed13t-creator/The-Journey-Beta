@@ -12,6 +12,8 @@ import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
 import { heroSetup, parentSetup } from './setup';
 import { DOOR, idx } from './world';
+import { rainsOn } from './farm';
+import { hear } from '../stage/sound';
 import { loadStory, saveStory } from '../story/save';
 import type { Ambience } from '../stage/sound';
 
@@ -55,6 +57,16 @@ export class Arrival {
       this.scene = null; menu.remove();
       if (g.profile.step === 'free') { this.island.open(); void this.dark(false, 1600); }
     }
+  }
+  /** Later days: into the old house and out again. The island is taken down meanwhile, and stands again at the door. */
+  async visit(): Promise<void> {
+    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(); let story = loadStory();
+    hear.creak(1.1); await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look);
+    try {
+      const { visitHouse } = await import('../house');
+      await visitHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed, night: story.night, morning: story.morning, saveNight: () => {}, saveMorning: () => {},
+        wet: rainsOn(g.farm.day), shut: story.shut, saveShut: () => saveStory(story = { ...story, shut: true }) }, (v) => this.on(v));
+    } finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(DOOR.x, DOOR.z), [DOOR.x, DOOR.z + 2]); void this.dark(false, 700); }
   }
   private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }

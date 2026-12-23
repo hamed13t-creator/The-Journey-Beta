@@ -44,10 +44,10 @@ export async function eveningOnTheShore(g: Isle, dark: (on: boolean, ms?: number
   let quiet = 0, helped = 0, at = g.quest.at;
   while (!over && g.quest.at !== door) {
     await wait(250); if (g.quest.at !== at) { at = g.quest.at; quiet = 0; } else if (!m.el.classList.contains('on')) quiet += 0.25;
-    if (helped < HELP.length && quiet > HELP[helped]) { helped++; hear.bark(2); v.petJoy(); if (helped === 1) g.say(`${g.dog()} barks at the old house.`); else void m.note('hero', by('Tap the door of the house!', 'The orange arrow shows the door. I can tap where I want to go, or use the arrows.')); }
+    if (helped < HELP.length && quiet > HELP[helped]) { helped++; hear.bark(2); v.petJoy(); if (helped === 1) g.say(`${g.dog()} barks at the old house.`); else void m.note('hero', by('Tap the door of the house!', 'The arrow shows the door. I can tap where I want to go, or use the arrows.')); }
   }
   if (over) return;
-  g.busy = true; v.stopWalk('kid'); g.walk.stand(door); v.doing('kid', null, [DOOR.x, DOOR.z - 2]); g.goal(null); v.setSky(DUSK, { x: DOOR.x, z: DOOR.z }, CLOUDS); v.gaze(17, 0.75); v.flyTo(DOOR.x + 0.2, DOOR.z - 0.4, 3.6, 1300); await wait(900);
+  g.busy = true; v.stopWalk('kid'); g.walk.stand(door); v.doing('kid', null, [DOOR.x, DOOR.z - 2]); g.goal(null); v.setSky(DUSK, { x: DOOR.x, z: DOOR.z }, CLOUDS); v.gaze(17, 0.75); v.flyTo(DOOR.x + (innerWidth < innerHeight ? -0.35 : 0.2), DOOR.z - 0.4, 3.6, 1300); await wait(900);
   void m.note('hero', by('The door is stuck. Push!', 'It is not locked, only swollen from the rain. Push!'), 4);
   await press('🚪', 'Push the door', 3, async (k) => { v.doing('kid', 'use'); hear.creak(0.7 + k * 0.15); hear.thud(); await Promise.race([v.openHome([0.12, 0.3, 1][k - 1]), wait(1500)]); v.doing('kid', null); });
   m.hide(); hear.bark(); await wait(350); await dark(true, 900); end();

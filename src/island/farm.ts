@@ -69,6 +69,8 @@ export const newFarm = (): Farm => ({ v: 1, day: 1, tanks: {}, trough: 0, field:
 export const GATHER = { planks: 4, bamboo: 2 };
 
 export const seasonOf = (day: number): Season => (day <= RAINY_DAYS ? 'rainy' : 'dry');
+/** Rain in the air: every day of the rainy season but the first one, the bright morning after the storm. */
+export const rainsOn = (day: number) => day > 1 && seasonOf(day) === 'rainy';
 export const fieldNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.fieldRainy : NEED.fieldDry);
 export const goatNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.goatRainy : NEED.goatDry);
 export const henNeed = (day: number) => (seasonOf(day) === 'rainy' ? NEED.henRainy : NEED.henDry);

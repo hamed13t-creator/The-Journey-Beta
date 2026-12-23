@@ -35,6 +35,8 @@ export interface Isle {
   learn(id: string): void;
   /** Something for the recap in the evening. */
   note(text: string): void;
+  /** Into the old house, and back out to its door. */
+  enterHome(): Promise<void>;
   /** Play a scene; afterwards the island is free again. */
   run(task: () => Promise<unknown>): Promise<void>;
   refresh(): void;

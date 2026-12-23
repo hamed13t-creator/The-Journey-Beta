@@ -47,7 +47,7 @@ export class Inside implements Set3D {
   private out = buildOutside(); private rain = rainAround(HALF); private leaves: THREE.Group[] = []; private inStove: THREE.Object3D[] = []; private morningOnly = new THREE.Group(); private puddles = new THREE.Group();
   private cam: Shot = { x: DOORSTEP.x, y: 0.7, z: DOORSTEP.z, dist: 8.2, yaw: HOME_YAW, pitch: HOME_PITCH }; private want: Shot = { ...this.cam }; private shot: Shot | null = null; private narrow = 1; private softness = 2.6;
   private pad = { x: 0, y: 0 }; private hands: THREE.Object3D | null = null; private dragging = false;
-  private flash = 0; private gust = 0; private windowAt = 0; private wasOpen = false; private foot = 0; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private hour: Hour = 'night'; private now = 0; private dogBusy = false; private nextDog = 0; private water: Partial<Record<PotId, number>> = {};
+  private flash = 0; private gust = 0; private windowAt = 0; private loose = 1; private wasOpen = false; private foot = 0; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private hour: Hour = 'night'; private now = 0; private dogBusy = false; private nextDog = 0; private water: Partial<Record<PotId, number>> = {};
   private anim: { until: number; from: number; tick: (k: number) => void; done: () => void }[] = [];
 
   constructor(look: Look, readonly small: boolean = false) {
@@ -77,11 +77,15 @@ export class Inside implements Set3D {
   setHour(h: Hour) {
     this.hour = h; const day = h === 'morning', bg = day ? '#AFC4CC' : '#0D141C';
     this.scene.background = new THREE.Color(bg); this.scene.fog = new THREE.Fog(bg, day ? 22 : 14, day ? 60 : 34);
-    this.hemi.color.set(day ? '#E4ECF2' : '#7F97BD'); this.hemi.groundColor.set(day ? '#A88E68' : '#4A3B2C'); this.hemi.intensity = day ? 2.5 : 2.3;
-    this.sky.color.set(day ? '#FFE3B4' : '#8FAAD6'); this.sky.intensity = day ? 3.9 : 1.15; this.sky.position.set(day ? 6.5 : 4.5, day ? 7 : 9, day ? 5 : 6.5); this.sky.shadow.needsUpdate = true;
+    this.hemi.color.set(day ? '#E4ECF2' : '#8FA6D0'); this.hemi.groundColor.set(day ? '#A88E68' : '#6B5540'); this.hemi.intensity = day ? 2.5 : 3.7;
+    this.sky.color.set(day ? '#FFE3B4' : '#8FAAD6'); this.sky.intensity = day ? 3.9 : 1.45; this.sky.position.set(day ? 6.5 : 4.5, day ? 7 : 9, day ? 5 : 6.5); this.sky.shadow.needsUpdate = true;
     this.rain.visible = !day; this.drips.on = !day; this.morningOnly.visible = day; this.out.show(0, day);
     this.lampLight.visible = this.lampGlow.visible = this.lantern.visible = !day; if (day) this.flames.power = 0;
   }
+  /** A rainy day: grey light, no beams of sun, and the holes in the roof drip again. */
+  weather(wet: boolean) { if (!wet) return; this.rain.visible = this.drips.on = true; this.morningOnly.visible = false; this.scene.background = new THREE.Color('#8D9CA4'); (this.scene.fog as THREE.Fog).color.set('#8D9CA4'); this.sky.color.set('#CDD8E0'); this.sky.intensity = 1.7; }
+  /** The kitchen window: loose in the wind, or shut for good. */
+  closeWindow(on: boolean, now = false) { this.loose = on ? 0 : 1; if (now) this.windowAt = 0.12 * this.loose; }
   /** A flash far away: the tower shows for a moment. */
   lightning() { this.flash = 1; }
   /** The wind pushes the kitchen window (0..1). */
@@ -171,9 +175,9 @@ export class Inside implements Set3D {
     if (this.dragging) { const a = h.obj.rotation.y + Math.PI, m = this.mattress, tx = h.at.x + Math.sin(a) * 1.12, tz = h.at.z + Math.cos(a) * 1.12; m.position.set(ease(m.position.x, tx, 9, dt), ease(m.position.y, 0.12, 6, dt), ease(m.position.z, tz, 9, dt)); m.rotation.order = 'YXZ'; m.rotation.y = easeTurn(m.rotation.y, a + Math.PI, 7, dt); m.rotation.x = ease(m.rotation.x, 0.24, 6, dt); } else if (this.mattress.rotation.x) this.mattress.rotation.x = 0;
     // weather and light
     this.drips.update(dt); this.rain.material.uniforms.uT.value = t; this.out.drift(t); this.steam.update(dt); this.smoke.update(dt); this.flames.update(t);
-    this.windowAt = ease(this.windowAt, 0.12 + this.gust * (0.75 + 0.5 * Math.sin(t * 1.9) + 0.2 * Math.sin(t * 5.3)), 2.2, dt); this.leaves[0].rotation.y = -this.windowAt * 0.9; this.leaves[1].rotation.y = this.windowAt * 1.25;
+    this.windowAt = ease(this.windowAt, this.loose * (0.12 + this.gust * (0.75 + 0.5 * Math.sin(t * 1.9) + 0.2 * Math.sin(t * 5.3))), this.loose ? 2.2 : 14, dt); this.leaves[0].rotation.y = -this.windowAt * 0.9; this.leaves[1].rotation.y = this.windowAt * 1.25;
     const open = this.windowAt > 0.55; if (open !== this.wasOpen) { this.wasOpen = open; this.onWindow(); }
-    const flick = 0.86 + 0.1 * Math.sin(t * 11) + 0.08 * Math.sin(t * 17.3 + 1) + 0.05 * Math.sin(t * 29), fp = this.flames.power; this.fireLight.intensity = ease(this.fireLight.intensity, fp * 11 * flick, 14, dt); (this.patch.material as THREE.MeshBasicMaterial).opacity = this.fireLight.intensity * 0.034;
+    const flick = 0.86 + 0.1 * Math.sin(t * 11) + 0.08 * Math.sin(t * 17.3 + 1) + 0.05 * Math.sin(t * 29), fp = this.flames.power; this.fireLight.intensity = ease(this.fireLight.intensity, fp * 8.5 * flick, 14, dt); (this.patch.material as THREE.MeshBasicMaterial).opacity = this.fireLight.intensity * 0.034;
     h.obj.updateMatrixWorld(); this.lampGlow.position.setFromMatrixPosition(this.lantern.matrixWorld).y += 0.09; this.lampLight.position.set(h.at.x + 0.5, 1.95, h.at.z + 0.55); this.lampLight.intensity = 6.5 * (0.95 + 0.05 * Math.sin(t * 7.1));
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 1.4); const k = this.flash * (0.6 + 0.4 * Math.sin(this.flash * 40)); (this.scene.background as THREE.Color).set('#0D141C').lerp(new THREE.Color('#A9BCD0'), k); this.out.show(k, false); this.sky.intensity = 0.95 + k * 3; }
     if (this.rollTo !== null) { this.rolled += Math.sign(this.rollTo - this.rolled) * dt / 1.3; if ((this.rollTo === 1 && this.rolled >= 1) || (this.rollTo === 0 && this.rolled <= 0)) { this.rolled = this.rollTo; this.rollTo = null; } const k = this.rolled; this.carpet.roll(k * k * (3 - 2 * k)); }
