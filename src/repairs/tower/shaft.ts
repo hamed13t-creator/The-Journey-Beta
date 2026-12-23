@@ -1,0 +1,150 @@
+/** The inside of the tower on the stage: open to the player like a doll's house, on its hill over the sea, from the afternoon into the night. */
+import * as THREE from 'three';
+import { BOX, CYL, M, TOR, add, bake, grp } from '../../island/kit';
+import type { Spot } from '../../island/nature';
+import type { Look } from '../../island/people';
+import { beam, glow } from '../../stage/light';
+import { Mason } from '../../stage/mason';
+import { AFTERNOON, Outdoors, chance, meadow, type Dusk } from '../../stage/outdoors';
+import { ease } from '../../stage/stage';
+import { lampPart } from '../port/yard';
+import { BigLamp, FarGlow, nightStars } from './beams';
+import { WINDOWS, board, buildTower, crack, furniture, glassRoom, shell, wallAt } from './masonry';
+import { AT, FLOORS, R, STAIR, at, onStairs, solids, spot } from './plan';
+import { CRACK, GOOD, RISES, draught, split } from './rules';
+
+const RAD = Math.PI / 180, V = THREE.Vector3;
+const NIGHT: Dusk = { top: '#0A1322', low: '#1C2B3C', glow: '#1A2230', night: 1, hemi: ['#5B7596', 0.36] }, SEA = -5.2, SHORE = -19;
+/** Where the light meets something, on the other side of the land. */
+const FAR = { x: -39, z: 27 };
+export const FAR_WAY = Math.atan2(FAR.x, FAR.z);
+/** The hill of the tower, the low land behind it, and a hill far away. */
+function height(x: number, z: number): number {
+  const r = Math.hypot(x, z); if (r < 2.62) return -0.4; const fall = Math.min(1, Math.max(0, (r - 6) / 17)), d = Math.hypot(x - FAR.x, z - FAR.z), wave = Math.sin(x * 0.17 + 1) * Math.cos(z * 0.13) * 0.8 * fall;
+  return -4.4 * fall * fall * (3 - 2 * fall) + wave + 4.6 * Math.exp(-(d * d) / 190) - Math.max(0, (SHORE + 7 - z) * 0.22);
+}
+function plants(): Spot[] {
+  const out: Spot[] = [], trees = ['pine1', 'tree1', 'pine2', 'tree2', 'tree3'] as const; for (let i = 0; i < 130 && out.length < 72; i++) { const a = chance(i * 3) * Math.PI * 2, r = 11 + chance(i * 7) * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (z < SHORE + 5 || (Math.abs(x) < 5 && z > 0) || Math.hypot(x - FAR.x, z - FAR.z) < 5) continue; out.push({ m: trees[i % 5], x, y: -0.1, z, ry: i, s: 1.5 + chance(i * 5) * 1.3 }); }
+  for (const [m, x, z, s] of [['rock1', -3.7, 0.9, 1.1], ['rock2', 3.9, -0.4, 1.2], ['bushf', -4.4, 2.4, 1.2], ['bush', 4.6, 1.9, 1.2], ['fern', -3.4, 2.7, 1.1], ['rock2', 3.4, 2.5, 0.6]] as const) out.push({ m, x, y: 0, z, ry: x, s });
+  for (let i = 0; i < 90; i++) { const a = chance(i * 11) * Math.PI * 2, r = 2.9 + chance(i * 13) * 6; out.push({ m: i % 9 ? (i % 3 ? 'grass1' : 'grass2') : 'flower1', x: Math.sin(a) * r, y: 0, z: Math.cos(a) * r, ry: i, s: 0.8 + chance(i) * 0.7 }); } return out;
+}
+export type Hands = 'none' | 'climb';
+
+export class Shaft extends Outdoors {
+  level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly parts = lampPart(); readonly boards = grp(); readonly coat: THREE.Mesh<THREE.PlaneGeometry>; readonly bottles: THREE.Group[] = []; readonly power = grp();
+  /** 0 = afternoon, 1 = night. How much salt and soot is on every pane (0..1). How hard the wind blows through the crack. */
+  late = 0; readonly dirt: number[] = Array.from({ length: 7 }, () => 1); open = 1; gust = 0.5; ribbonOn = false; lanternOn = false;
+  onMeet: () => void = () => {}; shower = false;
+  private stairs: { storey: number; u: number; moving: number } | null = null; touching: Hands = 'none'; push = 0;
+  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 7, 1.5); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, trunk: false }; private shownDirt = ''; private lastWay = 0;
+
+  constructor(look: Look) {
+    super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
+    const s = this.scene; this.sea!.position.y = SEA; s.add(buildTower(), glassRoom(), furniture(), this.shell, this.trial, this.made, this.stars, this.lantern, this.lanternGlow); this.shell.visible = false;
+    this.lamp = new BigLamp(new V(0, FLOORS[2] + 1.45, 0)); this.far = new FarGlow(new V(FAR.x, height(FAR.x, FAR.z) + 2.7, FAR.z)); s.add(this.lamp.obj, this.far.group);
+    // light that falls through the windows, and through the crack
+    this.rays = WINDOWS.map((w) => { const [x, z] = spot(w.deg, R + 0.1), b = beam(new V(x, w.y1 - 0.3, z), new V(x * 0.1 - 0.3, FLOORS[w.storey] + 0.1, 0.9), 0.36, 0.62, '#FFE6B8', 0.13); s.add(b); return b; });
+    const line = crack(); s.add(line); this.fill = crack(); (this.fill.material as THREE.MeshBasicMaterial).dispose(); this.fill.material = new THREE.MeshStandardMaterial({ color: '#D8CFBC', roughness: 1, side: THREE.DoubleSide }); this.fill.applyMatrix4(new THREE.Matrix4().makeTranslation(...((p) => [-p[0] * 0.012, 0, -p[1] * 0.012] as [number, number, number])(spot(CRACK, 1)))); this.fill.visible = false; s.add(this.fill);
+    { const [x, z] = spot(CRACK, R - 0.1); this.crackLight = beam(new V(x, FLOORS[1] + 1.9, z), new V(-0.2, FLOORS[1], 0.5), 0.05, 0.3, '#FFF1D0', 0.22); s.add(this.crackLight); }
+    // an old sea chart hangs over the crack: only its lower end moves
+    const cg = new THREE.PlaneGeometry(0.95, 1.5, 8, 14); cg.translate(0, -0.75, 0); cg.userData.own = true; this.coat = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ map: chart(), side: THREE.DoubleSide, roughness: 0.95 })); this.coat.applyMatrix4(wallAt(CRACK, R - 0.13, FLOORS[1] + 2.15)); this.coat.rotateY(Math.PI); this.coat.castShadow = true; s.add(this.coat);
+    // four boards from the workshop, the new lamp, three bottles, the ribbon
+    for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); this.parts.scale.setScalar(1.7); this.lay(this.parts, 'part', 0, 0.3); s.add(this.boards, this.parts);
+    const [tx, tz] = at('trunk'); [[0.06, 0.2, 0.5], [0.075, 0.28, 0.45], [0.1, 0.36, 0]].forEach(([r, tall, water], i) => { const b = bottle(r, tall, water); b.position.set(tx - 0.16 + (i - 1) * 0.03, FLOORS[1] + 0.48, tz + (i - 1) * -0.17); this.bottles.push(b); s.add(b); });
+    const rg = new THREE.PlaneGeometry(0.75, 0.05, 16, 1); rg.translate(0.375, 0, 0); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
+    this.electric(); s.add(this.power); this.panes = panes(); s.add(this.panes);
+    this.hero.put(-0.5, 1.1, 2.9); this.dog.put(-1.0, 1.3, 2.6); this.cut();
+  }
+  private lay(o: THREE.Object3D, k: keyof typeof AT, floor: number, turn = 0) { const [x, z] = at(k); o.position.set(x, FLOORS[floor], z); o.rotation.y = turn; }
+  /** The panel of the sun on the railing, the battery and the switch in the glass room, and the cable between them. */
+  private electric() {
+    const g = this.power, y = FLOORS[2], [bx, bz] = at('battery'), [px, pz] = spot(68, 2.98); add(BOX(0.42, 0.3, 0.26), M('#3C4A50'), bx, y + 0.15, bz, g).rotation.y = 0.9; for (const k of [-0.1, 0.1]) add(CYL(0.02, 0.02, 0.05, 8), M(k < 0 ? '#C4553A' : '#3E7FA0'), bx + k, y + 0.32, bz + k * 0.8, g);
+    const post = grp(bx * 1.12, y, bz * 1.12 - 0.1, g); post.rotation.y = -1.2; add(BOX(0.5, 0.6, 0.05), M('#8F6B42'), 0, 1.05, 0, post); add(BOX(0.05, 0.8, 0.05), M('#6E5030'), 0, 0.4, -0.04, post); add(BOX(0.12, 0.16, 0.05), M('#2F3A3E'), 0.12, 1.12, 0.05, post); add(BOX(0.04, 0.12, 0.04), M('#C4553A'), 0.12, 1.16, 0.09, post).rotation.x = 0.5;
+    const panel = grp(px, y + 1.12, pz, g); panel.rotation.set(0, 68 * RAD, 0); const face = grp(0, 0, 0, panel); face.rotation.x = -0.75; add(BOX(1.0, 0.7, 0.03), M('#22394F', { roughness: 0.2, metalness: 0.3 }), 0, 0, 0, face); for (let i = 0; i < 5; i++) add(BOX(0.008, 0.68, 0.034), M('#7F95A3'), -0.4 + i * 0.2, 0, 0, face); for (const v of [-0.17, 0.17]) add(BOX(0.98, 0.008, 0.034), M('#7F95A3'), 0, v, 0, face);
+    bake(g); g.visible = false;
+  }
+
+  /* ---------- floors and stairs ---------- */
+  protected solidRects() { return this.stairs ? [] : solids(this.level, this.done); }
+  protected light(x: number, z: number) { super.light(x, z); }
+  get climbing() { return this.stairs; }
+  /** Stand on a floor. */
+  stand(level: number, deg: number, r: number, face?: number) { this.stairs = null; this.level = level; this.floor = FLOORS[level]; const [x, z] = spot(deg, r); this.hero.put(x, z, face, this.floor); const d = this.nearFree(...spot(deg + 28, r)); this.dog.put(d[0], d[1], face, this.floor); this.dogStays = false; }
+  /** Step onto the stairs, `u` rises above their floor. */
+  step(storey: number, u: number) { this.stairs = { storey, u, moving: 0 }; this.dogStays = true; }
+  /** Up (or down) the stairs; the feet go as long as it is called. */
+  climb(du: number) { const q = this.stairs!; q.u = Math.max(0, Math.min(RISES, q.u + du)); q.moving = 0.12; }
+  protected stride() { return this.stairs && this.stairs.moving > 0 ? 0.95 : 0; }
+  took() { this.done.boards = true; this.boards.visible = false; }
+  steer(x: number, y: number) { if (this.touching === 'none') super.steer(x, y); else { super.steer(0, 0); this.push = y > 0.2 || Math.abs(x) > 0.5 ? 1 : 0; } }
+
+  /* ---------- the new steps ---------- */
+  /** Show steps for the gap: how high and how deep each one is (centimetres). */
+  steps(n: number, rise = split(n).rise, going = split(n).going, only = n) {
+    this.clearSteps(); const m = new Mason(), turn = (going / 26) * STAIR.turn, y0 = onStairs(GOOD, 0).y; for (let k = 1; k <= only; k++) { const y = y0 + (k * rise) / 100, deg = STAIR.from + GOOD * STAIR.turn + k * turn; board(m, 0, k, { y, deg, deep: Math.min(0.3, going / 100 + 0.04), tint: ['#EBD0A0', '#E2C28C', '#F0D9AE'][k % 3] }); post(m, deg, y0, y); }
+    ledge(m, y0); this.trial.add(m.build());
+  }
+  /** The youngest put a post up: its board lies on it. */
+  posts(list: number[]) { this.clearSteps(); const m = new Mason(), y0 = onStairs(GOOD, 0).y; list.forEach((cm, i) => { const deg = STAIR.from + (GOOD + 1 + i) * STAIR.turn, y = y0 + cm / 100; board(m, 0, i + 1, { y, deg, tint: ['#EBD0A0', '#E2C28C', '#F0D9AE'][i % 3] }); post(m, deg, y0, y); }); ledge(m, y0); this.trial.add(m.build()); }
+  clearSteps() { for (const o of [...this.trial.children]) { o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); o.removeFromParent(); } }
+
+  /* ---------- the wall that howls ---------- */
+  /** How close the hero is to the crack (metres). */
+  get toCrack() { const [x, z] = spot(CRACK, R); return Math.hypot(this.hero.at.x - x, this.hero.at.z - z); }
+  uncover() { const m = this.coat, y = m.position.y; void this.over(0.9, (k) => { m.position.y = y - k * k * 2.1; m.rotation.x += 0.012; if (k >= 1) m.visible = false; }); }
+  /** So much of the crack is closed (0..1). */
+  close(k: number) { this.open = 1 - k; this.fill.visible = k > 0.01; this.fill.scale.y = Math.max(0.01, k); }
+
+  /* ---------- the lamp ---------- */
+  mount() { this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
+  outside(on: boolean) { this.shell.visible = on; }
+
+  protected live(dt: number, t: number) {
+    super.live(dt, t); const q = this.stairs, h = this.hero, d = this.dog, n = this.late, sun = this.sun;
+    if (q) { q.moving = Math.max(0, q.moving - dt); const p = onStairs(q.u, q.storey), b = onStairs(Math.max(-0.6, q.u - 2.3), q.storey); h.at.set(p.x, p.y, p.z); h.heading = p.heading; d.at.set(b.x, Math.max(FLOORS[q.storey], b.y), b.z); d.heading = b.heading; d.drive = q.moving > 0 ? 0.8 : 0; if (q.moving > 0 && Math.floor(q.u * 1.0001) !== this.lastWay) { this.lastWay = Math.floor(q.u * 1.0001); this.onStep(); } this.floor = p.y; }
+    else { d.drive = 0; h.at.y = d.at.y = FLOORS[this.level]; this.floor = FLOORS[this.level]; }
+    // the hour of the day
+    this.dusk(NIGHT, n); sun.intensity = 3.1 * Math.max(0, 1 - n * 1.25); sun.color.set('#FFD59C').lerp(EVENING, Math.min(1, n * 1.8)); sun.target.position.set(0, this.floor, 0); sun.position.set(-8, this.floor + 9 - n * 6.5, 7); this.stars.material = this.stars.material as THREE.PointsMaterial; (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, n - 0.55) * 2.1; this.stars.position.copy(this.camera.position);
+    for (const r of [...this.rays, this.crackLight]) (r.material as THREE.ShaderMaterial).uniforms.uK.value = (r === this.crackLight ? 0.24 * this.open * (this.coat.visible ? 0 : 1) : 0.12) * Math.max(0, 1 - n * 1.4);
+    const lit = this.lanternOn ? 1 : 0; this.lantern.intensity = ease(this.lantern.intensity, lit * 9, 3, dt); this.lantern.position.set(h.at.x + 0.25, h.at.y + 0.95, h.at.z + 0.45); this.lanternGlow.position.copy(this.lantern.position); this.lanternGlow.material.opacity = this.lantern.intensity * 0.06;
+    // wind: the chart, the ribbon
+    const blow = this.gust * this.open; if (this.coat.visible) { const w = this.coat.geometry.attributes.position; for (let i = 0; i < w.count; i++) { const y = -w.getY(i) / 1.5; w.setZ(i, (0.03 + blow * 0.3 * (0.6 + 0.4 * Math.sin(t * 5.2 - y * 4 + w.getX(i) * 3))) * y * y); } w.needsUpdate = true; }
+    this.ribbon.visible = this.ribbonOn; if (this.ribbonOn) this.flutter(t, draught(this.toCrack) * this.open);
+    // glass, lamp, and what is far away
+    const dirt = this.dirt.map((k) => k.toFixed(2)).join(); if (dirt !== this.shownDirt) { this.shownDirt = dirt; const c = this.panes.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setW(i, this.dirt[Math.floor(i / 4)]); c.needsUpdate = true; }
+    this.lamp.update(dt, n); this.far.update(dt, t, this.camera); if (this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
+  }
+  /** The ribbon hangs down in still air, and flies away from the crack where the air comes in. */
+  private flutter(t: number, k: number) {
+    const h = this.hero, a = h.obj.rotation.y, x = h.at.x + Math.sin(a - 0.5) * 0.36, z = h.at.z + Math.cos(a - 0.5) * 0.36, [cx, cz] = spot(CRACK, R), way = Math.atan2(z - cz, x - cx), w = this.ribbon.geometry.attributes.position, up = k * 1.45; this.ribbon.position.set(x, h.at.y + 1.32, z); this.ribbon.rotation.set(0, -way, 0);
+    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (4 + k * 9) - s * 6) * (0.05 + k * 0.3) * s; if (i) { px += Math.cos(lift) * 0.047; py += Math.sin(lift) * 0.047; } for (const j of [0, 17]) { const e = j ? -0.022 : 0.022; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * 7 - s * 5) * k * 0.06 * s); } } w.needsUpdate = true;
+  }
+  dispose() { this.far.dispose(); (this.coat.material as THREE.MeshStandardMaterial).map?.dispose(); super.dispose(); }
+}
+const EVENING = new THREE.Color('#FF8A4A');
+/** A post under a new step, on the ledge along the wall. */
+function post(m: Mason, deg: number, y0: number, y: number) { m.frame(wallAt(deg, STAIR.r)); m.box('wood', -0.045, y0 - 0.05, -STAIR.wide / 2 + 0.02, 0.045, y - 0.045, -STAIR.wide / 2 + 0.11, { grain: 'dark', tint: '#EBD8B8' }); m.box('wood', -0.045, y0 - 0.05, STAIR.wide / 2 + 0.02, 0.045, y - 0.045, STAIR.wide / 2 + 0.11, { grain: 'dark', tint: '#EBD8B8' }); m.frame(null); }
+function ledge(m: Mason, y0: number) { for (const r of [STAIR.r - STAIR.wide / 2 + 0.06, STAIR.r + STAIR.wide / 2 + 0.06]) for (let k = 0; k < RISES - GOOD; k++) { const [ax, az] = spot(STAIR.from + (GOOD + k) * STAIR.turn, r), [bx, bz] = spot(STAIR.from + (GOOD + k + 1) * STAIR.turn, r); m.beam(ax, y0 - 0.1, az, bx, y0 - 0.1, bz, 0.07, 0.1, { grain: 'dark' }); } }
+/** Seven panes of glass with years of salt, soot and gulls on them. */
+function panes(): THREE.Mesh<THREE.BufferGeometry> {
+  const P: number[] = [], U: number[] = [], C: number[] = [], I: number[] = [], rr = R - 0.08, w = rr * Math.sin(22.5 * RAD) - 0.03, d = rr * Math.cos(22.5 * RAD), v = new V();
+  for (let i = 0; i < 7; i++) { const m = new THREE.Matrix4().makeRotationY((i + 1) * 45 * RAD), b = i * 4; [[-w, 0.55, 0, 0], [w, 0.55, 1, 0], [w, 2.25, 1, 1], [-w, 2.25, 0, 1]].forEach(([x, y, a, e]) => { v.set(x, y + FLOORS[2], d).applyMatrix4(m); P.push(v.x, v.y, v.z); U.push(a + i * 0.37, e); C.push(1, 1, 1, 1); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeVertexNormals(); g.userData.own = true;
+  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: smears(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 1 })); o.renderOrder = 4; return o;
+}
+function smears(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = 'rgba(128,118,96,.62)'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 150; i++) { const x = chance(i) * 256, y = chance(i * 3) * 256, r = 6 + chance(i * 5) * 34, k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, i % 3 ? 'rgba(92,82,64,.34)' : 'rgba(224,220,206,.42)'); k.addColorStop(1, 'rgba(120,110,90,0)'); g.fillStyle = k; g.fillRect(0, 0, 256, 256); }
+  for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(232,228,214,${0.16 + chance(i) * 0.3})`; g.lineWidth = 2 + chance(i * 7) * 6; g.beginPath(); const x = chance(i * 11) * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 8, 60, x - 8, 130, x + 4, 120 + chance(i * 13) * 130); g.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** The old sea chart on the wall: paper, a coast, depths. */
+function chart(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = 190; c.height = 300; const g = c.getContext('2d')!; g.fillStyle = '#D9C69B'; g.fillRect(0, 0, 190, 300); g.strokeStyle = '#A98F62'; g.lineWidth = 1; for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo(0, i * 38); g.lineTo(190, i * 38); g.moveTo(i * 26, 0); g.lineTo(i * 26, 300); g.stroke(); }
+  g.fillStyle = '#B79F6B'; g.strokeStyle = '#5E4B2E'; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2, r = 44 + Math.sin(a * 3) * 9 + Math.sin(a * 5 + 1) * 6; g[i ? 'lineTo' : 'moveTo'](95 + Math.cos(a) * r, 140 + Math.sin(a) * r * 1.25); } g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#6B5738'; g.font = '11px serif'; for (let i = 0; i < 22; i++) { const x = chance(i) * 180, y = chance(i * 3) * 290; if (Math.hypot(x - 95, y - 140) > 66) g.fillText(String(4 + Math.floor(chance(i * 7) * 60)), x, y); } g.strokeStyle = '#7C2F24'; g.beginPath(); g.arc(150, 258, 18, 0, 7); g.moveTo(150, 234); g.lineTo(150, 282); g.moveTo(126, 258); g.lineTo(174, 258); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** An old bottle of green glass; `water` = how full it is. */
+function bottle(r: number, tall: number, water: number): THREE.Group {
+  const g = grp(), glass = M('#6E9A7C', { transparent: true, opacity: 0.55, roughness: 0.1 }); add(CYL(r, r, tall * 0.62, 12), glass, 0, tall * 0.31, 0, g); add(CYL(r * 0.34, r, tall * 0.16, 12), glass, 0, tall * 0.7, 0, g); add(CYL(r * 0.32, r * 0.34, tall * 0.24, 10), glass, 0, tall * 0.9, 0, g); add(TOR(r * 0.34, 0.006, 5, 12), M('#567D63'), 0, tall * 1.01, 0, g).rotation.x = Math.PI / 2; if (water) add(CYL(r * 0.9, r * 0.9, tall * 0.62 * water * 1.4, 12), M('#7FA9B5', { transparent: true, opacity: 0.7 }), 0, tall * 0.31 * water * 1.4, 0, g); return g;
+}

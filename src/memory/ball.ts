@@ -7,7 +7,7 @@ const SIZE = 0.17, ROWS = 20, OUT = new THREE.Vector3(0, 0, 1);
 const own = <T extends THREE.BufferGeometry>(g: T): T => { g.userData.own = true; return g; };
 
 /** A spot of light with four thin rays, like a star in a drawing. */
-function starPicture(): THREE.Texture {
+export function starPicture(): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 30);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,255,255,.95)'); r.addColorStop(0.36, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   g.fillStyle = 'rgba(255,255,255,.75)'; for (const [w, h] of [[30, 1.6], [1.6, 30]]) { g.beginPath(); g.ellipse(32, 32, w, h, 0, 0, Math.PI * 2); g.fill(); }

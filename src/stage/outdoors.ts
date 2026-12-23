@@ -21,6 +21,9 @@ export const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 4
 export interface Hour { top: string; low: string; glow: string; sun: string; sunK: number; hemi: [string, string, number]; from: [number, number, number]; fog: [number, number] }
 export const MORNING: Hour = { top: '#5E95B8', low: '#D2E0E2', glow: '#6A5838', sun: '#FFE6BC', sunK: 3.4, hemi: ['#DCE9F2', '#8C8460', 1.75], from: [-7, 9, 6], fog: [26, 95] };
 export const AFTERNOON: Hour = { top: '#5F92B4', low: '#CFDEE2', glow: '#6E5330', sun: '#FFD59C', sunK: 3.5, hemi: ['#DDE2E4', '#8E7E5A', 1.6], from: [8, 7, 5], fog: [26, 95] };
+/** Another light for the same place; `hemi` = its colour, and how much is left of the light from everywhere. */
+export interface Dusk { top: string; low: string; glow: string; night: number; hemi: [string, number] }
+export const RAINY: Dusk = { top: '#2E3B48', low: '#55636E', glow: '#000000', night: 0.85, hemi: ['#8FA6BC', 0.68] };
 export interface Land { hour: Hour; /** Colour of the ground at a place, and its height there. */ paint: (x: number, z: number) => THREE.Color; height?: (x: number, z: number) => number; plants: Spot[]; /** Where the sea begins (z), when it can be seen. */ sea?: number; /** A place without ground (a well). */ hole?: { x: number; z: number; r: number } }
 
 const A = new THREE.Color(), B = new THREE.Color();
@@ -57,10 +60,10 @@ export abstract class Outdoors extends Place {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; return m;
   }
   protected solidRects() { return this.solid; }
-  /** An evening with rain clouds: 0 = the hour of this place, 1 = grey and nearly dark. The sun is for the scene itself. */
-  protected gloom(k: number) {
-    const h = this.hour, mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k), low = mix(h.low, '#55636E');
-    this.air.top.value = mix(h.top, '#2E3B48'); this.air.low.value = low; this.air.glow.value = mix(h.glow, '#000000'); this.air.night.value = k * 0.85; (this.scene.background as THREE.Color).copy(low); this.scene.fog!.color.copy(low); this.hemi.intensity = h.hemi[2] * (1 - k * 0.32); this.hemi.color.set(mix(h.hemi[0], '#8FA6BC'));
+  /** The light goes over from the hour of this place (0) to another one (1). The sun is for the scene itself. */
+  protected dusk(to: Dusk, k: number) {
+    const h = this.hour, mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k), low = mix(h.low, to.low);
+    this.air.top.value = mix(h.top, to.top); this.air.low.value = low; this.air.glow.value = mix(h.glow, to.glow); this.air.night.value = k * to.night; (this.scene.background as THREE.Color).copy(low); this.scene.fog!.color.copy(low); this.hemi.intensity = h.hemi[2] * (1 - k * (1 - to.hemi[1])); this.hemi.color.set(mix(h.hemi[0], to.hemi[0]));
   }
   protected live(_dt: number, _t: number) { this.sky.position.copy(this.camera.position); if (this.sea) this.sea.material.uniforms.uT.value = wind.time.value; }
   dispose() { dropNature(this.green); freeScene(this.scene); this.sun.shadow.map?.dispose(); }

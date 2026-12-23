@@ -4,7 +4,6 @@ import { Sailboat, supplyBoat } from '../../crossing/sailboat';
 import { BOX, CYL, M, RB, TOR, add, bake, grp } from '../../island/kit';
 import type { Spot } from '../../island/nature';
 import { OKI, type Look } from '../../island/people';
-import { lighthouse } from '../../island/tower3d';
 import { Actor } from '../../stage/actor';
 import { AFTERNOON, Outdoors, chance, tufts } from '../../stage/outdoors';
 import type { Rect } from '../../stage/walk';
@@ -45,7 +44,7 @@ export class PortYard extends Outdoors {
     const mast = grp(MAST.x, 0, MAST.z); add(CYL(0.03, 0.045, 3.4, 9), M('#8F7450'), 0, 1.7, 0, mast); add(CYL(0.05, 0.05, 0.05, 10), M('#C9B283'), 0, 3.42, 0, mast); s.add(bake(mast)); const f = own(new THREE.PlaneGeometry(0.85, 0.55, 12, 4)); f.translate(0.45, 0, 0); this.flag = new THREE.Mesh(f, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.9 })); this.flag.position.set(MAST.x, 0.7, MAST.z); this.flag.castShadow = true; this.flag.visible = false; s.add(this.flag);
     add(BOX(0.72, 0.06, 0.95), M('#A97C4C'), 0, 0.36, 0, this.cart); for (const x of [-0.4, 0.4]) { const w = add(TOR(0.24, 0.03, 7, 20), M('#5B4A36'), x, 0.25, 0, this.cart); w.rotation.y = Math.PI / 2; for (let i = 0; i < 4; i++) add(BOX(0.02, 0.46, 0.03), M('#8A6E4A'), x, 0.25, 0, this.cart).rotation.x = (i * Math.PI) / 4; } for (const x of [-0.22, 0.22]) add(CYL(0.02, 0.02, 0.96, 7), M('#8A6E4A'), x, 0.67, 0.8, this.cart).rotation.x = 1.012; bake(this.cart); this.cart.rotation.y = Math.PI; this.cart.visible = false; s.add(this.cart);
     for (const y of [0.06, 0.24, 0.42]) add(RB(0.6, 0.15, 0.6, 0.01), M('#C79C67'), 0, y + 0.03, 0, this.crate); for (const x of [-0.27, 0.27]) for (const z of [-0.27, 0.27]) add(BOX(0.08, 0.56, 0.08), M('#8F6B42'), x, 0.28, z, this.crate); bake(this.crate); this.crate.visible = false; this.part.visible = false; s.add(this.crate, this.part);
-    this.moor.obj.position.set(-2.05, LEVEL.high - 0.1, -6.9); s.add(this.moor.obj, this.ship, this.skipper.obj); this.skipper.obj.visible = false; this.ship.visible = false; const tower = lighthouse(); tower.scale.setScalar(4.3); tower.position.set(-17, -1, -29); s.add(tower);
+    this.moor.obj.position.set(-2.05, LEVEL.high - 0.1, -6.9); s.add(this.moor.obj, this.ship, this.skipper.obj); this.skipper.obj.visible = false; this.ship.visible = false;
     this.rails = [-1, 1].map((k) => ({ x: k * (PIER.half + 0.06), z: (PIER.north - 0.5) / 2 - 0.3, w: 0.08, d: -PIER.north - 0.5 })); this.rails.push({ x: 0, z: PIER.north + 0.1, w: 2, d: 0.2 }); this.wet = [-1, 1].map((k) => ({ x: k * 3.5, z: -5, w: 5.3, d: 8 }));
     this.tide(0); this.hero.put(0.9, 3.4, 2.9); this.dog.put(1.7, 3.5, 2.8); this.cut();
   }
@@ -105,4 +104,4 @@ function beach(x: number, z: number): THREE.Color {
 }
 function barrel(): THREE.Group { const g = grp(); add(CYL(0.21, 0.25, 0.3, 14), M('#8F6B42'), 0, 0.45, 0, g); add(CYL(0.25, 0.21, 0.3, 14), M('#8F6B42'), 0, 0.15, 0, g); for (const y of [0.1, 0.5]) add(TOR(0.225, 0.014, 5, 22), M('#54524C'), 0, y, 0, g).rotation.x = Math.PI / 2; add(CYL(0.19, 0.19, 0.01, 14), M('#5B8FA0', { roughness: 0.2 }), 0, 0.592, 0, g); return bake(g) as THREE.Group; }
 /** The new part for the big lamp: a glass bell with a bright coil on a brass foot. */
-function lampPart(): THREE.Group { const g = grp(); add(CYL(0.13, 0.17, 0.1, 18), M('#B98A3C', { roughness: 0.35, metalness: 0.5 }), 0, 0.05, 0, g); add(CYL(0.09, 0.12, 0.08, 18), M('#9A7230', { roughness: 0.35, metalness: 0.5 }), 0, 0.14, 0, g); const b = add(CYL(0.13, 0.1, 0.24, 18), M('#DCEBEA', { transparent: true, opacity: 0.45, roughness: 0.05 }), 0, 0.3, 0, g); b.castShadow = false; for (let i = 0; i < 4; i++) add(TOR(0.045, 0.008, 6, 16), M('#F2C46A', { emissive: '#F2B45A', emissiveIntensity: 0.7 }), 0, 0.23 + i * 0.045, 0, g).rotation.x = Math.PI / 2; return g; }
+export function lampPart(): THREE.Group { const g = grp(); add(CYL(0.13, 0.17, 0.1, 18), M('#B98A3C', { roughness: 0.35, metalness: 0.5 }), 0, 0.05, 0, g); add(CYL(0.09, 0.12, 0.08, 18), M('#9A7230', { roughness: 0.35, metalness: 0.5 }), 0, 0.14, 0, g); const b = add(CYL(0.13, 0.1, 0.24, 18), M('#DCEBEA', { transparent: true, opacity: 0.45, roughness: 0.05 }), 0, 0.3, 0, g); b.castShadow = false; for (let i = 0; i < 4; i++) add(TOR(0.045, 0.008, 6, 16), M('#F2C46A', { emissive: '#F2B45A', emissiveIntensity: 0.7 }), 0, 0.23 + i * 0.045, 0, g).rotation.x = Math.PI / 2; return g; }

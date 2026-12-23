@@ -8,7 +8,7 @@ import type { Spot } from '../../island/nature';
 import type { Look } from '../../island/people';
 import { lighthouse } from '../../island/tower3d';
 import { Mason } from '../../stage/mason';
-import { AFTERNOON, Outdoors, chance, meadow, tufts } from '../../stage/outdoors';
+import { AFTERNOON, Outdoors, RAINY, chance, meadow, tufts } from '../../stage/outdoors';
 import { ease } from '../../stage/stage';
 import { partOf } from '../../stage/village';
 import { EAVE, type Laid } from './rules';
@@ -84,7 +84,7 @@ export class RoofYard extends Outdoors {
   }
   /** Water from the ridge: in the columns of `bad` it runs in at that row, everywhere else it runs over the tiles and off. */
   pour(bad: { row: number; col: number }[]) { this.flow = Array.from({ length: 84 }, (_, i) => { const col = i % this.cols, b = bad.filter((q) => q.col === col).sort((a, c) => a.row - c.row)[0]; return { t: -chance(i * 3) * 1.5, col, stop: b ? b.row + 0.5 : Infinity, wob: chance(i * 5) - 0.5 }; }); }
-  storm(k: number) { this.wet = k; this.rain.visible = k > 0; this.rain.material.uniforms.uK.value = 0.55; this.gloom(k); this.lamp.opacity = k * 0.9; }
+  storm(k: number) { this.wet = k; this.rain.visible = k > 0; this.rain.material.uniforms.uK.value = 0.55; this.dusk(RAINY, k); this.lamp.opacity = k * 0.9; }
 
   protected live(dt: number, t: number) {
     super.live(dt, t); if (this.pushX) this.move(-this.pushX * dt * 0.9); this.rain.material.uniforms.uT.value = t;

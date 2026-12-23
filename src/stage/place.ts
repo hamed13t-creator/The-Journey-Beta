@@ -35,6 +35,10 @@ export abstract class Place implements Set3D {
   /** Both hands are full: slower, and the arms stay in front. */
   protected loaded(): boolean { return false; }
   protected speed(push: number): number { return 0.8 + push * 1.1; }
+  /** How fast the feet go when the place itself moves the hero (on stairs), in metres per second. */
+  protected stride(): number { return 0; }
+  /** How high the floor lies on which the hero walks now. */
+  protected floor = 0;
 
   /* ---------- walking ---------- */
   /** The pad: a push to the right and up, as the player sees it. */
@@ -48,7 +52,7 @@ export abstract class Place implements Set3D {
   /** Where somebody can stand, as near to (x, z) as possible. */
   nearFree(x: number, z: number) { return nearFree(x, z, this.solidRects()); }
   private groundAt(ndc: THREE.Vector2): { x: number; z: number } | null {
-    const r = new THREE.Raycaster(); r.setFromCamera(ndc, this.camera); const p = new THREE.Vector3(); if (!r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p)) return null;
+    const r = new THREE.Raycaster(); r.setFromCamera(ndc, this.camera); const p = new THREE.Vector3(); if (!r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.floor), p)) return null;
     return Math.abs(p.x) < this.frame.half.w && Math.abs(p.z) < this.frame.half.d ? { x: p.x, z: p.z } : null;
   }
   tap(ndc: THREE.Vector2) { const g = this.groundAt(ndc); if (g) this.onTap(g); }
@@ -69,7 +73,7 @@ export abstract class Place implements Set3D {
   over(seconds: number, tick: (k: number) => void): Promise<void> { return new Promise((done) => this.anim.push({ from: this.now, until: this.now + seconds, tick, done })); }
 
   update(dt: number, t: number) {
-    this.now = t; const h = this.hero, push = Math.min(1, Math.hypot(this.pad.x, this.pad.y)); h.drive = 0;
+    this.now = t; const h = this.hero, push = Math.min(1, Math.hypot(this.pad.x, this.pad.y)); h.drive = this.stride();
     if (push > 0.05) {
       const w = toWorld(this.pad.x, this.pad.y, this.cam.yaw), v = this.speed(push), p = slide(h.at.x, h.at.z, w.x / push * v * dt, w.z / push * v * dt, this.solidRects()), moved = Math.hypot(p.x - h.at.x, p.z - h.at.z);
       if (moved > 0.0005) { h.heading = Math.atan2(p.x - h.at.x, p.z - h.at.z); h.drive = v; h.at.x = p.x; h.at.z = p.z; } else h.heading = Math.atan2(w.x, w.z);

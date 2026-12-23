@@ -43,7 +43,7 @@ export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   await p.say('hero', p.by('The new wheel turns. Now the rope!', `The new wheel turns. Now the rope: from my hands up over the wheel, and then all the way down. How much do I take?`)); mentor.hide();
   await cutRope(p.by('Pull', 'Pull out rope')); s.coil.visible = false; s.hang('small'); s.water = 'brown'; await p.wait(0.4); await lower();
   while (!reaches(rope)) {
-    const short = gap(rope); s.inShaft = true; s.look(DEEP_IN, 1.6); s.nudge(0.2); p.ctx.noticed('number', false); await p.wait(1.9); hear.creak(0.4); await p.say('hero', p.by('It hangs in the air! The rope is too short.', short > 0.05 ? `The bucket swings ${m(short)} above the water. The rope also has to go up over the wheel and back to my hands. I forgot that part.` : 'It kisses the water, but it cannot dive in. A little more.'), ['More rope ▸']); mentor.hide(); s.inShaft = false; s.look(SIDE, 1.6);
+    const short = gap(rope); s.inShaft = true; s.look(DOWN, 2.6); s.nudge(0.2); p.ctx.noticed('number', false); await p.wait(1.1); s.look(DEEP_IN, 1.9); await p.wait(1.7); hear.creak(0.4); await p.say('hero', p.by('It hangs in the air! The rope is too short.', short > 0.05 ? `The bucket swings ${m(short)} above the water. The rope also has to go up over the wheel and back to my hands. I forgot that part.` : 'It kisses the water, but it cannot dive in. A little more.'), ['More rope ▸']); mentor.hide(); s.look(DOWN, 2.6); await p.wait(1); s.inShaft = false; s.look(SIDE, 1.6);
     await up(false); await cutRope('Tie on more'); await lower();
   }
   p.ctx.noticed('number', tried === 1);
