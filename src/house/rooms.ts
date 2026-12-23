@@ -4,7 +4,8 @@
  */
 import * as THREE from 'three';
 import { Mason, type Paint } from '../stage/mason';
-import { FURNITURE, HATCH, HOUSE, WALLS, type Rect, type Wall } from './plan';
+import type { Rect } from '../stage/walk';
+import { FURNITURE, HATCH, HOUSE, WALLS, type Wall } from './plan';
 
 const DARK: Paint = { grain: 'dark' }, FLOOR = '#E6DCC4';
 /** Small numbers that look random but are the same in every house. */

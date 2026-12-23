@@ -6,7 +6,7 @@ import { loadVillage } from '../stage/village';
 import { hear } from '../stage/sound';
 import { HousePlay, type Doable, type HouseCtx } from './houseplay';
 import { NAIL } from './inside';
-import { lay } from './walk';
+import { lay } from '../stage/walk';
 import { openLetter } from './letter';
 import { DOORSTEP, FURNITURE, HATCH } from './plan';
 import type { DripId, PotId } from './leaks';

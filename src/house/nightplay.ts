@@ -10,7 +10,7 @@ import { doings, isPot, nudge } from './doings';
 import { bedAt, met, NEEDS, type Need, type Night } from './night';
 import { DRIPS, NIGHT_HOURS, allCaught, drip, litres, say as amount, type DripId, type PotId } from './leaks';
 import { CARPET, HATCH, HOUSE, roomAt } from './plan';
-import { lay } from './walk';
+import { lay } from '../stage/walk';
 
 const MATTRESS = { w: 0.95, d: 1.75 };
 

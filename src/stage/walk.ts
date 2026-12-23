@@ -2,7 +2,9 @@
  * Walking inside: a round person between boxes. Pure maths, no 3D. `slide` is one step with the pad (somebody who
  * walks into a wall slides along it); `route` finds the way to a place that was tapped.
  */
-import type { Rect } from './plan';
+
+/** A thing on the floor, seen from above: its middle and its size (metres). */
+export interface Rect { x: number; z: number; w: number; d: number }
 
 /** Room a person needs around the middle of their body (metres). */
 export const ROOM = 0.24;

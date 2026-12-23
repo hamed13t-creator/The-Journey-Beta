@@ -3,8 +3,9 @@
  * the kitchen in the west, the children's room in the north-east, the grandparents' room in the south-east.
  * The 3D rooms, the outside of the house and the walking rules are all made from this one plan.
  */
+import type { Rect } from '../stage/walk';
+
 export type Room = 'kitchen' | 'children' | 'grandparents';
-export interface Rect { x: number; z: number; w: number; d: number }
 export interface Opening { at: number; w: number; kind: 'door' | 'window'; sill: number; top: number; id: string }
 /** A wall from (ax, az) to (bx, bz); openings are measured from its start. `low` walls are cut so that we can look in. */
 export interface Wall { id: string; ax: number; az: number; bx: number; bz: number; low?: number; openings: Opening[] }

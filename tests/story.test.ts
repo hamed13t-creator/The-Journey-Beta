@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { solids, HOUSE, HATCH, CARPET } from '../src/house/plan';
-import { free, lay, route } from '../src/house/walk';
+import { free, lay, route } from '../src/stage/walk';
 import { doings, nudge, isPot } from '../src/house/doings';
 import { allMet, cleanNight, newNight, nextTask, type Beat, type Night } from '../src/house/night';
 import { BOOK_IDS, LETTER, LIST, cleanMorning, listDone, newMorning, take, type Morning } from '../src/house/morning';

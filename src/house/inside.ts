@@ -4,24 +4,22 @@
  */
 import * as THREE from 'three';
 import { look as quality } from '../island/kit';
-import { toWorld } from '../island/steer';
 import type { Look } from '../island/people';
-import { Actor } from '../stage/actor';
+import { Place } from '../stage/place';
 import { beam, glow, lightPatch } from '../stage/light';
 import { wind } from '../island/gear';
-import { ease, easeTurn, freeScene, type Set3D } from '../stage/stage';
+import { ease, easeTurn, freeScene } from '../stage/stage';
+import type { Rect } from '../stage/walk';
 import { buildRooms } from './rooms';
 import { buildOutside } from './outside';
 import { Carpet, bookModel, fillPot, fuelModel, hatchModel, kettleModel, lanternModel, mattressModel, potModel, windowLeaf, type BookId, type PotModel } from './props';
 import { Drips, Flames, Puffs, rainAround } from './weather';
-import { CARPET, DOORSTEP, FURNITURE, HATCH, HOUSE, solids, type Rect } from './plan';
-import { nearFree, route, slide } from './walk';
+import { CARPET, DOORSTEP, FURNITURE, HATCH, HOUSE, solids } from './plan';
 import { DRIPS, POTS, byMorning, drip, pot, type DripId, type Placed, type PotId } from './leaks';
 import type { Fuel } from './night';
 
 export type Hour = 'night' | 'morning';
-export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number }
-const HALF = { w: HOUSE.w / 2, d: HOUSE.d / 2 }, V = THREE.Vector3, HOME_YAW = 0.42, HOME_PITCH = 0.8;
+const HALF = { w: HOUSE.w / 2, d: HOUSE.d / 2 }, V = THREE.Vector3;
 export const STOVE_DOOR = { x: FURNITURE.stove.x + FURNITURE.stove.w / 2, z: FURNITURE.stove.z };
 const PLATE = new V(FURNITURE.stove.x + 0.06, 0.87, FURNITURE.stove.z - 0.12);
 /** Where the books of the list wait for the morning. */
@@ -30,29 +28,25 @@ export const BOOKS: Record<BookId, { x: number; y: number; z: number; turn: numb
 };
 export const NAIL = { x: 2.7, y: 2.4, z: -2.1 };
 
-export class Inside implements Set3D {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 90);
-  readonly hero: Actor; readonly dog = Actor.dog();
+export class Inside extends Place {
   readonly pots = {} as Record<PotId, PotModel>;
   readonly kettle = kettleModel(); readonly mattress = mattressModel(); readonly lantern = lanternModel(); readonly carpet = new Carpet(); readonly hatch = hatchModel();
   readonly drips = new Drips(); readonly flames = new Flames(0.62, 0.5); readonly steam = new Puffs(40, '#E6ECEE', 0.5); readonly smoke = new Puffs(50, '#6F6A66', 0.9);
   readonly books = {} as Record<BookId, THREE.Group>;
-  /** Told when a foot, a drop or a window makes a sound. */
-  onStep: () => void = () => {}; onWindow: () => void = () => {};
+  /** Told when the window makes a sound. */
+  onWindow: () => void = () => {};
   /** What the pots and the bed do to the floor plan. */
   private solid: Rect[] = solids();
   private hemi = new THREE.HemisphereLight('#8FA6C8', '#3E3226', 1); private sky = new THREE.DirectionalLight('#9FB8DE', 1);
   private fireLight = new THREE.PointLight('#FF9A4A', 0, 7, 1.6); private lampLight = new THREE.PointLight('#FFC27A', 6, 7, 1.4); private patch = lightPatch('#FF8A3A', 2.6, 2.2, 0); private lampGlow = glow('#FFC27A', 0.55, 0.55);
   private out = buildOutside(); private rain = rainAround(HALF); private leaves: THREE.Group[] = []; private inStove: THREE.Object3D[] = []; private morningOnly = new THREE.Group(); private puddles = new THREE.Group();
-  private cam: Shot = { x: DOORSTEP.x, y: 0.7, z: DOORSTEP.z, dist: 8.2, yaw: HOME_YAW, pitch: HOME_PITCH }; private want: Shot = { ...this.cam }; private shot: Shot | null = null; private narrow = 1; private softness = 2.6;
-  private pad = { x: 0, y: 0 }; private hands: THREE.Object3D | null = null; private dragging = false;
-  private flash = 0; private gust = 0; private windowAt = 0; private loose = 1; private wasOpen = false; private foot = 0; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private hour: Hour = 'night'; private now = 0; private dogBusy = false; private nextDog = 0; private water: Partial<Record<PotId, number>> = {};
-  private anim: { until: number; from: number; tick: (k: number) => void; done: () => void }[] = [];
+  private hands: THREE.Object3D | null = null; private dragging = false;
+  private flash = 0; private gust = 0; private windowAt = 0; private loose = 1; private wasOpen = false; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private water: Partial<Record<PotId, number>> = {};
 
   constructor(look: Look, readonly small: boolean = false) {
-    const s = this.scene; this.hero = Actor.person(look); wind.gust.value = 0.04;           // still air inside
-    s.add(buildRooms(), this.out.group, this.rain, this.drips.group, this.steam.points, this.smoke.points, this.hero.obj, this.dog.obj, this.morningOnly, this.puddles);
+    super(look, { half: HALF, yaw: 0.42, pitch: 0.8, dist: 7.4, y: 0.55, x: [-3.3, 3.4], z: [-2.7, 2.6] });
+    const s = this.scene; wind.gust.value = 0.04;           // still air inside
+    s.add(buildRooms(), this.out.group, this.rain, this.drips.group, this.steam.points, this.smoke.points, this.morningOnly, this.puddles);
     s.add(this.hemi, this.sky, this.fireLight, this.lampLight, this.patch, this.lampGlow);
     this.sky.position.set(4.5, 9, 6.5); this.sky.castShadow = !quality.light; this.sky.shadow.mapSize.set(2048, 2048); Object.assign(this.sky.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 26 }); this.sky.shadow.normalBias = 0.03; this.sky.shadow.radius = 3; this.sky.shadow.autoUpdate = false; this.sky.shadow.needsUpdate = true;
     this.fireLight.position.set(STOVE_DOOR.x + 0.35, 0.62, STOVE_DOOR.z); this.patch.position.set(STOVE_DOOR.x + 1.0, 0.02, STOVE_DOOR.z);
@@ -75,7 +69,7 @@ export class Inside implements Set3D {
 
   /* ------------------------------------------------------------------ light and weather */
   setHour(h: Hour) {
-    this.hour = h; const day = h === 'morning', bg = day ? '#AFC4CC' : '#0D141C';
+    const day = h === 'morning', bg = day ? '#AFC4CC' : '#0D141C';
     this.scene.background = new THREE.Color(bg); this.scene.fog = new THREE.Fog(bg, day ? 22 : 14, day ? 60 : 34);
     this.hemi.color.set(day ? '#E4ECF2' : '#8FA6D0'); this.hemi.groundColor.set(day ? '#A88E68' : '#6B5540'); this.hemi.intensity = day ? 2.5 : 3.7;
     this.sky.color.set(day ? '#FFE3B4' : '#8FAAD6'); this.sky.intensity = day ? 3.9 : 1.45; this.sky.position.set(day ? 6.5 : 4.5, day ? 7 : 9, day ? 5 : 6.5); this.sky.shadow.needsUpdate = true;
@@ -128,51 +122,13 @@ export class Inside implements Set3D {
   shakeHatch() { this.shaking = 0.7; }
 
   /* ------------------------------------------------------------------ walking */
-  /** The pad: a push to the right and up, as the player sees it. */
-  steer(x: number, y: number) { if ((x || y) && this.hero.walking) this.hero.stop(); this.pad = { x, y }; }
-  way(from: Actor, x: number, z: number) { return route([from.at.x, from.at.z], [x, z], this.solid, HALF); }
-  async walk(x: number, z: number, look?: [number, number]): Promise<void> { this.pad = { x: 0, y: 0 }; const w = this.way(this.hero, x, z); if (w) { const held = this.hands || this.dragging; const g = this.hero.go(w); if (held) this.hero.hold('carry'); await g; } if (look) this.hero.face(...look); }
-  async dogTo(x: number, z: number, run = false, look?: [number, number]): Promise<void> { this.dogBusy = true; this.dog.dogRest('idle'); const w = this.way(this.dog, x, z); if (w) await this.dog.go(w, run ? 'run' : 'walk'); if (look) this.dog.face(...look); }
-  dogFree() { this.dogBusy = false; this.dog.dogRest('idle'); }
-  /** Where somebody can stand, as near to (x, z) as possible. */
-  nearFree(x: number, z: number) { return nearFree(x, z, this.solid); }
+  protected solidRects() { return this.solid; }
+  protected loaded() { return !!this.hands || this.dragging; }
+  protected speed(push: number) { return this.dragging ? 0.9 : super.speed(push); }
   solidNow(): Rect[] { return [...this.solid, CARPET]; }
-  groundAt(ndc: THREE.Vector2): { x: number; z: number } | null {
-    const r = new THREE.Raycaster(); r.setFromCamera(ndc, this.camera); const p = new V(); if (!r.ray.intersectPlane(new THREE.Plane(new V(0, 1, 0), 0), p)) return null;
-    return Math.abs(p.x) < HALF.w && Math.abs(p.z) < HALF.d ? { x: p.x, z: p.z } : null;
-  }
-  onTap: (at: { x: number; z: number }) => void = () => {};
-  tap(ndc: THREE.Vector2) { const g = this.groundAt(ndc); if (g) this.onTap(g); }
 
-  /* ------------------------------------------------------------------ camera */
-  /** Look at something (null = follow the hero again). */
-  look(s: Partial<Shot> | null, soft = 1.8) { this.softness = s ? soft : 2.6; this.shot = s ? { y: 0.7, dist: 5, yaw: HOME_YAW, pitch: HOME_PITCH, x: this.hero.at.x, z: this.hero.at.z, ...s } : null; }
-  /** Jump to where the camera wants to be, without a flight. */
-  cut() { this.aim(); Object.assign(this.cam, this.want); this.place(); }
-  shape(a: number) { this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.camera.fov = a < 0.8 ? 40 : 32; this.camera.updateProjectionMatrix(); }
-  private aim() {
-    if (this.shot) { Object.assign(this.want, this.shot); this.want.dist *= this.narrow; return; }
-    const h = this.hero.at; Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, -3.3, 3.4), y: 0.55, z: THREE.MathUtils.clamp(h.z - 0.35, -2.7, 2.6), dist: 7.4 * this.narrow, yaw: HOME_YAW, pitch: HOME_PITCH });
-  }
-  private place() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); this.camera.lookAt(c.x, c.y, c.z); }
-
-  /** Something that changes from 0 to 1 over some seconds. */
-  over(seconds: number, tick: (k: number) => void): Promise<void> { return new Promise((done) => this.anim.push({ from: this.now, until: this.now + seconds, tick, done })); }
-
-  update(dt: number, t: number) {
-    this.now = t; const h = this.hero;
-    // the hero: the pad, or a walk that was ordered
-    const push = Math.min(1, Math.hypot(this.pad.x, this.pad.y)); h.drive = 0;
-    if (push > 0.05) {
-      const w = toWorld(this.pad.x, this.pad.y, this.cam.yaw), v = (this.dragging ? 0.9 : 0.8 + push * 1.1), p = slide(h.at.x, h.at.z, w.x / push * v * dt, w.z / push * v * dt, this.solid), moved = Math.hypot(p.x - h.at.x, p.z - h.at.z);
-      if (moved > 0.0005) { h.heading = Math.atan2(p.x - h.at.x, p.z - h.at.z); h.drive = v; h.at.x = p.x; h.at.z = p.z; } else h.heading = Math.atan2(w.x, w.z);
-      if (this.hands || this.dragging) h.hold('carry'); else h.hold(null);
-    }
-    h.update(dt, t); const going = h.drive > 0 || h.walking;
-    if (going) { this.foot += dt * (h.drive || 1.35); if (this.foot > 0.72) { this.foot = 0; this.onStep(); } }
-    // the dog follows, unless it has something to do
-    if (!this.dogBusy && t > this.nextDog) { const d = Math.hypot(this.dog.at.x - h.at.x, this.dog.at.z - h.at.z); if (d > 1.5) { const a = h.obj.rotation.y + Math.PI + 0.6; const w = this.way(this.dog, h.at.x + Math.sin(a) * 0.75, h.at.z + Math.cos(a) * 0.75); if (w) void this.dog.go(w, d > 3 ? 'run' : 'walk'); this.nextDog = t + 0.6; } else if (!this.dog.walking && !going) this.dog.face(h.at.x, h.at.z); }
-    this.dog.update(dt, t);
+  protected live(dt: number, t: number) {
+    const h = this.hero;
     if (this.dragging) { const a = h.obj.rotation.y + Math.PI, m = this.mattress, tx = h.at.x + Math.sin(a) * 1.12, tz = h.at.z + Math.cos(a) * 1.12; m.position.set(ease(m.position.x, tx, 9, dt), ease(m.position.y, 0.12, 6, dt), ease(m.position.z, tz, 9, dt)); m.rotation.order = 'YXZ'; m.rotation.y = easeTurn(m.rotation.y, a + Math.PI, 7, dt); m.rotation.x = ease(m.rotation.x, 0.24, 6, dt); } else if (this.mattress.rotation.x) this.mattress.rotation.x = 0;
     // weather and light
     this.drips.update(dt); this.rain.material.uniforms.uT.value = t; this.out.drift(t); this.steam.update(dt); this.smoke.update(dt); this.flames.update(t);
@@ -183,9 +139,6 @@ export class Inside implements Set3D {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 1.4); const k = this.flash * (0.6 + 0.4 * Math.sin(this.flash * 40)); (this.scene.background as THREE.Color).set('#0D141C').lerp(new THREE.Color('#A9BCD0'), k); this.out.show(k, false); this.sky.intensity = 0.95 + k * 3; }
     if (this.rollTo !== null) { this.rolled += Math.sign(this.rollTo - this.rolled) * dt / 1.3; if ((this.rollTo === 1 && this.rolled >= 1) || (this.rollTo === 0 && this.rolled <= 0)) { this.rolled = this.rollTo; this.rollTo = null; } const k = this.rolled; this.carpet.roll(k * k * (3 - 2 * k)); }
     if (this.shaking > 0) { this.shaking -= dt; this.hatch.position.y = this.shaking > 0 ? Math.abs(Math.sin(t * 38)) * 0.018 : 0; }
-    for (const a of this.anim.slice()) { const k = Math.min(1, (t - a.from) / (a.until - a.from)); a.tick(k); if (k >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.done(); } }
-    this.aim(); for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], this.softness, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, this.softness, dt); this.place();
   }
-  get time() { return this.hour; }
   dispose() { freeScene(this.scene); this.sky.shadow.map?.dispose(); }
 }

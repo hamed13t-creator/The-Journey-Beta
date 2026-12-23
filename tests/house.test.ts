@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARPET, DOORSTEP, FURNITURE, HOUSE, ROOMS, WALLS, roomAt, solids } from '../src/house/plan';
-import { clear, free, lay, nearFree, route, slide } from '../src/house/walk';
+import { clear, free, lay, nearFree, route, slide } from '../src/stage/walk';
 import { DRIPS, POTS, allCaught, byMorning, drip, holdsAllNight, hoursToFill, litres, pot, say } from '../src/house/leaks';
 import { bedAt, cleanNight, LENTILS, light, met, newNight, nextTask, openDrip, POUR, soup, WATER_PER_CUP } from '../src/house/night';
 

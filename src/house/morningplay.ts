@@ -10,7 +10,7 @@ import { openLetter } from './letter';
 import { LIST, listDone, take, type Morning } from './morning';
 import { byMorning, drip, holdsAllNight, pot, say as amount, type DripId, type PotId } from './leaks';
 import { placeName } from './doings';
-import { lay } from './walk';
+import { lay } from '../stage/walk';
 
 const STAND: Record<BookId, [number, number]> = { recipes: [-3.9, -2.95], plants: [1.55, 1.3], engine: [1.4, 2.95], photos: [2.75, -2.95] };
 const LINE: Record<BookId, [string, string]> = {
