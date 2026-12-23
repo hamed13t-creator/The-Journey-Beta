@@ -2,12 +2,15 @@
 // Every frame is drawn in full and kept as a JPEG picture; ffmpeg makes the film at the end. Needs the built game.
 import { spawn } from 'node:child_process';
 import { serve, player } from './lib/play.mjs';
-import { seed } from './lib/seeds.mjs';
+import { AFTER, STORY as MORNING, seed } from './lib/seeds.mjs';
+import { memory, riddle } from './lib/opening.mjs';
+import * as R from './lib/repairs.mjs';
 
 const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
-const STEP = { hero: 'profile', favour: 'favour', chart: 'sea', sea: 'sea', shore: 'shore', night: 'house', hatch: 'house', morning: 'house' };
+const STEP = { hero: 'profile', favour: 'favour', chart: 'sea', sea: 'sea', shore: 'shore', night: 'house', hatch: 'house', morning: 'house', memory: 'house', riddle: 'free', well: 'free', roof: 'free', field: 'free', workshop: 'free', port: 'free' };
 const pots = { saucepan: 'fast', stewpot: 'steady', bucket: 'slow' }, met = { pots, bed: [-3.1, 0.4], fire: true, kettle: 'safe', drunk: true, eaten: true };
-const STORY = { night: null, hatch: { night: { ...met, bed: [-2.9, -0.6], beat: 'howl' } }, morning: { night: { ...met, beat: 'asleep' } } };
+const STORY = { night: null, hatch: { night: { ...met, bed: [-2.9, -0.6], beat: 'howl' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' }, riddle: MORNING };
+AFTER.done.slice(0, 5).forEach((id, i, all) => { STORY[id] = { ...MORNING, riddle: 'understood', done: all.slice(0, i) }; });
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 let frames = 0;
 const film = {
@@ -24,6 +27,7 @@ const roll = async (ms) => { film.on = true; await T.game(() => { window.__blind
 const drag = async (...way) => { await M.move(...way[0]); await M.down(); for (let i = 1; i < way.length; i++) for (let k = 1; k <= 14; k++) { await M.move(way[i - 1][0] + ((way[i][0] - way[i - 1][0]) * k) / 14, way[i - 1][1] + ((way[i][1] - way[i - 1][1]) * k) / 14); await T.step(dt); } await M.up(); };
 const chart = async () => { await T.until('.c-chart svg'); const b = await T.game(() => { const r = document.querySelector('.c-chart svg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }); return (x, y) => [b[0] + (x / 8) * b[2], b[1] + (1 - y / 9) * b[3]]; };
 
+const hello = async () => { await T.when(() => document.querySelector('.mt.on .mt-btn') || !window.__island.busy()); await T.next(); };
 const PLAY = {
   favour: async () => { await T.until('.comic .comic-box.on'); await roll(1700); for (let i = 0; i < 14 && await T.has('.comic'); i++) { if (await T.has('[data-act=yes]')) { await T.step(900); await T.click('[data-act=yes]'); } else if (await T.has('.comic [data-act=next]')) await T.click('.comic [data-act=next]'); await T.step(2100); if (!(await T.has('.comic-go .mt-btn')) && !(await T.has('[data-act=yes]'))) break; } },
   chart: async () => { const at = await chart(); await roll(1500); await drag(at(2, 0.6), at(3.6, 3.5)); await T.step(1700); await T.click('[data-act=again]'); await T.step(500); await drag(at(2, 0.6), at(2.1, 4.8), at(4.9, 7.9)); await T.step(3400); await T.click('[data-act=sail]'); await T.step(8000); },
@@ -40,6 +44,9 @@ const PLAY = {
     for (const set of [['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) { await T.click(`[data-fuel=${f}]`); await T.step(300); } await T.click('[data-act=match]'); await T.step(4200); }
   },
   hatch: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do=carpet].sc-pin', 60000); await T.step(700); await go('carpet'); await T.step(1500); await go('hatch'); await T.step(1500); await go('sleep'); await T.step(5000); },
+  memory: async () => { await T.until('[data-do=nail].sc-pin', 60000); await roll(600); await memory(T); await T.step(1500); },
+  riddle: async () => { await hello(); await roll(300); await riddle(T, 3); await T.step(2500); },
+  ...Object.fromEntries(Object.entries({ well: 'well', roof: 'roof', field: 'field', workshop: 'workshop', port: 'pier' }).map(([id, label]) => [id, async () => { await hello(); await R.start(T, label); await roll(100); await R[id](T); await R.finished(T, id); await T.step(1500); }])),
   morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="ball"].sc-pin', 90000); await T.step(600); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); await go('ball'); await T.step(5000); cut(); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`); await roll(100); await T.when(() => window.__island.profile().step === 'free', 90000); await T.step(4500); },
 };
 try { await PLAY[part](); } catch (e) { console.log('stopped:', e.message); process.exitCode = 1; }

@@ -31,7 +31,7 @@ export const meadow = (bare: (x: number, z: number) => number, earth = '#9A7F57'
 };
 /** Tufts of grass on a piece of land, except where `not` says no. */
 export function tufts(n: number, half: { w: number; d: number }, not: (x: number, z: number) => boolean, s = 1): Spot[] {
-  const out: Spot[] = []; for (let i = 0; i < n * 3 && out.length < n; i++) { const x = (chance(i * 3 + 1) - 0.5) * 2 * half.w, z = (chance(i * 3 + 2) - 0.5) * 2 * half.d; if (!not(x, z)) out.push({ m: chance(i) > 0.9 ? 'flower1' : chance(i + 9) > 0.86 ? 'clover' : i % 3 ? 'grass1' : 'grass2', x, y: 0, z, ry: chance(i * 7) * 6.28, s: s * (0.7 + chance(i * 5) * 0.8) }); } return out;
+  if (quality.light) n = Math.round(n * 0.5); const out: Spot[] = []; for (let i = 0; i < n * 3 && out.length < n; i++) { const x = (chance(i * 3 + 1) - 0.5) * 2 * half.w, z = (chance(i * 3 + 2) - 0.5) * 2 * half.d; if (!not(x, z)) out.push({ m: chance(i) > 0.9 ? 'flower1' : chance(i + 9) > 0.86 ? 'clover' : i % 3 ? 'grass1' : 'grass2', x, y: 0, z, ry: chance(i * 7) * 6.28, s: s * (0.7 + chance(i * 5) * 0.8) }); } return out;
 }
 
 export abstract class Outdoors extends Place {
@@ -51,7 +51,7 @@ export abstract class Outdoors extends Place {
   /** The sun follows what we look at, so that its shadows stay sharp. */
   protected light(x: number, z: number) { const f = this.hour.from; this.sun.target.position.set(x, 0, z); this.sun.position.set(x + f[0], f[1], z + f[2]); }
   private ground(land: Land): THREE.Mesh {
-    const size = 110, n = 150, g = new THREE.PlaneGeometry(2, 2, n, n); g.rotateX(-Math.PI / 2); g.userData.own = true; const p = g.attributes.position, c = new Float32Array(p.count * 3);
+    const size = 110, n = quality.light ? 104 : 150, g = new THREE.PlaneGeometry(2, 2, n, n); g.rotateX(-Math.PI / 2); g.userData.own = true; const p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getZ(i), x = Math.sign(u) * (Math.abs(u) * 9 + Math.abs(u) ** 4 * (size / 2 - 9)), z = Math.sign(v) * (Math.abs(v) * 9 + Math.abs(v) ** 4 * (size / 2 - 9)); p.setXYZ(i, x, land.height?.(x, z) ?? 0, z); land.paint(x, z).toArray(c, i * 3); }          // fine near the work, coarse far away
     if (land.hole) { const o = land.hole, ix = g.getIndex()!, keep: number[] = [], off = (i: number) => Math.hypot(p.getX(i) - o.x, p.getZ(i) - o.z) < o.r; for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!t.some(off)) keep.push(...t); } g.setIndex(keep); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; return m;

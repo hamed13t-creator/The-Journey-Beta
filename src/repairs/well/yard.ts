@@ -32,7 +32,7 @@ export class WellYard extends Outdoors {
   hook: BucketId | null = null; full = 0; water: Water = 'brown';
   /** A stone that falls: seconds since it was let go (null = in the hand). */
   falling: number | null = null;
-  private line: THREE.Mesh; private hand: THREE.Mesh; private pool: THREE.Mesh; private shaftLight = new THREE.PointLight('#BFD9E6', 0, 9, 1.2); private ring: THREE.Mesh; private ringAt = -1;
+  private line: THREE.Mesh; private hand: THREE.Mesh; private pool: THREE.Mesh; private wall = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }); private ring: THREE.Mesh; private ringAt = -1;
 
   constructor(look: Look) {
     const bare = (x: number, z: number) => Math.max(1.25 - Math.hypot(x, z + 0.2) * 0.42, 0) + (Math.abs(x + z * 0.5 - 1.1) < 0.55 && z > 0.5 ? 0.55 : 0);
@@ -49,12 +49,12 @@ export class WellYard extends Outdoors {
     for (const side of [-1, 1]) for (let i = 0; i < 9; i++) { if (side > 0 && (i === 2 || i === 6)) continue; const x = WELL.x - 1.32 + i * 0.33; m.beam(x, WHEEL + 0.98, WELL.z, x + (chance(i) - 0.5) * 0.05, WHEEL + 0.42, WELL.z + side * 0.74, 0.29, 0.03, { grain: i % 2 ? 'dark' : 'light', tint: i % 3 ? '#B9A98F' : '#9F9079' }); }
     for (const k of [-1, 1]) m.beam(WELL.x + k * 1.1, WHEEL + 0.32, WELL.z, WELL.x + k * 1.1, WHEEL + 0.96, WELL.z, 0.08, 0.08, WOOD); m.part('crate', 1.75, 0, 0.35, 0.3, 0.62, '#C9B59A');
     s.add(m.build());
-    // the shaft: stones that get darker, and far down the water
+    // the shaft: stones that get darker (they carry their own light, so no lamp is needed), and far down the water
     const shaft = new THREE.CylinderGeometry(WELL.r, WELL.r * 0.97, 8, 30, 20, true); shaft.userData.own = true; const p = shaft.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const down = (4 - p.getY(i)) / 8, k = 0.95 - down * 0.78; c.set([k, k, k * 1.02], i * 3); }
-    shaft.setAttribute('color', new THREE.BufferAttribute(c, 3)); const wall = new THREE.Mesh(shaft, new THREE.MeshStandardMaterial({ map: oldWall(), vertexColors: true, roughness: 1, side: THREE.BackSide })); wall.position.set(WELL.x, WELL.rim - 4.05, WELL.z);
+    shaft.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.wall.map = oldWall(); const wall = new THREE.Mesh(shaft, this.wall); wall.position.set(WELL.x, WELL.rim - 4.05, WELL.z);
     const disc = new THREE.CircleGeometry(WELL.r, 24); disc.rotateX(-Math.PI / 2); disc.userData.own = true; this.pool = new THREE.Mesh(disc, new THREE.MeshStandardMaterial({ color: '#2E4B52', roughness: 0.08, metalness: 0.35, emissive: '#36555E', emissiveIntensity: 0.5 })); this.pool.position.set(WELL.x, WELL.rim - DEEP, WELL.z);
-    const rg = new THREE.RingGeometry(0.8, 1, 28); rg.rotateX(-Math.PI / 2); rg.userData.own = true; this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#D5E8EA', transparent: true, opacity: 0, depthWrite: false })); this.ring.position.set(WELL.x, WELL.rim - DEEP + 0.01, WELL.z); this.shaftLight.position.set(WELL.x, WELL.rim - 3.2, WELL.z);
-    s.add(wall, this.pool, this.ring, this.shaftLight);
+    const rg = new THREE.RingGeometry(0.8, 1, 28); rg.rotateX(-Math.PI / 2); rg.userData.own = true; this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#D5E8EA', transparent: true, opacity: 0, depthWrite: false })); this.ring.position.set(WELL.x, WELL.rim - DEEP + 0.01, WELL.z);
+    s.add(wall, this.pool, this.ring);
     // the wheels, the ropes, the buckets
     for (const [g, tint] of [[this.wheel, '#B98A52'], [this.rustyWheel, '#7A4A34']] as const) { const w = grp(0, 0, 0, g); add(TOR(0.15, 0.028, 7, 22), M(tint), 0, 0, 0, w); add(CYL(0.035, 0.035, 0.09, 10), M('#4A4643'), 0, 0, 0, w).rotation.x = Math.PI / 2; for (let i = 0; i < 4; i++) add(BOX(0.28, 0.03, 0.02), M(tint), 0, 0, 0, w).rotation.z = i * Math.PI / 4; bake(w); add(BOX(0.03, 0.26, 0.03), M('#4A4643'), 0, 0.14, 0, g); g.position.set(WELL.x, WHEEL, WELL.z); g.rotation.y = Math.PI / 2; g.userData.disc = w; s.add(g); }
     this.wheel.visible = false; this.rustyWheel.rotation.z = 0.3;
@@ -72,13 +72,13 @@ export class WellYard extends Outdoors {
   hang(id: BucketId | null) { this.stand(); this.hook = id; this.full = 0; this.depth = this.shown = -1.1; this.line.visible = this.hand.visible = !!id; }
   drop() { this.stone.visible = true; this.stone.position.set(WELL.x, WELL.rim + 0.5, WELL.z); this.falling = 0; }
   splash(big = 1) { this.ringAt = 0; this.ring.userData.big = big; }
-  /** Look down the shaft: it needs light of its own there. */
-  inShaft = false;
+  /** Look down the shaft: the eye gets used to the dark, and the stones become brighter. */
+  inShaft = false; private glow = 0.6;
   /** A push for the bucket, so that it swings. */
   nudge(k: number) { this.swing = Math.min(0.2, this.swing + k); }
 
   protected live(dt: number, t: number) {
-    super.live(dt, t); this.shaftLight.intensity = ease(this.shaftLight.intensity, this.inShaft ? 2.6 : 1, 3, dt); (this.pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.42 + Math.sin(t * 1.7) * 0.05;
+    super.live(dt, t); this.glow = ease(this.glow, this.inShaft ? 1.15 : 0.6, 3, dt); this.wall.color.setScalar(this.glow); (this.pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.42 + Math.sin(t * 1.7) * 0.05;
     if (this.falling !== null) { this.falling += dt; const y = WELL.rim + 0.35 - 4.905 * this.falling ** 2; this.stone.position.y = y; this.stone.rotation.set(t * 5, t * 3, 0); if (y < WELL.rim - DEEP) { this.stone.visible = false; this.falling = null; this.splash(1.3); } }
     if (this.ringAt >= 0) { this.ringAt += dt; const k = this.ringAt / 1.3; this.ring.scale.setScalar(0.05 + k * 0.55 * (this.ring.userData.big ?? 1)); (this.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 * (1 - k)); if (k >= 1) this.ringAt = -1; }
     const before = this.shown; this.shown = ease(this.shown, this.depth, 11, dt); this.swing *= Math.exp(-0.7 * dt); const turn = (this.shown - before) / 0.15; (this.wheel.userData.disc as THREE.Group).rotation.z -= turn;

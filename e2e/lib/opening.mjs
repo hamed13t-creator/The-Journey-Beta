@@ -72,10 +72,10 @@ export async function memory(T, { look = true } = {}) {
   await go('cousin'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
   for (let n = 0; n < 40 && await set((s) => s.touching === 'lamp'); n++) {                      // slide the light toward the ball, as a finger would
     const [a, b] = await set((s) => { const d = (x) => Math.atan2(Math.sin(x), Math.cos(x)); return [d(s.points.turn - s.toBall.turn) / 2.6, (s.toBall.tip - s.points.tip) / 2.6]; }), k = Math.min(1, 0.12 / Math.max(0.001, Math.hypot(a, b)));
-    await M.move(w * 0.6, h * 0.62); await M.down(); await M.move(w * 0.6 + a * k * w, h * 0.62 - b * k * w, { steps: 4 }); await M.up(); await T.step(400); if (n === 2) await T.shot('light-goes-straight');
+    await M.move(w * 0.6, h * 0.62); await M.down(); for (let j = 1; j < 5; j++) { await M.move(w * 0.6 + (a * k * w * j) / 4, h * 0.62 - (b * k * w * j) / 4); await T.step(80); } await M.up(); await T.step(120); if (n === 2) await T.shot('light-goes-straight');
   }
   await T.when(() => window.__island.scene().of.set.touching === 'ball', 90000); await T.shot('stars'); const still = await set((s) => s.ball.stars.count);
-  for (let n = 0; n < 60 && !(await T.has('.sc-put')); n++) { await M.move(w * 0.4, h * 0.5); await M.down(); await M.move(w * 0.56, h * 0.5, { steps: 4 }); await M.up(); await T.step(900); if (n === 4) await T.shot('stars-travel'); }
+  for (let n = 0; n < 60 && !(await T.has('.sc-put')); n++) { await M.move(w * 0.4, h * 0.5); await M.down(); for (let j = 1; j < 5; j++) { await M.move(w * (0.4 + 0.04 * j), h * 0.5); await T.step(60); } await M.up(); await T.step(900); if (n === 4) await T.shot('stars-travel'); }
   await T.step(1500); await T.shot('dance'); await T.click('.sc-put'); await T.until('[data-do=photo].sc-pin', 90000); await T.shot('twelve-years-later'); return { calls, still, riddle: (await story(T)).riddle };
 }
 export async function outOfTheHouse(T) { await T.press('[data-do=out].sc-pin', 90000); await T.when(() => window.__island.profile().step === 'free' && !window.__island.scene() && window.__island.view(), 90000); }
