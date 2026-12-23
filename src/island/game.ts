@@ -29,17 +29,12 @@ import { IslandView, hasWebGL } from './view';
 import { DEEP, Walker } from './walker';
 import { DOOR, N, footprint, idx, isHome, loadItems, makeTerrain, saveItems } from './world';
 import { Stage } from '../stage/stage';
-
-type LookPref = 'auto' | 'light' | 'full';
-const LOOK_KEY = 'journey.look', LOOKS: LookPref[] = ['auto', 'light', 'full'], LOOK_NAME: Record<LookPref, string> = { auto: 'Auto', light: 'Light (smoother)', full: 'Full' };
-const getPref = (): LookPref => { try { const v = localStorage.getItem(LOOK_KEY); return v === 'light' || v === 'full' ? v : 'auto'; } catch { return 'auto'; } };
-const setPref = (v: LookPref) => { try { localStorage.setItem(LOOK_KEY, v); } catch { /* storage blocked: it lasts for this visit */ } };
-const weakPhone = () => { const n = navigator as Navigator & { deviceMemory?: number }; return (n.deviceMemory !== undefined && n.deviceMemory <= 2) || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2); };
+import { chooseLook, lookName, nextLook, tooSlow } from './quality';
 
 export function islandGame(root: HTMLElement): () => void {
   clear(root);
   const terrain = makeTerrain(), pages = h('div.ob-layer'), mentor = new Mentor(), first = loadProfile();
-  let album = loadAlbum(), autoLight = false;
+  let album = loadAlbum(); chooseLook();
 
   /* ---------- the state, and what every part may ask for ---------- */
   const g: Isle = {
@@ -127,21 +122,20 @@ export function islandGame(root: HTMLElement): () => void {
   /* ---------- the 3D view ---------- */
   function makeView() {
     const old = g.view, cam = old?.camState(), called = (['pet', 'donkey'] as const).filter((w) => old?.called(w)); old?.destroy();
-    const pref = getPref(), light = pref === 'light' || (pref === 'auto' && (weakPhone() || autoLight));
     const v = g.view = new IslandView(stage, layer, terrain, {
       tapTile, dragGhost: (x, z) => g.build.move(x, z), tapItem: (id) => g.build.select(id),
       mayDrive: g.walk.free, open: (i) => g.walk.open(i), entered: (i) => g.walk.entered(i), parked: () => g.walk.parked(), stuck: (i) => { if (terrain.river[i]) say(DEEP); },
-      slow: () => { if (getPref() === 'auto' && !autoLight) { autoLight = true; makeView(); say('Switched to the light look so the island moves smoothly.'); } },
-    }, light);
+      slow: () => { if (tooSlow()) { makeView(); say('Switched to the light look so the island moves smoothly.'); } },
+    }, chooseLook());
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.dam !== undefined) v.setDam(g.quest.dam); if (g.quest.mill) v.setMill(true);
     v.setLight(0); g.refresh(); g.walk.show();
     if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
-    lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
+    lookBtn.textContent = `⚙ ${lookName()}`;
   }
-  function cycleLook() { const next = LOOKS[(LOOKS.indexOf(getPref()) + 1) % 3]; setPref(next); autoLight = false; makeView(); say('Look: ' + LOOK_NAME[next]); }
+  function cycleLook() { const name = nextLook(); makeView(); say(`Look: ${name}`); }
   function tapTile(x: number, z: number) {
     if (g.build.active ? g.busy : !g.walk.free()) return;
     if (g.profile.step === 'free' && g.build.tap(x, z)) return;

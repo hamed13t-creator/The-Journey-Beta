@@ -5,6 +5,7 @@
  * It draws only when something changes or moves, to save battery.
  */
 import * as THREE from 'three';
+import { Pace } from './quality';
 import { look, geo, grp, add, BOX, CYL, TOR, M, bake, drop, hash } from './kit';
 import type { Piece } from './interior';
 import { Land, TOP } from './land';
@@ -96,7 +97,7 @@ export class IslandView {
   private raf = 0;
   private visible = true;
   private t0 = performance.now();
-  private costs: number[] = [];
+  private pace = new Pace();
   private lastFrame = 0;
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
@@ -832,7 +833,7 @@ export class IslandView {
     const idle = !reduce && (!look.light || this.people.size > 0) && now - this.woke < 20000;   // gentle life, then sleep to save battery
     const gap = this.need > 0 ? 0 : 66;
     if (idle && this.need <= 0 && now - this.lastFrame < gap) { this.raf = requestAnimationFrame((n) => this.loop(n)); return; }
-    if (this.need > 0 && this.lastFrame && now - this.lastFrame < 200) this.measure(now - this.lastFrame);
+    if (!look.light && this.need > 0 && this.lastFrame && now - this.lastFrame < 200 && this.pace.add(now - this.lastFrame)) this.ev.slow();
     this.lastFrame = now;
     const T = (now - this.t0) / 1000;
     if (idle) {
@@ -994,16 +995,6 @@ export class IslandView {
   }
   /** Two yoked oxen plough a field, row by row. */
   ploughField(x: number, z: number, w: number, d: number): Promise<void> { return plough(this.scene, this.at(idx(x, z)), w, d, () => this.kick()); }
-
-  /** Auto look: if busy frames are slow (median over 42 ms, under 24 per second), ask for light mode. */
-  private measure(ms: number) {
-    if (look.light || this.costs.length > 40) return;
-    this.costs.push(ms);
-    if (this.costs.length < 30) return;
-    const m = this.costs.slice(5).sort((a, b) => a - b)[12];
-    this.costs.length = 99;
-    if (m > 42) this.ev.slow();
-  }
 
   private placeAnchors() {
     const r = this.canvas.getBoundingClientRect(), lr = this.layer.getBoundingClientRect(), v = new THREE.Vector3();

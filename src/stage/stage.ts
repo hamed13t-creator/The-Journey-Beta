@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { look } from '../island/kit';
 import { naturalColours } from '../island/natural';
 import { wind } from '../island/gear';
+import { Pace, tooSlow } from '../island/quality';
+
+/** The sharpest picture a scene draws; when the phone cannot keep up it becomes softer, step by step. */
+const SHARP = [2, 1.25, 0.85];
 
 /** One scene: what to draw, and what moves. */
 export interface Set3D {
@@ -31,6 +35,7 @@ export class Stage {
   private ro: ResizeObserver;
   private timers: { at: number; done: () => void }[] = [];
   private readonly seen = () => { this.last = 0; this.wake(); };
+  private pace = new Pace(); private softer = look.light ? 2 : 0;
   frames = 0;
   /** Called after every picture (signs over things follow them). */
   onFrame: () => void = () => {};
@@ -70,13 +75,14 @@ export class Stage {
 
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
-    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 0.85 : 2)); this.rn.setSize(w, h, false);
+    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, SHARP[this.softer])); this.rn.setSize(w, h, false);
     if (this.set) { const c = this.set.camera; c.aspect = w / h; c.updateProjectionMatrix(); this.set.shape?.(w / h); }
     this.wake();
   }
   private wake() { if (!this.raf && !this.dead && this.set && !document.hidden && !Stage.held) this.raf = requestAnimationFrame((n) => this.frame(n)); }
   private frame(now: number) {
     this.raf = 0; const set = this.set; if (!set || this.dead) return;
+    if (this.last && this.softer < 2 && this.pace.add(now - this.last)) this.ease(set);
     const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt;
     wind.time.value = this.t;
     set.update(dt, this.t);
@@ -84,7 +90,12 @@ export class Stage {
     if (this.set === set) { this.rn.render(set.scene, set.camera); this.frames++; this.onFrame(); }
     this.wake();
   }
-  info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light }; }
+  /** Pictures come too slowly: fewer pixels and no shadows, unless the player asked for the full look. */
+  private ease(set: Set3D) {
+    if (!this.softer && !tooSlow()) return;
+    this.softer++; this.pace = new Pace(); set.scene.traverse((o) => { if (o instanceof THREE.Light) o.castShadow = false; }); this.fit();
+  }
+  info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: this.softer > 0 }; }
 
   destroy() {
     this.dead = true; Stage.all.delete(this); cancelAnimationFrame(this.raf); this.ro.disconnect(); document.removeEventListener('visibilitychange', this.seen);

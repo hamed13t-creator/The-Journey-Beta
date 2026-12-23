@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const DIST = process.env.DIST ?? 'dist', PORT = 4179, url = `http://127.0.0.1:${PORT}/`;
+const DIST = process.env.DIST ?? 'dist', PORT = Number(process.env.PORT) || 4179, url = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIST, '-b', '127.0.0.1'], { stdio: 'ignore' });
 for (let i = 0; i < 50; i++) { try { await fetch(url); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
 
@@ -16,18 +16,23 @@ const gz = files.reduce((a, f) => a + gzipSync(readFileSync(DIST + '/' + f)).len
 console.log(`first download (gzip): ${(gz / 1024).toFixed(0)} KB  [budget 1,500 KB]`);
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const only = process.env.ONLY;           // island, sea or house
+if (!only || only === 'island') {
 const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
-await page.addInitScript(() => {
+const DONE = { v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream'], at: 18 * 40 + 12, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, water: 'well', waterDone: true, path: 'sea', pathStep: 2, mill: true, made: ['oil'], house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'away' } };
+await page.addInitScript((q) => {
+  localStorage.setItem('journey.quest.v2', JSON.stringify(q));
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
   localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
-});
+}, DONE);
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
 const t0 = Date.now();
 await page.goto(url);
 await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 60000 });
 console.log(`first island frame: ${((Date.now() - t0) / 1000).toFixed(1)} s (CPU 6x slower, files from this machine)`);
+await page.click('text=Let\'s go on', { timeout: 20000 }).catch(() => {}); await page.waitForFunction(() => !window.__island.busy(), null, { timeout: 15000 });
 for (const k of ['hut', 'pen', 'field', 'well', 'shed']) { await page.click(`[data-kind=${k}]`); if (await page.evaluate(() => window.__island.ghost()?.ok)) await page.click('text=✓ Place'); else await page.click('[aria-label=Cancel]'); await page.waitForTimeout(300); }
 await page.waitForTimeout(800);
 
@@ -52,4 +57,23 @@ const f2 = (await page.evaluate(() => window.__island.view())).frames;
 console.log(`idle after 20 s: ${f2 - f1} frames drawn in 3 s (0 = asleep)`);
 const heap = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
 console.log(`JS memory: ${heap ?? '?'} MB`);
+await ctx.close();
+}
+
+// the scenes of the opening on the same slow phone: the sea and the old house at night
+for (const [name, step, begin] of [['sea', 'sea', sail], ['house', 'house', async () => {}]]) {
+  if (only && only !== name) continue;
+  const c = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' }), p = await c.newPage();
+  await p.addInitScript((st) => { Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }); localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: st, consentAt: '2026-12-08T00:00:00Z', age: 13, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } })); }, step);
+  await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 6 }); await p.goto(url); await begin(p);
+  await p.waitForFunction(() => window.__island?.scene()?.of?.hud?.stage.info().frames > 3, null, { timeout: 40000 });
+  const t = await p.evaluate(() => new Promise((done) => { const out = []; let last = performance.now(); const f = (n) => { out.push(n - last); last = n; if (out.length < 45) requestAnimationFrame(f); else done(out.slice(5).sort((a, b) => a - b)); }; requestAnimationFrame(f); }));
+  const m = t[t.length >> 1], i = await p.evaluate(() => window.__island.scene().of.hud.stage.info());
+  console.log(`${name}: median frame ${m.toFixed(0)} ms (~${(1000 / m).toFixed(0)} fps), draw calls ${i.calls}, triangles ${i.tris}, light look ${i.light}`); await c.close();
+}
+/** Draw the good course on the map and sail. */
+async function sail(p) {
+  await p.waitForSelector('.c-chart svg', { timeout: 30000 }); await p.waitForTimeout(1500); const b = await p.locator('.c-chart svg').boundingBox(), at = (x, y) => [b.x + (x / 8) * b.width, b.y + (1 - y / 9) * b.height];
+  await p.mouse.move(...at(2, 0.6)); await p.mouse.down(); await p.mouse.move(...at(2.1, 4.8), { steps: 14 }); await p.mouse.move(...at(4.9, 7.9), { steps: 14 }); await p.mouse.up(); await p.click('[data-act=sail]', { timeout: 15000 });
+}
 await browser.close(); server.kill();
