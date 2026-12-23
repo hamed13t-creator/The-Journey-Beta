@@ -96,7 +96,7 @@ export const CARDS: CardInfo[] = [
   { id: 'float', emoji: '🛶', who: 'tamo', title: 'Why wood floats',
     text: 'Wood is lighter than the same amount of water (pine about 500 kg per m³, water 1000). The water pushes up with the weight of the water moved aside (Archimedes), so logs can carry a load.',
     quiz: { q: 'Why does a log float?', choices: ['It is lighter than the same amount of water', 'It is long', 'It is brown'], answer: 0, why: 'Less dense than water: the water holds it up.' } },
-  // "The Last Light" (geometry; reflection law; Polaris stands within 1 degree of the celestial pole, NASA)
+  // measuring, stars and light (geometry; reflection law; Polaris stands within 1 degree of the celestial pole, NASA)
   { id: 'measure', emoji: '📏', who: 'tamo', title: 'Measure, then make',
     text: 'Furniture must fit the room and you must fit the furniture: a bed is a bit longer than its sleeper, and you need about half a metre to walk past.',
     quiz: { q: 'You are 1 m 30 tall. Which bed do we build?', choices: ['1 m long', '1 m 50 long', '4 m long'], answer: 1, why: 'A bit longer than you: room for your feet, and it still fits in the hut.' } },

@@ -83,8 +83,8 @@ export const TRAIL = Object.fromEntries(TRAILS.map((t) => [t.id, t])) as Record<
 /** Which trail a success unlocks next (one at a time, in this order). */
 export const nextTrail = (have: string[]): Trail | null => TRAILS.find((t) => !have.includes(t.id)) ?? null;
 
-/** The first book: Noor's journal. Its pages are found on the island; it also keeps everything the child learned. */
-export interface Book { pages: { n: number; title: string; text: string; src?: string }[]; learned: { emoji: string; title: string; text: string }[] }
+/** What the player learned, as one book. */
+export interface Book { learned: { emoji: string; title: string; text: string }[] }
 
 export function libraryPage(have: string[], m: Mentor, onClose: () => void, book?: Book): HTMLElement {
   const body = h('div'), mine = loadBook();
@@ -94,19 +94,13 @@ export function libraryPage(have: string[], m: Mentor, onClose: () => void, book
   const openBook = (b: Book) => {
     body.replaceChildren(
       h('button.ob-btn', { type: 'button', onclick: () => { m.hush(); list(); } }, '◂ Library'),
-      h('h2', '📖 Noor\'s journal'),
-      h('p.muted', `"For whoever comes next." ${b.pages.length} of 5 pages found. The journal also keeps all you learn.`),
-      ...[1, 2, 3, 4, 5].map((n) => { const pg = b.pages.find((x) => x.n === n);
-        return pg ? h('div.lib-box.book-page', { 'data-page': n }, h('h3', `Page ${n}: ${pg.title}`), h('p', pg.text), pg.src ? h('p.small.muted', `Checked with: ${pg.src}`) : null,
-          h('button.ob-btn', { type: 'button', onclick: () => { const v = m.voice; m.voice = true; m.speak(pg.text, 'tamo'); m.voice = v; } }, '🔊 Read it to me'))
-          : h('div.lib-box.locked', h('h3', `Page ${n}`), h('p.muted', 'This page is still lost somewhere on the island.')); }),
-      h('h2', 'What I have learned'),
+      h('h2', '📖 What I have learned'),
       b.learned.length ? h('ul.book-learned', ...b.learned.map((c) => h('li', h('strong', `${c.emoji} ${c.title}. `), c.text))) : h('p.muted', 'Nothing yet: every new thing you learn is written here.'));
   };
   const list = () => {
     body.replaceChildren(
-      ...(book ? [h('button.lib-trail.book', { type: 'button', 'data-book': 'journal', onclick: () => openBook(book) }, h('span.jr-emoji', '📖'), h('strong', 'Noor\'s journal'), h('small', `${book.pages.length} of 5 pages`))] : []),
-      ...(mine.length ? [h('button.lib-trail.book', { type: 'button', 'data-book': 'mine', onclick: () => body.replaceChildren(h('button.ob-btn', { type: 'button', onclick: () => list() }, '◂ Library'), h('h2', '✏️ My pages'), h('p.muted', 'For whoever comes next.'), bookView(mine)) }, h('span.jr-emoji', '✏️'), h('strong', 'My pages'), h('small', `${mine.length} so far`))] : []),
+      ...(book ? [h('button.lib-trail.book', { type: 'button', 'data-book': 'learned', onclick: () => openBook(book) }, h('span.jr-emoji', '📖'), h('strong', 'What I have learned'), h('small', `${book.learned.length} so far`))] : []),
+      ...(mine.length ? [h('button.lib-trail.book', { type: 'button', 'data-book': 'mine', onclick: () => body.replaceChildren(h('button.ob-btn', { type: 'button', onclick: () => list() }, '◂ Library'), h('h2', '✏️ My pages'), bookView(mine)) }, h('span.jr-emoji', '✏️'), h('strong', 'My pages'), h('small', `${mine.length} so far`))] : []),
       h('p.muted', 'Curiosity trails open when something goes well on your island.'),
       ...TRAILS.map((t) => have.includes(t.id)
         ? h('button.lib-trail', { type: 'button', 'data-trail': t.id, onclick: () => open(t) }, h('span.jr-emoji', t.emoji), h('strong', t.title))

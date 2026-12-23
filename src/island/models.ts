@@ -294,34 +294,6 @@ export function pieceModel(p: Piece, hs: Shape): THREE.Group {
   return g;
 }
 
-/**
- * The lean-to of night 1: a ridge pole on two forked posts, branches leaned on it at about 60 degrees
- * (steep, so rain runs off), in 4 sections; then leaves and grass on top. `parts` fill 0..1. Centred on 2 x 2.
- */
-export function leanto(parts: number[] = [1, 1, 1, 1], leaves = true, fire = true): THREE.Group {
-  const g = grp(), H = 0.95, ang = (60 * Math.PI) / 180, run = H / Math.tan(ang), zr = 0.35, len = H / Math.sin(ang) + 0.1;
-  [-0.88, 0.88].forEach((x) => { add(CYL(0.045, 0.05, H + 0.1, 6), M(C.logD), x, (H + 0.1) / 2, zr, g); add(CYL(0.02, 0.02, 0.18, 5), M(C.logD), x + 0.05, H + 0.08, zr, g).rotation.z = -0.5; });
-  add(CYL(0.05, 0.05, 1.95, 7), M(C.log), 0, H, zr, g).rotation.z = Math.PI / 2;                     // ridge pole
-  parts.forEach((f, s) => {
-    const n = Math.round(5 * Math.min(1, f));
-    for (let i = 0; i < n; i++) {
-      const x = -0.84 + s * 0.42 + 0.04 + i * 0.085;
-      const b = add(CYL(0.032, 0.04, len, 5), M(i % 2 ? C.log : C.logD), x, H / 2, zr - run / 2, g); b.rotation.x = -(Math.PI / 2 - ang);
-    }
-  });
-  if (leaves) {
-    const l = add(BOX(1.9, 0.09, len * 0.92), M(C.leafD), 0, H / 2 + 0.06, zr - run / 2 - 0.05, g); l.rotation.x = -(Math.PI / 2 - ang);
-    const t = add(BOX(1.94, 0.05, len * 0.5), M(C.thatchD), 0, H * 0.75 + 0.07, zr - run * 0.25 - 0.06, g); t.rotation.x = -(Math.PI / 2 - ang);
-  }
-  // a bed of dry grass inside
-  add(RB(1.5, 0.05, 0.5, 0.02), M(C.thatch), 0, 0.03, zr - run / 2 + 0.05, g);
-  if (fire) {
-    [0, 1, 2].forEach((i) => add(CYL(0.03, 0.03, 0.35, 6), M(C.logD), 1.2, 0.05, 1.3, g).rotation.set(Math.PI / 2, i * 1.05, 0));
-    for (let i = 0; i < 6; i++) add(SPH(0.06, 5, 4), M(C.stoneD), 1.2 + Math.cos(i) * 0.2, 0.03, 1.3 + Math.sin(i) * 0.2, g);
-  }
-  return bake(g) as THREE.Group;
-}
-
 /** A channel tile: a ditch lined with stones, water in it when the stream reaches it; joins its neighbours. */
 export function channel(o: ModelOpts = {}): THREE.Group {
   const g = grp(), arms = o.arms ?? [false, false, false, false], soil = M(C.soil), stone = M(C.stoneD), water = M(o.wet ? C.water : '#8A6A4A');
@@ -357,7 +329,7 @@ export function dam(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 
-export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed, channel, raft, leanto: () => leanto([1, 1, 1, 1], true, false) };
+export const BUILD: Record<Kind, (o?: ModelOpts) => THREE.Group> = { hut, pen, field, well, tank, pipe, shed, channel, raft };
 
 /* ---------- decoration ---------- */
 export function tree(seed: number, pine: boolean): THREE.Group {
@@ -404,56 +376,8 @@ export function rock(seed: number): THREE.Group {
   return g;
 }
 
-export function boat(): THREE.Group {
-  const g = grp();
-  add(RB(0.5, 0.22, 1.3, 0.1), M('#8B5A2B'), 0, 0.14, 0, g);
-  add(RB(0.4, 0.06, 1.1, 0.04), M(C.plank), 0, 0.24, 0, g);
-  const mast = add(CYL(0.025, 0.025, 0.9, 6), M(C.logD), 0, 0.6, 0.1, g); mast.rotation.z = 0.5;
-  const sail = add(BOX(0.02, 0.45, 0.4), M(C.sail), 0.18, 0.62, 0.1, g); sail.rotation.z = 0.5;
-  g.rotation.z = 0.18;                       // washed up, a bit tilted
-  return bake(g) as THREE.Group;
-}
-
 export function springRock(): THREE.Group {
   const g = grp();
   [[0.25, -0.2], [-0.25, -0.15], [0, -0.32]].forEach(([x, z], i) => add(SPH(0.16 + i * 0.03, 6, 4), M(C.stoneD), x, 0.08, z, g));
   return bake(g) as THREE.Group;
-}
-
-/** The night-1 lean-to while it is built (4 sections of branches, then the leaves), with the branch pile and the campfire. */
-export function shelter(parts: number[], roof: boolean): THREE.Group {
-  const g = leanto(parts, roof, true);
-  const left = Math.max(0, 6 - Math.round(parts.reduce((a, b) => a + b, 0) * 1.5));
-  const pile = grp(0, 0, 0, g);
-  for (let i = 0; i < left; i++) add(CYL(0.04, 0.05, 0.9, 6), M(C.log), 1.35, 0.06 + Math.floor(i / 3) * 0.09, -0.4 + (i % 3) * 0.12 + Math.floor(i / 3) * 0.06, pile).rotation.z = Math.PI / 2;
-  const flame = part(grp(1.2, 0.12, 1.3, g));
-  add(CONE(0.1, 0.25, 6), new THREE.MeshBasicMaterial({ color: '#FFB347' }), 0, 0.08, 0, flame);
-  return bake(g) as THREE.Group;
-}
-
-/**
- * Noor's lighthouse on the hill (story "The Last Light"). A weathered stone tower with a red band, a gallery and a
- * glass lamp room. The lamp itself and its beam are separate parts: the view lights them as the story goes on.
- */
-export function lighthouse(): THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } } {
-  const g = grp(), S = '#E9E2D0', S2 = '#CFC6B0', R = '#B5483A', D = '#4A4038';
-  add(CYL(0.6, 0.72, 0.16, 12), M('#8F8878'), 0, 0.04, 0, g);
-  for (let i = 0; i < 11; i++) { const a = i * 0.571; add(SPH(0.12 + hash(i + 40) * 0.09, 6, 4), M(i % 2 ? '#8B8578' : '#9C9588'), Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.7, g); }
-  const at = (y: number) => 0.46 - y * 0.075;                                       // the tower narrows upwards
-  for (let i = 0; i < 6; i++) { const y = 0.1 + i * 0.44; add(CYL(at(y + 0.44), at(y), 0.44, 14), M(i === 2 || i === 4 ? R : i % 2 ? S : S2), 0, y + 0.22, 0, g); }
-  for (let i = 0; i < 14; i++) { const y = 0.25 + hash(i + 9) * 2.2, a = hash(i + 77) * 6.28; add(BOX(0.13, 0.07, 0.05), M(i % 3 ? S2 : '#B9AF98'), Math.cos(a) * at(y), y, Math.sin(a) * at(y), g).rotation.y = -a + Math.PI / 2; }
-  add(RB(0.24, 0.42, 0.08, 0.03), M('#6B4426'), 0.27, 0.34, 0.36, g).rotation.y = 0.64;     // door
-  for (const [y, a] of [[1.05, 0.3], [1.75, 1.1]] as const) { add(BOX(0.13, 0.18, 0.06), M(D), Math.sin(a) * at(y), y, Math.cos(a) * at(y), g).rotation.y = a; }
-  add(CYL(0.44, 0.36, 0.1, 14), M(S2), 0, 2.78, 0, g);                                 // gallery
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; add(CYL(0.012, 0.012, 0.2, 4), M(D), Math.cos(a) * 0.4, 2.92, Math.sin(a) * 0.4, g); }
-  add(TOR(0.4, 0.014, 5, 20), M(D), 0, 3.02, 0, g).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; add(CYL(0.018, 0.018, 0.42, 4), M(D), Math.cos(a) * 0.22, 3.04, Math.sin(a) * 0.22, g); }
-  add(CONE(0.34, 0.3, 14), M(R), 0, 3.4, 0, g); add(SPH(0.05, 8, 6), M(D), 0, 3.57, 0, g);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: '#3B3A38' })); lamp.position.y = 3.04; lamp.userData.keep = true;
-  const beam = part(grp(0, 3.04, 0));
-  bake(g);
-  g.add(lamp, beam);
-  g.userData = { lamp, beam };
-  g.name = 'lighthouse';
-  return g as THREE.Group & { userData: { lamp: THREE.Mesh; beam: THREE.Group } };
 }

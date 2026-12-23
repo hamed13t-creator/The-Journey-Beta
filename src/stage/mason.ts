@@ -58,13 +58,13 @@ export class Mason {
     this.frame(keep.clone().multiply(new THREE.Matrix4().compose(a, q, new THREE.Vector3(1, 1, 1))));
     this.box('wood', 0, -hgt / 2, -w / 2, len, hgt / 2, w / 2, { grain: 'dark', ...o }); this.frame(keep); return this;
   }
-  /** A part of the building kit. */
-  part(n: PartName, x: number, y: number, z: number, turn = 0, scale: number | [number, number, number] = 1, tint = '#FFFFFF'): this {
+  /** A part of the building kit. `gone` leaves pieces out, by the middle of each triangle: that is how a roof gets its holes. */
+  part(n: PartName, x: number, y: number, z: number, turn = 0, scale: number | [number, number, number] = 1, tint = '#FFFFFF', gone?: (middle: THREE.Vector3) => boolean): this {
     const s = Array.isArray(scale) ? scale : [scale, scale, scale], at = this.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(s[0], s[1], s[2]))), nm = new THREE.Matrix3().getNormalMatrix(at), v = new THREE.Vector3(), c = new THREE.Color(tint);
     for (const { mat, geo } of pieces(n)) {
       const h = this.heap(mat), base = h.P.length / 3, p = geo.attributes.position, q = geo.attributes.normal, u = geo.attributes.uv, ix = geo.getIndex()!;
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(at); h.P.push(v.x, v.y, v.z); v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); h.N.push(v.x, v.y, v.z); h.U.push(u.getX(i), u.getY(i)); h.C.push(c.r, c.g, c.b); }
-      const flip = s[0] * s[1] * s[2] < 0; for (let i = 0; i < ix.count; i += 3) { const [a, b, d] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; h.I.push(base + a, base + (flip ? d : b), base + (flip ? b : d)); }
+      const flip = s[0] * s[1] * s[2] < 0; for (let i = 0; i < ix.count; i += 3) { const [a, b, d] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (gone) { v.set(0, 0, 0); for (const q of [a, b, d]) for (const k of [0, 1, 2]) v.setComponent(k, v.getComponent(k) + h.P[(base + q) * 3 + k] / 3); if (gone(v)) continue; } h.I.push(base + a, base + (flip ? d : b), base + (flip ? b : d)); }
     }
     return this;
   }

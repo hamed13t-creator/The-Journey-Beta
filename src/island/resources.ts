@@ -36,7 +36,7 @@ export const RECIPES: Recipe[] = [
   { id: 'pot', emoji: '🏺', name: 'Water pots', cost: { clay: 4 }, what: 'Cool, clean water, even at noon.', done: 'A little water sweats through the clay and dries in the wind. That takes heat away, so the water inside stays cool.' },
   { id: 'store', emoji: '🫙', name: 'Food store', cost: { salt: 3, dates: 3 }, what: 'Food for the days when we find none.', done: 'Salt pulls the water out of the fish, and the tiny things that spoil food cannot live without water.' },
   { id: 'candles', emoji: '🕯️', name: 'Candles', cost: { wax: 3 }, what: 'Light for long evenings.', done: 'The flame melts the wax, the wick drinks it up, and that is what really burns.' },
-  { id: 'oil', emoji: '🫗', name: 'Lamp oil', cost: { olives: 6 }, what: 'Noor\'s lamp needs it. Ask the windmill!', done: 'The mill turns the stone, the stone crushes the olives, and the oil swims on top of the water: oil is lighter.' },
+  { id: 'oil', emoji: '🫗', name: 'Olive oil', cost: { olives: 6 }, what: 'For the kitchen. The windmill turns the press.', done: 'The mill turns the stone, the stone crushes the olives, and the oil swims on top of the water: oil is lighter.' },
   { id: 'stonehouse', emoji: '🏠', name: 'Stone house', cost: { stone: 8, clay: 6, bamboo: 4, cloth: 2 }, what: 'Your hut gets a stone base, a clay chimney and sailcloth curtains.', done: 'Stone at the bottom, because wood that stands in wet earth rots. Now this house can grow old with us.', needs: 'hut' },
 ];
 export const missing = (q: Pick<Quest, 'res'>, r: Recipe): [Res, number][] =>

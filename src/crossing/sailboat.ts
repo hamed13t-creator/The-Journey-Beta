@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, part } from '../island/kit';
 
 const LONG = 5, WIDE = 1.75;
-/** The hull as sections from stern (-) to bow (+): half width, height of the edge, depth of the keel. */
+/** The hull in sections from stern (0) to bow (1): half its width, the height of its edge, the depth of its keel. */
+const section = (u: number) => ({ w: (WIDE / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.27 + u * 0.73)), 0.62) * (u > 0.985 ? 0.05 : 1), edge: 0.56 + Math.pow(Math.abs(u - 0.42) * 1.6, 2.2) * 0.42, keel: -0.3 + Math.pow(u, 5) * 0.42 });
+/** Half the width inside the hull at the height of the floor boards. */
+const inner = (z: number) => { const { w, edge, keel } = section(z / LONG + 0.5), v = Math.pow(Math.max(0, 0.085 - keel) / (edge - keel), 1 / 1.6); return w * Math.pow(v, 0.55); };
 function hull(): THREE.BufferGeometry {
   const P: number[] = [], C: number[] = [], I: number[] = [], S = 18, c = new THREE.Color(), BANDS: [number, number, string][] = [[0, 0.16, '#7A3A2C'], [0.16, 0.32, '#7A3A2C'], [0.32, 0.5, '#2F6A73'], [0.5, 0.7, '#2F6A73'], [0.7, 0.9, '#EADFC3'], [0.9, 1, '#6B4A2E']];
   const at = (i: number, v: number, s: number) => {
-    const u = i / S, z = (u - 0.5) * LONG, w = (WIDE / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.27 + u * 0.73)), 0.62) * (u > 0.985 ? 0.05 : 1), edge = 0.56 + Math.pow(Math.abs(u - 0.42) * 1.6, 2.2) * 0.42, keel = -0.3 + Math.pow(u, 5) * 0.42;
+    const u = i / S, z = (u - 0.5) * LONG, { w, edge, keel } = section(u);
     return [s * w * Math.pow(v, 0.55), keel + (edge - keel) * Math.pow(v, 1.6), z];
   };
   for (const [v0, v1, col] of BANDS) {                             // every board has its own points, so that the colours have sharp edges
@@ -19,22 +22,28 @@ function hull(): THREE.BufferGeometry {
 }
 /** A sail full of wind; `flutter` moves it a little. */
 export class Sailboat {
-  readonly obj = new THREE.Group(); readonly tiller = part(grp(0, 0.62, -2.15)); readonly boom = part(grp(0, 1.0, 0.75)); private cloth: THREE.BufferAttribute; private flat: Float32Array; private jib: THREE.BufferAttribute; private jibFlat: Float32Array;
+  readonly obj = new THREE.Group(); readonly tiller = part(grp(0, 0.62, -2.15)); readonly boom = part(grp(0, 1.0, 0.75)); private cloth: THREE.BufferAttribute; private flat: Float32Array; private jib: THREE.BufferAttribute; private jibFlat: Float32Array; private sails: THREE.Object3D[];
   constructor() {
     const g = this.obj, wood = M('#8A6440'), dark = M('#5B3F28'), rope = M('#C9B283');
     const body = new THREE.Mesh(hull(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })); body.castShadow = body.receiveShadow = true; g.add(body);
     const model = grp(); g.add(model);
-    for (let i = -6; i <= 6; i++) { const w = 1.35 * (i > 3 ? 1 - (i - 3) * 0.2 : i < -5 ? 0.85 : 1); add(RB(w, 0.03, 0.3, 0.01), M(i % 2 ? '#A07B52' : '#94704A'), 0, 0.1, i * 0.32, model); }
+    for (let i = -6; i <= 6; i++) { const w = 2 * Math.min(inner(i * 0.32 - 0.15), inner(i * 0.32 + 0.15)) - 0.06; if (w < 0.2) continue; add(RB(w, 0.03, 0.3, 0.01), M(i % 2 ? '#A07B52' : '#94704A'), 0, 0.1, i * 0.32, model); }
     for (const z of [-1.55, 0.15]) add(RB(1.52, 0.06, 0.36, 0.02), wood, 0, 0.42, z, model);
     add(CYL(0.045, 0.06, 4.7, 10), wood, 0, 2.4, 0.8, model); add(SPH(0.06), dark, 0, 4.76, 0.8, model); add(RB(0.3, 0.14, 0.3, 0.03), dark, 0, 0.18, 0.8, model);
     for (const [x, z] of [[-0.82, 0.55], [0.82, 0.55]]) line(model, rope, [0, 4.5, 0.8], [x, 0.6, z]); line(model, rope, [0, 4.6, 0.8], [0, 0.95, 2.45]); line(model, rope, [0, 4.6, 0.8], [0, 0.8, -2.45]);
     const pole = add(CYL(0.018, 0.022, 0.85, 8), dark, 0.36, 1.05, -2.3, model); pole.rotation.z = -0.08; add(CYL(0.05, 0.06, 0.13, 10), M('#4B4C50'), 0.4, 1.53, -2.3, model);
-    add(TOR(0.16, 0.03, 6, 16), rope, -0.5, 0.17, 0.9, model).rotation.x = Math.PI / 2; add(RB(0.42, 0.3, 0.3, 0.04), M('#A0764A'), 0.45, 0.28, 1.35, model); add(BOX(0.44, 0.02, 0.32), dark, 0.45, 0.42, 1.35, model);
+    add(TOR(0.16, 0.03, 6, 16), rope, -0.5, 0.17, 0.9, model).rotation.x = Math.PI / 2; add(RB(0.36, 0.26, 0.28, 0.04), M('#A0764A'), 0.3, 0.25, 1.22, model); add(BOX(0.38, 0.02, 0.3), dark, 0.3, 0.38, 1.22, model);
     const rudder = add(BOX(0.05, 0.75, 0.3), dark, 0, 0.12, -2.62, model); rudder.castShadow = true; bake(model);
     const bar = add(CYL(0.024, 0.03, 1.0, 8), wood, 0, 0.06, 0.5, this.tiller); bar.rotation.x = Math.PI / 2 - 0.1; g.add(this.tiller); bake(this.tiller);
     const b = add(CYL(0.03, 0.035, 2.75, 8), wood, 0, 0, -1.35, this.boom); b.rotation.x = Math.PI / 2; bake(this.boom); g.add(this.boom);
     const s = cloth([[0, 0.08, -0.06], [0, 0.08, -2.65], [0, 3.55, -0.05]], '#EFE3C6', true); this.boom.add(s.mesh); this.cloth = s.at; this.flat = s.flat;
-    const j = cloth([[0, 0.98, 2.35], [0, 1.05, 0.95], [0, 4.1, 0.92]], '#E2C79A', false); g.add(j.mesh); this.jib = j.at; this.jibFlat = j.flat;
+    const j = cloth([[0, 0.98, 2.35], [0, 1.05, 0.95], [0, 4.1, 0.92]], '#E2C79A', false); g.add(j.mesh); this.jib = j.at; this.jibFlat = j.flat; this.sails = [s.mesh, j.mesh];
+  }
+  /** At rest by the pier: the sails are down and rolled up on the boom. */
+  furl(): this {
+    for (const o of this.sails) o.removeFromParent();
+    const roll = add(CYL(0.1, 0.13, 2.5, 9), M('#E4D6B4'), 0, 0.1, -1.35, this.boom); roll.rotation.x = Math.PI / 2; for (const z of [-0.5, -1.2, -1.9]) add(TOR(0.125, 0.014, 5, 12), M('#8A6A3A'), 0, 0.1, z, this.boom);
+    return this;
   }
   /** Wind in the sails: side = which way the sail is blown (-1..1). */
   blow(t: number, side: number) {

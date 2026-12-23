@@ -3,7 +3,7 @@
  * - Fog of war: the island starts hidden; every step the child walks clears the fog around them.
  * - Walking: tap a tile, the explorer walks the shortest path on land. The river can be crossed only on the
  *   stepping stones (the ford) or by going round the spring on the hill.
- * - Finds: places to discover (wood, water, food, stone, soil, ruins, pages of Noor's journal).
+ * - Finds: places to discover (wood, water, food, stone, soil, ruins).
  *   Each find helps a goal of the survival board.
  * - Map questions from the child's real map (distances, scale, compass), by age stage.
  * 1 tile = 1 m, as in phase 1. North is the top of the map (smaller z).
@@ -11,7 +11,7 @@
 import type { House } from './shelter';
 import type { Piece } from './interior';
 import type { Res } from './resources';
-import { N, OLD_N, RESERVED, idx, inside, footprint, decorAt, shelterSpot, LIGHT, type Terrain, type Placed } from './world';
+import { N, RESERVED, idx, inside, footprint, decorAt, shelterSpot, LIGHT, HOME, DOOR, type Terrain, type Placed } from './world';
 import type { Stage } from './placement';
 import type { Problem } from './problems';
 import { SeededRandom } from '../core/rng';
@@ -25,11 +25,12 @@ export const GOAL_INFO: Record<Goal, { emoji: string; name: string }> = {
 
 /** The stepping stones across the river (west of the shelter): its east and west sides are land. */
 export const FORD = idx(7, 14);
+/** A hole in the rocks by the eastern sea. */
+export const CAVE = { x: 19, z: 19 };
 
 /** What can be gathered in the far parts of the island (rules in resources.ts). */
 export type SiteId = 'bamboo' | 'olives' | 'quarry' | 'clay' | 'salt' | 'bees' | 'dates' | 'wreck';
-export type FindId = SiteId | 'lookout' | 'woods' | 'stream' | 'figs' | 'rocks' | 'fishing' | 'soil' | 'spring' | 'oldwell' | 'windmill'
-  | 'page1' | 'page2' | 'page3' | 'page4' | 'page5';
+export type FindId = SiteId | 'lookout' | 'woods' | 'stream' | 'figs' | 'rocks' | 'fishing' | 'soil' | 'spring' | 'oldwell' | 'windmill';
 export interface Find {
   id: FindId;
   x: number; z: number;
@@ -38,7 +39,6 @@ export interface Find {
   goal?: Goal;
   /** What the mentor says when it is found (true, short). */
   say: string;
-  page?: number;          // a page of Noor's journal (1..5)
 }
 
 /**
@@ -54,8 +54,6 @@ export interface Find {
  * - A suction hand pump lifts water about 7 m at sea level (Akvopedia, https://akvopedia.org/wiki/Suction_plunger_handpump).
  */
 export const FINDS: Find[] = [
-  { id: 'page1', x: 15, z: 21, emoji: '📜', name: 'A journal page', page: 1,
-    say: 'A page from a notebook, half buried in the sand! Somebody wrote to us.' },
   { id: 'woods', x: 17, z: 15, emoji: '🌳', name: 'The woods', goal: 'shelter',
     say: 'Trees and fallen branches: wood for a shelter and for a fire.' },
   { id: 'stream', x: 8, z: 13, emoji: '🏞️', name: 'The stream', goal: 'water',
@@ -70,14 +68,10 @@ export const FINDS: Find[] = [
     say: 'Dark, soft soil near the stream. Plants would grow well here one day.' },
   { id: 'spring', x: 15, z: 9, emoji: '⛲', name: 'The spring', goal: 'water',
     say: 'This is where the stream begins: the water comes out of the hill. Still, we boil it to be safe.' },
-  { id: 'page2', x: 16, z: 17, emoji: '📜', name: 'A journal page', page: 2, say: 'Another page, stuck in a bush.' },
-  { id: 'page3', x: 19, z: 19, emoji: '📜', name: 'A journal page', page: 3, say: 'A tin box on a high ledge in the cave, still dry. Inside: a page, and a blue scarf.' },
   { id: 'oldwell', x: 8, z: 7, emoji: '🕳️', name: 'An old well', goal: 'water',
-    say: 'Dry and broken. Did Noor dig it?' },
-  { id: 'page4', x: 9, z: 7, emoji: '📜', name: 'A journal page', page: 4, say: 'A page tucked between the well stones.' },
+    say: 'Dry and broken. Its rope is gone, and the bucket too.' },
   { id: 'windmill', x: 17, z: 11, emoji: '🌬️', name: 'A broken windmill', goal: 'tools',
     say: 'The storm tore off a sail. Maybe one day we can fix it.' },
-  { id: 'page5', x: 16, z: 10, emoji: '📜', name: 'A journal page', page: 5, say: 'The last page, pinned under a rock by the windmill. And a key!' },
   { id: 'bamboo', x: 23, z: 14, emoji: '🎋', name: 'Bamboo grove', say: 'Bamboo! It is a grass, not a tree, and some kinds grow taller than a hand is long in one single day.' },
   { id: 'olives', x: 28, z: 8, emoji: '🫒', name: 'Old olive trees', say: 'Somebody planted these long ago, in rows. Olives give oil for food, and for lamps.' },
   { id: 'lookout', x: 33, z: 8, emoji: '🔭', name: 'The high lookout', say: 'You can see everything from here! The whole Highlands, and far away in the south a coast full of palms.' },
@@ -89,15 +83,6 @@ export const FINDS: Find[] = [
   { id: 'wreck', x: 33, z: 33, emoji: '🚢', name: 'An old shipwreck', say: 'An old ship, asleep in the sand. No light guided this one. Its sails and ropes can still help us.' },
 ];
 export const FIND = Object.fromEntries(FINDS.map((f) => [f.id, f])) as Record<FindId, Find>;
-
-/** Noor's journal, written "for whoever comes next" (the first book of the Library; the story is in noor.ts). */
-export const PAGES: { title: string; text: string; src?: string }[] = [
-  { title: 'For whoever comes next', text: 'My name is Noor. I keep the light on Hope Island. If you are reading this, you stand where I once stood: wet, tired and alive. So first things first: shelter, water, fire, food, tools. I write down what I learn, so you do not have to start from nothing.' },
-  { title: 'Safe water', text: 'The stream looks clean. It still made me ill for three days. Now I boil it: a rolling boil for 1 minute kills the germs (3 minutes high up in the mountains). I keep my best things in the cave by the sea. Look at my little map.', src: 'CDC' },
-  { title: 'The night of the red light', text: 'A ship is calling out on the reef: a red light, up and down. Nobody else can hear them. I must go. The lamp has oil for two nights. If I am not back by then, please, whoever you are: do not let it stay dark. Without it I cannot find the way through the rocks.' },
-  { title: 'The well', text: 'I dug this well 6 m deep and put a hand pump on top. A pump that sucks from above can only lift water about 7 m, so I did not dig deeper. Digging wells is dangerous: the walls can fall in. Only grown-ups with the right tools do it. The wind can do the pumping: I hung the tower key at the mill.', src: 'Akvopedia' },
-  { title: 'The star that never moves', text: 'The wind on this hill is strong. My mill pumps water and presses olives into oil for the lamp. When I come home at night I look for the one star that never moves. It always stands in the north, and so does my tower.', src: 'NASA' },
-];
 
 /* ---------------------------------------------------------------- the fog */
 /** The fog as a string of '0' (hidden) and '1' (seen), one per tile. Easy to save, easy to read. */
@@ -124,25 +109,28 @@ export function seenShare(t: Terrain, fog: string): number {
 
 /* ---------------------------------------------------------------- walking */
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-/** Tiles the explorer can stand on: land, not the river (except the stepping stones), not inside a building. */
 /** Tiles kept free of trees: the finds (not the woods), the stepping stones and their banks, the first shelter. */
-for (const f of FINDS) if (!f.page && !['woods', 'stream', 'soil', 'spring'].includes(f.id)) RESERVED.add(idx(f.x, f.z));
-RESERVED.add(idx(FIND.page3.x, FIND.page3.z)); RESERVED.add(idx(14, 19));
+for (const f of FINDS) if (!['woods', 'stream', 'soil', 'spring'].includes(f.id)) RESERVED.add(idx(f.x, f.z));
+RESERVED.add(idx(CAVE.x, CAVE.z));
 export function clearTiles(t: Terrain): Set<number> {
   const c = new Set<number>(FINDS.filter((f) => f.id !== 'woods').map((f) => idx(f.x, f.z)));
   for (const d of [-1, 0, 1]) c.add(FORD + d);
+  for (let z = DOOR.z; z <= (t.boat / N | 0); z++) c.add(idx(DOOR.x, z));                       // the path from the pier to the door
   const s = shelterSpot(t);
   for (let z = s.z - 1; z <= s.z + 3; z++) for (let x = s.x - 1; x <= s.x + 3; x++) if (inside(x, z)) c.add(idx(x, z));
   return c;
 }
+/** Tiles nobody can walk through: trees, buildings, the pier, the lighthouse and the old house. */
 export function blockedSet(t: Terrain, items: Placed[]): Set<number> {
   const b = new Set<number>(), used = new Set<number>(), keep = clearTiles(t);
   for (const p of items) for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) used.add(idx(x, z));
   for (let i = 0; i < N * N; i++) { const d = used.has(i) ? null : decorAt(t, i, keep); if (d && d !== 'rock') b.add(i); }
   for (const p of items) if (p.kind !== 'pipe' && p.kind !== 'channel') for (const [x, z] of footprint(p.kind, p.x, p.z, p.r, p)) b.add(idx(x, z));
   b.add(t.boat); b.add(idx(LIGHT.x, LIGHT.z));
+  for (let z = HOME.z; z < HOME.z + HOME.d; z++) for (let x = HOME.x; x < HOME.x + HOME.w; x++) b.add(idx(x, z));
   return b;
 }
+/** Land, not the river (except the stepping stones), not inside a building. */
 export const canStand = (t: Terrain, blocked: Set<number>, i: number) => t.h[i] > 0 && (!t.river[i] || i === FORD) && !blocked.has(i);
 
 /**
@@ -187,11 +175,9 @@ export function findPath(t: Terrain, blocked: Set<number>, from: number, to: num
 }
 
 /** Finds the child is close enough to see (on the tile or next to it), not found yet, and not under fog. */
-/** Noor's pages come in order: each one leads to the next, so a later page stays hidden until then. */
-export const pageReady = (f: Find, have: string[]) => !f.page || FINDS.every((g) => !g.page || g.page >= f.page! || have.includes(g.id));
 export function findsNear(x: number, z: number, have: string[], fog: string, t?: Terrain): Find[] {
   return FINDS.filter((f) => {
-    if (have.includes(f.id) || !pageReady(f, have)) return false;
+    if (have.includes(f.id)) return false;
     if (f.id === 'woods') return Math.hypot(f.x - x, f.z - z) <= 2.3;                       // the edge of the woods is enough
     if (f.id === 'stream' && t) {                                                             // any bank of the stream
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const i = idx(x + dx, z + dz); if (inside(x + dx, z + dz) && t.river[i] && t.h[i] > 0 && i !== t.spring && isSeen(fog, i)) return true; }
@@ -210,7 +196,7 @@ export function boardOf(b: BoardInput): GoalView[] {
   const has = (id: FindId) => b.finds.includes(id);
   const out: GoalView[] = [];
   out.push(b.shelter >= 2 ? { goal: 'shelter', state: 3, next: b.shelter >= 3 ? 'A strong house. Well done!' : 'A hut keeps you dry. One day: a real house.' }
-    : b.shelter === 1 ? { goal: 'shelter', state: 2, next: b.hutPct === undefined ? 'A lean-to for now. Draw and build a hut.' : b.hutPct >= 100 ? 'The hut is built. Will it stay dry in a storm?' : `A lean-to for now. Your hut is ${b.hutPct}% built.` }
+    : b.shelter === 1 ? { goal: 'shelter', state: 2, next: b.hutPct === undefined ? 'The old house has holes in its roof. You can also draw and build your own hut.' : b.hutPct >= 100 ? 'The hut is built. Will it stay dry in a storm?' : `The old roof still leaks. Your hut is ${b.hutPct}% built.` }
       : has('woods') ? { goal: 'shelter', state: 1, next: 'You found wood. Build a shelter before dark.' }
         : { goal: 'shelter', state: 0, next: 'Find wood for a shelter.' });
   out.push(b.boiled ? { goal: 'water', state: 3, next: 'Safe water every day.' }
@@ -257,7 +243,7 @@ function numberChoices(right: number, rng: SeededRandom, near: number[]): { choi
  * Engineers use a scale and the compass; Planners use straight-line distance and bearings.
  */
 export function mapQuestion(stage: Stage, level: number, from: { x: number; z: number; name: string }, finds: Find[], rng: SeededRandom): Problem | null {
-  const places = finds.filter((f) => f.page === undefined && (f.x !== from.x || f.z !== from.z));
+  const places = finds.filter((f) => (f.x !== from.x || f.z !== from.z));
   if (!places.length) return null;
   const f = places[rng.range(0, places.length - 1)];
   const dx = f.x - from.x, dz = f.z - from.z, ax = Math.abs(dx), az = Math.abs(dz);
@@ -300,14 +286,12 @@ export function mapQuestion(stage: Stage, level: number, from: { x: number; z: n
 }
 
 /* ---------------------------------------------------------------- the quest save */
-export type KeepsakeKind = 'tracks' | 'lamp' | 'figs' | 'sundial' | 'cairn' | 'flag';
-export interface Keepsake { kind: KeepsakeKind; x: number; z: number; colour?: string }
 export interface Quest {
   v: 1;
   fog: string;
   finds: string[];
   at: number;                 // where the explorer stands (tile index)
-  shelter: 0 | 1 | 2 | 3;     // 0 none, 1 lean-to, 2 hut, 3 house
+  shelter: 0 | 1 | 2 | 3;     // 0 none, 1 the old house, 2 a hut of your own, 3 a stone house
   fireLit: boolean;
   boiled: boolean;
   tools: number;
@@ -325,20 +309,15 @@ export interface Quest {
   crop?: 'beans' | 'wheat' | 'tomato';
   dam?: number;               // the river tile with the dam
   pathDay?: number;           // the farm day of the last path step (one a day)
-  keepsake?: Keepsake;        // what the first mission left at the camp (from the child's interests)
   room?: Piece[];             // furniture inside the hut
-  told?: string[];            // evenings already told (noor.ts), and 'id+' once somebody remembered a choice
-  chose?: Record<string, number>;   // the choices people remember
-  sniffDay?: number;          // the farm day the pet last led to a page
+  told?: string[];            // the diary pages that were offered already
   res?: Partial<Record<Res, number>>;        // what the child gathered (resources.ts)
   gathered?: Partial<Record<SiteId, number>>;   // the farm day of the last visit to each place
   made?: string[];            // things made from it
   mill?: boolean;             // the windmill turns again
-  relit?: boolean;            // the lighthouse shines, Noor is home
-  ending?: boolean;           // the child taught the next castaway
   today?: { day: number; did: string[] };   // S5: what we did today (campfire recap)
 }
-const KEY = 'journey.quest.v1';
+const KEY = 'journey.quest.v2';
 export const QUEST_KEY = KEY;
 export const newQuest = (t: Terrain): Quest => {
   const bx = t.boat % N, bz = (t.boat / N) | 0;
@@ -347,20 +326,11 @@ export const newQuest = (t: Terrain): Quest => {
 /** An island that skips the story (phase 1 testers' saves, tests): no fog, nothing found yet. */
 export const openQuest = (t: Terrain): Quest => ({ ...newQuest(t), fog: fogAll(true), shelter: 2, fireLit: true });
 
-/** A save from the smaller island: the same places, now on the bigger map. */
-function growSave(q: Partial<Quest>): void {
-  const move = (i: number) => idx(i % OLD_N, (i / OLD_N) | 0), fog = fogAll(q.fog === '1'.repeat(OLD_N * OLD_N)).split('');
-  [...q.fog!].forEach((c, i) => { fog[move(i)] = c; });
-  q.fog = fog.join('');
-  if (Number.isInteger(q.at)) q.at = move(q.at!);
-  if (Number.isInteger(q.dam)) q.dam = move(q.dam!);
-}
 export function loadQuest(t: Terrain, st: Pick<Storage, 'getItem'> = localStorage): Quest | null {
   try {
     const q = JSON.parse(st.getItem(KEY) || 'null') as Partial<Quest> | null;
     if (!q || q.v !== 1) return null;
     const b = newQuest(t);
-    if (q.fog?.length === OLD_N * OLD_N) growSave(q);
     const fog = typeof q.fog === 'string' && q.fog.length === N * N && /^[01]+$/.test(q.fog) ? q.fog : b.fog;
     const at = Number.isInteger(q.at) && q.at! >= 0 && q.at! < N * N && t.h[q.at!] > 0 ? q.at! : b.at;
     return { ...b, ...q, fog, at, finds: Array.isArray(q.finds) ? q.finds.filter((f) => f in FIND) : [] } as Quest;

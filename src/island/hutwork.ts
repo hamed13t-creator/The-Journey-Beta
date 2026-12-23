@@ -40,7 +40,7 @@ export interface HutCtx {
   day: () => number;
   /** The hut came through the storm dry. */
   finished: () => void;
-  /** Camera on the hut, the child and Tamo beside it. */
+  /** Camera on the hut, the child beside it. */
   focus: () => void;
 }
 
@@ -48,11 +48,11 @@ export interface HutCtx {
 /** The dial for one trip's load or the number of trips, in the words of each age. */
 async function gatherPlan(c: HutCtx, hs: House, rates: Rates): Promise<{ load: number; trips: number }> {
   const m = c.mentor, easy = c.easy(), what = haulNow(hs), fair = fairLoad(what, rates), left = leftNow(hs), icon = what === 'logs' ? '🪵' : '🌾';
-  const per = pieceOf(what), donkey = c.donkey(), friend = donkey ? 'Dusty' : 'Tamo';
+  const per = pieceOf(what), donkey = c.donkey(), friend = donkey ? 'Dusty' : 'Your back';
   const face = (n: number) => (n > fair ? `${friend}: 😣` : n >= fair - 1 ? `${friend}: 😀` : `${friend}: 🙂`);
   const load = await dial(m, 'tamo', easy
-    ? `${what === 'logs' ? 'To the woods! Load the logs.' : 'To the stream! Load the reeds.'} Not too heavy for ${friend}!`
-    : `${what === 'logs' ? 'The poles are 2 m long' : 'Each bundle covers 1 m² of roof'}. Load up for each trip. ${donkey ? 'Dusty takes a fair share, but she sits down when it is too much.' : 'We carry them on our shoulders, you and me.'}`,
+    ? `${what === 'logs' ? 'To the woods! Load the logs.' : 'To the stream! Load the reeds.'} ${donkey ? 'Not too heavy for Dusty!' : 'Not too heavy!'}`
+    : `${what === 'logs' ? 'The poles are 2 m long' : 'Each bundle covers 1 m² of roof'}. Load up for each trip. ${donkey ? 'Dusty takes a fair share, but she sits down when it is too much.' : 'You carry them on your shoulder.'}`,
     { icon, min: 1, max: fair + 4, start: 1, unit: what === 'logs' ? 'poles a trip' : 'bundles a trip', pictures: easy, live: face, go: 'Load up ▸' });
   if (easy) return { load, trips: TRIPS_PER_DAY };
   const trips = await dial(m, 'tamo', `${what === 'logs' ? 'The walls still need' : 'The roof still needs'} ${left} ${what === 'logs' ? 'm of poles' : 'm² of reeds'}. How often do we go before dark? There is light for ${TRIPS_PER_DAY} trips.`,
@@ -70,18 +70,18 @@ export async function gatherScene(c: HutCtx): Promise<void> {
   m.hide();
   const from = c.hutTile(), r = haul(h0, load, trips, rates), logs = r.what === 'logs', to = logs ? c.woods : c.reeds(), prop = logs ? 'log' : 'reeds';
   const shown = Math.min(3, r.trips);
-  await Promise.all([c.walk('kid', from, to, shown, prop), c.walk('tamo', [from[0] + 1, from[1]], to, shown, prop)]);
+  await c.walk('kid', from, to, shown, prop);
   const hs: House = { ...r.house, day: c.day() };
   c.setHouse(hs); c.refresh(); sfx.place();
   const pr = progress(hs), unit = logs ? 'm' : 'm²', per = pieceOf(r.what), fair = fairLoad(r.what, rates), carried = Math.min(load, fair);
   if (r.tired) await m.say('tamo', c.donkey()
-    ? `Dusty sat down in the path and would not move! ${easy ? 'Too heavy.' : `${load} was too much for one trip, so we managed only ${r.trips} trips.`} Look at her face. A lighter load gets more done.`
-    : `Oof! My back! ${easy ? 'Too heavy for us.' : `${load} was too much for one trip, so we managed only ${r.trips} trips.`} A lighter load gets more done.`, ['Sorry! ▸']);
+    ? `Dusty sat down in the path and would not move! ${easy ? 'Too heavy.' : `${load} was too much for one trip, so you managed only ${r.trips} trips.`} Look at her face. A lighter load gets more done.`
+    : `Oof! Your back! ${easy ? 'Too heavy.' : `${load} was too much for one trip, so you managed only ${r.trips} trips.`} A lighter load gets more done.`, ['Sorry! ▸']);
   if (pr.done) { await stormTest(c); return; }
   const sum = easy ? '' : `${carried}${logs ? ' poles × 2 m' : ' bundles'} × ${r.trips} trips = ${carried * per * r.trips} ${unit}. `;
   const wallsJustDone = logs && pr.walls >= 1;
   const see = wallsJustDone ? `The walls are up!${r.over ? ` ${easy ? 'Some logs are left' : `${r.over} m is left over`}: good firewood.` : ' Not a stick left over.'} Next: reeds for the roof.`
-    : logs ? `Look, the walls are ${pr.walls > 0.6 ? 'over my head' : pr.walls > 0.3 ? 'up to my belt' : 'up to my knees'}.${easy ? '' : ` ${r.short} m to go.`}`
+    : logs ? `Look, the walls are ${pr.walls > 0.6 ? 'over your head' : pr.walls > 0.3 ? 'up to your belt' : 'up to your knees'}.${easy ? '' : ` ${r.short} m to go.`}`
       : `The roof is growing from the bottom up, like fish scales.${easy ? '' : ` ${r.short} m² to go.`}`;
   await m.say('tamo', `${sum}${see}`, ['Rest now ▸']);
 }
@@ -116,7 +116,7 @@ export async function stormTest(c: HutCtx): Promise<void> {
     }
     const fixed: House = { ...hs, ...fixPlan(hs), leaked: true, fixed: true };
     c.setHouse(fixed); c.refresh(); c.learn('thatch');
-    await m.say('tamo', `Good thinking. ${flat ? 'A steeper roof is a bigger roof, so ' : ''}we need ${thatchNeeded(fixed) - hs.thatch} m² more reeds. Tonight we sleep dry in the lean-to. Tomorrow we cut more reeds and finish it.`, ['OK ▸']);
+    await m.say('tamo', `Good thinking. ${flat ? 'A steeper roof is a bigger roof, so ' : ''}we need ${thatchNeeded(fixed) - hs.thatch} m² more reeds. Tonight you sleep in the old house. Tomorrow we cut more reeds and finish it.`, ['OK ▸']);
     c.storm(false);
     return;
   }

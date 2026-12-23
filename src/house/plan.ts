@@ -15,7 +15,7 @@ export const WALLS: Wall[] = [
   { id: 'north', ax: -W, az: -D, bx: W, bz: -D, openings: [
     { id: 'kitchen-window', kind: 'window', at: 3.1, w: 1.5, sill: 0.55, top: 1.95 }, { id: 'children-window', kind: 'window', at: 7.3, w: 1.2, sill: 0.95, top: 2.05 }] },
   { id: 'west', ax: -W, az: D, bx: -W, bz: -D, openings: [] },
-  { id: 'south', ax: -W, az: D, bx: W, bz: D, low: 0.42, openings: [{ id: 'front-door', kind: 'door', at: 1.4, w: 1.05, sill: 0, top: 2.15 }] },
+  { id: 'south', ax: -W, az: D, bx: W, bz: D, low: 0.42, openings: [{ id: 'front-door', kind: 'door', at: 1.4, w: 1.05, sill: 0, top: 2.15 }, { id: 'bench-window', kind: 'window', at: 3.35, w: 1.2, sill: 0.95, top: 2.05 }, { id: 'desk-window', kind: 'window', at: 6.05, w: 1.4, sill: 0.95, top: 2.05 }] },
   { id: 'east', ax: W, az: D, bx: W, bz: -D, low: 0.42, openings: [{ id: 'east-window', kind: 'window', at: 2, w: 1.3, sill: 0.95, top: 2.05 }] },
   { id: 'split', ax: SPLIT, az: -D, bx: SPLIT, bz: D, low: 1.05, openings: [{ id: 'children-door', kind: 'door', at: 2.5, w: 1, sill: 0, top: 2.1 }, { id: 'grand-door', kind: 'door', at: 4.7, w: 1, sill: 0, top: 2.1 }] },
   { id: 'cross', ax: SPLIT, az: 0.25, bx: W, bz: 0.25, low: 1.05, openings: [] },

@@ -1,12 +1,11 @@
 /**
- * Story beta S1: models for the places to discover (code-built, low-poly). Each is centred on its tile.
- * Journal pages float and turn (one moving part each); everything else is baked with the island.
+ * Models for the places to discover (code-built, low-poly). Each is centred on its tile and baked with the island.
  */
 import * as THREE from 'three';
 import { RB, BOX, SPH, CYL, CONE, M, grp, add, part, bake, hash } from './kit';
-import type { FindId, KeepsakeKind } from './explore';
+import type { FindId } from './explore';
 
-const C = { stone: '#A9A9A2', stoneD: '#7E7E78', trunk: '#8B6B4A', fig: '#5C8F3A', figD: '#4A7A2E', fruit: '#6B3A6B', soil: '#4A3020', sprout: '#7CC453', paper: '#FFF4D6', ink: '#7A5A3A' };
+const C = { stone: '#A9A9A2', stoneD: '#7E7E78', trunk: '#8B6B4A', fig: '#5C8F3A', figD: '#4A7A2E', fruit: '#6B3A6B', soil: '#4A3020', sprout: '#7CC453' };
 
 function boulders(seed: number, n: number, r: number, spread: number, col = C.stone, g = grp()): THREE.Group {
   for (let i = 0; i < n; i++) {
@@ -18,14 +17,6 @@ function boulders(seed: number, n: number, r: number, spread: number, col = C.st
 
 export function findModel(id: FindId, seed: number): THREE.Group | null {
   const g = grp();
-  if (id.startsWith('page')) {
-    const p = part(grp(0, 0.12, 0, g));
-    add(RB(0.22, 0.01, 0.28, 0.005), M(C.paper), 0, 0, 0, p).rotation.z = 0.15;
-    for (let i = 0; i < 3; i++) add(BOX(0.14, 0.012, 0.015), M(C.ink), 0, 0.004, -0.07 + i * 0.05, p);
-    add(CYL(0.18, 0.18, 0.012, 14), M('#FFE27A', { emissive: '#FFD23F', emissiveIntensity: 0.6 }), 0, -0.1, 0, p);
-    bake(g, false);
-    return g;
-  }
   switch (id) {
     case 'figs':
       [[-0.2, -0.15, 1], [0.25, 0.2, 0.85]].forEach(([x, z, s]) => {
@@ -149,37 +140,6 @@ function siteModel(id: FindId, seed: number, g: THREE.Group): THREE.Group | null
     default: return null;
   }
   return g;
-}
-
-/** What the first mission left at the camp. */
-export function keepsakeModel(kind: KeepsakeKind, colour = '#D8483C'): THREE.Group {
-  const g = grp(), wood = '#6E4B2A';
-  switch (kind) {
-    case 'tracks':                                            // a water bowl for whoever left the hoof prints
-      add(CYL(0.2, 0.14, 0.1, 12), M('#9A6A3C'), 0, 0.05, 0, g); add(CYL(0.17, 0.17, 0.015, 12), M('#6FB7D6'), 0, 0.095, 0, g);
-      for (let i = 0; i < 4; i++) add(CYL(0.045, 0.045, 0.012, 8), M('#8E7B5A'), 0.28 + i * 0.13, 0.01, 0.12 + (i % 2) * 0.12, g);
-      break;
-    case 'lamp':
-      add(CYL(0.03, 0.04, 0.8, 6), M(wood), 0, 0.4, 0, g); add(BOX(0.24, 0.03, 0.03), M(wood), 0.1, 0.76, 0, g);
-      add(CYL(0.06, 0.07, 0.12, 8), M('#FFE9A8', { emissive: '#FFC24A', emissiveIntensity: 0.8 }), 0.2, 0.64, 0, g); add(CONE(0.08, 0.06, 8), M('#B9772A'), 0.2, 0.73, 0, g);
-      break;
-    case 'figs':
-      add(CYL(0.2, 0.15, 0.16, 10), M('#B98B4E'), 0, 0.08, 0, g);
-      for (let i = 0; i < 7; i++) add(SPH(0.055, 7, 5), M(C.fruit), Math.cos(i) * 0.1, 0.18 + (i % 2) * 0.03, Math.sin(i) * 0.1, g);
-      break;
-    case 'sundial':
-      add(CYL(0.018, 0.022, 0.5, 6), M(wood), 0, 0.25, 0, g);
-      for (let i = 0; i < 7; i++) { const a = -0.3 + i * 0.6; add(SPH(0.05, 6, 4), M(i % 2 ? C.stone : '#E9E2D0'), Math.cos(a) * 0.32, 0.03, Math.sin(a) * 0.32, g).scale.y = 0.6; }
-      break;
-    case 'cairn':
-      for (let i = 0; i < 5; i++) add(SPH(0.2 - i * 0.034, 7, 5), M(i % 2 ? C.stone : C.stoneD), (hash(i) - 0.5) * 0.04, 0.07 + i * 0.13, 0, g).scale.y = 0.55;
-      break;
-    case 'flag':
-      add(CYL(0.022, 0.03, 1.1, 6), M(wood), 0, 0.55, 0, g);
-      add(BOX(0.42, 0.26, 0.015), M(colour), 0.23, 0.92, 0, g); add(SPH(0.05, 8, 6), M('#FFF4D6'), 0.22, 0.92, 0.01, g).scale.z = 0.3;
-      break;
-  }
-  return bake(g) as THREE.Group;
 }
 
 /** The sea cave: an arch of rock over dark water. */

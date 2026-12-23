@@ -10,7 +10,7 @@ import { cellsOf, turnCell, goodShape, type Shape } from './shape';
 /** The first beta was 24 x 24; the west part of the map still has the same places on the same tiles. */
 export const N = 40, OLD_N = 24;
 export type Level = 0 | 1 | 2 | 3;
-export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'leanto' | 'channel' | 'raft';
+export type Kind = 'hut' | 'pen' | 'field' | 'well' | 'tank' | 'pipe' | 'shed' | 'channel' | 'raft';
 export type Turn = 0 | 1 | 2 | 3;
 
 /** A placed thing. A hut the child drew has its own size (w, d in tiles = metres); everything else uses KINDS. */
@@ -29,11 +29,10 @@ export const KINDS: Record<Kind, KindInfo> = {
   shed: { name: 'Workshop', w: 2, d: 2, max: 1, emoji: '🛠️', hint: 'Make pipes, buckets and stands, safely' },
   channel: { name: 'Channel', w: 1, d: 1, max: 40, emoji: '🏞️', hint: 'A ditch that brings stream water, downhill all the way' },
   raft: { name: 'Raft', w: 1, d: 2, max: 1, emoji: '🛶', hint: 'Logs tied with rope: it floats because wood is lighter than water' },
-  leanto: { name: 'Lean-to', w: 2, d: 2, max: 1, emoji: '⛺', hint: 'Your first shelter, from night 1. Now it keeps the firewood dry' },
 };
 export const KIND_ORDER: Kind[] = ['hut', 'pen', 'field', 'well', 'tank', 'pipe', 'shed'];
 
-export type Why = 'find' | 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
+export type Why = 'find' | 'home' | 'light' | 'edge' | 'sea' | 'river' | 'slope' | 'taken' | 'boat' | 'limit';
 export const WHY_TEXT: Record<Why, string> = {
   edge: 'That is off the island.',
   sea: 'That is in the sea. Build on land.',
@@ -42,15 +41,20 @@ export const WHY_TEXT: Record<Why, string> = {
   slope: 'The ground is not flat there. Pick ground at one height.',
   taken: 'Something is already there.',
   light: 'The old lighthouse stands there.',
-  boat: 'Your boat is there. Keep the beach free.',
+  home: 'The old house stands there. Keep a way to the door.',
+  boat: 'The old pier starts there. Keep the way to the boat free.',
   limit: 'You already have enough of these for now.',
 };
 
 export interface Terrain { h: Level[]; river: boolean[]; spring: number; boat: number; riverPath: number[] }
 
 export const idx = (x: number, z: number) => z * N + x;
-/** Noor's lighthouse stands here, on the north edge of the hill (story "The Last Light"). Nothing is built or grows on it. */
+/** The old lighthouse stands here, on the north edge of the hill. Nothing is built or grows on it. */
 export const LIGHT = { x: 15, z: 7 };
+/** The old house of the grandparents, and the tile in front of its door. */
+export const HOME = { x: 11, z: 14, w: 5, d: 4 };
+export const DOOR = { x: 12, z: 18 };
+export const isHome = (x: number, z: number) => x >= HOME.x && x < HOME.x + HOME.w && z >= HOME.z && z < HOME.z + HOME.d;
 export const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -129,6 +133,7 @@ export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id
   if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
   if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
   if (tiles.some(([x, z]) => x === LIGHT.x && z === LIGHT.z)) return 'light';
+  if (tiles.some(([x, z]) => isHome(x, z) || (x === DOOR.x && z === DOOR.z))) return 'home';
   const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';
   const used = new Set(others.flatMap((o) => footprint(o.kind, o.x, o.z, o.r, o).map(([x, z]) => idx(x, z))));
@@ -164,7 +169,7 @@ export const WOODS = { x: 17, z: 15, r: 2.3 };
 const hash01 = (n: number) => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h >>> 0) / 4294967296; };
 export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set()): Decor | null {
   const l = t.h[i], x = i % N, z = (i / N) | 0, s = x < OLD_N && z < OLD_N ? z * OLD_N + x : 1000 + i;   // the first part of the island keeps its trees
-  if (!l || t.river[i] || i === t.boat || i === t.spring || keepClear.has(i) || (Math.abs(x - LIGHT.x) <= 1 && Math.abs(z - LIGHT.z) <= 1)) return null;
+  if (!l || t.river[i] || (x >= HOME.x - 1 && x <= HOME.x + HOME.w && z >= HOME.z - 1 && z <= HOME.z + HOME.d + 1) || i === t.boat || i === t.spring || keepClear.has(i) || (Math.abs(x - LIGHT.x) <= 1 && Math.abs(z - LIGHT.z) <= 1)) return null;
   const bx = t.boat % N, bz = (t.boat / N) | 0;
   if (Math.abs(bx - x) + Math.abs(bz - z) < 3) return null;
   const r = hash01(s * 7 + 1), woods = Math.hypot(x - WOODS.x, z - WOODS.z) < WOODS.r || Math.hypot(x - 35, z - 15) < 2.2;
@@ -175,7 +180,7 @@ export function decorAt(t: Terrain, i: number, keepClear: Set<number> = new Set(
 }
 
 /* ---------- saving the layout on the device ---------- */
-const KEY = 'journey.island.v2';
+const KEY = 'journey.island.v3';
 export interface IslandSave { v: 1; items: Placed[] }
 
 export function cleanItems(t: Terrain, raw: unknown): Placed[] {

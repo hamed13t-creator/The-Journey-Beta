@@ -35,8 +35,8 @@ function floor(m: Mason) {
   }
 }
 
-/** One wall with its doors and windows. Low walls end in a board, so that the cut looks made. */
-function wall(m: Mason, w: Wall) {
+/** One wall with its doors and windows (also used for the house from outside). Low walls end in a board, so that the cut looks made. */
+export function wall(m: Mason, w: Wall) {
   const len = Math.hypot(w.bx - w.ax, w.bz - w.az), turn = Math.atan2(-(w.bz - w.az), w.bx - w.ax), h = w.low ?? HOUSE.wall, t = HOUSE.thick / 2, inner = w.id === 'split' || w.id === 'cross';
   m.frame(new THREE.Matrix4().makeRotationY(turn).setPosition(w.ax, 0, w.az));
   const body = (a: number, b: number, y0: number, y1: number) => {
