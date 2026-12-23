@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * The grown-ups: heads, hair, clothes and movements from Quaternius' CC0 packs, packed by scripts/art/build-adults.mjs.
  * Their skeletons rest without rotations, so every clip fits everyone and a bone is just a point.
  */
-export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance';
+export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'chop' | 'wave' | 'carry';
 interface Packed { n: string; v: number; i: number; bones: number[][]; p: number; c: number; j: number; w: number; x: number }
 interface Head { bones: string[]; par: number[]; clips: Record<Move, { f: number; d: number; q: number; p: number }>; people: Packed[] }
 interface Person { geo: THREE.BufferGeometry; col: Uint8Array; bones: number[][] }
