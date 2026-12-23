@@ -43,7 +43,7 @@ export async function visitHouse(ctx: VisitCtx, onOpen: (p: HousePlay) => void):
     } else if (id === 'nail') { await reachUp(p); leave('nail'); }
     else if (id === 'photo') { s.hero.hold('use'); await openPhoto(p.hud.el); s.hero.hold(null); if (ctx.riddle === 'remembered') await p.say('hero', p.by('Two lamps! A small one and a big one.', 'Two lamps on one photo. The small one on the stool, and behind the window...')); }
     else if (id === 'window') {
-      s.look({ x: WINDOW.x, y: 1.1, z: WINDOW.z, dist: 3.6 }, 2); await p.wait(0.7); s.hero.hold('use'); await p.wait(0.25); hear.thud(); s.closeWindow(true); p.hud.word('KLONK', new THREE.Vector3(WINDOW.x, 1.6, WINDOW.z), { big: true, ms: 900 }); shut = true; ctx.saveShut(); await p.wait(0.7); s.hero.hold(null); hear.bark();
+      s.look({ x: WINDOW.x, y: 1.1, z: WINDOW.z, dist: 3.6 }, 2); await p.wait(0.7); s.hero.hold('use'); await p.wait(0.25); hear.thud(); s.closeWindow(true); p.hud.word('CLONK!', new THREE.Vector3(WINDOW.x, 1.6, WINDOW.z), { big: true, ms: 900 }); shut = true; ctx.saveShut(); await p.wait(0.7); s.hero.hold(null); hear.bark();
       await p.say('hero', p.by('Shut! Grandma was right.', 'Shut, with one push of the foot. No book of mine knows that, but the letter does.')); s.look(null);
     }
   };

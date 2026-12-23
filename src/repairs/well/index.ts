@@ -13,7 +13,7 @@ const m = (n: number) => `${Math.round(n * 10) / 10} m`;
 
 export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): Promise<boolean> {
   const s = new WellYard(ctx.look), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
-  const DOWN = { x: WELL.x, y: WELL.rim - 0.2, z: WELL.z, dist: 2.5, yaw: 0.25, pitch: 1.2 }, SIDE = { x: 0.25, y: 1.15, z: -0.2, dist: 5.4, yaw: 0.62, pitch: 0.2 }, DEEP_IN = { x: WELL.x - 0.1, y: WELL.rim - DEEP, z: WELL.z, dist: 4.3, yaw: 0.4, pitch: 1.47 };
+  const DOWN = { x: WELL.x, y: WELL.rim - 0.2, z: WELL.z, dist: 2.5, yaw: 0.25, pitch: 1.2 }, SIDE = { x: 0.25, y: 1.15, z: -0.2, dist: 5.4, yaw: 0.62, pitch: 0.2 }, DEEP_IN = { x: WELL.x - 0.1, y: WELL.rim - DEEP, z: WELL.z, dist: 4.3, yaw: 0.4, pitch: 1.47, tall: { dist: 3 } };
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rim = at(WELL.x, 1.2, WELL.z);
   let rope = 0, bucket = 0, tried = 0;
 
@@ -30,7 +30,7 @@ export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   p.free(true); await all; p.begin();
 
   async function old() {
-    s.look(SIDE, 1.8); s.hero.hold('use'); await p.wait(0.6); hear.creak(0.8); await p.wait(0.4); hear.rope(); p.hud.word('KRRRK', at(0, 1.8, WELL.z), { big: true }); const y0 = s.oldRope.position.y; await s.over(0.75, (k) => { s.oldRope.position.y = y0 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; s.rustyWheel.position.y = y0 + 0.15 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; }); s.oldRope.visible = s.rustyWheel.visible = false; await p.wait(0.35); s.splash(1.6); hear.splash(); p.hud.word('PLOTSCH', rim.clone(), { cold: true }); s.hero.hold(null);
+    s.look(SIDE, 1.8); s.hero.hold('use'); await p.wait(0.6); hear.creak(0.8); await p.wait(0.4); hear.rope(); p.hud.word('KRRRK', at(0, 1.8, WELL.z), { big: true }); const y0 = s.oldRope.position.y; await s.over(0.75, (k) => { s.oldRope.position.y = y0 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; s.rustyWheel.position.y = y0 + 0.15 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; }); s.oldRope.visible = s.rustyWheel.visible = false; await p.wait(0.35); s.splash(1.6); hear.splash(); p.hud.word('SPLOSH', rim.clone(), { cold: true }); s.hero.hold(null);
     await p.say('hero', p.by('Rope and wheel are broken. I need new ones!', 'Rotten rope, rusty wheel. Both gone. Good that this happened before I hung a full bucket on them.')); mentor.hide(); s.look(null);
   }
   async function stone() {
@@ -59,7 +59,7 @@ export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   async function lower() {
     await s.walk(PULL.x, PULL.z, [WELL.x, WELL.z]); s.hero.hold('use'); const end = Math.min(DEEP + DIP, rope - OVER); let tick = 0;
     await holdUntil(p, '⬇️', p.by('Down', 'Let it down'), 'down', (dt) => { s.depth = Math.min(end, s.depth + dt * 2.6); if (dt && (tick += dt) > 0.3) { tick = 0; hear.creak(0.18); } if (!ctx.easy) sign.set(m(Math.max(0, s.depth))); return s.depth >= end - 0.01; }); sign.set(null); s.hero.hold(null);
-    if (reaches(rope)) { s.splash(1.2); hear.splash(); p.hud.word('PLATSCH', rim.clone(), { cold: true }); await p.wait(0.5); hear.bubble(); s.full = 1; await p.wait(0.5); }
+    if (reaches(rope)) { s.splash(1.2); hear.splash(); p.hud.word('SPLASH', rim.clone(), { cold: true }); await p.wait(0.5); hear.bubble(); s.full = 1; await p.wait(0.5); }
   }
   /** Pull it up hand over hand. A heavy bucket comes slowly. */
   async function up(by = true): Promise<void> {
@@ -97,7 +97,7 @@ export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   mentor.hide(); s.hero.hold(null);
 
   /* ---- how much a day needs ---- */
-  const need = litresFor(ctx.stage), want = bucketsFor(need), parts = DAY[ctx.stage].map((d) => `${d.litres} litres for ${d.what}`).join(', '), one = BUCKETS.small.litres;
+  const need = litresFor(ctx.stage), want = bucketsFor(need), parts = DAY[ctx.stage].map((d) => `${d.litres} litre${d.litres === 1 ? '' : 's'} for ${d.what}`).join(', '), one = BUCKETS.small.litres;
   for (let first = true; ; first = false) {
     const n = await dial(mentor, 'hero', ctx.easy ? 'We drink, cook and wash. How many buckets do we carry home?' : `One day needs ${parts}. One bucket holds ${one} litres. How many buckets do I carry home?`, { icon: '🪣', min: 1, max: 9, start: 1, unit: 'buckets', pictures: ctx.easy, live: (k) => (ctx.easy ? (k < want ? '🐕 Still thirsty...' : '🐕 Everybody can drink!') : `${k * one} litres`), go: 'Carry them ▸' }); mentor.hide();
     await p.hud.dim(true, 500); for (let i = 0; i < Math.min(3, n); i++) { hear.pour(); await p.wait(0.35); } void p.hud.dim(false, 600); if (first) p.ctx.noticed('number', n === want);

@@ -94,7 +94,7 @@ export function islandGame(root: HTMLElement): () => void {
   }
 
   let toastT = 0;
-  function say(text: string) { toast.textContent = text; toast.classList.add('on'); clearTimeout(toastT); toastT = window.setTimeout(() => toast.classList.remove('on'), 3200); }
+  function say(text: string) { toast.textContent = text; toast.classList.toggle('on', !!text); clearTimeout(toastT); toastT = window.setTimeout(() => toast.classList.remove('on'), 3200); }
   /** A photo for the album at a big moment (after the scene has drawn). */
   function takePhoto(id: string, caption: string) {
     if (album.some((p) => p.id === id)) return;

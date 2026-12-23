@@ -10,7 +10,7 @@ import { nearFree, route, slide, type Rect } from './walk';
 import { Actor } from './actor';
 import { ease, easeTurn, type Set3D } from './stage';
 
-export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number; /** On a wide screen: how much lower to look, so that words at the bottom do not cover it. */ low?: number }
+export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number; /** On a wide screen: how much lower to look, so that words at the bottom do not cover it. */ low?: number; /** On an upright phone: what is different there. */ tall?: Partial<Record<'x' | 'y' | 'z' | 'dist' | 'yaw' | 'pitch', number>> }
 export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean }
 
 export abstract class Place implements Set3D {
@@ -60,7 +60,7 @@ export abstract class Place implements Set3D {
   cut() { this.aim(); Object.assign(this.cam, this.want); this.put(); }
   shape(a: number) { const [wide, tall] = this.frame.fov ?? [32, 40]; this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.camera.fov = a < 0.8 ? tall : wide; this.camera.updateProjectionMatrix(); }
   private aim() {
-    if (this.shot) { Object.assign(this.want, this.shot); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
+    if (this.shot) { Object.assign(this.want, this.shot, this.narrow > 1.3 ? this.shot.tall : null); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
     const h = this.hero.at, f = this.frame; Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
   }
   private put() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); this.camera.lookAt(c.x, c.y, c.z); }

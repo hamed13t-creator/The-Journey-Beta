@@ -72,7 +72,7 @@ export class IslandView {
   mood: { sky: [number, { x: number; z: number }?, number?]; berth: number } = { sky: [0], berth: 1 };
   private people = new Map<string, { p: Person; wave: number; hold?: Move; route?: Route }>();
   private pet: { a: Animal; joy: number; moving: boolean; route?: Route } | null = null;
-  private follow = false;
+  private follow = false; private watchPet = false;
   /** The pad: how hard and since when it is pushed. */
   private stick: { x: number; y: number; t0: number; held: number; told: boolean } | null = null;
   private glide: { x: number; y: number } | null = null;
@@ -674,7 +674,8 @@ export class IslandView {
   /** A happy hop and a wagging tail for two seconds. */
   petJoy() { if (this.pet) { this.pet.joy = performance.now() + 2000; this.kick(); } }
   /** Walk the pet alone along tiles (for the story: it runs out of the boat). */
-  petWalk(tiles: number[], ms = 260): Promise<void> {
+  petWalk(tiles: number[], ms = 260, watch = false): Promise<void> {
+    this.watchPet = watch; if (watch) { this.fly = null; this.follow = true; }
     const p = this.pet; if (!p || !tiles.length) return Promise.resolve();
     this.mates.pet.route = undefined; this.mates.pet.home = this.mates.pet.to = null;
     return new Promise((done) => { const r: Route = { pts: [p.a.position.clone(), ...tiles.map((i) => this.at(i))], tiles, k: 0, t0: performance.now(), ms, done: () => { if (r.ended) return; r.ended = true; if (p.route === r) p.route = undefined; done(); } }; p.route = r; this.kick(); });
@@ -945,6 +946,7 @@ export class IslandView {
   }
   private petFollow(kid: THREE.Object3D, now: number, T: number) {
     const p = this.pet; if (!p) return;
+    if (p.route && this.watchPet) this.camAfter(p.a);
     const a = p.a, u = a.userData;
     const own = !p.route && !this.mates.pet.called && !this.mates.pet.needed;                  // its own quiet life does not keep the phone awake
     const moving = p.route ? this.stepRoute(p.route, a, now) : this.roam('pet', a, kid, now, T);

@@ -68,7 +68,7 @@ export async function morning(T) {
 export async function memory(T, { look = true } = {}) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), set = (f) => T.game(`(${f})(window.__island.scene().of.set)`), M = T.p.mouse, { width: w, height: h } = T.p.viewportSize();
   await go('nail'); await T.until('[data-do=cousin].sc-pin', 90000); await T.shot('six-years-old'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
-  if (look) { await go('window'); await T.step(3200); await T.shot('the-big-light'); }
+  if (look) { await go('window'); await T.step(5000); await T.shot('the-big-light'); }
   await go('cousin'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
   for (let n = 0; n < 40 && await set((s) => s.touching === 'lamp'); n++) {                      // slide the light toward the ball, as a finger would
     const [a, b] = await set((s) => { const d = (x) => Math.atan2(Math.sin(x), Math.cos(x)); return [d(s.points.turn - s.toBall.turn) / 2.6, (s.toBall.tip - s.points.tip) / 2.6]; }), k = Math.min(1, 0.12 / Math.max(0.001, Math.hypot(a, b)));
@@ -82,7 +82,7 @@ export async function outOfTheHouse(T) { await T.press('[data-do=out].sc-pin', 9
 /** On the island: `hints` times the big button, then up to the tower alone, where the riddle falls into place and the notebook opens. */
 export async function riddle(T, hints = 0) {
   const free = () => T.when(() => !window.__island.busy() && !document.querySelector('.mt.on:not(.note)') && document.querySelector('.is-job')?.textContent.includes('light'), 60000); await free(); await T.step(600); await T.shot('where-is-such-a-light');
-  for (let i = 0; i < hints; i++) { await T.click('.is-job'); if (i === 1) { await T.until('[data-act=fold]', 30000); await T.step(600); await T.shot('the-old-photo'); await T.click('[data-act=fold]'); } if (i === 2) { await T.step(3000); await T.shot('the-dog-knows'); } await free(); }
+  for (let i = 0; i < hints; i++) { await T.click('.is-job'); if (i === 1) { await T.until('[data-act=fold]', 30000); await T.step(600); await T.shot('the-old-photo'); await T.click('[data-act=fold]'); } if (i === 2) { await T.step(2600); await T.shot('the-dog-knows'); } await free(); }
   await T.game(() => window.__island.walkTo(15, 8)); await T.when(() => window.__island.busy(), 60000); await T.step(2300); await T.shot('the-big-lamp'); await T.until('[data-act=close-notebook]', 60000); await T.step(700); await T.shot('the-notebook'); const said = (await story(T)).riddle; await T.click('[data-act=close-notebook]'); await T.when(() => !window.__island.busy()); return said;
 }
 /** Later: into the old house again by a tap on it, the letter once more, the window shut with a push of the foot, and out. */

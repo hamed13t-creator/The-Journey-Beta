@@ -19,8 +19,8 @@ export const loadNature = () => (plants ??= Nature.load(wind.time).then((n) => {
 /** Numbers that look random and are the same every time. */
 export const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export interface Hour { top: string; low: string; glow: string; sun: string; sunK: number; hemi: [string, string, number]; from: [number, number, number]; fog: [number, number] }
-export const MORNING: Hour = { top: '#6C9BB8', low: '#DDE5E0', glow: '#FFE7BE', sun: '#FFE6BC', sunK: 3.4, hemi: ['#DCE9F2', '#8C8460', 1.75], from: [-7, 9, 6], fog: [26, 95] };
-export const AFTERNOON: Hour = { top: '#7098B0', low: '#EBDDC6', glow: '#FFD9A0', sun: '#FFD59C', sunK: 3.5, hemi: ['#DDE2E4', '#8E7E5A', 1.6], from: [8, 7, 5], fog: [26, 95] };
+export const MORNING: Hour = { top: '#5E95B8', low: '#D2E0E2', glow: '#6A5838', sun: '#FFE6BC', sunK: 3.4, hemi: ['#DCE9F2', '#8C8460', 1.75], from: [-7, 9, 6], fog: [26, 95] };
+export const AFTERNOON: Hour = { top: '#5F92B4', low: '#CFDEE2', glow: '#6E5330', sun: '#FFD59C', sunK: 3.5, hemi: ['#DDE2E4', '#8E7E5A', 1.6], from: [8, 7, 5], fog: [26, 95] };
 export interface Land { hour: Hour; /** Colour of the ground at a place, and its height there. */ paint: (x: number, z: number) => THREE.Color; height?: (x: number, z: number) => number; plants: Spot[]; /** Where the sea begins (z), when it can be seen. */ sea?: number; /** A place without ground (a well). */ hole?: { x: number; z: number; r: number } }
 
 const A = new THREE.Color(), B = new THREE.Color();
@@ -40,7 +40,7 @@ export abstract class Outdoors extends Place {
 
   constructor(look: Look, frame: Frame, land: Land) {
     super(look, frame); const s = this.scene, h = this.hour = land.hour, col = (c: string) => ({ value: new THREE.Color(c) }); wind.gust.value = 0.16;
-    this.sky = skyDome(wind.time, { top: col(h.top), low: col(h.low), glow: col(h.glow), night: { value: 0 } }); this.sky.frustumCulled = false;
+    this.sky = skyDome(wind.time, { top: col(h.top), low: col(h.low), glow: col(h.glow), night: { value: 0 } }); this.sky.scale.setScalar(0.7);      // inside what the camera of a stage can see (90 m)
     s.background = new THREE.Color(h.low); s.fog = new THREE.Fog(h.low, ...h.fog); this.hemi.color.set(h.hemi[0]); this.hemi.groundColor.set(h.hemi[1]); this.hemi.intensity = h.hemi[2];
     const L = this.sun; L.color.set(h.sun); L.intensity = h.sunK; L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.03; L.shadow.radius = 3; Object.assign(L.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
     s.add(this.sky, this.hemi, L, L.target, this.ground(land)); if (land.sea !== undefined) s.add(this.sea = sea(land.sea, h));

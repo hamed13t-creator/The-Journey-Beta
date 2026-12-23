@@ -49,7 +49,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   const first = await fetch(need); if (first > need) { await p.say('hero', p.by('Too many. The rest goes down again.', `${first - need} more than I need. That was heavy, and it was for nothing.`)); mentor.hide(); }
   s.show(laid); const count = () => sign.set(`🧱 ${Math.max(0, stock - laid.length)}`); count(); let finished: () => void = () => {}, tests = 0; const tight = new Promise<void>((r) => { finished = r; });
   s.onSlot = (row, col) => {
-    if (has(laid, row, col)) { laid = lift(laid, row, col); hear.drag(); } else if (stock - laid.length <= 0) { hear.hiss(); void p.run(async () => { await fetch(need - laid.length); count(); buttons(); }); return; } else { laid = lay(laid, row, col); hear.thud(); hear.drop('tin', 0.8, 0, 0.5); p.hud.word('klack', s.at(row, col, 0.3), { ms: 500 }); s.hero.act('use', 0.5); }
+    if (has(laid, row, col)) { laid = lift(laid, row, col); hear.drag(); } else if (stock - laid.length <= 0) { hear.hiss(); void p.run(async () => { await fetch(need - laid.length); count(); buttons(); }); return; } else { laid = lay(laid, row, col); hear.thud(); hear.drop('tin', 0.8, 0, 0.5); p.hud.word('clack', s.at(row, col, 0.3), { ms: 500 }); s.hero.act('use', 0.5); }
     s.show(laid); count(); buttons();
   };
   const buttons = () => { p.put = laid.length === need ? { label: '💧 Pour water over it ▸', go: test } : null; p.refresh(); };

@@ -11,7 +11,7 @@ import { Vector3 } from 'three';
 import { COUSIN_BED, DOOR, OldRoom, WINDOW } from './room';
 
 export type MemoryPlay = Play<OldRoom>;
-const UP = { x: 2.75, y: 2.3, z: -2.35, dist: 2.5, pitch: -0.5, yaw: 0.12 }, SIDE = { x: 3.0, y: 1.45, z: -1.7, dist: 4.4, pitch: 0.13, yaw: 0.1 };
+const UP = { x: 2.75, y: 2.3, z: -2.35, dist: 2.5, pitch: -0.5, yaw: 0.12 }, SIDE = { x: 3.0, y: 1.45, z: -1.7, dist: 4.4, pitch: 0.13, yaw: 0.1, tall: { x: 3.45, dist: 4.7 } };
 
 export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = () => {}): Promise<void> {
   await Promise.all([loadVillage(), loadPeople()]);
@@ -32,7 +32,7 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   ];
   p.act = async (id) => {
     if (id === 'window') {
-      s.look({ x: WINDOW.x, y: 1.62, z: WINDOW.z, dist: 1.45, pitch: -0.06, yaw: 0.2 }, 1.6); await p.wait(1.2); s.lightning(); await p.wait(2.4);
+      s.look({ x: WINDOW.x - 0.17, y: 1.6, z: WINDOW.z, dist: 1.5, pitch: -0.17, yaw: 0.17 }, 1.6); s.lightSoon(2.6); await p.wait(3.6); s.lightSoon(1.6); await p.wait(1.8);
       await p.say('hero', p.by("Grandpa's big light goes round and round.", "There is Grandpa's big light. It goes round and round, all night. But it is so far away.")); s.look(null);
     } else if (id === 'ball') { s.look({ ...UP, dist: 2 }, 1.8); await p.wait(1.4); await p.say('hero', p.by('The star ball. Now it is only black.', 'Our star ball. In the dark it is only a black ball.')); s.look(null); }
     else if (id === 'cousin') sat();
@@ -64,7 +64,7 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   void (async () => { let from = s.ball.angle; while (on) { await p.wait(0.05); ring(); turns += Math.abs(s.ball.angle - from) / (Math.PI * 2); from = s.ball.angle; } })();
   await until(() => turns > 0.9); told = turns; s.cousin.hold(null); s.cousin.put(COUSIN_BED.x - 0.25, COUSIN_BED.z + 0.2, -Math.PI / 2); hear.howl(0.35); await until(() => turns > told + 0.5);
   hear.laugh(); void mentor.note('cousin', 'Again! Faster!'); await until(() => Math.abs(s.ball.speed) > 0.22 || turns > told + 3); hear.laugh(); await p.wait(2.6); told = turns; await until(() => turns > told + 0.5);
-  s.hero.put(2.75, -0.95, 2.6); s.cousin.put(3.35, -1.5, -2.2); s.hero.hold('dance'); s.cousin.hold('dance'); s.look({ x: 2.7, y: 1.15, z: -1.9, dist: 5.4, yaw: 0.3, pitch: 0.2 }, 1.2);
+  s.hero.put(2.75, -0.95, 2.6); s.cousin.put(3.35, -1.5, -2.2); s.hero.hold('dance'); s.cousin.hold('dance'); s.look({ x: 2.7, y: 1.15, z: -1.9, dist: 5.4, yaw: 0.3, pitch: 0.2, tall: { x: 3.2 } }, 1.2);
   p.put = { label: '🌙 Good night ▸', go: async () => sleep() }; p.refresh(); await night; on = false; s.hands('none'); p.begin();
   s.hero.hold(null); s.cousin.hold(null); s.hero.face(s.mira.at.x, s.mira.at.z); s.cousin.face(s.mira.at.x, s.mira.at.z);
   await p.say('mira', p.by('Such a small lamp! And the dark ran away.', 'Look at that. Such a small lamp, and the dark has run away from the whole room.')); await p.say('cousin', p.by('Tomorrow again?', 'And tomorrow? When it is dark again?')); await p.say('mira', p.by('Tomorrow we light it again.', 'Then we light it again. Every night, for everybody who is afraid.')); mentor.hide();

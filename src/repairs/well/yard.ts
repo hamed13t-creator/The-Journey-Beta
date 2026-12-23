@@ -50,10 +50,10 @@ export class WellYard extends Outdoors {
     for (const k of [-1, 1]) m.beam(WELL.x + k * 1.1, WHEEL + 0.32, WELL.z, WELL.x + k * 1.1, WHEEL + 0.96, WELL.z, 0.08, 0.08, WOOD); m.part('crate', 1.75, 0, 0.35, 0.3, 0.62, '#C9B59A');
     s.add(m.build());
     // the shaft: stones that get darker, and far down the water
-    const shaft = new THREE.CylinderGeometry(WELL.r, WELL.r * 0.97, 8, 22, 26, true); shaft.userData.own = true; const p = shaft.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const down = (4 - p.getY(i)) / 8, k = (0.72 + chance(i * 3) * 0.3) * (1 - down * 0.72); c.set([k * 0.62, k * 0.6, k * 0.54], i * 3); const r = 1 + (chance(i * 11) - 0.5) * 0.07; p.setX(i, p.getX(i) * r); p.setZ(i, p.getZ(i) * r); }
-    shaft.setAttribute('color', new THREE.BufferAttribute(c, 3)); const wall = new THREE.Mesh(shaft, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.BackSide, flatShading: true })); wall.position.set(WELL.x, WELL.rim - 4.05, WELL.z);
+    const shaft = new THREE.CylinderGeometry(WELL.r, WELL.r * 0.97, 8, 30, 20, true); shaft.userData.own = true; const p = shaft.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const down = (4 - p.getY(i)) / 8, k = 0.95 - down * 0.78; c.set([k, k, k * 1.02], i * 3); }
+    shaft.setAttribute('color', new THREE.BufferAttribute(c, 3)); const wall = new THREE.Mesh(shaft, new THREE.MeshStandardMaterial({ map: oldWall(), vertexColors: true, roughness: 1, side: THREE.BackSide })); wall.position.set(WELL.x, WELL.rim - 4.05, WELL.z);
     const disc = new THREE.CircleGeometry(WELL.r, 24); disc.rotateX(-Math.PI / 2); disc.userData.own = true; this.pool = new THREE.Mesh(disc, new THREE.MeshStandardMaterial({ color: '#2E4B52', roughness: 0.08, metalness: 0.35, emissive: '#36555E', emissiveIntensity: 0.5 })); this.pool.position.set(WELL.x, WELL.rim - DEEP, WELL.z);
-    const rg = new THREE.RingGeometry(0.8, 1, 28); rg.rotateX(-Math.PI / 2); rg.userData.own = true; this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#D5E8EA', transparent: true, opacity: 0, depthWrite: false })); this.ring.position.set(WELL.x, WELL.rim - DEEP + 0.01, WELL.z); this.shaftLight.position.set(WELL.x, WELL.rim - 2.4, WELL.z);
+    const rg = new THREE.RingGeometry(0.8, 1, 28); rg.rotateX(-Math.PI / 2); rg.userData.own = true; this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: '#D5E8EA', transparent: true, opacity: 0, depthWrite: false })); this.ring.position.set(WELL.x, WELL.rim - DEEP + 0.01, WELL.z); this.shaftLight.position.set(WELL.x, WELL.rim - 3.2, WELL.z);
     s.add(wall, this.pool, this.ring, this.shaftLight);
     // the wheels, the ropes, the buckets
     for (const [g, tint] of [[this.wheel, '#B98A52'], [this.rustyWheel, '#7A4A34']] as const) { const w = grp(0, 0, 0, g); add(TOR(0.15, 0.028, 7, 22), M(tint), 0, 0, 0, w); add(CYL(0.035, 0.035, 0.09, 10), M('#4A4643'), 0, 0, 0, w).rotation.x = Math.PI / 2; for (let i = 0; i < 4; i++) add(BOX(0.28, 0.03, 0.02), M(tint), 0, 0, 0, w).rotation.z = i * Math.PI / 4; bake(w); add(BOX(0.03, 0.26, 0.03), M('#4A4643'), 0, 0.14, 0, g); g.position.set(WELL.x, WHEEL, WELL.z); g.rotation.y = Math.PI / 2; g.userData.disc = w; s.add(g); }
@@ -78,7 +78,7 @@ export class WellYard extends Outdoors {
   nudge(k: number) { this.swing = Math.min(0.2, this.swing + k); }
 
   protected live(dt: number, t: number) {
-    super.live(dt, t); this.shaftLight.intensity = ease(this.shaftLight.intensity, this.inShaft ? 9 : 2, 3, dt); (this.pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.42 + Math.sin(t * 1.7) * 0.05;
+    super.live(dt, t); this.shaftLight.intensity = ease(this.shaftLight.intensity, this.inShaft ? 2.6 : 1, 3, dt); (this.pool.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.42 + Math.sin(t * 1.7) * 0.05;
     if (this.falling !== null) { this.falling += dt; const y = WELL.rim + 0.35 - 4.905 * this.falling ** 2; this.stone.position.y = y; this.stone.rotation.set(t * 5, t * 3, 0); if (y < WELL.rim - DEEP) { this.stone.visible = false; this.falling = null; this.splash(1.3); } }
     if (this.ringAt >= 0) { this.ringAt += dt; const k = this.ringAt / 1.3; this.ring.scale.setScalar(0.05 + k * 0.55 * (this.ring.userData.big ?? 1)); (this.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.8 * (1 - k)); if (k >= 1) this.ringAt = -1; }
     const before = this.shown; this.shown = ease(this.shown, this.depth, 11, dt); this.swing *= Math.exp(-0.7 * dt); const turn = (this.shown - before) / 0.15; (this.wheel.userData.disc as THREE.Group).rotation.z -= turn;
@@ -100,4 +100,16 @@ function bucket(id: BucketId): { obj: THREE.Group; water: THREE.Mesh } {
   const arc = new THREE.TorusGeometry(r, 0.008, 5, 18, Math.PI); arc.userData.own = true; const handle = new THREE.Mesh(arc, M('#4F4C49')); handle.position.y = hgt; handle.scale.y = big ? 1.2 : 1.35; g.add(handle);
   const wg = new THREE.CircleGeometry(r * 0.9, 16); wg.rotateX(-Math.PI / 2); wg.userData.own = true; const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: INK.clear, roughness: 0.08, metalness: 0.2 })); water.visible = false;
   g.add(blobShadow(r * 3.2, r * 3.2)); bake(g); g.add(water); return { obj: g, water };
+}
+/** Rings of old stones with dark joints and some moss, painted once: they go all the way down the shaft. */
+function oldWall(): THREE.Texture {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const g = cv.getContext('2d')!, rows = 8, high = cv.height / rows; g.fillStyle = '#2b2722'; g.fillRect(0, 0, 512, 512);
+  for (let r = 0; r < rows; r++) for (let i = 0, x = (r % 2) * -26; x < 512; i++) {
+    const n = r * 17 + i, w = 44 + chance(n) * 34, k = 92 + chance(n * 3) * 52, y = r * high; g.fillStyle = `rgb(${k * 1.04}, ${k * 0.98}, ${k * 0.87})`; g.beginPath(); g.roundRect(x + 3, y + 3, w - 5, high - 6, 9); g.fill();
+    g.fillStyle = 'rgba(255, 246, 226, 0.13)'; g.fillRect(x + 9, y + 6, w - 18, 5); g.fillStyle = 'rgba(12, 10, 8, 0.24)'; g.fillRect(x + 8, y + high - 13, w - 16, 7);
+    for (let d = 0; d < 7; d++) { g.fillStyle = d % 2 ? 'rgba(20, 16, 12, 0.18)' : 'rgba(250, 240, 220, 0.12)'; g.fillRect(x + 8 + chance(n * 7 + d) * (w - 18), y + 8 + chance(n * 11 + d) * (high - 20), 4 + chance(d + n) * 7, 3); }
+    if (chance(n * 13) > 0.72) { g.fillStyle = 'rgba(86, 108, 52, 0.55)'; g.beginPath(); g.ellipse(x + w * 0.5, y + high - 7, w * 0.36, 7, 0, 0, 6.3); g.fill(); }
+    x += w;
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 4); t.anisotropy = 4; return t;
 }

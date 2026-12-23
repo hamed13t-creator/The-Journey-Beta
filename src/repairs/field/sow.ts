@@ -9,7 +9,10 @@ import type { Field } from '.';
 import { DEEPEST, apart, room, soaked, sown } from './rules';
 import { BUCKET, MUCK, WEEDS } from './yard';
 
-export const BED = { x: 0, y: 0.25, z: 0.85, dist: 4.6, yaw: 0.12, pitch: 0.62, low: 0.45 };
+export const BED = { x: 0, y: 0.25, z: 0.85, dist: 4.6, yaw: 0.12, pitch: 0.62, low: 0.3 };
+/** Behind the bed: whoever works there does not hide it. */
+export const DOG: [number, number, boolean, [number, number]] = [1.75, -0.35, true, [0.6, 0.6]];
+export const BEHIND: [number, number] = [0.62, -0.12], ROW: [number, number] = [0.45, 0.9];
 
 export async function sow(f: Field): Promise<void> {
   const { p, s, sign } = f, { ctx } = p, { mentor } = p.hud, dog = ctx.dog;
@@ -41,6 +44,7 @@ export async function sow(f: Field): Promise<void> {
   await holdUntil(p, '⛏️', p.by('Dig!', 'Dig it in'), 'dig', (dt) => { k = Math.min(1, k + dt / 2.8); if (dt && (tick += dt) > 0.4) { tick = 0; hear.scratch(); } s.bed(k); s.earth({ rich: 0.35 + k * 0.65 }); return k >= 1; }); s.hero.hold(null); hear.thud(); p.hud.word('Ahhh', p.over(s.hero.at, 1.8)); await p.wait(0.5);
 
   /* ---- one bean ---- */
+  void s.dogTo(...DOG); await s.hero.go([[1.75, 1.6], [1.7, 0.1], BEHIND]); s.hero.face(...ROW);
   const cut = new Cut(p.hud.el, !ctx.easy); cut.set({ hand: true }); cut.show(true); s.hero.hold('pick'); let cm = 0, tries = 0;
   for (;;) {
     cm = 0; let begun = false, off = 0; cut.set({ bean: 0, hand: true, sprout: 0 }); void p.think(p.by('Push the bean in. How deep?', 'The first bean. I push it into the earth with my finger. How deep does it want to sleep?')); tries++;
@@ -59,7 +63,7 @@ export async function sow(f: Field): Promise<void> {
   /* ---- water that arrives ---- */
   let wet = 0; s.look(null); let take: () => void = () => {}; const pail = new Promise<void>((r) => { take = r; }); cut.show(false);
   p.list = () => [{ id: 'pail', icon: '🪣', label: 'Take the bucket from the well', x: BUCKET.x, y: 0.7, z: BUCKET.z, stand: [BUCKET.x + 0.5, BUCKET.z + 0.2], next: true }]; p.act = async () => { s.hero.hold('pick'); await p.wait(0.5); hear.drop('water', 0.5, 0.5); s.pail.visible = false; s.hero.hold(null); take(); }; p.help = () => ({ x: BUCKET.x, z: BUCKET.z, think: 'Now they are thirsty.', radio: 'A bean only wakes up when it is wet, dear.' });
-  p.free(true); await pail; p.begin(); await s.walk(-0.4, 1.75, [0, 0.8]); s.look(BED, 1.8); cut.set({ bean: cm, wet: 0, hand: false, sprout: 0 }); cut.show(true); s.hero.hold('use');
+  p.free(true); await pail; p.begin(); void s.dogTo(...DOG); await s.walk(...BEHIND, ROW); s.look(BED, 1.8); cut.set({ bean: cm, wet: 0, hand: false, sprout: 0 }); cut.show(true); s.hero.hold('use');
   for (let first = true; ; first = false) {
     let begun = false, off = 0, drip = 0; void p.think(first ? p.by('Pour! Does the water find the bean?', 'I pour slowly. How much is enough?') : 'A little more.');
     await holdUntil(p, '💧', p.by('Pour', 'Pour water'), 'pour', (dt) => { if (dt) { begun = true; off = 0; wet = Math.min(DEEPEST, wet + dt * 2.6); if ((drip += dt) > 0.35) { drip = 0; hear.pour(); } cut.set({ wet }); s.earth({ wet: Math.min(1, 0.35 + wet / 12) }); } else off++; return begun && off > 2; }); mentor.close(); await p.wait(0.7);

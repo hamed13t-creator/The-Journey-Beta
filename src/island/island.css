@@ -159,7 +159,7 @@
 .is-goalchip[data-state="2"] i { background: #7cb342; }
 .is-goalchip[data-state="3"] i { background: #2e7d32; }
 .is-goalchip[data-state="0"] span { filter: grayscale(1); opacity: .55; }
-.is-goal { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); transform: translateX(-50%); background: #2d3142e8; color: #fff; padding: 8px 14px; border-radius: 14px; font-weight: 800; z-index: 2; display: none; white-space: nowrap; pointer-events: none; }
+.is-goal { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 62px); transform: translateX(-50%); background: #2d3142e8; color: #fff; padding: 8px 14px; border-radius: 14px; font-weight: 800; z-index: 2; display: none; width: max-content; max-width: calc(100% - 24px); text-align: center; pointer-events: none; }
 .is-goal.on { display: block; }
 .bd-row { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: #f4f6f8; margin: 6px 0; }
 .bd-row p { margin: 2px 0 0; font-size: .9rem; color: #445; }
@@ -316,3 +316,5 @@ body.cine .is-build { opacity: 0; pointer-events: none; }
 }
 @media (orientation: landscape) and (max-height: 500px) { .is-tools.open .is-more { grid-template-columns: 1fr 1fr; min-width: 440px; } .is-build { left: 146px; } .is-stage:has(.is-build:not([hidden])) .cp-calls { margin-bottom: 62px; } }
 @media (max-width: 600px) and (orientation: portrait) { .is-job { left: auto; right: 12px; transform: none; max-width: calc(100% - 134px); white-space: normal; line-height: 1.15; } .is-home { bottom: 78px; } }
+/* the question of the moment stands under the buttons at the top; a message covers it for a moment */
+@media (min-width: 1200px) { .is-goal { top: calc(env(safe-area-inset-top) + 12px); } } .is-toast { z-index: 6; }

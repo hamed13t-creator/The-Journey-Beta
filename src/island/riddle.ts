@@ -24,7 +24,7 @@ export async function hint(g: Isle): Promise<void> {
   else if (n === 1) { await g.mentor.say('hero', by('I have a photo of that night!', 'There was a photo of that night in the album.'), ['Look at it ▸']); g.mentor.hide(); await openPhoto(g.pages); await g.mentor.say('hero', by('Two lamps! A small one, and one far away.', 'Two lamps on one photo. The small one on its stool. And the other one, far behind the window...'), ['▸']); }
   else if (n === 2) {
     const v = g.view!, from = v.tileOfFriend('pet') ?? g.quest.at, to = idx(LIGHT.x, LIGHT.z + 1), way = findPath(g.terrain, g.walk.solid(), from, to) ?? [], part = way.slice(0, Math.min(way.length, 9)); hear.bark(2); v.petJoy(); await wait(500);
-    if (part.length) { v.bring('pet'); const end = part[part.length - 1]; v.flyTo(end % N, (end / N) | 0, 9); await v.petWalk(part, 240); hear.bark(2); v.petJoy(); await wait(500); }
+    if (part.length) { let fog = g.quest.fog; const fresh = part.flatMap((i) => { const r = reveal(fog, i % N, (i / N) | 0, 2.2); fog = r.fog; return r.fresh; }); g.setQuest({ ...g.quest, fog }); v.clearFog(fresh); v.bring('pet'); v.flyTo(from % N, (from / N) | 0, 8, 900); await wait(900); hear.bark(2); await v.petWalk(part, 300, true); hear.bark(2); v.petJoy(); await wait(500); }
     const lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 3.4); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); v.flyTo(LIGHT.x, LIGHT.z, 12, 1800); await wait(1900); await g.mentor.say('hero', by(`${dog} looks at the tower!`, `${dog} looks up at the old tower and does not stop barking. What do you want to tell me?`), ['▸']);
   } else { await g.mentor.say('mira', by('What did I light for you every evening?', 'Tell me, dear: what did Grandma do every evening? And what did Grandpa do at the same time, up on his hill?'), ['▸']); await g.mentor.say('hero', by('Grandpa lit the big lamp, in the tower!', 'She lit the small lamp. And he went up the tower...'), ['▸']); }
   g.mentor.hide();
@@ -33,8 +33,8 @@ export async function hint(g: Isle): Promise<void> {
 /** At the foot of the tower. */
 export async function understand(g: Isle): Promise<void> {
   const v = g.view!, m = g.mentor, by = (a: string, b: string) => (g.easy() ? a : b), foot = idx(LIGHT.x, LIGHT.z + 1), lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 4.2);
-  g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); g.goal(null); v.stopWalk('kid'); if (g.walk.open(foot)) { const way = findPath(g.terrain, g.walk.solid(), g.quest.at, foot); if (way?.length) await v.walkPath('kid', way, () => {}, 330); g.walk.stand(foot, [LIGHT.x, LIGHT.z]); }
-  v.gaze(6, 2.2); v.flyTo(LIGHT.x, LIGHT.z, 7.5, 2000); await wait(2200); hear.star(0); await wait(260); hear.star(4); await wait(260); hear.star(7); await wait(500);
+  g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); g.goal(null); g.say(''); v.stopWalk('kid'); if (g.walk.open(foot)) { const way = findPath(g.terrain, g.walk.solid(), g.quest.at, foot); if (way?.length) await v.walkPath('kid', way, () => {}, 330); g.walk.stand(foot, [LIGHT.x, LIGHT.z]); }
+  const wide = innerWidth > innerHeight; v.gaze(6, wide ? 2.5 : 2.2); v.flyTo(LIGHT.x, LIGHT.z, wide ? 11 : 7.5, 2000); await wait(2200); hear.star(0); await wait(260); hear.star(4); await wait(260); hear.star(7); await wait(500);
   await m.say('hero', by('The big lamp! It is the big lamp of the tower!', "The small lamp and the ball that turned. The big lamp, and the light that went round and round behind our window. It is the same thing. It is the tower!"), ['▸']);
   g.setStory({ riddle: 'understood' }); sfx.badge(); v.petJoy(); hear.bark(2); await m.say('hero', by('I will light it again!', '"Light it again, for the whole island." Now I know what they want from me.'), ['Open the door ▸']); m.hide();
   v.doing('kid', 'use'); hear.creak(1.2); await wait(900); v.doing('kid', null); hear.thud(); hear.drag(); await wait(700);
