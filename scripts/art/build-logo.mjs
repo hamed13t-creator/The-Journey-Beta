@@ -1,9 +1,8 @@
 /**
  * Draws the logo of The Journey (chosen by Ak on 2026-12-23) and writes every file that uses it into public/icons/:
  * logo-mark.svg (the keyhole picture), logo-title.svg (the name, with the lighthouse J), favicon.svg and the app icons.
- *
- * What it shows: the hero and the dog stand on the open book (knowledge), in front of the light and the sea
- * (experience), seen through a keyhole (the mystery). The six signs are the six enigmas; only the navigator's star is lit.
+ * What it shows: the hero and the dog stand on an open book, in front of the light and the sea, seen through a keyhole.
+ * Six small signs float around them; the star is lit.
  *
  * The letters of the title come from the font Reggae One (SIL Open Font License), turned into shapes.
  *

@@ -1,0 +1,63 @@
+/**
+ * The old house as data (metres; x = east, z = south, the middle of the house is 0, 0). One floor, three rooms:
+ * the kitchen in the west, the children's room in the north-east, the grandparents' room in the south-east.
+ * The 3D rooms, the outside of the house and the walking rules are all made from this one plan.
+ */
+export type Room = 'kitchen' | 'children' | 'grandparents';
+export interface Rect { x: number; z: number; w: number; d: number }
+export interface Opening { at: number; w: number; kind: 'door' | 'window'; sill: number; top: number; id: string }
+/** A wall from (ax, az) to (bx, bz); openings are measured from its start. `low` walls are cut so that we can look in. */
+export interface Wall { id: string; ax: number; az: number; bx: number; bz: number; low?: number; openings: Opening[] }
+
+export const HOUSE = { w: 10, d: 8, wall: 2.7, thick: 0.24 };
+const W = HOUSE.w / 2, D = HOUSE.d / 2, SPLIT = 0.3;
+export const WALLS: Wall[] = [
+  { id: 'north', ax: -W, az: -D, bx: W, bz: -D, openings: [
+    { id: 'kitchen-window', kind: 'window', at: 3.1, w: 1.5, sill: 0.55, top: 1.95 }, { id: 'children-window', kind: 'window', at: 7.3, w: 1.2, sill: 0.95, top: 2.05 }] },
+  { id: 'west', ax: -W, az: D, bx: -W, bz: -D, openings: [] },
+  { id: 'south', ax: -W, az: D, bx: W, bz: D, low: 0.42, openings: [{ id: 'front-door', kind: 'door', at: 1.4, w: 1.05, sill: 0, top: 2.15 }] },
+  { id: 'east', ax: W, az: D, bx: W, bz: -D, low: 0.42, openings: [{ id: 'east-window', kind: 'window', at: 2, w: 1.3, sill: 0.95, top: 2.05 }] },
+  { id: 'split', ax: SPLIT, az: -D, bx: SPLIT, bz: D, low: 1.05, openings: [{ id: 'children-door', kind: 'door', at: 2.5, w: 1, sill: 0, top: 2.1 }, { id: 'grand-door', kind: 'door', at: 4.7, w: 1, sill: 0, top: 2.1 }] },
+  { id: 'cross', ax: SPLIT, az: 0.25, bx: W, bz: 0.25, low: 1.05, openings: [] },
+];
+export const ROOMS: Record<Room, Rect> = {
+  kitchen: { x: (-W + SPLIT) / 2, z: 0, w: W + SPLIT, d: 2 * D },
+  children: { x: (W + SPLIT) / 2, z: (-D + 0.25) / 2, w: W - SPLIT, d: D + 0.25 },
+  grandparents: { x: (W + SPLIT) / 2, z: (D + 0.25) / 2, w: W - SPLIT, d: D - 0.25 },
+};
+export const roomAt = (x: number, z: number): Room => (x < SPLIT ? 'kitchen' : z < 0.25 ? 'children' : 'grandparents');
+
+/** Furniture that stands in the way, by its middle and size. */
+export const FURNITURE = {
+  stove: { x: -4.4, z: -1.1, w: 0.95, d: 1.5 },
+  woodbox: { x: -4.5, z: 0.35, w: 0.75, d: 0.7 },
+  shelf: { x: -4.15, z: -3.6, w: 1.4, d: 0.5 },
+  table: { x: -1.55, z: -0.75, w: 1.5, d: 0.85 },
+  bench: { x: -1.55, z: 0.02, w: 1.3, d: 0.32 },
+  bedA: { x: 4.3, z: -2.75, w: 1, d: 1.95 },
+  bedB: { x: 1.05, z: -3.0, w: 1, d: 1.75 },
+  chest: { x: 2.7, z: -3.6, w: 0.95, d: 0.5 },
+  bigbed: { x: 3.75, z: 1.45, w: 2.1, d: 1.75 },
+  desk: { x: 1.75, z: 3.55, w: 1.5, d: 0.62 },
+  wardrobe: { x: 1.55, z: 0.68, w: 1.1, d: 0.55 },
+} satisfies Record<string, Rect>;
+export type Piece = keyof typeof FURNITURE;
+/** The carpet in the kitchen, and what lies under it. */
+export const CARPET: Rect = { x: -2.35, z: 2.05, w: 2.3, d: 1.55 };
+export const HATCH: Rect = { x: -2.35, z: 2.21, w: 1.08, d: 1.08 };
+/** Where the hero comes in, and which way is into the room (radians, 0 = south). */
+export const DOORSTEP = { x: -3.08, z: 3.35, heading: Math.PI };
+
+/** Everything nobody can walk through: the furniture and the solid parts of the walls. */
+export function solids(): Rect[] {
+  const out: Rect[] = Object.values(FURNITURE).map((r) => ({ ...r }));
+  for (const w of WALLS) {
+    const alongX = w.az === w.bz, len = Math.hypot(w.bx - w.ax, w.bz - w.az), sx = Math.sign(w.bx - w.ax), sz = Math.sign(w.bz - w.az), t = HOUSE.thick;
+    let from = 0;
+    const put = (a: number, b: number) => { if (b - a < 0.01) return; const m = (a + b) / 2, x = w.ax + sx * m, z = w.az + sz * m; out.push(alongX ? { x, z, w: b - a, d: t } : { x, z, w: t, d: b - a }); };
+    // the front door is shut at night: only the doors between the rooms can be walked through
+    for (const o of w.openings.filter((q) => q.kind === 'door' && q.id !== 'front-door')) { put(from, o.at); from = o.at + o.w; }
+    put(from, len);
+  }
+  return out;
+}

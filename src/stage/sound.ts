@@ -1,0 +1,80 @@
+/**
+ * The sound of a scene, made in code (Web Audio, no files): beds of sound that swell and fade (rain, wind, sea, fire,
+ * morning birds) and single sounds (drops on wood, tin or water, a creaking door, steps, the dog, the howl of a tower).
+ * Everything is quiet and follows the player's sound switch.
+ */
+import { audio } from '../island/sfx';
+
+export type Bed = 'rain' | 'wind' | 'sea' | 'fire' | 'birds';
+interface Voice { gain: GainNode; stop: () => void }
+let NOISE: AudioBuffer | null = null;
+function noiseLoop(a: AudioContext): AudioBufferSourceNode {
+  if (!NOISE || NOISE.sampleRate !== a.sampleRate) { const n = a.sampleRate * 3; NOISE = a.createBuffer(1, n, a.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(); s.buffer = NOISE; s.loop = true; s.start(0, Math.random() * 2); return s;
+}
+const FILTER: Record<Exclude<Bed, 'birds'>, [BiquadFilterType, number, number, number, number, number]> = {   // type, frequency, Q, loudness, how fast and how far it swells
+  rain: ['bandpass', 3200, 0.4, 0.05, 0.11, 0.2], wind: ['bandpass', 420, 2.2, 0.16, 0.17, 0.75], sea: ['lowpass', 520, 0.5, 0.16, 0.13, 0.7], fire: ['bandpass', 900, 0.7, 0.03, 0.9, 0.5],
+};
+
+export class Ambience {
+  private beds = new Map<Bed, Voice>(); private want: Partial<Record<Bed, number>> = {}; private timers = new Set<number>(); private dead = false;
+  /** How loud each bed is now (0..1); beds that are not named fade out. */
+  set(want: Partial<Record<Bed, number>>) {
+    this.want = want; const a = audio(); if (!a || this.dead) return;
+    for (const k of Object.keys(want) as Bed[]) if (!this.beds.has(k) && want[k]) this.beds.set(k, this.start(a, k));
+    for (const [k, v] of this.beds) { const to = want[k] ?? 0; v.gain.gain.cancelScheduledValues(a.currentTime); v.gain.gain.setTargetAtTime(to, a.currentTime, 0.8); if (!to) { this.beds.delete(k); this.later(3500, v.stop); } }
+  }
+  /** After the player switched the sound on. */
+  again() { this.set(this.want); }
+  private later(ms: number, f: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); f(); }, ms); this.timers.add(id); }
+  private start(a: AudioContext, k: Bed): Voice {
+    const gain = a.createGain(); gain.gain.value = 0; gain.connect(a.destination);
+    if (k === 'birds') { let on = true; const sing = () => { if (!on || this.dead) return; const n = 2 + Math.floor(Math.random() * 4), f = 2300 + Math.random() * 1700; for (let i = 0; i < n; i++) chirp(a, gain, i * 0.14, f * (1 + 0.12 * Math.sin(i * 2)), 0.018); this.later(1200 + Math.random() * 2600, sing); }; sing(); return { gain, stop: () => { on = false; gain.disconnect(); } }; }
+    const [type, freq, q, loud, rate, depth] = FILTER[k], src = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), dep = a.createGain();
+    f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = loud; lfo.frequency.value = rate; dep.gain.value = loud * depth * 0.9; lfo.connect(dep).connect(g.gain); lfo.start(); src.connect(f).connect(g).connect(gain);
+    if (k === 'wind') { const l2 = a.createOscillator(), d2 = a.createGain(); l2.frequency.value = 0.09; d2.gain.value = 190; l2.connect(d2).connect(f.frequency); l2.start(); }
+    if (k === 'fire') { const crack = () => { if (this.dead || !this.beds.has('fire')) return; burst(0, 0.025, 1500 + Math.random() * 2500, 0.05); this.later(180 + Math.random() * 1100, crack); }; this.later(600, crack); }
+    return { gain, stop: () => { src.stop(); lfo.stop(); gain.disconnect(); } };
+  }
+  destroy() { this.dead = true; for (const t of this.timers) clearTimeout(t); const a = audio(true); for (const v of this.beds.values()) { if (a) v.gain.gain.setTargetAtTime(0, a.currentTime, 0.2); setTimeout(v.stop, 900); } this.beds.clear(); }
+}
+
+function chirp(a: AudioContext, to: AudioNode, at: number, f: number, vol: number) {
+  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.35, t + 0.05); o.frequency.exponentialRampToValueAtTime(f * 0.9, t + 0.11);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g).connect(to); o.start(t); o.stop(t + 0.14);
+}
+/** A sound that bends through some pitches: [seconds, hertz]. */
+function bend(points: [number, number][], type: OscillatorType, vol: number, cut = 6000, attack = 0.02) {
+  const a = audio(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(), end = points[points.length - 1][0];
+  o.type = type; f.type = 'lowpass'; f.frequency.value = cut; o.frequency.setValueAtTime(points[0][1], t); for (const [s, hz] of points.slice(1)) o.frequency.exponentialRampToValueAtTime(hz, t + s);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.setValueAtTime(vol, t + Math.max(attack, end * 0.55)); g.gain.exponentialRampToValueAtTime(0.0001, t + end);
+  o.connect(f).connect(g).connect(a.destination); o.start(t); o.stop(t + end + 0.05);
+}
+function burst(start: number, dur: number, freq: number, vol: number, q = 0.8) {
+  const a = audio(); if (!a) return; const t = a.currentTime + start, s = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(a.destination); s.stop(t + dur + 0.05);
+}
+
+export const hear = {
+  /** A drop: a dull tock on wood, a clear ping on tin, a plop in water (0 = empty, 1 = full: the note climbs). */
+  drop: (on: 'wood' | 'tin' | 'water', size = 0.5, full = 0, vol = 1) => { if (on === 'wood') { bend([[0, 210], [0.05, 150]], 'sine', 0.05 * vol); burst(0, 0.03, 900, 0.025 * vol); } else if (on === 'tin') bend([[0, 1900 - size * 1000], [0.16, 1780 - size * 940]], 'triangle', 0.045 * vol, 5000, 0.004); else bend([[0, 420 + full * 380 - size * 120], [0.03, 360 + full * 340 - size * 100], [0.09, 860 + full * 420 - size * 200]], 'sine', 0.05 * vol, 4000, 0.006); },
+  step: (on: 'wood' | 'sand' = 'wood') => { if (on === 'wood') { bend([[0, 118 + Math.random() * 20], [0.07, 70]], 'sine', 0.07); burst(0, 0.04, 500, 0.02); } else burst(0, 0.09, 1500, 0.02); },
+  /** An old door or a window in the wind. */
+  creak: (vol = 1) => { const a = audio(); if (!a) return; const pts: [number, number][] = [[0, 190]]; for (let i = 1; i < 14; i++) pts.push([i * 0.07, 190 + Math.sin(i * 1.3) * 46 + i * 9]); bend(pts, 'sawtooth', 0.022 * vol, 1500, 0.05); burst(0, 0.8, 1100, 0.008 * vol, 6); },
+  thud: () => { bend([[0, 95], [0.2, 45]], 'sine', 0.2); burst(0, 0.09, 280, 0.07); },
+  drag: () => burst(0, 0.5, 420, 0.03, 1.2),
+  match: () => { burst(0, 0.12, 4200, 0.05); burst(0.1, 0.5, 1800, 0.04); },
+  hiss: () => burst(0, 0.9, 3800, 0.03),
+  bark: (n = 1) => { for (let i = 0; i < n; i++) setTimeout(() => { bend([[0, 430], [0.05, 640], [0.15, 300]], 'sawtooth', 0.09, 1700, 0.008); burst(0, 0.09, 900, 0.04); }, i * 260); },
+  whine: () => bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.035, 2400, 0.06),
+  scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
+  /** The far tower in the wind: like blowing over the neck of a very big bottle. */
+  howl: (vol = 1) => { for (const [k, v] of [[1, 0.11], [1.505, 0.045], [2.01, 0.025]]) bend([[0, 118 * k], [0.9, 164 * k], [1.7, 196 * k], [2.5, 176 * k], [3.4, 186 * k], [4.6, 104 * k]], 'sine', v * vol, 900, 0.7); burst(0.2, 3.8, 210, 0.07 * vol, 5); },
+  thunder: () => { burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
+  splash: () => { burst(0, 0.3, 1300, 0.06); burst(0.08, 0.35, 700, 0.04); },
+  pour: () => { for (let i = 0; i < 5; i++) burst(i * 0.1, 0.16, 800 + i * 130, 0.035); },
+  bubble: () => bend([[0, 260 + Math.random() * 200], [0.06, 560 + Math.random() * 200]], 'sine', 0.03, 3000, 0.008),
+  paper: () => { burst(0, 0.14, 5200, 0.022); burst(0.16, 0.2, 4300, 0.018); },
+  rope: () => burst(0, 0.25, 700, 0.03, 3),
+  lock: () => { bend([[0, 900], [0.04, 700]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2600, 0.05); setTimeout(() => { bend([[0, 800], [0.04, 640]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2400, 0.05); }, 170); },
+};

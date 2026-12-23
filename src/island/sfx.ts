@@ -5,6 +5,8 @@
 let ctx: AudioContext | null = null;
 export const sound = { on: true };
 
+/** The one audio engine of the game, or null when the sound is off (`anyway` = to fade something out). */
+export const audio = (anyway = false): AudioContext | null => (anyway ? ctx : ac());
 function ac(): AudioContext | null {
   if (!sound.on) return null;
   try {

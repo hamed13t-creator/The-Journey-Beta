@@ -27,9 +27,11 @@ const keep = (n) => (BONES.includes(n) ? n : n === 'root' ? 'pelvis' : n.startsW
 const FPS = 15, HEIGHT = 2.2, HEAD = 1.32, HAND = 1.15;
 
 const PEOPLE = [
-  { n: 'tamo', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_SimpleParted', body: 4200 },
-  { n: 'mira', sex: 'Female', outfit: 'Female_Ranger', hair: 'Hair_Long', skip: /Hood|Pauldron/, body: 4200 },
-  { n: 'noor', sex: 'Female', outfit: 'Female_Peasant', hood: 'Female_Ranger', body: 4200 },
+  { n: 'tamo', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_SimpleParted', beard: true, body: 7000 },
+  { n: 'mira', sex: 'Female', outfit: 'Female_Ranger', hair: 'Hair_Long', skip: /Hood|Pauldron/, body: 7600 },
+  // the hero, eighteen to twenty years old: a woman or a man in the same travelling coat; hair pieces are added in the game
+  { n: 'hero_f', sex: 'Female', outfit: 'Female_Ranger', skip: /Hood|Pauldron/, body: 8000 },
+  { n: 'hero_m', sex: 'Male', outfit: 'Male_Ranger', skip: /Hood|Pauldron/, body: 8000 },
   { n: 'oki', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_Buzzed', beard: true, body: 4200 },
   // children: one body for every child, rebuilt to a child's proportions, in two kinds of clothes, plus loose hair pieces
   { n: 'kid', sex: 'Female', outfit: 'Male_Peasant', body: 3600, child: true },
@@ -262,7 +264,9 @@ for (const who of PEOPLE) {
           Y.push(full[1]); X.push(full[0]);
           P.push(...v.map((x) => x * scale)); J.push(w);
           const o = (Math.floor((((b[1] % 1) + 1) % 1) * 1023) * 1024 + Math.floor((((b[0] % 1) + 1) % 1) * 1023)) * 4, [r, g, bl] = [px[o], px[o + 1], px[o + 2]], mx = Math.max(r, g, bl), sat = mx ? (mx - Math.min(r, g, bl)) / mx : 0;
-          C.push(r, g, bl);
+          // one bright buckle would shine over the whole triangle around it: metal on clothes becomes old brass
+          const metal = kind === 'cloth' && sat < 0.22 && mx > 120 && !/Peasant/.test(mat);
+          C.push(...(metal ? [74, 52, 30] : [r, g, bl]));
           // what it is, so the game can dye it: 0 leather and metal, 1 skin, 2 cloth, 3 hair, 4 eyes, 5 hood
           K.push(/Eye/.test(mat) ? 4 : /Hair/.test(mat) ? 3 : /Regular|Superhero/.test(mat) ? 1 : kind === 'hood' ? 5 : (/Peasant/.test(mat) ? sat < 0.36 && mx > 95 : g > r * 1.08 && g > bl) ? 2 : 0);
         }

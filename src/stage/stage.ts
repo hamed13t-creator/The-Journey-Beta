@@ -1,0 +1,99 @@
+/**
+ * The stage: draws one scene at a time that is not the open island (the boat at sea, the rooms of the old house, the
+ * manga panels). It owns the renderer, the clock and the size of the picture; a `Set` owns everything in the scene.
+ */
+import * as THREE from 'three';
+import { look } from '../island/kit';
+import { naturalColours } from '../island/natural';
+import { wind } from '../island/gear';
+
+/** One scene: what to draw, and what moves. */
+export interface Set3D {
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  /** Seconds since the frame before, and since the stage opened. */
+  update(dt: number, time: number): void;
+  /** The picture has a new shape (width / height). */
+  shape?(aspect: number): void;
+  /** Somebody touched the picture (-1..1, up is positive). */
+  tap?(at: THREE.Vector2): void;
+  dispose(): void;
+}
+
+export class Stage {
+  readonly canvas: HTMLCanvasElement;
+  readonly rn: THREE.WebGLRenderer;
+  private set: Set3D | null = null;
+  private raf = 0; private last = 0; private t = 0; private dead = false;
+  private ro: ResizeObserver;
+  private timers: { at: number; done: () => void }[] = [];
+  private readonly seen = () => { this.last = 0; this.wake(); };
+  frames = 0;
+  /** Called after every picture (signs over things follow them). */
+  onFrame: () => void = () => {};
+
+  constructor(private host: HTMLElement) {
+    this.rn = new THREE.WebGLRenderer({ antialias: !look.light, powerPreference: 'low-power' });
+    this.rn.outputColorSpace = THREE.SRGBColorSpace; naturalColours(this.rn);
+    this.rn.shadowMap.enabled = !look.light; this.rn.shadowMap.type = THREE.PCFShadowMap;
+    this.canvas = this.rn.domElement; this.canvas.className = 'stage3d';
+    host.prepend(this.canvas);
+    let from: { x: number; y: number; t: number } | null = null;
+    this.canvas.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12 || performance.now() - from.t > 700) return;
+      const r = this.canvas.getBoundingClientRect();
+      this.set?.tap?.(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2));
+    });
+    this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(host);
+    document.addEventListener('visibilitychange', this.seen);
+  }
+
+  show(set: Set3D | null) {
+    this.set?.dispose(); this.set = set; this.canvas.hidden = !set;
+    if (set) { this.fit(); this.last = 0; this.wake(); }
+  }
+  get current() { return this.set; }
+
+  /** Resolves after this many seconds of the scene's own time (it stands still while the page is hidden). */
+  wait(seconds: number): Promise<void> { return new Promise((done) => { this.timers.push({ at: this.t + seconds, done }); this.wake(); }); }
+
+  /** Where a point of the scene is on the screen (CSS pixels inside the host), or null when it is behind the camera. */
+  project(p: THREE.Vector3): { x: number; y: number } | null {
+    if (!this.set) return null;
+    const v = p.clone().project(this.set.camera); if (v.z > 1) return null;
+    return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight };
+  }
+
+  private fit() {
+    const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
+    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 0.85 : 2)); this.rn.setSize(w, h, false);
+    if (this.set) { const c = this.set.camera; c.aspect = w / h; c.updateProjectionMatrix(); this.set.shape?.(w / h); }
+    this.wake();
+  }
+  private wake() { if (!this.raf && !this.dead && this.set && !document.hidden) this.raf = requestAnimationFrame((n) => this.frame(n)); }
+  private frame(now: number) {
+    this.raf = 0; const set = this.set; if (!set || this.dead) return;
+    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt;
+    wind.time.value = this.t;
+    set.update(dt, this.t);
+    for (const w of this.timers.slice()) if (this.t >= w.at) { this.timers.splice(this.timers.indexOf(w), 1); w.done(); }
+    if (this.set === set) { this.rn.render(set.scene, set.camera); this.frames++; this.onFrame(); }
+    this.wake();
+  }
+  info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light }; }
+
+  destroy() {
+    this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); document.removeEventListener('visibilitychange', this.seen);
+    this.set?.dispose(); this.set = null; this.rn.dispose(); this.rn.forceContextLoss(); this.canvas.remove();
+  }
+}
+
+/** Free what a finished scene made for itself (shared geometries and materials stay for the next one). */
+export function freeScene(s: THREE.Scene) {
+  s.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh && !(o as THREE.Points).isPoints) return; if (m.geometry.userData.own) m.geometry.dispose(); if (m.isSkinnedMesh) m.skeleton.dispose(); });
+}
+/** Move a number toward another one, softly and at the same speed on every phone. */
+export const ease = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt);
+/** The same for an angle, the short way round. */
+export const easeTurn = (from: number, to: number, rate: number, dt: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * (1 - Math.exp(-rate * dt));
