@@ -6,10 +6,11 @@
 import { h, clear } from '../game/dom';
 import { IslandView, hasWebGL, type Ghost } from './view';
 import { makeTerrain, KINDS, KIND_ORDER, WHY_TEXT, whyNot, footprint, turnedSize, newId, loadItems, saveItems, shelterSpot, idx, inside, N, WOODS, LIGHT, type Kind, type Placed, type Turn } from './world';
+import { Controls } from './controls';
 import { Mentor, wait } from './mentor';
 import { KID0, TAMO, MIRA } from './people';
 import { loadProfile, saveProfile, addPlay, minutesLeft, grownUpQuestion, blank, KEYS_TO_DELETE, dropOldSaves, type Profile } from './profile';
-import { loadQuest, saveQuest, newQuest, openQuest, reveal, findsNear, findPath, blockedSet, boardOf, mapQuestion, seenShare, GOAL_INFO, FIND, FINDS, PAGES, type Quest, type FindId, type Find } from './explore';
+import { loadQuest, saveQuest, newQuest, openQuest, reveal, findsNear, findPath, blockedSet, canStand, boardOf, mapQuestion, seenShare, GOAL_INFO, FIND, FINDS, PAGES, type Quest, type FindId, type Find, type SiteId } from './explore';
 import { mapPage } from './map';
 import { ask } from './water';
 import { SeededRandom, randomSeed } from '../core/rng';
@@ -45,6 +46,7 @@ import { distances } from './farm';
 import type { DayReport } from './farm';
 import { noteDid, changes, recap, morningPlan, storySoFar, loadAlbum, addPhoto, saveAlbum, loadFeelings, addFeeling, askedToday, timeState, sleepAfterCampfire, FEEL_KEY, CARD_NOTE, FEELS, type PlanItem } from './rhythm';
 import { feelingsCheck, albumPage } from './campfire';
+import { PETS } from './animals';
 
 type LookPref = 'auto' | 'light' | 'full';
 const LOOK_KEY = 'journey.look';
@@ -149,7 +151,32 @@ export function islandGame(root: HTMLElement): () => void {
   const tray = h('div.is-tray');
   const bar = h('div.is-bar');
   const screen = h('div.is-screen', top, stage, toast, mentor.el, bar, tray, pages);
-  stage.append(rain, jobBtn, goalLine);
+  /** May the explorer walk where the child wants: no story scene, no open page, nothing being placed. */
+  const mayWalk = () => (profile.step === 'explore' || profile.step === 'free') && !busy && !announcing && !ghost && !pipeMode && !chanMode && !mentor.el.classList.contains('on') && !pages.childElementCount;
+  const pad = new Controls({
+    steer: (x, y) => { if ((x || y) && mayWalk() && !steering) { steering = true; walking++; if (selected) { selected = null; render(); } } else if (!x && !y) steering = false; view?.steer(x, y); },
+    jump: () => { if (mayWalk() && view?.jump()) sfx.tap(); },
+    slide: (x, y) => view?.slide(x, y), turn: (d) => view?.turnBy(d), north: () => view?.northUp(), zoom: (k) => view?.zoomBy(k),
+    call: (who) => callFriend(who),
+  });
+  let steering = false;
+  stage.append(rain, jobBtn, goalLine, pad.el);
+  /** Which buttons fit what is happening right now. */
+  function syncPad() {
+    const scene = busy || announcing || mentor.el.classList.contains('on') || !!pages.childElementCount;
+    pad.show(mayWalk(), !scene && (profile.step === 'explore' || profile.step === 'free'));
+    const has = (w: 'pet' | 'donkey') => view?.tileOfFriend(w) != null, pet = profile.pet;
+    pad.setFriends([...(pet && has('pet') ? [{ who: 'pet' as const, emoji: PETS.find((p) => p.id === pet.kind)!.emoji, name: pet.name, called: view!.called('pet') }] : []),
+      ...(quest.donkey && has('donkey') ? [{ who: 'donkey' as const, emoji: '🫏', name: 'Dusty', called: view!.called('donkey') }] : [])]);
+  }
+  const padTick = window.setInterval(syncPad, 150);
+  /** Call an animal, or tell it to stay. Animals live their own life until they are called. */
+  function callFriend(who: 'pet' | 'donkey') {
+    if (!view || !mayWalk()) return;
+    const on = !view.called(who), name = who === 'pet' ? petName() : 'Dusty', from = view.tileOfFriend(who), to = view.tileOf('kid');
+    view.call(who, on, on && from !== null && to !== null ? findPath(terrain, solid(), from, to) ?? [] : []);
+    sfx.tap(); say(on ? `${name} is coming!` : `${name} stays here. Call when you need ${name}.`); syncPad();
+  }
   root.append(screen);
 
   if (!hasWebGL()) {
@@ -162,13 +189,16 @@ export function islandGame(root: HTMLElement): () => void {
   let view: IslandView | null = null;
   const makeView = () => {
     const cam = view?.camState();      // a look change keeps the camera where the child left it
+    const with1 = (['pet', 'donkey'] as const).filter((w) => view?.called(w));
     view?.destroy();
     const pref = getPref();
     const light = pref === 'light' || (pref === 'auto' && (weakPhone() || autoLight));
     view = new IslandView(stage, layer, terrain, {
       tapTile, dragGhost: (x, z) => moveGhost(x, z), tapItem: (id) => select(id),
+      mayDrive: mayWalk, open: (i) => canStand(terrain, solid(), i), entered: (i) => entered(i), parked: () => parked(), stuck: (i) => { if (terrain.river[i]) say(DEEP); },
       slow: () => { if (getPref() === 'auto' && !autoLight) { autoLight = true; makeView(); say('Switched to the light look so the island moves smoothly.'); } },
     }, light);
+    view.onTurn = (yaw) => pad.turned(yaw);
     view.ghostAt = (x, z) => !!ghost && footprint(ghost.kind, ghost.x, ghost.z, ghost.r, ghost).some(([a, b]) => a === x && b === z);
     view.setItems(items, modelOpts());
     view.setGhost(ghost);
@@ -186,6 +216,7 @@ export function islandGame(root: HTMLElement): () => void {
       if (profile.step === 'free' && home) view.flyTo(home.x + 1, home.z + 1, 17, 0);      // come home to the camp; ⌂ shows the whole island
     }
     if (cam && profile.step !== 'free' && profile.step !== 'parent' && profile.step !== 'profile' && profile.step !== 'story') placeKid();
+    for (const w of with1) view.call(w, true);
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   };
 
@@ -286,7 +317,7 @@ export function islandGame(root: HTMLElement): () => void {
     if (busy) return;
     busy = true; ghost = null; selected = null; pipeMode = false; chanMode = false; view?.setGhost(null); render();
     try { await task(); } finally {
-      busy = false; document.body.classList.remove('cine'); mentor.hide(); refresh();
+      busy = false; document.body.classList.remove('cine'); mentor.hide(); view?.release(); refresh();
       if (pendingPlace) { const k = pendingPlace; pendingPlace = null; startPlacing(k); }
     }
   }
@@ -449,26 +480,57 @@ export function islandGame(root: HTMLElement): () => void {
   function placeKid() {
     const at = quest.at, x = at % N, z = (at / N) | 0;
     view?.setPerson('kid', kidLook(), x, z);
-    if (profile.pet) { view?.setPet(profile.pet.kind); view?.petTo(at); }
-    if (quest.donkey) view?.setDonkey(true);
+    if (!view) return;
+    if (profile.pet) { if (view.tileOfFriend('pet') === null) { view.setPet(profile.pet.kind); view.petTo(at); } else if (view.called('pet')) view.petTo(at); }
+    if (quest.donkey && view.tileOfFriend('donkey') === null) {                // Dusty grazes near the camp
+      const home = items.find((q) => q.kind === 'hut') ?? items.find((q) => q.kind === 'leanto'), near = home && findPath(terrain, solid(), at, idx(home.x + 3, home.z + 3));
+      view.setDonkey(true, near?.length ? near[near.length - 1] : undefined);
+    }
+  }
+  const DEEP = 'The water is too deep here. Cross on the stepping stones.';
+  let solidOf: Placed[] | null = null, solidSet = new Set<number>();
+  /** Tiles nobody can walk on; worked out again only when something was built or moved. */
+  const solid = () => { if (solidOf !== items) { solidOf = items; solidSet = blockedSet(terrain, items); } return solidSet; };
+  /** The explorer comes onto a tile: the fog lifts, and places close by may be found. */
+  function reach(i: number, also: Find[] = []): Find[] {
+    const x = i % N, z = (i / N) | 0, r = reveal(quest.fog, x, z);
+    quest = { ...quest, at: i, fog: r.fog };
+    if (r.fresh.length) view?.clearFog(r.fresh);
+    return holdFinds ? [] : findsNear(x, z, [...quest.finds, ...also.map((f) => f.id)], quest.fog, terrain);
+  }
+  /** Walking with the pad: the same things happen as on a walk to a tapped place. */
+  function entered(i: number) {
+    const found = reach(i);
+    if (refused && !nearSite(refused)) refused = null;
+    checkArrive();
+    if (found.length) { saveQuest(quest); void (async () => { for (const f of found) await announce(f); })(); }
+  }
+  function parked() { saveQuest(quest); offerSite(); }
+  const nearSite = (s: SiteId) => Math.max(Math.abs(FIND[s].x - (quest.at % N)), Math.abs(FIND[s].z - ((quest.at / N) | 0))) <= 1;
+  let refused: SiteId | null = null;                             // asked here already: not again until the child has walked away
+  /** Standing at a place where something can be gathered today. */
+  function offerSite() {
+    const site = profile.step === 'free' && !busy && !announcing && !ghost && !pipeMode && !chanMode ? SITES.find((s) => nearSite(s) && s !== refused && canGather(quest, s, farm.day)) : undefined;
+    if (!site) return;
+    refused = site;
+    run(async () => {
+      const i = await mentor.say(site === 'wreck' || site === 'quarry' || site === 'bamboo' ? 'tamo' : 'mira', `${FIND[site].emoji} ${FIND[site].name}. Shall we take some?`, ['Not now', '🧺 Yes ▸']);
+      if (i === 1) { if (quest.donkey) view?.bring('donkey'); await gatherAt(sctx, site); }
+    });
   }
   /** Walk the explorer to a tile; clears fog on the way and stops to announce finds. */
   async function walkTo(tile: number): Promise<void> {
     if (!view) return;
     const from = view.tileOf('kid') ?? quest.at;
     view.stopWalk('kid');
-    const path = findPath(terrain, blockedSet(terrain, items), from, tile);
-    if (!path) { say(terrain.h[tile] && terrain.river[tile] ? 'The water is too deep here. Cross on the stepping stones.' : 'You can\'t walk there.'); return; }
+    const path = findPath(terrain, solid(), from, tile);
+    if (!path) { say(terrain.h[tile] && terrain.river[tile] ? DEEP : 'You can\'t walk there.'); return; }
     if (!path.length) { await announceNear(); return; }
     const my = ++walking;
-    const found: Find[] = [], near = (f: { x: number; z: number }, i: number) => Math.max(Math.abs(f.x - (i % N)), Math.abs(f.z - ((i / N) | 0))) <= 1;
+    const found: Find[] = [];
     sfx.tap();
     await view.walkPath('kid', path, (i) => {
-      const x = i % N, z = (i / N) | 0;
-      const r = reveal(quest.fog, x, z);
-      quest = { ...quest, at: i, fog: r.fog };
-      if (r.fresh.length) view?.clearFog(r.fresh);
-      const seen = holdFinds ? [] : findsNear(x, z, [...quest.finds, ...found.map((f) => f.id)], quest.fog, terrain);
+      const seen = reach(i, found);
       if (seen.length) { found.push(...seen); view?.stopWalk('kid'); }
     }, path.length > 14 ? 190 : 330);
     saveQuest(quest);
@@ -477,12 +539,8 @@ export function islandGame(root: HTMLElement): () => void {
     for (const f of found) await announce(f);
     // found something on the way: carry on to where the child tapped
     if (found.length && my === walking && quest.at !== tile && (profile.step === 'free' || profile.step === 'explore') && !mentor.el.classList.contains('on')) { await walkTo(tile); return; }
-    // standing at a place where something can be gathered today
-    const site = profile.step === 'free' && !busy && !announcing && !ghost && !pipeMode && !chanMode ? SITES.find((s) => near(FIND[s], quest.at) && canGather(quest, s, farm.day)) : undefined;
-    if (site) run(async () => {
-      const i = await mentor.say(site === 'wreck' || site === 'quarry' || site === 'bamboo' ? 'tamo' : 'mira', `${FIND[site].emoji} ${FIND[site].name}. Shall we take some?`, ['Not now', '🧺 Yes ▸']);
-      if (i === 1) await gatherAt(sctx, site);
-    });
+    refused = null;                                                // the child walked here on purpose
+    offerSite();
   }
   /** Scenes that wait until the child has walked somewhere. */
   const arrivals: { tile: number; done: () => void }[] = [];
@@ -501,7 +559,7 @@ export function islandGame(root: HTMLElement): () => void {
     const outer = announcing;
     announcing = true;
     view?.stopWalk('kid');
-    if (f.page) await readClue(nctx, f);
+    if (f.page) { view?.bring('pet'); await readClue(nctx, f); }
     view?.petJoy(); sfx.right();
     setQuest({ ...quest, finds: [...quest.finds, f.id] });
     if (f.page) view?.setFinds(quest.finds);
@@ -521,6 +579,7 @@ export function islandGame(root: HTMLElement): () => void {
       }
     } finally {
       announcing = outer;
+      if (!busy && !announcing) view?.release();
       if (!wasOn) mentor.hide();
     }
     for (const w of findWaiters.slice()) if (w.ids.every((id) => quest.finds.includes(id))) { findWaiters.splice(findWaiters.indexOf(w), 1); w.done(); }
@@ -711,7 +770,7 @@ export function islandGame(root: HTMLElement): () => void {
     focus: () => {
       const hut = items.find((q) => q.id === quest.house?.id); if (!hut || !view) return;
       const { w, d } = turnedSize('hut', hut.r, hut), [kx, kz] = hutTile();
-      quest = { ...quest, at: idx(kx, kz) }; placeKid();
+      quest = { ...quest, at: idx(kx, kz) }; placeKid(); if (quest.donkey) view.bring('donkey');
       view.setPerson('tamo', TAMO, hut.x + w, hut.z + d, [hut.x, hut.z]);
       view.flyTo(hut.x + w / 2, hut.z + d / 2 + 0.5, 9);
     },
@@ -720,7 +779,7 @@ export function islandGame(root: HTMLElement): () => void {
     mentor, stage: hctx.stage, age: () => profile.age ?? 8, nick: hctx.nick, pet: () => profile.pet,
     quest: () => quest, setQuest, ask: (p) => askP(p), level: () => famLevel('gather'), learn: (id) => wctx.learn(id), day: () => farm.day,
     donkeyOn: () => view?.setDonkey(true), petJoy: () => view?.petJoy(),
-    petRound: (tiles) => view ? view.petWalk(tiles, 320) : Promise.resolve(),
+    petRound: (tiles) => { view?.bring('pet'); return view ? view.petWalk(tiles, 320) : Promise.resolve(); },
     say,
   };
   const dctx: DrawCtx = {
@@ -735,7 +794,7 @@ export function islandGame(root: HTMLElement): () => void {
   const nctx: NoorCtx = {
     root: pages, mentor, view: () => view!, terrain, stage: ctx.stage, easy, nick: hctx.nick, look: kidLook, pet: petName, day: () => farm.day,
     quest: () => quest, setQuest, walkKid: (tile) => walkTo(tile), goal, learn: (id) => wctx.learn(id), say,
-    petWalk: (to) => { const from = view?.tileOf('kid') ?? quest.at, path = findPath(terrain, blockedSet(terrain, items), from, to); return view && path?.length ? view.petWalk(path.slice(0, 6), 240) : Promise.resolve(); },
+    petWalk: (to) => { const from = view?.tileOfFriend('pet') ?? view?.tileOf('kid') ?? quest.at, path = findPath(terrain, solid(), from, to); return view && path?.length ? view.petWalk(path.slice(0, 6), 240) : Promise.resolve(); },
     home: () => items.find((q) => q.id === quest.house?.id) ?? shelterSpot(terrain),
   };
   const sctx: SiteCtx = { root: pages, mentor, stage: ctx.stage, easy, day: () => farm.day, quest: () => quest, setQuest, learn: (id) => wctx.learn(id), say, refresh: () => refresh() };
@@ -746,7 +805,7 @@ export function islandGame(root: HTMLElement): () => void {
     if (!quest.waterDone) return null;
     // Noor's story comes back every day: the animal friend finds the next page
     const pages5 = pagesOf(quest) >= 5;
-    if (!pages5 && quest.sniffDay !== farm.day && nextPage(quest)) return { label: `🐾 Follow ${petName()}`, run: () => petLeads(nctx) };
+    if (!pages5 && quest.sniffDay !== farm.day && nextPage(quest)) return { label: `🐾 Follow ${petName()}`, run: () => { view?.bring('pet'); return petLeads(nctx); } };
     if (!quest.path) return { label: '🧭 What next?', run: async () => { await pathChoice(pctx); } };
     const st = quest.pathStep ?? 0;
     if (quest.path === 'land' && st < 2 && items.some((q) => q.kind === 'field')) return { label: '🌱 Sow the field', run: () => landStep(pctx) };
@@ -839,7 +898,7 @@ export function islandGame(root: HTMLElement): () => void {
       if (st === 'parent') await parentSetup(ctx);
       else if (st === 'profile') await profileSetup(ctx);
       else if (st === 'story') await stormOpening(ctx);
-      else if (st === 'explore') { placeKid(); view!.setPerson('tamo', TAMO, (terrain.boat % N) + 2, ((terrain.boat / N) | 0) - 2); view!.flyTo(quest.at % N, (quest.at / N) | 0, 9); await firstDay(ctx); }
+      else if (st === 'explore') { placeKid(); view!.setPerson('tamo', TAMO, (terrain.boat % N) + 2, ((terrain.boat / N) | 0) - 2); view!.flyTo(quest.at % N, (quest.at / N) | 0, 9); view!.call('pet', true); await firstDay(ctx); }
       else if (st === 'shelter') await shelterBuild(ctx);
       else if (st === 'tasks1') ctx.save({ ...profile, step: 'night' });
       else if (st === 'night') await nightScene(ctx);
@@ -868,7 +927,7 @@ export function islandGame(root: HTMLElement): () => void {
       else break;
     }
     mentor.hide();
-    placeFriends();
+    placeFriends(); view?.call('pet', false);
     refresh();
     const back = firstStep === 'free' && profile.sessions > 1 && quest.house?.id && quest.finds.length;
     const quiz = dueCards(farm, localDate()).length && farm.lastQuiz !== localDate();
@@ -1003,7 +1062,7 @@ export function islandGame(root: HTMLElement): () => void {
   (window as unknown as { __island: unknown }).__island = {
     quest: () => JSON.parse(JSON.stringify(quest)), house: () => quest.house && { ...quest.house }, walkTo: (x: number, z: number) => { void walkTo(idx(x, z)); }, finds: () => FINDS.map((f) => ({ id: f.id, x: f.x, z: f.z })),
     items: () => items.map((p) => ({ ...p })), farm: () => JSON.parse(JSON.stringify(farm)), busy: () => busy, profile: () => JSON.parse(JSON.stringify(profile)), ghost: () => ghost && { ...ghost }, view: () => view?.info(), cam: () => view?.camState(),
-    v3: () => view, snap: () => view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
+    v3: () => view, steer: (x: number, y: number) => view?.steer(x, y), snap: () => view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
-  return () => { clearInterval(tick); mentor.hush(); view?.destroy(); };
+  return () => { clearInterval(tick); clearInterval(padTick); pad.destroy(); mentor.hush(); view?.destroy(); };
 }

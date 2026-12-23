@@ -674,10 +674,94 @@ async function offlineRun(name) {
   await ctx.close();
 }
 
+/* ---------- the walking pad, jump, camera ring, compass and calling the animals ---------- */
+async function padRun(name, viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('journey.quest.v1')) return;
+    localStorage.setItem('journey.look', 'light');
+    localStorage.setItem('journey.profile.v2', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 }, pet: { kind: 'dog', name: 'Bo' } }));
+    localStorage.setItem('journey.island.v2', JSON.stringify({ v: 1, items: [{ id: 'hut1', kind: 'hut', x: 9, z: 15, r: 0, w: 3, d: 3 }] }));
+    localStorage.setItem('journey.quest.v1', JSON.stringify({ v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream', 'spring', 'figs', 'soil', 'fishing'], at: 19 * 40 + 11, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, sniffDay: 1,
+      house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'hut1' } }));
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__island?.view()?.frames > 0, null, { timeout: 20000 });
+  await page.click('text=Let\'s go on', { timeout: 8000 }).catch(() => {});            // the story so far
+  await page.waitForSelector('.cp-walk', { state: 'visible', timeout: 8000 }).catch(async () => { await page.screenshot({ path: `${OUT}/${name}-0-no-pad.png` }); throw new Error('the walking pad does not show'); });
+  const kid = () => page.evaluate(() => { const p = window.__island.v3().people.get('kid').p.position; return { x: p.x, y: p.y, z: p.z }; });
+  const friend = (w) => page.evaluate((k) => { const v = window.__island.v3(), a = v[k].a.position, p = v.people.get('kid').p.position; return Math.hypot(a.x - p.x, a.z - p.z); }, w);
+  const cam = () => page.evaluate(() => window.__island.cam()), mid = async (sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b.width / 2]; };
+  const held = async (sel, ms) => { const [x, y] = await mid(sel); await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); };
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${OUT}/${name}-1-buttons.png` });
+  // nothing covers anything else
+  const hits = await page.evaluate(() => {
+    const vis = [...document.querySelectorAll('.cp-walk, .cp-cam, .cp-jump, .cp-call, .cp-turn, .is-job, .is-tools > *, .is-board, .is-plan, .is-title')].filter((e) => e.offsetParent && !e.hidden).map((e) => [e.className, e.getBoundingClientRect()]), out = [];
+    vis.forEach(([a, r], i) => { if (r.left < 0 || r.right > innerWidth) out.push(a + ' off screen'); vis.slice(i + 1).forEach(([b, q]) => { if (/cp-cam/.test(a + b) && /cp-turn/.test(a + b)) return; const w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 3 && h > 3) out.push(`${a} / ${b}`); }); });
+    return out;
+  });
+  ok(!hits.length, `${name}: no button covers another${hits.length ? ` (${hits.join('; ')})` : ''}`);
+
+  // walk with the pad: up on the screen, then stop
+  const a0 = await kid();
+  await held('.cp-walk .cp-arrow.down', 1500);
+  const a1 = await kid(); await page.waitForTimeout(500); const a2 = await kid();
+  const went = { x: a1.x - a0.x, z: a1.z - a0.z }, yaw = (await cam()).yaw;
+  ok(Math.hypot(went.x, went.z) > 0.8, `${name}: holding the pad walks (${Math.hypot(went.x, went.z).toFixed(1)} m)`);
+  ok(went.x * Math.sin(yaw) + went.z * Math.cos(yaw) > 0.5, `${name}: down on the pad is down on the screen`);
+  ok(Math.hypot(a2.x - a1.x, a2.z - a1.z) < 0.35, `${name}: letting go stops`);
+  ok(await page.evaluate(() => { const i = window.__island, p = i.v3().people.get('kid').p.position; return i.quest().at === Math.floor(p.z + 20) * 40 + Math.floor(p.x + 20); }), `${name}: the game knows where the explorer stands`);
+
+  // the animals stay behind, come when called, and stay again
+  ok((await friend('pet')) > 0.9 || (await friend('donkey')) > 1.5, `${name}: the animals do not follow (dog ${(await friend('pet')).toFixed(1)} m away)`);
+  await page.click('[data-friend=pet]');
+  await page.waitForTimeout(3500);
+  ok((await friend('pet')) < 1.2, `${name}: the dog comes when called`);
+  ok((await friend('donkey')) > 1.5, `${name}: the donkey was not called and stays away (${(await friend('donkey')).toFixed(1)} m)`);
+  await page.screenshot({ path: `${OUT}/${name}-2-called.png` });
+  await page.click('[data-friend=pet]');
+  ok((await page.getAttribute('[data-friend=pet]', 'aria-pressed')) === 'false', `${name}: the dog can be told to stay`);
+
+  // jump
+  await page.evaluate(() => { const v = window.__island.v3(), r = v.people.get('kid').p.userData; window.__top = 0; const f = () => { window.__top = Math.max(window.__top, (r.adult?.root ?? r.body).position.y); requestAnimationFrame(f); }; f(); });
+  await page.click('.cp-jump'); await page.waitForTimeout(1300);
+  ok((await page.evaluate(() => window.__top)) > 0.25, `${name}: the explorer jumps`);
+
+  // never into the sea or the river, however long the pad is pushed
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(6000); await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => { const i = window.__island, t = i.terrain(), at = i.quest().at; return t.h[at] > 0 && (!t.river[at] || at === 14 * 40 + 7); }), `${name}: the explorer stays on dry land`);
+
+  // camera: move, turn, north up
+  if (await page.locator('.mt.on').count()) await page.click('.mt-btn >> nth=0');
+  await page.waitForSelector('.cp-cam', { state: 'visible' });
+  const c0 = await cam(); await held('.cp-cam .cp-arrow.up', 700); const c1 = await cam();
+  ok(-(c1.x - c0.x) * Math.sin(c0.yaw) - (c1.z - c0.z) * Math.cos(c0.yaw) > 1, `${name}: the camera arrow moves the picture up`);
+  await page.click('[aria-label="Turn the camera right"]'); await page.waitForTimeout(900);
+  const c2 = await cam(); ok(c2.yaw - c1.yaw > 0.4, `${name}: the camera turns`);
+  await page.screenshot({ path: `${OUT}/${name}-3-turned.png` });
+  await page.click('.cp-compass'); await page.waitForTimeout(1200);
+  ok(Math.abs(Math.sin((await cam()).yaw)) < 0.01 && /north is at the top/.test(await page.getAttribute('.cp-compass', 'aria-label')), `${name}: a tap on the compass puts north at the top`);
+  // a tap on the ground still walks
+  const b0 = await kid(); await page.evaluate(() => { const i = window.__island; i.v3().centerOn(10, 20); }); await page.waitForTimeout(500);
+  const to = await page.evaluate(() => window.__island.tileToScreen(10, 20)); await page.mouse.click(to.x, to.y); await page.waitForTimeout(4000);
+  const b1 = await kid(); ok(Math.hypot(b1.x - b0.x, b1.z - b0.z) > 0.8, `${name}: tapping the ground still works`);
+  await page.screenshot({ path: `${OUT}/${name}-4-north.png` });
+  ok(errors.length === 0, `${name}: no page errors${errors.length ? ` (${errors[0]})` : ''}`);
+  await ctx.close();
+}
+
 try {
   const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null, want = (n) => !only || only.test(n);
   if (want('portrait')) await run('portrait', { width: 360, height: 740 });
   if (want('landscape')) await run('landscape', { width: 740, height: 360 });
+  if (want('pad360')) await padRun('pad360', { width: 360, height: 740 });
+  if (want('pad740')) await padRun('pad740', { width: 740, height: 360 });
+  if (want('padwide')) await padRun('padwide', { width: 1280, height: 800 });
   if (want('onboard6')) await onboarding('onboard6', { width: 360, height: 740 }, 6);
   if (want('onboard12')) await onboarding('onboard12', { width: 740, height: 400 }, 12);
   if (want('light6')) await lightRun('light6', { width: 360, height: 740 }, 6);

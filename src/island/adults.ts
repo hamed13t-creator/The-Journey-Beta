@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * The people: heads, hair, clothes and movements from Quaternius' CC0 packs, packed by scripts/art/build-adults.mjs.
  * Their skeletons rest without rotations, so every clip fits everyone and a bone is just a point.
  */
-export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'chop' | 'wave' | 'carry';
+export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'jump' | 'chop' | 'wave' | 'carry';
 interface Stored { n: string; v: number; i: number; bones: number[][]; p: number; c: number; j: number; w: number; x: number }
 interface Head { bones: string[]; par: number[]; clips: Record<Move, { v: number; f: number; d: number; q: number; p: number }>; people: Stored[] }
 /** A body or a loose piece (hair, hood): colours and kinds in `col`, joints of the resting body in `bones`. */
