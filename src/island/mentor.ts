@@ -3,6 +3,7 @@
  * say() resolves with the index of the button pressed.
  */
 import { h, clear } from '../game/dom';
+import { sfx } from './sfx';
 import { normLook, snap, HERO0, TAMO, MIRA, OKI, type Look } from './people';
 
 export type Who = 'tamo' | 'mira' | 'oki' | 'hero' | 'cousin';
@@ -21,6 +22,8 @@ export function heroIs(name: string, look: Look) { WHO.hero = { name, role: '', 
 export class Mentor {
   readonly el = h('div.mt', { role: 'dialog', 'aria-live': 'polite' });
   voice = true;
+  /** The grandparents and Oki are far away: they speak on the radio (switch it off when they stand next to you). */
+  radio = true;
 
   speak(text: string, who: Who = 'tamo') {
     if (!this.voice || !('speechSynthesis' in window)) return;
@@ -37,12 +40,13 @@ export class Mentor {
 
   /** Show a line. Buttons default to one "Next". extra = content shown under the text (pictures, choices). */
   say(who: Who, text: string, buttons: string[] = ['Next ▸'], extra?: HTMLElement, opts: { quiet?: boolean } = {}): Promise<number> {
+    const far = this.radio && (who === 'tamo' || who === 'mira' || who === 'oki'); if (far && !opts.quiet) sfx.radio();
     clear(this.el); this.notes++;
     this.el.classList.add('on'); this.el.classList.remove('note');
     const m = WHO[who], pic = snap(m.look, { w: 112, h: 112 });
     const row = h('div.mt-row',
       pic ? h('img.mt-pic', { src: pic, alt: '' }) : h('div.mt-pic.mt-noimg', m.name[0]),
-      h('div.mt-body', h('div.mt-name', `${m.name} `, m.role ? h('small', m.role) : null), h('p.mt-text', text)),
+      h('div.mt-body', h('div.mt-name', `${far ? '📻 ' : ''}${m.name} `, m.role ? h('small', m.role) : null), h('p.mt-text', text)),
       h('button.mt-hear', { type: 'button', 'aria-label': 'Hear again', onclick: () => { const v = this.voice; this.voice = true; this.speak(text, who); this.voice = v; } }, '🔊'));
     this.el.append(row);
     if (extra) this.el.append(extra);

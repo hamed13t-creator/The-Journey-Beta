@@ -69,7 +69,7 @@ export class HousePlay {
   private assist(n: number) {
     const w = this.help(); if (!w) return; this.hud.call(true);
     if (n === 1) void this.inside.dogTo(w.x, w.z, true).then(() => { if (this.helped) { hear.bark(2); this.hud.word('Woof!', this.over(this.inside.dog.at, 0.8)); this.inside.dog.joy(); } });
-    else if (n === 2) void this.hud.mentor.note('hero', w.think); else void this.hud.mentor.note('mira', `📻 ${w.radio}`);
+    else if (n === 2) void this.hud.mentor.note('hero', w.think); else void this.hud.mentor.note('mira', w.radio);
   }
   over(p: THREE.Vector3, y: number) { return new THREE.Vector3(p.x, y, p.z); }
 

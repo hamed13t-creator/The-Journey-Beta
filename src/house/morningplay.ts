@@ -76,9 +76,9 @@ export async function playMorning(p: HousePlay): Promise<void> {
   }
   async function radio() {
     await p.wait(0.6); hear.hiss(); p.hud.word('krrr', p.over(s.hero.at, 1.7)); await p.wait(0.7);
-    await p.say('tamo', p.by('📻 Hello! Did you find everything?', '📻 Hello, hello? Can you hear us? Did you find our things?'), ['Everything but the star ball ▸']);
+    await p.say('tamo', p.by('Hello! Did you find everything?', 'Hello, hello? Can you hear us? Did you find our things?'), ['Everything but the star ball ▸']);
     await p.say('hero', p.by('And a letter! What does it mean?', 'And a letter. Grandma, what chased the dark away?'), ['Ask them ▸']); await p.wait(0.4);
-    await p.say('mira', '📻 ... Keep looking.', ['📻 ...']); m = { ...m, called: true }; save(); p.hud.mentor.hide(); await p.wait(0.4);
+    await p.say('mira', '... Keep looking.', ['...']); m = { ...m, called: true }; save(); p.hud.mentor.hide(); await p.wait(0.4);
     await p.say('hero', p.by(`They laughed! Come, ${dog}. Outside!`, `They laughed, both of them. This was never about books. Come, ${dog}. Let us look at this island in the light.`), ['🚪 Go outside ▸']); p.hud.mentor.hide(); await p.hud.dim(true, 900); done();
   }
 

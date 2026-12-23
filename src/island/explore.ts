@@ -323,8 +323,8 @@ export const newQuest = (t: Terrain): Quest => {
   const bx = t.boat % N, bz = (t.boat / N) | 0;
   return { v: 1, fog: reveal(fogAll(false), bx, bz - 1, 3.2).fog, finds: [], at: idx(bx, bz - 1), shelter: 0, fireLit: false, boiled: false, tools: 0, food: 0, mapAsked: 0 };
 };
-/** An island that skips the story (phase 1 testers' saves, tests): no fog, nothing found yet. */
-export const openQuest = (t: Terrain): Quest => ({ ...newQuest(t), fog: fogAll(true), shelter: 2, fireLit: true });
+/** An open island without a saved quest: no fog, nothing found yet. */
+export const openQuest = (t: Terrain): Quest => ({ ...newQuest(t), fog: fogAll(true), shelter: 1, fireLit: true, boiled: true });
 
 export function loadQuest(t: Terrain, st: Pick<Storage, 'getItem'> = localStorage): Quest | null {
   try {

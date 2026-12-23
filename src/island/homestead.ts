@@ -25,6 +25,7 @@ const DARK: Paint = { grain: 'dark' };
 export class Homestead {
   readonly group = new THREE.Group();
   private door = new THREE.Group(); private want = 0; private opened: (() => void) | null = null;
+  private away = 0; private drift = 0;
   private boat = new Sailboat().furl(); private berth: THREE.Vector3;
   constructor(t: Terrain) {
     const house = new THREE.Group(); house.name = 'home'; house.scale.setScalar(SCALE);
@@ -36,11 +37,14 @@ export class Homestead {
     this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25);
     this.group.add(house, p, this.boat.obj); this.tick(0, 0);
   }
-  open(done: () => void) { this.want = -1.45; this.opened = done; }
-  /** The boat rocks at its ropes, and a door that was pushed swings. True while the door still moves. */
+  /** 0 = the boat drifts away from the pier, 1 = it is tied up. */
+  moor(k: number, now = false) { this.away = 1 - k; if (now) this.drift = this.away; }
+  /** 1 = wide open; less when it is stuck and only gives a little. */
+  open(done: () => void, k = 1) { this.want = -1.45 * k; this.opened = done; }
+  /** The boat rocks at its ropes, and a door that was pushed swings. True while one of them still moves. */
   tick(time: number, dt: number): boolean {
-    const b = this.boat.obj; b.position.set(this.berth.x, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05, Math.sin(time * 1.1) * 0.035);
-    const left = this.want - this.door.rotation.y; if (Math.abs(left) < 0.01) { this.opened?.(); this.opened = null; return false; }
+    const b = this.boat.obj; this.drift += (this.away - this.drift) * (1 - Math.exp(-2.4 * dt)); b.position.set(this.berth.x + this.drift * 0.55, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + this.drift * 1.25 + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05 - this.drift * 0.32, Math.sin(time * 1.1) * 0.035);
+    const pulled = Math.abs(this.away - this.drift) > 0.01, left = this.want - this.door.rotation.y; if (Math.abs(left) < 0.01) { this.opened?.(); this.opened = null; return pulled; }
     this.door.rotation.y += Math.sign(left) * Math.min(Math.abs(left), Math.max(0.12, Math.abs(left)) * 1.9 * dt); return true;      // stiff hinges: slower at the end
   }
   dispose() { drop(this.group); }

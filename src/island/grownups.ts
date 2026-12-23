@@ -9,13 +9,13 @@ import { readLog, summary } from './log';
 import { SKILL_NAME, STAGE_NAME, type Skill } from './placement';
 import { FAMILY_NAME, type Family } from './problems';
 import { grownUpQuestion, KEYS_TO_DELETE, localDate, minutesLeft, type Profile } from './profile';
-import { FEELS, loadFeelings, type AlbumPhoto } from './rhythm';
+import { FEELS, loadFeelings, type Photo } from './rhythm';
 import type { Terrain } from './world';
 
 export interface GrownupsCtx {
   pages: HTMLElement; terrain: Terrain;
   profile: () => Profile; save: (p: Profile) => void;
-  quest: () => Quest; farm: () => Farm; album: () => AlbumPhoto[];
+  quest: () => Quest; farm: () => Farm; album: () => Photo[];
   /** The voice or the sound was switched here. */
   switched: () => void;
 }

@@ -1,0 +1,67 @@
+/**
+ * The way into the game: the favour, the crossing, the evening on the shore, and the first night in the old house.
+ * Each part is loaded when it begins; the island is closed while another scene is on the stage. It is saved after
+ * every part (and inside the house after everything that was done), so the player always goes on where they stopped.
+ */
+import { h } from '../game/dom';
+import type { Isle } from './isle';
+import { eveningOnTheShore } from './shore';
+import { reveal } from './explore';
+import { heroIs, type Mentor } from './mentor';
+import { HERO0, normLook } from './people';
+import { startPoint } from './placement';
+import { heroSetup, parentSetup } from './setup';
+import { DOOR, idx } from './world';
+import { loadStory, saveStory } from '../story/save';
+import type { Ambience } from '../stage/sound';
+
+/** What runs on the stage now: it can be silenced, and closed early. */
+export interface Scene { mentor: Mentor; air?: Ambience; end(): void; /** The running play itself, for the robot player. */ of?: unknown }
+export interface Doors { open(): void; close(): void }
+
+export class Arrival {
+  /** The scenes lie over the island, under the pages for grown-ups. */
+  readonly el = h('div.is-scenes', h('div.is-black'));
+  scene: Scene | null = null;
+  private black = this.el.firstElementChild as HTMLElement;
+  constructor(private g: Isle, private island: Doors, private grownUps: () => void) {}
+
+  /** The voice or the sound was switched. */
+  switched() { const { profile: p } = this.g; if (!this.scene) return; this.scene.mentor.voice = p.voice; if (!p.voice) this.scene.mentor.hush(); if (p.sound) this.scene.air?.again(); }
+  end() { this.scene?.end(); this.scene = null; }
+  /** Night falls over the picture, or it lifts. */
+  private dark(on: boolean, ms = 900): Promise<void> { this.black.style.transitionDuration = `${ms}ms`; void this.black.offsetWidth; this.black.classList.toggle('on', on); return new Promise((r) => setTimeout(r, ms + 30)); }
+  private menu() { return h('button.is-chip.sc-menu', { type: 'button', 'aria-label': 'Parents and sound', onclick: this.grownUps }, '👪'); }
+
+  /** Play whatever comes before the open island. */
+  async run(): Promise<void> {
+    const { g } = this, setup = { root: g.pages, profile: () => g.profile, save: g.setProfile };
+    for (;;) {
+      const p = g.profile;
+      if (p.step === 'free') return;
+      if (p.step === 'parent') { await parentSetup(setup); continue; }
+      if (p.step === 'profile') { await heroSetup(setup); continue; }
+      const look = normLook(p.look ?? HERO0), base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
+      heroIs(base.name, look); const menu = this.menu(); this.el.append(menu);
+      if (p.step === 'shore') { await this.dark(true, 0); this.island.open(); await eveningOnTheShore(g, (on, ms) => this.dark(on, ms), (s) => { this.scene = s; }); this.next('house'); menu.remove(); continue; }
+      this.island.close(); this.black.classList.add('on');
+      if (p.step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); }
+      else if (p.step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => this.on(c)); this.next('shore'); }
+      else {
+        const { firstNight } = await import('../house'); let story = loadStory();
+        await firstNight({ ...base, age: g.age(), night: story.night, morning: story.morning, saveNight: (night) => saveStory(story = { ...story, night }), saveMorning: (morning) => saveStory(story = { ...story, morning }) }, (h2) => this.on(h2));
+        this.wake();
+      }
+      this.scene = null; menu.remove();
+      if (g.profile.step === 'free') { this.island.open(); void this.dark(false, 1600); }
+    }
+  }
+  private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
+  private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
+  /** The hero steps out of the house: a dry bed, a warm stove and safe water, and an island to look at. */
+  private wake() {
+    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), lit = reveal(g.quest.fog, DOOR.x, DOOR.z, 5);
+    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: 1, boiled: true, fireLit: true, fedDay: g.farm.day });
+    g.setProfile({ ...p, start: startPoint(p.age ?? 8, p.runs, p.grade), step: 'free' });
+  }
+}

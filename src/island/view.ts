@@ -22,7 +22,7 @@ import { BUILD, tree, palm, rock, springRock, dam, pieceModel, type ModelOpts } 
 import { buildPerson, loadPeople, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, HOME, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
 import { buildAnimal, buildBeast, buildDonkey, type Animal, type Pet } from './animals';
-import type { Adult } from './adults';
+import type { Adult, Move } from './adults';
 import { loadVillage } from '../stage/village';
 import { hasBeast, loadBeasts, type Beast } from './beasts';
 import { findModel, steppingStones, seaCave, windmill, beacon } from './finds3d';
@@ -67,8 +67,9 @@ export class IslandView {
   private readonly windT = { value: 0 };
   private light0: SkyLight;
   private clouds: Clouds;
-  private home: Homestead | null = null;
-  private people = new Map<string, { p: Person; wave: number; route?: Route }>();
+  private home: Homestead | null = null; /** The hour, the clouds and the boat: a new view of the same moment starts from them. */
+  mood: { sky: [number, { x: number; z: number }?, number?]; berth: number } = { sky: [0], berth: 1 };
+  private people = new Map<string, { p: Person; wave: number; hold?: Move; route?: Route }>();
   private pet: { a: Animal; joy: number; moving: boolean; route?: Route } | null = null;
   private follow = false;
   /** The pad: how hard and since when it is pushed. */
@@ -119,7 +120,7 @@ export class IslandView {
     this.scene.add(this.itemsG, this.decorG, this.ghostG);
     this.land = new Land(t);
     this.buildGround();
-    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
+    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t); this.home.moor(this.mood.berth, true); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
     void loadPeople().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
     void loadBeasts().then((ok) => {                           // swap the simple animals for the real ones
       if (!ok || this.dead) return;
@@ -272,7 +273,11 @@ export class IslandView {
     this.setFinds();
   }
   /** The hero opens the door of the old house: it swings open, with its creak. Resolves when it stands open. */
-  openHome(): Promise<void> { return new Promise((done) => { if (this.home) { this.home.open(done); this.kick(); } else done(); }); }
+  openHome(k = 1): Promise<void> { return new Promise((done) => { if (this.home) { this.home.open(done, k); this.kick(); } else done(); }); }
+  /** The boat at the pier: 0 = it drifts away, 1 = it is tied up. */
+  moor(k: number, now = false) { this.mood.berth = k; this.home?.moor(k, now); this.kick(); }
+  /** Lightning: for a moment the whole island stands in cold light. */
+  async lightning() { const { k, rainy } = this.light0; for (const [to, ms] of [[0.12, 70], [k, 60], [0.05, 130]]) { this.light0.set(to, 0.9); this.kick(); await new Promise((r) => setTimeout(r, ms)); } this.light0.set(k, rainy); this.clouds.dusk(k); this.kick(); }
   private beaconG: THREE.Object3D | null = null;
   /** A bouncing arrow over a tile ("go here"), or none. */
   setBeacon(at: { x: number; z: number } | null) {
@@ -475,6 +480,8 @@ export class IslandView {
     e.p.rotation.y = toCam + Math.atan2(Math.sin(toFace - toCam), Math.cos(toFace - toCam)) * 0.35;
     this.kick();
   }
+  /** In a scene: turn right to a tile and do something with the hands (null = stand). */
+  doing(id: string, move: Move | null, toward?: [number, number]) { const e = this.people.get(id); if (!e) return; e.hold = move ?? undefined; if (toward) { const c = tileCenter(...toward); e.p.rotation.y = Math.atan2(c.x - e.p.position.x, c.z - e.p.position.z); } this.kick(); }
   /** Build a person in their clothes (again when the clothes change or have just loaded). */
   private dress(id: string, look: Partial<Look>) {
     const old = this.people.get(id); if (old) drop(old.p);
@@ -674,6 +681,7 @@ export class IslandView {
 
   /** 0 = day, 1 = night; a campfire when there is one; `grey` = rain clouds over it (0..1). */
   setSky(k: number, fireAt?: { x: number; z: number }, grey = 0) {
+    this.mood = { sky: [k, fireAt, grey], berth: this.mood.berth };
     if (fireAt) { const f = this.at(idx(fireAt.x, fireAt.z)); f.y += 0.4; this.light0.fireAt(f); } else if (k <= 0) this.light0.fireAt(null);
     this.light0.set(k, grey); this.clouds.dusk(this.light0.k);
     this.rn.shadowMap.needsUpdate = true; this.kick();
@@ -704,16 +712,19 @@ export class IslandView {
     this.kick();
   }
 
+  private lean = { k: 0, to: 0, pitch: 0, up: 0.5 };
+  /** For a scene: come down to the eyes of the hero and look at something `up` metres above the ground (null = back to the view from above). */
+  gaze(pitch: number | null, up = 0.5, now = false) { const l = this.lean; l.to = pitch === null ? 0 : 1; if (pitch !== null) { l.pitch = THREE.MathUtils.degToRad(pitch); l.up = up; } if (now || still()) l.k = l.to; this.kick(); }
   private placeCam() {
     const clampT = N / 2 - 2;
     this.target.x = THREE.MathUtils.clamp(this.target.x, -clampT, clampT);
     this.target.y = THREE.MathUtils.clamp(this.target.y, -clampT, clampT);
-    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : 6, this.cam.aspect < 0.8 ? 96 : 62);
-    const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : pitchAt(this.dist), c = Math.cos(pt) * this.dist;
+    this.dist = THREE.MathUtils.clamp(this.dist, this.insideId || this.paint ? 4 : this.lean.to ? 3 : 6, this.cam.aspect < 0.8 ? 96 : 62);
+    const pt = this.insideId || this.paint ? THREE.MathUtils.degToRad(56) : THREE.MathUtils.lerp(pitchAt(this.dist), this.lean.pitch, this.lean.k), c = Math.cos(pt) * this.dist, eye = THREE.MathUtils.lerp(0.5, this.lean.up, this.lean.k);
     const yaw = this.insideId || this.paint ? YAW : this.yaw;                  // rooms and drawings are always seen from the same side
-    this.cam.position.set(this.target.x + c * Math.sin(yaw), Math.sin(pt) * this.dist + 0.5, this.target.y + c * Math.cos(yaw));
+    this.cam.position.set(this.target.x + c * Math.sin(yaw), Math.sin(pt) * this.dist + eye, this.target.y + c * Math.cos(yaw));
     if (yaw !== this.turned) { this.turned = yaw; this.onTurn?.(yaw); }
-    this.cam.lookAt(this.target.x, 0.5, this.target.y);
+    this.cam.lookAt(this.target.x, eye, this.target.y);
     const fog = this.scene.fog as THREE.Fog; fog.near = this.dist + 14; fog.far = this.dist + 85;
     this.light0.dome.position.copy(this.cam.position);
     if (this.natureG && (Math.hypot(this.cullAt.x - this.target.x, this.cullAt.y - this.target.y) > 2.5 || Math.abs(this.cullAt.z / this.dist - 1) > 0.12 || Math.abs(this.cullYaw - yaw) > 0.2)) {
@@ -840,6 +851,7 @@ export class IslandView {
       if (k >= 1) this.fly = null; else this.need = Math.max(this.need, 2);
     }
     if (Math.abs(this.yawGoal - this.yaw) > 0.002) { this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-7 * this.dt)); this.need = Math.max(this.need, 2); } else this.yaw = this.yawGoal;
+    if (this.lean.k !== this.lean.to) { const l = this.lean; l.k += (l.to - l.k) * (1 - Math.exp(-2.6 * this.dt)); if (Math.abs(l.to - l.k) < 0.004) l.k = l.to; this.need = Math.max(this.need, 2); }
     if (this.glide) { const w = toWorld(this.glide.x, this.glide.y, this.yaw), k = this.dist * 0.75 * this.dt; this.target.x += w.x * k; this.target.y += w.z * k; this.need = Math.max(this.need, 2); }
     const tripPose = new Map<string, 'walk' | 'chop'>();
     this.walks = this.walks.filter((w) => {
@@ -871,7 +883,7 @@ export class IslandView {
       if (u.adult) {
         const load = !!this.props.get(id)?.visible, tool = pose === 'chop' ? this.walks.find((w) => w.id === id)?.prop : undefined;
         u.adult.root.position.y = up;
-        if (hopping) { this.speedOf(e.p, T); u.adult.play('jump', T); } else if (moving) u.adult.go(this.speedOf(e.p, T) / e.p.scale.x, T, load ? 'carry' : 'walk'); else { this.speedOf(e.p, T); u.adult.play(tool === 'reeds' ? 'fix' : pose === 'chop' ? 'chop' : waving ? 'wave' : 'idle', T); }
+        if (hopping) { this.speedOf(e.p, T); u.adult.play('jump', T); } else if (moving) u.adult.go(this.speedOf(e.p, T) / e.p.scale.x, T, load ? 'carry' : 'walk'); else { this.speedOf(e.p, T); u.adult.play(tool === 'reeds' ? 'fix' : pose === 'chop' ? 'chop' : waving ? 'wave' : e.hold ?? 'idle', T); }
         this.axe(id, u.adult, tool === 'log');
         u.adult.pose(T);
         if (moving || waving || pose) this.need = Math.max(this.need, 2);

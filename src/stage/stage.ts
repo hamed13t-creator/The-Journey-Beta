@@ -21,6 +21,9 @@ export interface Set3D {
 }
 
 export class Stage {
+  /** Everything stands still, for example behind the page that says the play time is over. */
+  private static held = false; private static all = new Set<Stage>();
+  static hold(on: boolean) { Stage.held = on; if (!on) for (const s of Stage.all) { s.last = 0; s.wake(); } }
   readonly canvas: HTMLCanvasElement;
   readonly rn: THREE.WebGLRenderer;
   private set: Set3D | null = null;
@@ -45,7 +48,7 @@ export class Stage {
       const r = this.canvas.getBoundingClientRect();
       this.set?.tap?.(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2));
     });
-    this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(host);
+    Stage.all.add(this); this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(host);
     document.addEventListener('visibilitychange', this.seen);
   }
 
@@ -71,7 +74,7 @@ export class Stage {
     if (this.set) { const c = this.set.camera; c.aspect = w / h; c.updateProjectionMatrix(); this.set.shape?.(w / h); }
     this.wake();
   }
-  private wake() { if (!this.raf && !this.dead && this.set && !document.hidden) this.raf = requestAnimationFrame((n) => this.frame(n)); }
+  private wake() { if (!this.raf && !this.dead && this.set && !document.hidden && !Stage.held) this.raf = requestAnimationFrame((n) => this.frame(n)); }
   private frame(now: number) {
     this.raf = 0; const set = this.set; if (!set || this.dead) return;
     const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt;
@@ -84,7 +87,7 @@ export class Stage {
   info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: look.light }; }
 
   destroy() {
-    this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); document.removeEventListener('visibilitychange', this.seen);
+    this.dead = true; Stage.all.delete(this); cancelAnimationFrame(this.raf); this.ro.disconnect(); document.removeEventListener('visibilitychange', this.seen);
     this.set?.dispose(); this.set = null; this.rn.dispose(); this.rn.forceContextLoss(); this.canvas.remove();
   }
 }
