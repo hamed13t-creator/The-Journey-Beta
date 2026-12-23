@@ -9,7 +9,7 @@ import type { RepairId } from '../story/repairs';
 
 export type RepairPlay = Play<Place>;
 type Scene = (ctx: PlayCtx, onOpen: (p: RepairPlay) => void) => Promise<boolean>;
-const SCENES: Partial<Record<RepairId, () => Promise<Scene>>> = { well: async () => (await import('./well')).playWell, roof: async () => (await import('./roof')).playRoof };
+const SCENES: Partial<Record<RepairId, () => Promise<Scene>>> = { well: async () => (await import('./well')).playWell, roof: async () => (await import('./roof')).playRoof, field: async () => (await import('./field')).playField };
 
 export async function playRepair(id: RepairId, ctx: PlayCtx, onOpen: (p: RepairPlay) => void): Promise<boolean> {
   const [scene] = await Promise.all([SCENES[id]?.(), loadVillage(), loadPeople(), loadBeasts(), loadNature()]);

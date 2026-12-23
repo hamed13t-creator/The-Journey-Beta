@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { buildPerson, type Look } from '../island/people';
 import { buildBeast, buildAnimal } from '../island/animals';
-import { hasBeast, type Beast, type BeastMove } from '../island/beasts';
+import { hasBeast, type Beast, type BeastKind, type BeastMove } from '../island/beasts';
 import type { Adult, Move } from '../island/adults';
 import { TOR, M, add } from '../island/kit';
 import { blobShadow } from './light';
@@ -14,7 +14,8 @@ import { easeTurn } from './stage';
 /** How tall people are (metres): Quaternius' body is 2.2 units high. */
 const BODY = 2.2;
 export type Tempo = 'walk' | 'run';
-const SPEED: Record<'person' | 'dog', Record<Tempo, number>> = { person: { walk: 1.35, run: 2.9 }, dog: { walk: 1.1, run: 3.2 } };
+type Kind = 'person' | 'dog' | 'goat' | 'hen';
+const SPEED: Record<Kind, Record<Tempo, number>> = { person: { walk: 1.35, run: 2.9 }, dog: { walk: 1.1, run: 3.2 }, goat: { walk: 0.9, run: 3.4 }, hen: { walk: 0.45, run: 1.9 } };
 
 export class Actor {
   readonly obj = new THREE.Group();
@@ -29,11 +30,11 @@ export class Actor {
   /** Set each frame by whoever steers it directly (the pad): metres per second. */
   drive = 0;
 
-  private constructor(readonly kind: 'person' | 'dog', body: THREE.Object3D, scale: number, shadow: number) {
+  private constructor(readonly kind: Kind, body: THREE.Object3D, scale: number, shadow: number) {
     this.scale = scale; this.obj.add(body); body.scale.setScalar(scale);
     this.adult = (body.userData.adult as Adult | undefined) ?? null; this.beast = (body.userData.beast as Beast | undefined) ?? null;
-    this.obj.add(blobShadow(shadow, kind === 'dog' ? shadow * 1.6 : shadow));
-    if (kind === 'dog') body.scale.setScalar(1);
+    this.obj.add(blobShadow(shadow, kind === 'person' ? shadow : shadow * 1.6));
+    if (kind !== 'person') body.scale.setScalar(1);
   }
   static person(look: Look, tall = 1.72): Actor { return new Actor('person', buildPerson(look), tall / BODY, 0.8); }
   /** The dog: a Shiba, 0.55 m from paws to ears, with its red collar. */
@@ -42,6 +43,9 @@ export class Actor {
     const a = buildBeast('dog', 'dog', tall), k = tall / 0.42, c = add(TOR(0.052 * k, 0.012 * k, 7, 16), M('#C8402F'), 0, 0.295 * k, 0.155 * k, a); c.rotation.x = 1;
     return new Actor('dog', a, 1, 0.42);
   }
+
+  /** Another animal of the island, `tall` metres high. */
+  static animal(kind: 'goat' | 'hen', tall: number): Actor { return new Actor(kind, hasBeast(kind as BeastKind) ? buildBeast(kind, 'goat', tall) : buildAnimal('goat'), 1, tall * 0.8); }
 
   get at() { return this.obj.position; }
   get walking() { return this.path.length > 0; }
@@ -59,7 +63,7 @@ export class Actor {
   hold(m: Move | null) { this.held = m; }
   /** Play a movement for some seconds, then stand again. */
   act(m: Move, seconds: number): Promise<void> { this.once?.done(); this.held = m; return new Promise((done) => { this.once = { until: this.now + seconds, done }; }); }
-  /** What the dog does when it stands. */
+  /** What an animal does when it stands. */
   dogRest(m: BeastMove) { this.rest = m; }
   /** Happy hops. */
   joy(seconds = 1.4) { this.hopUntil = this.now + seconds; }

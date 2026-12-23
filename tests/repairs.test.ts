@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanRepairs, finish, nextRepair, REPAIRS } from '../src/story/repairs';
+import * as field from '../src/repairs/field/rules';
 import * as roof from '../src/repairs/roof/rules';
 import { cleanStory } from '../src/story/save';
 import { ARMS, bucketsFor, DEEP, fallen, gap, litresFor, reaches, ROPE_MAX, splashAfter, waterAt, weight } from '../src/repairs/well/rules';
@@ -28,4 +29,14 @@ describe('the roof', () => {
     const down = [...up].reverse(); expect(roof.leaks(down, h).map((l) => l.why)).toEqual(['under', 'under', 'under', 'under']);
     const again = roof.lay(roof.lift(up, 1, 0), 1, 0); expect(roof.leaks(again, h)).toEqual([{ row: 0, col: 0, why: 'under' }]); expect(roof.tight(roof.lay(roof.lift(again, 0, 0), 0, 0), h)).toBe(true);
   });
+});
+describe('the field', () => {
+  it('wants a bean one finger deep, with room for itself', () => { expect([3, 6, 7.5, 9].map(field.sown)).toEqual(['shallow', 'good', 'good', 'deep']); expect(field.apart(10)).toBe(20); expect([20, 10, 5].map(field.room)).toEqual(['crowded', 'good', 'empty']); });
+  it('wants water that reaches the bean and does not drown it', () => expect([3, 7, 13.5].map((w) => field.soaked(w, 6))).toEqual(['dry', 'good', 'flood']));
+  it('counts a week of water', () => { expect(field.weekLitres()).toBe(45); expect(field.weekBuckets()).toBe(5); });
+  it('lets a goat run when somebody moves while she looks, and trust when nobody does', () => {
+    const play = (moves: (mood: string) => boolean, dist = 3) => { let a = field.newShy('builder'), fled = 0; for (let t = 0; t < 40; t += 0.05) { const was = a.mood; a = field.shy(a, 'builder', { dist, moving: moves(a.mood) }, 0.05); if (a.mood === 'flee' && was !== 'flee') fled++; } return { ...a, fled }; };
+    expect(play(() => true).fled).toBeGreaterThan(3); expect(play((m) => m === 'eat')).toMatchObject({ fled: 0, trust: 1 }); expect(play(() => true, 9)).toMatchObject({ fled: 0, trust: 0 });
+  });
+  it('lets hens go from grain to grain, and no further than they see', () => { const g = [{ x: 1, z: 0 }, { x: 2.4, z: 0.2 }, { x: 6, z: 0 }]; expect(field.trail({ x: 0, z: 0 }, g)).toEqual([0, 1]); expect(field.trail({ x: -3, z: 0 }, g)).toEqual([]); });
 });

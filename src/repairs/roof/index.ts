@@ -38,7 +38,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
     else { hear.drag(); const o = s.out; void s.over(0.8, (k) => { s.out = Math.min(2.6, o + k * k * 0.7); s.climb(0.12 * (1 - k)); }); p.hud.word('SKRRRR', at(LADDER.x, 0.6, 4.6 + o), { big: true, ms: 1200 }); await p.wait(0.8); hear.thud(); hear.bark(); s.hero.put(LADDER.x, s.hero.at.z + 0.4, Math.PI); await p.say('hero', p.by('It slides away! Too far from the wall.', `The foot slides away. At ${Math.round(angle(o))} degrees most of my weight pushes outwards. It must stand steeper.`), ['Again ▸']); await s.over(0.4, (k) => { s.out = Math.min(2.6, o + 0.7) + (o - Math.min(2.6, o + 0.7)) * k; }); }
     mentor.hide(); s.hero.put(LADDER.x, 7.1, Math.PI);
   }
-  sfx.right(); s.hero.hold('use'); await s.over(2.6, (k) => { s.climb(k); if (Math.floor(k * 9) !== Math.floor((k - 0.01) * 9)) hear.step('wood'); }); s.hero.hold(null); s.onRoof(); s.look(WORK, 1.6); await p.wait(0.9);
+  sfx.right(); s.hero.hold('use'); await s.over(2.6, (k) => { s.climb(k); if (Math.floor(k * 9) !== Math.floor((k - 0.01) * 9)) hear.step('wood'); }); s.hero.hold(null); s.onRoof(); s.look({ ...WORK, dist: 4.5, low: 0.75 }, 1.6); await p.wait(0.9);
   await p.say('hero', p.by('It stands well! Now the tiles.', `${Math.round(angle(s.out))} degrees, one step out for four steps up. It did not move at all.`)); mentor.hide();
 
   /* ---- the tiles ---- */
@@ -54,7 +54,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   };
   const buttons = () => { p.put = laid.length === need ? { label: '💧 Pour water over it ▸', go: test } : null; p.refresh(); };
   p.help = () => ({ x: s.hero.at.x, z: s.hero.at.z, think: laid.length < need ? p.by('Tap a gap to lay a tile!', 'I tap a gap, and a tile lies there. In which order? I will see when the water comes.') : 'Now the test with water.', radio: p.by('Where does the rain run, dear? Down!', 'Think like a drop of rain, dear. You come from above and you want to get in.') });
-  s.hands('tiles'); void p.think(p.by('Tap the gaps!', 'Tap the gaps and lay the tiles.')); p.free(true); await tight; s.hands('none'); p.begin(); sign.set(null);
+  p.hud.canWalk = false; s.look(WORK, 1.8); s.hands('tiles'); void p.think(p.by('Tap the gaps!', 'Tap the gaps and lay the tiles.')); p.free(true); await tight; s.hands('none'); p.begin(); sign.set(null);
 
   async function test() {
     const bad = leaks(laid, size); tests++; if (tests === 1) ctx.noticed('logic', bad.length === 0); s.look({ ...WORK, dist: 3.3, pitch: 0.55 }, 2); s.hero.hold('use'); await p.wait(0.6); hear.pour(); hear.splash(); s.pour(bad); await p.wait(2.2); s.hero.hold(null);
@@ -67,7 +67,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   /* ---- the other two, and the evening ---- */
   sfx.right(); await p.say('hero', p.by('Not one drop! From the bottom to the top.', 'Not one drop. From the bottom to the top, every tile lies on the one below. Nobody has to explain it to me again, I have seen where the water goes.')); mentor.hide();
   await p.hud.dim(true, 700); const card = h('div.sc-later', '🕐 Two more holes later'); p.hud.el.append(card); for (let i = 0; i < 6; i++) { hear.drop('tin', 0.8, 0, 0.5); hear.thud(); await p.wait(0.28); } card.remove();
-  s.lying = true; s.hero.put(-2.75, 5.0, 0.35); s.dog.put(-3.5, 5.15, 0.2); s.hero.hold('sit'); s.storm(1); p.hud.air.set({ rain: 0.8, wind: 0.35 }); s.look({ x: -2.0, y: 1.5, z: 4.6, dist: 6.4, yaw: 0.35, pitch: 0.12 }, 0.8); s.cut(); void p.hud.dim(false, 1200); await p.wait(2.4); hear.thunder(); await p.wait(1.2);
+  s.lying = true; s.hero.put(-2.75, 5.0, 0.35); s.dog.put(-3.5, 5.15, 0.2); s.hero.hold('sit'); s.storm(1); p.hud.air.set({ rain: 0.8, wind: 0.35 }); s.look({ x: -2.0, y: 1.5, z: 4.6, dist: 6.4, yaw: 0.35, pitch: 0.12, low: 0.95 }, 0.8); s.cut(); void p.hud.dim(false, 1200); await p.wait(2.4); hear.thunder(); await p.wait(1.2);
   await p.say('hero', p.by(`Rain! And no drop falls into our house. Listen, ${dog}!`, `Let it rain. Listen, ${dog}: no plic, no ping. Three pots stand on the shelf tonight and have nothing to do.`));
   if (ctx.age < 12) await p.say('mira', 'In real life only grown-ups climb onto a roof, with a rope and a helper.'); else await p.say('tamo', 'I would have worn a rope up there. Promise me that you do it the next time.');
   mentor.hide(); s.dog.joy(2.5); sfx.badge(); await p.wait(1.4); await p.hud.dim(true, 1000); p.end(); return true;

@@ -46,6 +46,8 @@ export abstract class Outdoors extends Place {
     s.add(this.sky, this.hemi, L, L.target, this.ground(land)); if (land.sea !== undefined) s.add(this.waves = sea(land.sea, h));
     if (NATURE) s.add(this.green = NATURE.build(land.plants.map((p) => ({ ...p, y: p.y + (land.height?.(p.x, p.z) ?? 0) })))); this.light(0, 0);
   }
+  /** Plants that can be taken away again (dropNature). */
+  protected plant(spots: Spot[]): THREE.Group { const g = NATURE ? NATURE.build(spots) : new THREE.Group(); this.scene.add(g); return g; }
   /** The sun follows what we look at, so that its shadows stay sharp. */
   protected light(x: number, z: number) { const f = this.hour.from; this.sun.target.position.set(x, 0, z); this.sun.position.set(x + f[0], f[1], z + f[2]); }
   private ground(land: Land): THREE.Mesh {

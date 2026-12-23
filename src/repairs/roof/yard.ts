@@ -28,13 +28,14 @@ export class RoofYard extends Outdoors {
   /** How far the foot of the ladder stands from the wall, and what happens to it. */
   out = 1.9; touching: 'none' | 'ladder' | 'tiles' = 'none'; readonly ladder = grp(); lying = true; tipped = 0;
   onSlot: (row: number, col: number) => void = () => {}; onMove: () => void = () => {};
-  readonly stack = grp(); private patch = new THREE.Group(); private tiles: THREE.Mesh[] = []; private marks: THREE.InstancedMesh; private water: THREE.InstancedMesh; private flow: { t: number; col: number; stop: number; wob: number }[] = []; private pushX = 0; private rain = rainAround({ w: 1.5, d: 1 }); private wet = 0; private house: THREE.Group;
+  readonly stack = grp(); private patch = new THREE.Group(); private tiles: THREE.Mesh[] = []; private marks: THREE.InstancedMesh; private water: THREE.InstancedMesh; private flow: { t: number; col: number; stop: number; wob: number }[] = []; private pushX = 0; private rain = rainAround({ w: 1.5, d: 1 }); private wet = 0; private house: THREE.Group; private lamp = new THREE.MeshBasicMaterial({ color: '#FFB65C', transparent: true, opacity: 0 });
   private tile = tileShape();
 
   constructor(look: Look, readonly rows: number, readonly cols: number) {
     super(look, { half: { w: 9, d: 9 }, yaw: 0.35, pitch: 0.36, dist: 9.4, y: 1.7, x: [-2.5, 3.4], z: [4.2, 6.5], fov: [32, 46] }, { hour: AFTERNOON, paint: meadow((x, z) => (Math.abs(x + 3.05) < 0.8 && z > 4 ? 0.8 : 0) + Math.max(0, 0.9 - Math.hypot(x - 2.6, z - 5.4) * 0.45)), plants: plants() });
     const s = this.scene, w = (cols * TILE.w) / 2, d = (rows * TILE.row) / 2 * Math.cos(SLOPE); this.solid.push({ x: 0, z: 0, w: 10.4, d: 8.7 });
     this.house = oldHouse(HOLES.filter((h) => h !== 'slow'), (p) => p.z > 0 && Math.abs(p.x - HOLE.x) < w - 0.02 && Math.abs(p.z - HOLE.z) < d - 0.02); s.add(this.house); const door = partOf('door', '#C9A67E'); door.position.set(-3.58, 0, 4.02); door.scale.set(0.95, 1, 1); s.add(door);
+    for (const [x, w] of [[-1.75, 1.2], [0.95, 1.4]]) { const g = new THREE.PlaneGeometry(w, 1.15); g.userData.own = true; const l = new THREE.Mesh(g, this.lamp); l.position.set(x, 1.5, 3.76); s.add(l); }          // the lamp in the kitchen, in the evening
     // the hole: rafters, battens, and dark behind them
     const m = new Mason(), depth = rows * TILE.row; this.patch.position.set(HOLE.x, roofAt(HOLE.z) + 0.02, HOLE.z); this.patch.rotation.x = SLOPE; s.add(this.patch);
     m.box('plaster', -w - 0.1, -0.5, -depth / 2 - 0.1, w + 0.1, -0.42, depth / 2 + 0.1, { tint: '#1A130E' }); for (let i = 0; i <= cols; i += cols > 2 ? 1.5 : 1) m.block('wood', -w + i * TILE.w, -0.22, 0, 0.07, 0.13, depth + 0.3, { grain: 'dark' }); for (let r = 0; r <= rows; r++) m.block('wood', 0, -0.09, -depth / 2 + r * TILE.row, w * 2 + 0.24, 0.045, 0.05, { grain: 'light', tint: '#D8B98C' });
@@ -42,7 +43,7 @@ export class RoofYard extends Outdoors {
     // old tiles around the hole hide its ragged edge
     const old = M('#93463A'), rim = grp(0, 0, 0); for (let r = -1; r <= rows; r++) for (let c = -1; c <= cols; c++) { if (r >= 0 && r < rows && c >= 0 && c < cols) continue; const t = add(this.tile, old, (c - (cols - 1) / 2) * TILE.w, 0.045, (r - (rows - 1) / 2) * TILE.row, rim); t.rotation.x = 0.07; t.rotation.y = (chance(r * 7 + c) - 0.5) * 0.06; } bake(rim); this.patch.add(rim);
     const mark = new THREE.PlaneGeometry(TILE.w * 0.8, TILE.row * 0.8); mark.rotateX(-Math.PI / 2); mark.userData.own = true; this.marks = new THREE.InstancedMesh(mark, new THREE.MeshBasicMaterial({ color: '#FFE3A6', transparent: true, opacity: 0.3, depthWrite: false }), rows * cols); this.marks.frustumCulled = false; this.patch.add(this.marks);
-    const drop = new THREE.SphereGeometry(0.022, 6, 5); drop.scale(1, 0.7, 2.2); drop.userData.own = true; this.water = new THREE.InstancedMesh(drop, new THREE.MeshStandardMaterial({ color: '#A9D2DE', roughness: 0.1, emissive: '#5F8E9C', emissiveIntensity: 0.5 }), 90); this.water.frustumCulled = false; this.water.count = 0; this.patch.add(this.water);
+    const drop = new THREE.SphereGeometry(0.017, 6, 5); drop.scale(1, 0.6, 2.6); drop.userData.own = true; this.water = new THREE.InstancedMesh(drop, new THREE.MeshStandardMaterial({ color: '#8FC1D2', roughness: 0.05, emissive: '#3F7388', emissiveIntensity: 0.5, transparent: true, opacity: 0.8 }), 90); this.water.frustumCulled = false; this.water.count = 0; this.patch.add(this.water);
     // the ladder, a second one that hangs over the ridge, the stack of tiles, rope and bucket from the well
     for (const k of [-1, 1]) add(CYL(0.028, 0.032, LADDER.long, 7), M('#A98558'), k * 0.21, LADDER.long / 2, 0, this.ladder); for (let i = 0; i < 11; i++) add(CYL(0.02, 0.02, 0.44, 6), M('#C09A68'), 0, 0.25 + i * 0.3, 0, this.ladder).rotation.z = Math.PI / 2; bake(this.ladder); s.add(this.ladder);
     const flat = grp(UP.x - HOLE.x, 0.09, 0); for (const k of [-1, 1]) add(CYL(0.026, 0.026, 3.4, 6), M('#8F7450'), k * 0.2, 0, -0.35, flat).rotation.x = Math.PI / 2; for (let i = 0; i < 11; i++) add(CYL(0.018, 0.018, 0.42, 5), M('#A98B60'), 0, 0.01, -1.9 + i * 0.31, flat).rotation.z = Math.PI / 2; bake(flat); this.patch.add(flat);
@@ -80,7 +81,7 @@ export class RoofYard extends Outdoors {
   }
   /** Water from the ridge: in the columns of `bad` it runs in at that row, everywhere else it runs over the tiles and off. */
   pour(bad: { row: number; col: number }[]) { this.flow = Array.from({ length: 84 }, (_, i) => { const col = i % this.cols, b = bad.filter((q) => q.col === col).sort((a, c) => a.row - c.row)[0]; return { t: -chance(i * 3) * 1.5, col, stop: b ? b.row + 0.5 : Infinity, wob: chance(i * 5) - 0.5 }; }); }
-  storm(k: number) { this.wet = k; this.rain.visible = k > 0; }
+  storm(k: number) { this.wet = k; this.rain.visible = k > 0; this.lamp.opacity = k * 0.9; }
 
   protected live(dt: number, t: number) {
     super.live(dt, t); if (this.pushX) this.move(-this.pushX * dt * 0.9); this.rain.material.uniforms.uT.value = t;

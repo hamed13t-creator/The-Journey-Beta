@@ -78,3 +78,7 @@ export function lay(x: number, z: number, w: number, d: number, solid: Rect[]): 
   }
   return best;
 }
+/** Only the first metres of a way. */
+export function first(from: { x: number; z: number }, way: [number, number][], metres: number): [number, number][] {
+  const out: [number, number][] = []; let x = from.x, z = from.z, left = metres; for (const [a, b] of way) { const d = Math.hypot(a - x, b - z); if (d >= left) { const k = left / d; out.push([x + (a - x) * k, z + (b - z) * k]); break; } out.push([a, b]); left -= d; x = a; z = b; } return out;
+}

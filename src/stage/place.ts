@@ -10,7 +10,7 @@ import { nearFree, route, slide, type Rect } from './walk';
 import { Actor } from './actor';
 import { ease, easeTurn, type Set3D } from './stage';
 
-export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number }
+export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number; /** On a wide screen: how much lower to look, so that words at the bottom do not cover it. */ low?: number }
 export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean }
 
 export abstract class Place implements Set3D {
@@ -22,7 +22,7 @@ export abstract class Place implements Set3D {
   onTap: (at: { x: number; z: number }) => void = () => {};
   protected cam: Shot; protected want: Shot; private shot: Shot | null = null; private narrow = 1; private softness = 2.6;
   protected pad = { x: 0, y: 0 }; private dogBusy = false; private nextDog = 0; private foot = 0; protected now = 0;
-  readonly withDog: boolean;
+  readonly withDog: boolean; /** The dog was told to stay where it is. */ dogStays = false;
   private anim: { until: number; from: number; tick: (k: number) => void; done: () => void }[] = [];
 
   constructor(look: Look, protected frame: Frame, tall?: number) {
@@ -60,7 +60,7 @@ export abstract class Place implements Set3D {
   cut() { this.aim(); Object.assign(this.cam, this.want); this.put(); }
   shape(a: number) { const [wide, tall] = this.frame.fov ?? [32, 40]; this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.camera.fov = a < 0.8 ? tall : wide; this.camera.updateProjectionMatrix(); }
   private aim() {
-    if (this.shot) { Object.assign(this.want, this.shot); this.want.dist *= this.narrow; return; }
+    if (this.shot) { Object.assign(this.want, this.shot); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
     const h = this.hero.at, f = this.frame; Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
   }
   private put() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); this.camera.lookAt(c.x, c.y, c.z); }
@@ -77,7 +77,7 @@ export abstract class Place implements Set3D {
     }
     h.update(dt, t); if (h.drive > 0 || h.walking) { this.foot += dt * (h.drive || 1.35); if (this.foot > 0.72) { this.foot = 0; this.onStep(); } }
     // the dog follows, unless it has something to do
-    if (this.withDog && !this.dogBusy && t > this.nextDog) {
+    if (this.withDog && !this.dogBusy && !this.dogStays && t > this.nextDog) {
       this.nextDog = t + 0.5; const d = Math.hypot(this.dog.at.x - h.at.x, this.dog.at.z - h.at.z);
       if (d > 1.5) { const a = h.obj.rotation.y + Math.PI + 0.6, w = this.way(this.dog, h.at.x + Math.sin(a) * 0.75, h.at.z + Math.cos(a) * 0.75); if (w) void this.dog.go(w, d > 3 ? 'run' : 'walk'); }
       else if (!this.dog.walking && !h.drive && !h.walking) this.dog.face(h.at.x, h.at.z);

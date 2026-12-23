@@ -28,8 +28,10 @@ export class Hud {
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && this.near && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.ev.use(this.near.id); } };
     window.addEventListener('keydown', key); this.off = () => window.removeEventListener('keydown', key);
   }
+  /** False while the hands work and the feet stay where they are. */
+  canWalk = true;
   /** Give the player the pad, or take it away while something plays. */
-  play(on: boolean) { this.pad.show(on, false); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
+  play(on: boolean) { this.pad.show(on && this.canWalk, false); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
   setPins(list: Pin[]) {
     const keep = new Set(list.map((p) => p.id));
     for (const [id, p] of this.pins) if (!keep.has(id)) { p.el.remove(); this.pins.delete(id); }

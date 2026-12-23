@@ -38,3 +38,25 @@ export async function roof(T) {
   const down = [...Array(rows).keys()]; await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700);
   await all(down); await all(down.reverse()); await T.shot('from-the-bottom'); await T.press('.sc-put'); await T.step(1900); await T.shot('it-runs-off'); await T.when(() => window.__island.scene()?.of.set.storm && window.__island.scene().of.set.wet > 0, 60000); await T.step(3600); await T.shot('a-dry-evening'); return n;
 }
+/** Tap on the ground at a place of the scene. */
+const tapAt = (T, x, z) => of(T, (p, [a, b]) => p.set.onTap({ x: a, z: b }), [x, z]);
+const dialTo = async (T, n) => { await T.until('.mt.on .dl [data-act=go]', 60000); for (let k = 0; k < n; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); };
+
+export async function field(T) {
+  await T.until(`[data-do=tree]${pins}`, 60000); await T.step(900); await T.shot('the-old-field'); const n = await calls(T); await go(T, 'tree'); await T.step(3500); await T.shot('too-heavy');
+  for (let i = 0; i < 5; i++) { await go(T, `weed${i}`); if (i === 3) { await T.step(1500); await T.shot('hens-want-worms'); } } await go(T, 'muck'); await T.step(3500); await T.shot('a-full-basket'); await go(T, 'bed'); await hold(T, 'dig');
+  let held = 0; for (const ms of [600, 3400, 1800]) { const end = ms; held = 0; await hold(T, 'bean', async () => (held += 200) > end); await T.step(ms > 3000 ? 2600 : 1500); await T.shot(`a-bean-${ms}`); }
+  await dialTo(T, 14); await T.step(600); await T.shot('a-row-of-beans'); await T.click('.mt.on .dl [data-act=go]'); await go(T, 'pail');
+  for (const ms of [800, 2200]) { held = 0; await hold(T, 'pour', async () => (held += 200) > ms); await T.step(1200); await T.shot(`water-${ms}`); } await T.when(() => document.querySelector('.sc-later')?.textContent.startsWith('Day 1'), 60000); await T.step(4600); await T.shot('day-by-day'); await T.when(() => window.__island.scene().of.set.goat.at.x > -2.5, 60000); await T.step(1800); await T.shot('a-thief');
+  await go(T, 'leaves'); await T.step(1500); await T.when(() => document.querySelector('.scene:not(.busy)')); let tricks = 0; for (let i = 0; i < 400 && !(await T.has('[data-do=in]')); i++) {
+    const q = await of(T, (p) => ({ open: !document.querySelector('.scene.busy'), eyes: document.querySelector('.sc-gauge').className.includes('bad'), h: p.set.hero.at.toArray(), g: p.set.goat.at.toArray(), run: p.set.goat.walking }));
+    if (q.open) { if (q.eyes && tricks) await tapAt(T, q.h[0], q.h[2]); else if (!q.run) { if (q.eyes) { tricks = 1; await T.shot('she-looks'); await tapAt(T, q.g[0], q.g[2]); await T.step(1300); await T.shot('she-runs'); } else await tapAt(T, q.g[0], q.g[2]); } } await T.step(200);
+  }
+  await T.step(500); await T.shot('she-came'); await go(T, 'in'); for (let i = 0; i < 60 && !(await T.has('.sc-put:not([hidden])')); i++) { if (await T.has('[data-do=in]')) await go(T, 'in'); await T.step(1000); } await T.when(() => document.querySelector('.scene:not(.busy) .sc-put:not([hidden])'));
+  for (let i = 0; i < 40 && !(await T.has('[data-do=gate]')); i++) {
+    const q = await of(T, (p) => ({ h: p.set.hens[0].at.toArray(), n: p.set.spread.length })), to = [4.4, 1.7], d = Math.hypot(to[0] - q.h[0], to[1] - q.h[2]), k = Math.min(1, 1.25 / d); if (!q.n && await T.has('.scene:not(.busy)')) { await tapAt(T, q.h[0] + (to[0] - q.h[0]) * k - 0.2, q.h[2] + (to[1] - q.h[2]) * k); await T.step(d > 6 ? 5000 : 1500); if (await T.has('.sc-put:not([hidden])')) await T.press('.sc-put'); } await T.step(700); if (i === 6) await T.shot('a-trail-of-grain');
+  }
+  await go(T, 'gate'); await T.step(2500); await T.shot('everybody-is-home');
+  if (await T.when(() => document.querySelector('[data-do=water].sc-pin, [data-do=egg0].sc-pin'), 60000).then(() => T.has('[data-do=water].sc-pin'))) { await T.step(600); await T.shot('no-rain'); await go(T, 'water'); await T.step(6000); await T.shot('the-sun-drinks'); await go(T, 'cover'); await T.when(() => document.querySelector('[data-do=water].next')); await go(T, 'water'); await T.step(5000); await T.shot('under-a-blanket'); }
+  for (let i = 0; i < 3; i++) await go(T, `egg${i}`); for (const ms of [6000, 3300]) { held = 0; await hold(T, 'milk', async () => (held += 200) > ms); await T.step(1200); await T.shot(`milk-${ms}`); } return n;
+}

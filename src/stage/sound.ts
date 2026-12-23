@@ -83,6 +83,10 @@ export const hear = {
   laugh: () => { for (let i = 0; i < 5; i++) setTimeout(() => bend([[0, 560 + i * 30], [0.05, 820 + i * 25], [0.12, 600]], 'triangle', 0.045, 2600, 0.008), i * 125); },
   /** One star that passes: soft notes that always sound well together. */
   star: (n: number, vol = 1) => { const f = 523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][((n % 8) + 8) % 8] / 12); bend([[0, f], [0.9, f]], 'sine', 0.03 * vol, 6000, 0.012); bend([[0, f * 2.01], [0.5, f * 2.01]], 'sine', 0.01 * vol, 8000, 0.008); },
+  bleat: (small = false, vol = 1) => { const f = small ? 640 : 400, pts: [number, number][] = []; for (let i = 0; i < 14; i++) pts.push([i * 0.045, f * (1 + (i % 2 ? 0.07 : -0.05) - i * 0.008)]); bend(pts, 'sawtooth', 0.05 * vol, small ? 2200 : 1500, 0.03); },
+  cluck: (n = 3, vol = 1) => { for (let i = 0; i < n; i++) setTimeout(() => bend([[0, 520 + Math.random() * 90], [0.03, 760], [0.08, 420]], 'square', 0.016 * vol, 1500, 0.006), i * (130 + Math.random() * 70)); },
+  munch: () => { for (let i = 0; i < 3; i++) burst(i * 0.19, 0.07, 1500 + (i % 2) * 500, 0.035, 1.5); },
+  milk: () => burst(0, 0.2, 2600, 0.035, 1.1),
   rope: () => burst(0, 0.25, 700, 0.03, 3),
   lock: () => { bend([[0, 900], [0.04, 700]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2600, 0.05); setTimeout(() => { bend([[0, 800], [0.04, 640]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2400, 0.05); }, 170); },
 };
