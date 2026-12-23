@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Mason, type Paint } from '../stage/mason';
 import type { Rect } from '../stage/walk';
-import { FURNITURE, HATCH, HOUSE, WALLS, type Wall } from './plan';
+import { FURNITURE, HATCH, HOUSE, ROOMS, WALLS, type Wall } from './plan';
 
 const DARK: Paint = { grain: 'dark' }, FLOOR = '#E6DCC4';
 /** Small numbers that look random but are the same in every house. */
@@ -129,8 +129,23 @@ function bed(m: Mason, r: Rect, blanket: string, pillow = 1) {
   m.frame(null);
 }
 
-function children(m: Mason) {
-  bed(m, FURNITURE.bedA, ''); bed(m, FURNITURE.bedB, '#7F9A92');
+/** The children's room as it was when children slept in it: whole, tidy, and seen from inside (the walls towards us have no backs). */
+export function childrensRoom(): THREE.Group {
+  const m = new Mason(), r = ROOMS.children, x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2, top = HOUSE.wall, PLAIN: Paint = { tint: '#E9DCBB', shade: 0.14 };
+  for (let z = z0, k = 0; z < z1 - 0.01; z += 0.27, k++) { const cut = x0 + 1.2 + chance(k) * 2.4, tone = (n: number) => '#' + new THREE.Color(FLOOR).multiplyScalar(0.86 + chance(n) * 0.24).getHexString(); m.box('wood', x0, -0.03, z, cut - 0.005, 0, Math.min(z1, z + 0.262), { tint: tone(k) }).box('wood', cut, -0.03, z, x1, 0, Math.min(z1, z + 0.262), { tint: tone(k + 40) }); }
+  const [win] = WALLS[0].openings.filter((o) => o.id === 'children-window'), wx = WALLS[0].ax + win.at, door = WALLS.find((w) => w.id === 'split')!.openings[0], dz = WALLS.find((w) => w.id === 'split')!.az + door.at;
+  for (const [a, b, c, d] of [[x0, wx, 0, top], [wx + win.w, x1, 0, top], [wx, wx + win.w, 0, win.sill], [wx, wx + win.w, win.top, top]]) m.box('plaster', a, c, z0 - 0.1, b, d, z0, { ...PLAIN, skip: 'nud' });
+  for (const [a, b, c, d] of [[z0, dz, 0, top], [dz + door.w, z1, 0, top], [dz, dz + door.w, door.top, top]]) m.box('plaster', x0 - 0.1, c, a, x0, d, b, { ...PLAIN, skip: 'wud' });
+  m.box('plaster', x1, 0, z0, x1 + 0.1, top, z1, { ...PLAIN, skip: 'nseud' }).box('plaster', x0, 0, z1, x1, top, z1 + 0.1, { ...PLAIN, skip: 'sewud' });
+  for (let z = z0, k = 0; z < z1; z += 0.34, k++) m.box('wood', x0, top, z, x1, top + 0.03, z + 0.33, { grain: 'dark', tint: k % 2 ? '#B9A689' : '#A8967B', skip: 'nsewu' });      // the ceiling is there for who looks up
+  for (const x of [x0 + 1, x1 - 0.9]) m.box('wood', x - 0.07, top - 0.16, z0, x + 0.07, top, z1, { ...DARK, skip: 'uns' });
+  m.box('wood', wx - 0.09, win.sill - 0.07, z0 - 0.02, wx + win.w + 0.09, win.sill, z0 + 0.12, DARK).box('wood', wx - 0.1, win.top, z0 - 0.02, wx + win.w + 0.1, win.top + 0.12, z0 + 0.05, DARK);
+  for (const x of [wx, wx + win.w / 2, wx + win.w]) m.box('wood', x - 0.03, win.sill, z0 - 0.02, x + 0.03, win.top, z0 + 0.04, DARK);
+  for (const z of [dz, dz + door.w]) m.box('wood', x0 - 0.02, 0, z - 0.06, x0 + 0.05, door.top + 0.06, z + 0.06, DARK); m.box('wood', x0 - 0.02, door.top, dz, x0 + 0.05, door.top + 0.1, dz + door.w, DARK);
+  children(m, true); const g = new THREE.Group(); g.add(m.build()); return g;
+}
+function children(m: Mason, young = false) {
+  bed(m, FURNITURE.bedA, young ? '#A9694F' : ''); bed(m, FURNITURE.bedB, '#7F9A92');
   const c = FURNITURE.chest; m.frame(at(c)); m.block('wood', 0, 0, 0, c.w, 0.42, c.d); m.block('wood', 0, 0.42, 0, c.w + 0.04, 0.09, c.d + 0.04, DARK); for (const x of [-0.32, 0.32]) m.block('plaster', x, 0, 0.005, 0.05, 0.52, c.d + 0.05, { tint: '#5B5148' }); m.frame(null);
   // the beam over the middle of the room; the nail in it is in things.ts
   m.box('wood', 2.62, 2.42, -3.9, 2.78, 2.6, 0.2, DARK);

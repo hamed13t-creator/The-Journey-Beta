@@ -1,0 +1,40 @@
+// How a player gets through the repairs, one by one. Every function makes at least one mistake on the way, as people do.
+const go = (T, id) => T.press(`[data-do="${id}"].sc-pin`, 90000), pins = '.sc-pin';
+/** Hold a button of the scene until it is gone, or until `stop` is true. */
+export async function hold(T, name, stop = () => false, max = 60000) {
+  const q = `[data-hold=${name}]`; await T.until(q, 90000); const say = (type) => T.game(([s, t]) => document.querySelector(s)?.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true })), [q, type]);
+  await say('pointerdown'); for (let t = 0; t < max; t += 200) { if (!(await T.has(q)) || await stop()) { await say('pointerup'); return; } await T.step(200); } throw new Error(`held ${name} for too long`);
+}
+export const done = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}').done ?? []);
+/** From the island into the next repair, through the notebook and the big button. */
+export async function start(T, label) {
+  await T.when((l) => { const b = document.querySelector('.is-job'); return !window.__island.busy() && b && !b.hidden && b.textContent.includes(l); }, 60000, label); await T.click('.is-job'); await T.until('.scene .stage3d', 60000); await T.step(200);
+}
+export async function finished(T, id) {
+  await T.when((x) => (JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}').done ?? []).includes(x), 90000, id); await T.until('[data-act=close-notebook]', 60000); await T.step(700); await T.shot(`notebook-after-${id}`); await T.click('[data-act=close-notebook]'); await T.when(() => !window.__island.busy()); await T.step(800); await T.shot(`island-after-${id}`);
+}
+const calls = (T) => T.game(() => window.__island.scene().of.hud.stage.info().calls), rope = (T) => T.game(() => parseFloat(document.querySelector('.sc-gauge')?.textContent) || (document.querySelector('.sc-gauge')?.textContent.match(/➰/g) ?? []).length * 2);
+
+export async function well(T) {
+  await T.until(`[data-do=stone]${pins}`, 60000); await T.step(700); await T.shot('the-old-well'); const n = await calls(T);
+  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope');
+  for (const metres of [6, 9.4]) { await hold(T, 'rope', async () => (await rope(T)) >= metres); await T.shot('the-rope'); await T.click('[data-act=cut]'); await hold(T, 'down'); await T.step(2300); await T.shot('down-the-shaft'); }
+  for (const b of ['tub', 'holed', 'small']) { await T.press(`[data-take=${b}]`, 60000); await hold(T, 'down'); if (b === 'tub') await T.shot('too-heavy'); if (b === 'holed') await hold(T, 'up'); }
+  for (let i = 0; i < 3; i++) { if (i) await hold(T, 'down'); await hold(T, 'up'); await T.step(1100); await T.shot(`water-${i}`); }
+  await T.when(() => document.querySelectorAll('.mt.on .mt-btn').length > 1); await T.game(() => document.querySelector('.mt.on .mt-btn').click());                  // drink it at once
+  for (const more of [0, 6]) { await T.until('.mt.on .dl [data-act=go]', 60000); for (let k = 0; k < more; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); if (more) await T.shot('how-many-buckets'); await T.click('.mt.on .dl [data-act=go]'); }
+  return n;
+}
+const of = (T, f, a) => T.game(`(${f})(window.__island.scene().of, ${JSON.stringify(a ?? null)})`);
+/** Touch the picture where a point of the scene is. */
+const touch = async (T, f, a) => { const q = await T.game(`(() => { const p = window.__island.scene().of, v = (${f})(p, ${JSON.stringify(a ?? null)}); return p.hud.stage.project(v); })()`); await T.p.mouse.click(q.x, q.y); await T.step(250); };
+
+export async function roof(T) {
+  await T.until(`[data-do=ladder]${pins}`, 60000); await T.step(900); await T.shot('three-holes'); const n = await calls(T); await go(T, 'tiles'); await go(T, 'ladder');
+  for (const out of [1.7, 0.3, 0.68]) { await T.when(() => window.__island.scene().of.set.touching === 'ladder', 90000); await of(T, (p, o) => { const s = p.set; s.drag((s.out - o) / 5); }, out); await T.step(500); await T.shot(`ladder-${out}`); await T.click('.sc-put'); if (out === 0.3) { await T.step(1500); await T.shot('too-steep'); } }
+  await T.until('.mt.on .dl [data-act=go]', 90000); await T.shot('the-hole'); for (let k = 0; k < 3; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]');
+  await T.when(() => window.__island.scene().of.set.touching === 'tiles', 60000); await T.step(1200); const { rows, cols } = await of(T, (p) => ({ rows: p.set.rows, cols: p.set.cols })), slot = (p, [r, c]) => p.set.at(r, c);
+  const all = async (order) => { for (const r of order) for (let c = 0; c < cols; c++) { await touch(T, slot, [r, c]); if (await T.has('.mt.on .dl [data-act=go]')) { for (let k = 0; k < 12; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]'); await T.when(() => document.querySelector('.sc-gauge.on')); await T.step(400); await touch(T, slot, [r, c]); } } };
+  const down = [...Array(rows).keys()]; await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700);
+  await all(down); await all(down.reverse()); await T.shot('from-the-bottom'); await T.press('.sc-put'); await T.step(1900); await T.shot('it-runs-off'); await T.when(() => window.__island.scene()?.of.set.storm && window.__island.scene().of.set.wet > 0, 60000); await T.step(3600); await T.shot('a-dry-evening'); return n;
+}

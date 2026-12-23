@@ -6,6 +6,7 @@ import { hear } from '../stage/sound';
 import type { Doable, HousePlay } from './houseplay';
 import { BOOKS, NAIL } from './inside';
 import type { BookId } from './props';
+import { DOORSTEP } from './plan';
 import { openLetter } from './letter';
 import { LIST, listDone, take, type Morning } from './morning';
 import { byMorning, drip, holdsAllNight, pot, say as amount, type DripId, type PotId } from './leaks';
@@ -21,9 +22,12 @@ const LINE: Record<BookId, [string, string]> = {
 };
 const IN_BOOK: Record<BookId, string> = { recipes: 'the recipe book', plants: 'the plant notebook', engine: 'the engineering book', photos: 'the photo album' };
 
-export async function playMorning(p: HousePlay): Promise<void> {
+/** How the player leaves the rooms: through the door, or into a memory that hangs on an empty nail. */
+export type Exit = 'out' | 'nail';
+
+export async function playMorning(p: HousePlay): Promise<Exit> {
   const s = p.inside, dog = p.ctx.dog; let m: Morning = structuredClone(p.ctx.morning); const save = () => p.ctx.saveMorning(structuredClone(m));
-  let done: () => void = () => {}; const over = new Promise<void>((r) => { done = r; });
+  let done: (e: Exit) => void = () => {}; const over = new Promise<Exit>((r) => { done = r; });
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.15, 6, 2), new THREE.MeshStandardMaterial({ color: '#F4E8C8', side: THREE.DoubleSide, roughness: 0.9 })); letter.geometry.userData.own = true; letter.visible = false; s.scene.add(letter);
 
   /* ---- the rooms in the morning ---- */
@@ -44,15 +48,18 @@ export async function playMorning(p: HousePlay): Promise<void> {
 
   p.list = () => {
     const out: Doable[] = [];
+    if (m.called) return [{ id: 'nail', icon: '✨', label: 'Touch the empty nail', x: NAIL.x, y: 1.2, z: NAIL.z, stand: [NAIL.x, NAIL.z + 0.5], next: true }, { id: 'out', icon: '🚪', label: 'Go outside', x: DOORSTEP.x, y: 1.1, z: DOORSTEP.z + 0.5, stand: [DOORSTEP.x, DOORSTEP.z] }];
     if (m.dropped && !m.read) { const f = fallen(); out.push({ id: 'letter', icon: '✉️', label: 'Pick up the letter', x: f.x, y: 0.4, z: f.z, next: true }); return out; }
     for (const q of LIST) if (q.id !== 'ball' && !m.taken.includes(q.id)) { const b = BOOKS[q.id]; out.push({ id: `book:${q.id}`, icon: q.icon, label: `Take ${q.name.replace(/^The/, 'the')}`, x: b.x, y: b.y + 0.4, z: b.z, stand: STAND[q.id], next: true }); }
     if (!m.looked) out.push({ id: 'ball', icon: '✨', label: 'Look for the star ball', x: NAIL.x, y: 1.2, z: NAIL.z, stand: [NAIL.x, NAIL.z + 0.5], next: m.taken.length > 1 });
     return out;
   };
-  p.help = () => { const d = p.list().find((q) => q.next) ?? p.list()[0]; return d ? { x: d.stand?.[0] ?? d.x, z: d.stand?.[1] ?? d.z, think: d.id === 'letter' ? 'Something fell out of the book.' : 'Five things are on the list. I walk through every room.', radio: 'We cannot tell you where everything is. It was such a long time ago!' } : null; };
+  p.help = () => { const d = p.list().find((q) => q.next) ?? p.list()[0]; return d ? { x: d.stand?.[0] ?? d.x, z: d.stand?.[1] ?? d.z, think: d.id === 'nail' ? 'When I was six... What hung here, over our beds?' : d.id === 'letter' ? 'Something fell out of the book.' : 'Five things are on the list. I walk through every room.', radio: 'We cannot tell you where everything is. It was such a long time ago!' } : null; };
   p.act = async (id) => {
     const [what, which] = id.split(':');
-    if (what === 'book') await book(which as BookId); else if (what === 'letter') await read(); else if (what === 'ball') await nail();
+    if (id === 'out') { hear.creak(1.2); await p.hud.dim(true, 900); done('out'); }
+    else if (id === 'nail') { await reachUp(p); done('nail'); }
+    else if (what === 'book') await book(which as BookId); else if (what === 'letter') await read(); else if (what === 'ball') await nail();
     if (listDone(m) && !m.called) await radio();
   };
 
@@ -79,7 +86,7 @@ export async function playMorning(p: HousePlay): Promise<void> {
     await p.say('tamo', p.by('Hello! Did you find everything?', 'Hello, hello? Can you hear us? Did you find our things?'), ['Everything but the star ball ▸']);
     await p.say('hero', p.by('And a letter! What does it mean?', 'And a letter. Grandma, what chased the dark away?'), ['Ask them ▸']); await p.wait(0.4);
     await p.say('mira', '... Keep looking.', ['...']); m = { ...m, called: true }; save(); p.hud.mentor.hide(); await p.wait(0.4);
-    await p.say('hero', p.by(`They laughed! Come, ${dog}. Outside!`, `They laughed, both of them. This was never about books. Come, ${dog}. Let us look at this island in the light.`), ['🚪 Go outside ▸']); p.hud.mentor.hide(); await p.hud.dim(true, 900); done();
+    await p.say('hero', p.by('They laughed! Hm. When I was six...', 'They laughed, both of them. This was never about books. When I was six... I slept in that room, under that nail.')); p.hud.mentor.hide(); p.needs.classList.remove('come');
   }
 
   /* ---- waking up ---- */
@@ -92,6 +99,11 @@ export async function playMorning(p: HousePlay): Promise<void> {
     else await p.say('hero', p.by('Oh! The pot was too small. The floor is wet.', `The ${pot(w.a).name} ${placeName(w.d)} ran over: ${amount(w.over)} on the floor. ${q.perMin} drops a minute, all night long, is more than it looks.`));
     p.hud.mentor.hide(); s.look(null); m.woke = true; save(); void p.think(p.by('Now the list! Five things.', 'Now the list. Four books and the star ball. Where did they keep them?'));
   } else { s.cut(); void p.hud.dim(false, 900); }
-  p.free(true); if (listDone(m) && !m.called) await p.run(radio); if (m.called) done();
-  await over;
+  p.free(true); if (listDone(m) && !m.called) await p.run(radio); if (m.called) p.needs.classList.remove('come');
+  return over;
+}
+
+/** The hand goes up to the empty nail, and the room becomes dark. */
+export async function reachUp(p: HousePlay): Promise<void> {
+  const s = p.inside; s.look({ x: NAIL.x, y: 1.95, z: NAIL.z, dist: 2.6, pitch: 0.2, yaw: 0.45 }, 1.4); s.hero.face(NAIL.x, NAIL.z); s.hero.hold('use'); await p.wait(1.5); hear.star(0, 0.6); await p.wait(0.4); hear.star(4, 0.4); s.look({ x: NAIL.x, y: 2.3, z: NAIL.z, dist: 1.1, pitch: 0.1, yaw: 0.45 }, 0.9); await p.wait(0.9); await p.hud.dim(true, 1300);
 }

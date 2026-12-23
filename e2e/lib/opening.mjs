@@ -62,8 +62,23 @@ export async function morning(T) {
   await T.until('[data-do="ball"].sc-pin', 90000); await T.shot('morning'); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await T.shot('letter-on-the-floor'); await go('letter');
   await T.until('[data-act=fold]', 30000); await T.step(9000); await T.shot('letter'); await T.click('[data-act=fold]');
   await go('ball'); await T.step(3000); await T.shot('nail'); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`);
-  await T.when(() => window.__island.profile().step === 'free', 90000); return (await story(T)).morning;
+  await T.until('[data-do=nail].sc-pin', 90000); return (await story(T)).morning;
 }
+/** Touch the empty nail: the night of long ago, with the lamp and the ball of stars. */
+export async function memory(T, { look = true } = {}) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), set = (f) => T.game(`(${f})(window.__island.scene().of.set)`), M = T.p.mouse, { width: w, height: h } = T.p.viewportSize();
+  await go('nail'); await T.until('[data-do=cousin].sc-pin', 90000); await T.shot('six-years-old'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
+  if (look) { await go('window'); await T.step(3200); await T.shot('the-big-light'); }
+  await go('cousin'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
+  for (let n = 0; n < 40 && await set((s) => s.touching === 'lamp'); n++) {                      // slide the light toward the ball, as a finger would
+    const [a, b] = await set((s) => { const d = (x) => Math.atan2(Math.sin(x), Math.cos(x)); return [d(s.points.turn - s.toBall.turn) / 2.6, (s.toBall.tip - s.points.tip) / 2.6]; }), k = Math.min(1, 0.12 / Math.max(0.001, Math.hypot(a, b)));
+    await M.move(w * 0.6, h * 0.62); await M.down(); await M.move(w * 0.6 + a * k * w, h * 0.62 - b * k * w, { steps: 4 }); await M.up(); await T.step(400); if (n === 2) await T.shot('light-goes-straight');
+  }
+  await T.when(() => window.__island.scene().of.set.touching === 'ball', 90000); await T.shot('stars'); const still = await set((s) => s.ball.stars.count);
+  for (let n = 0; n < 60 && !(await T.has('.sc-put')); n++) { await M.move(w * 0.4, h * 0.5); await M.down(); await M.move(w * 0.56, h * 0.5, { steps: 4 }); await M.up(); await T.step(900); if (n === 4) await T.shot('stars-travel'); }
+  await T.step(1500); await T.shot('dance'); await T.click('.sc-put'); await T.until('[data-do=photo].sc-pin', 90000); await T.shot('twelve-years-later'); return { calls, still, riddle: (await story(T)).riddle };
+}
+export async function outOfTheHouse(T) { await T.press('[data-do=out].sc-pin', 90000); await T.when(() => window.__island.profile().step === 'free' && !window.__island.scene() && window.__island.view(), 90000); }
 /** Later: into the old house again by a tap on it, the letter once more, the window shut with a push of the foot, and out. */
 export async function visit(T) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), at = await T.game(() => window.__island.tileToScreen(12, 17)); await T.p.mouse.click(at.x, at.y);

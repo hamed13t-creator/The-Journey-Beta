@@ -78,6 +78,11 @@ export const hear = {
   pour: () => { for (let i = 0; i < 5; i++) burst(i * 0.1, 0.16, 800 + i * 130, 0.035); },
   bubble: () => bend([[0, 260 + Math.random() * 200], [0.06, 560 + Math.random() * 200]], 'sine', 0.03, 3000, 0.008),
   paper: () => { burst(0, 0.14, 5200, 0.022); burst(0.16, 0.2, 4300, 0.018); },
+  /** A child who cries, and the same child when it laughs. */
+  sob: () => { for (const at of [0, 0.42, 0.8]) setTimeout(() => { bend([[0, 520], [0.1, 640], [0.3, 430]], 'triangle', 0.035, 1800, 0.05); burst(0, 0.12, 2400, 0.012); }, at * 1000); },
+  laugh: () => { for (let i = 0; i < 5; i++) setTimeout(() => bend([[0, 560 + i * 30], [0.05, 820 + i * 25], [0.12, 600]], 'triangle', 0.045, 2600, 0.008), i * 125); },
+  /** One star that passes: soft notes that always sound well together. */
+  star: (n: number, vol = 1) => { const f = 523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][((n % 8) + 8) % 8] / 12); bend([[0, f], [0.9, f]], 'sine', 0.03 * vol, 6000, 0.012); bend([[0, f * 2.01], [0.5, f * 2.01]], 'sine', 0.01 * vol, 8000, 0.008); },
   rope: () => burst(0, 0.25, 700, 0.03, 3),
   lock: () => { bend([[0, 900], [0.04, 700]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2600, 0.05); setTimeout(() => { bend([[0, 800], [0.04, 640]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2400, 0.05); }, 170); },
 };

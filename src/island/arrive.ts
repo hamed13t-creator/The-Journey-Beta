@@ -15,7 +15,9 @@ import { heroSetup, parentSetup } from './setup';
 import { DOOR, idx } from './world';
 import { rainsOn } from './farm';
 import { hear } from '../stage/sound';
-import { loadStory, saveStory } from '../story/save';
+import type { Story } from '../story/save';
+import type { RepairId } from '../story/repairs';
+import { repaired, showRepaired } from './repaired';
 import type { Ambience } from '../stage/sound';
 
 /** What runs on the stage now: it can be silenced, and closed early. */
@@ -58,9 +60,20 @@ export class Arrival {
     const { g } = this;
     if (step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); return; }
     if (step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => this.on(c)); this.next('shore'); return; }
-    const { firstNight } = await import('../house'); let story = loadStory();
-    await firstNight({ ...base, age: g.age(), night: story.night, morning: story.morning, saveNight: (night) => saveStory(story = { ...story, night }), saveMorning: (morning) => saveStory(story = { ...story, morning }) }, (h2) => this.on(h2));
+    const { firstNight } = await import('../house');
+    if (await firstNight({ ...base, age: g.age(), ...this.rooms() }, (h2) => this.on(h2)) === 'nail') { this.black.classList.add('on'); await this.memory(base); await this.inHouse(base, true); }
     this.wake();
+  }
+  /** What the rooms of the old house need to know, and what they save. */
+  private rooms() { const { g } = this; return { night: g.story.night, morning: g.story.morning, saveNight: (night: Story['night']) => g.setStory({ night }), saveMorning: (morning: Story['morning']) => g.setStory({ morning }) }; }
+  /** Walk through the rooms by day. Whoever touches the empty nail falls into the memory, and wakes up under the same nail. */
+  private async inHouse(base: CrossingCtx, after = false): Promise<void> {
+    const { g } = this, { visitHouse } = await import('../house');
+    while (await visitHouse({ ...base, age: g.age(), ...this.rooms(), wet: rainsOn(g.farm.day), shut: g.story.shut, saveShut: () => g.setStory({ shut: true }), riddle: g.story.riddle, after }, (v) => this.on(v)) === 'nail') { this.black.classList.add('on'); await this.memory(base); after = true; }
+    this.black.classList.add('on');
+  }
+  private async memory(base: CrossingCtx): Promise<void> {
+    const { g } = this, { remember } = await import('../memory'); await remember({ ...base, age: g.age() }, (m) => this.on(m)); if (g.story.riddle === 'open') g.setStory({ riddle: 'remembered' });
   }
   /** A part could not be opened, most often because the network went away before the phone had the whole game. Everything played so far is saved. */
   private lost() {
@@ -69,13 +82,20 @@ export class Arrival {
   }
   /** Later days: into the old house and out again. The island is taken down meanwhile, and stands again at the door. */
   async visit(): Promise<void> {
-    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(); let story = loadStory();
-    const rooms = await import('../house').catch((e: unknown) => { console.error(e); return null; }); if (!rooms) { g.say('The door is stuck. Is this phone connected to the internet?'); return; }
+    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu();
+    const ready = await Promise.all([import('../house'), import('../memory')]).catch((e: unknown) => { console.error(e); return null; }); if (!ready) { g.say('The door is stuck. Is this phone connected to the internet?'); return; }
     hear.creak(1.1); await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look);
-    try {
-      await rooms.visitHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed, night: story.night, morning: story.morning, saveNight: () => {}, saveMorning: () => {},
-        wet: rainsOn(g.farm.day), shut: story.shut, saveShut: () => saveStory(story = { ...story, shut: true }) }, (v) => this.on(v));
-    } finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(DOOR.x, DOOR.z), [DOOR.x, DOOR.z + 2]); void this.dark(false, 700); }
+    try { await this.inHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed }); }
+    finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(DOOR.x, DOOR.z), [DOOR.x, DOOR.z + 2]); void this.dark(false, 700); }
+  }
+  /** One repair on the stage. What it changed is on the island when the picture comes back. */
+  async repair(id: RepairId): Promise<void> {
+    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(), code = await import('../repairs').catch((e: unknown) => { console.error(e); return null; });
+    if (!code) { g.say('The tools did not arrive. Is this phone connected to the internet?'); return; }
+    await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look); let good = false;
+    try { good = await code.playRepair(id, { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed }, (r) => this.on(r)); if (good) repaired(g, id); }
+    finally { this.scene = null; menu.remove(); this.island.open(); void this.dark(false, 900); }
+    if (good) await showRepaired(g, id);
   }
   private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }

@@ -11,7 +11,7 @@ import { Actor } from './actor';
 import { ease, easeTurn, type Set3D } from './stage';
 
 export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number }
-export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number] }
+export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean }
 
 export abstract class Place implements Set3D {
   readonly scene = new THREE.Scene();
@@ -22,11 +22,13 @@ export abstract class Place implements Set3D {
   onTap: (at: { x: number; z: number }) => void = () => {};
   protected cam: Shot; protected want: Shot; private shot: Shot | null = null; private narrow = 1; private softness = 2.6;
   protected pad = { x: 0, y: 0 }; private dogBusy = false; private nextDog = 0; private foot = 0; protected now = 0;
+  readonly withDog: boolean;
   private anim: { until: number; from: number; tick: (k: number) => void; done: () => void }[] = [];
 
   constructor(look: Look, protected frame: Frame, tall?: number) {
     this.hero = Actor.person(look, tall); this.camera = new THREE.PerspectiveCamera(frame.fov?.[0] ?? 32, 1, 0.1, 90);
-    this.cam = { x: 0, y: frame.y, z: 0, dist: frame.dist, yaw: frame.yaw, pitch: frame.pitch }; this.want = { ...this.cam }; this.scene.add(this.hero.obj, this.dog.obj);
+    this.cam = { x: 0, y: frame.y, z: 0, dist: frame.dist, yaw: frame.yaw, pitch: frame.pitch }; this.want = { ...this.cam }; this.scene.add(this.hero.obj);
+    this.withDog = !frame.noDog; if (this.withDog) this.scene.add(this.dog.obj);
   }
   /** What nobody can walk through now. */
   protected abstract solidRects(): Rect[];
@@ -75,12 +77,12 @@ export abstract class Place implements Set3D {
     }
     h.update(dt, t); if (h.drive > 0 || h.walking) { this.foot += dt * (h.drive || 1.35); if (this.foot > 0.72) { this.foot = 0; this.onStep(); } }
     // the dog follows, unless it has something to do
-    if (!this.dogBusy && t > this.nextDog) {
+    if (this.withDog && !this.dogBusy && t > this.nextDog) {
       this.nextDog = t + 0.5; const d = Math.hypot(this.dog.at.x - h.at.x, this.dog.at.z - h.at.z);
       if (d > 1.5) { const a = h.obj.rotation.y + Math.PI + 0.6, w = this.way(this.dog, h.at.x + Math.sin(a) * 0.75, h.at.z + Math.cos(a) * 0.75); if (w) void this.dog.go(w, d > 3 ? 'run' : 'walk'); }
       else if (!this.dog.walking && !h.drive && !h.walking) this.dog.face(h.at.x, h.at.z);
     }
-    this.dog.update(dt, t); this.live(dt, t);
+    if (this.withDog) this.dog.update(dt, t); this.live(dt, t);
     for (const a of this.anim.slice()) { const k = Math.min(1, (t - a.from) / (a.until - a.from)); a.tick(k); if (k >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.done(); } }
     this.aim(); for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], this.softness, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, this.softness, dt); this.put();
   }

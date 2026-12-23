@@ -21,6 +21,8 @@ export interface Set3D {
   shape?(aspect: number): void;
   /** Somebody touched the picture (-1..1, up is positive). */
   tap?(at: THREE.Vector2): void;
+  /** A finger moves over the picture (parts of its width; up is positive). */
+  drag?(dx: number, dy: number): void;
   dispose(): void;
 }
 
@@ -37,6 +39,8 @@ export class Stage {
   private readonly seen = () => { this.last = 0; this.wake(); };
   private pace = new Pace(); private softer = look.light ? 2 : 0;
   frames = 0;
+  /** Seconds between the last two pictures. */
+  dt = 0;
   /** Called after every picture (signs over things follow them). */
   onFrame: () => void = () => {};
 
@@ -46,8 +50,9 @@ export class Stage {
     this.rn.shadowMap.enabled = !look.light; this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.rn.domElement; this.canvas.className = 'stage3d';
     host.prepend(this.canvas);
-    let from: { x: number; y: number; t: number } | null = null;
-    this.canvas.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    type Touch = { x: number; y: number; t: number }; let from: Touch | null = null, last: Touch | null = null;
+    this.canvas.addEventListener('pointerdown', (e) => { from = last = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    this.canvas.addEventListener('pointermove', (e) => { if (!last || !e.buttons) return; const w = this.canvas.clientWidth || 1; this.set?.drag?.((e.clientX - last.x) / w, (last.y - e.clientY) / w); last = { x: e.clientX, y: e.clientY, t: 0 }; });
     this.canvas.addEventListener('pointerup', (e) => {
       if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12 || performance.now() - from.t > 700) return;
       const r = this.canvas.getBoundingClientRect();
@@ -83,7 +88,7 @@ export class Stage {
   private frame(now: number) {
     this.raf = 0; const set = this.set; if (!set || this.dead) return;
     if (this.last && this.softer < 2 && this.pace.add(now - this.last)) this.ease(set);
-    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt;
+    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt; this.dt = dt;
     wind.time.value = this.t;
     set.update(dt, this.t);
     for (const w of this.timers.slice()) if (this.t >= w.at) { this.timers.splice(this.timers.indexOf(w), 1); w.done(); }

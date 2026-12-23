@@ -27,8 +27,9 @@ import { bagPage } from './sites';
 import { NEED_INFO, needOf } from './tools';
 import { IslandView, hasWebGL } from './view';
 import { DEEP, Walker } from './walker';
-import { DOOR, N, footprint, idx, inside, isHome, loadItems, makeTerrain, saveItems } from './world';
+import { DOOR, LIGHT, N, footprint, idx, inside, isHome, loadItems, makeTerrain, saveItems } from './world';
 import { Stage } from '../stage/stage';
+import { loadStory, saveStory } from '../story/save';
 import { chooseLook, lookName, nextLook, tooSlow } from './quality';
 
 export function islandGame(root: HTMLElement): () => void {
@@ -38,12 +39,13 @@ export function islandGame(root: HTMLElement): () => void {
 
   /* ---------- the state, and what every part may ask for ---------- */
   const g: Isle = {
-    terrain, pages, mentor, view: null, busy: false, profile: { ...first, sessions: first.sessions + 1 }, items: loadItems(terrain), farm: loadFarm(),
+    terrain, pages, mentor, view: null, busy: false, profile: { ...first, sessions: first.sessions + 1 }, items: loadItems(terrain), farm: loadFarm(), story: loadStory(),
     quest: loadQuest(terrain) ?? (first.step === 'free' ? openQuest(terrain) : newQuest(terrain)),
     walk: null!, build: null!, jobs: null!,
     setProfile: (p) => { g.profile = p; saveProfile(p); mentor.easy = g.easy(); mentor.voice = p.voice; sound.on = p.sound; },
     setItems: (items) => { g.items = items; saveItems(items); g.refresh(); },
     setFarm: (f) => { g.farm = f; saveFarm(f); },
+    setStory: (s) => { g.story = { ...g.story, ...s }; saveStory(g.story); },
     setQuest: (q) => {
       const ch = changes(g.quest, q); let t = q.today; for (const n of ch.notes) t = noteDid(t, g.farm.day, n);        // what was done today, for the evening
       g.quest = t ? { ...q, today: t } : q; saveQuest(g.quest); renderBoard(); for (const p of ch.photos) takePhoto(p.id, p.caption);
@@ -53,7 +55,7 @@ export function islandGame(root: HTMLElement): () => void {
     say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
     note: (text) => { g.quest = { ...g.quest, today: noteDid(g.quest.today, g.farm.day, text) }; saveQuest(g.quest); },
-    enterHome: () => arrival.visit(),
+    enterHome: () => arrival.visit(), repair: (id) => arrival.repair(id),
     run: async (task) => {
       if (g.busy) return; g.busy = true; g.build.drop(); g.build.render();
       try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); g.jobs.after(); }
@@ -139,7 +141,8 @@ export function islandGame(root: HTMLElement): () => void {
   function tapTile(x: number, z: number) {
     if (g.build.active ? g.busy : !g.walk.free()) return;
     if (g.profile.step === 'free' && g.build.tap(x, z)) return;
-    const door = idx(DOOR.x, DOOR.z); if (!inside(x, z) || !terrain.h[idx(x, z)]) return;          // the open sea
+    const door = idx(DOOR.x, DOOR.z), tower = Math.abs(x - LIGHT.x) <= 1 && z <= LIGHT.z && z >= LIGHT.z - 4; if (!inside(x, z) || (!terrain.h[idx(x, z)] && !tower)) return;          // the open sea
+    if (tower) { void g.walk.to(idx(LIGHT.x, LIGHT.z + 1)); return; }          // the tower is tall: a tap on its top meets the ground behind it
     if (!isHome(x, z)) { void g.walk.to(idx(x, z)); return; }
     void g.walk.to(door).then(() => { if (g.profile.step === 'free' && g.quest.at === door && g.walk.free()) g.walk.goIn(); });
   }
@@ -160,6 +163,7 @@ export function islandGame(root: HTMLElement): () => void {
 
   let last = performance.now(), warned = false;
   const tick = window.setInterval(() => {
+    if (!document.hidden) g.jobs.quiet(15);
     const now = performance.now(); if (!document.hidden && g.profile.consentAt) g.setProfile(addPlay(g.profile, now - last)); last = now;
     const left = minutesLeft(g.profile), limit = g.profile.limitMin;
     if (limit > 0 && g.profile.step !== 'parent' && left <= 0) rest();

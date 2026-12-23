@@ -98,3 +98,18 @@
 @media (max-height: 460px) and (orientation: landscape) { .comic-page { grid-template: "a a b b b" 1fr "c d d d e" 1fr / 1fr .5fr .9fr .5fr 1.15fr; gap: 6px; } .says, .easy .says { font-size: .84rem; padding: .4em .7em; border-width: 2.5px; } .comic-list { font-size: .98rem; line-height: 1.06; padding: 4px 8px; } .b2 .says { max-width: 62%; } .says.told { font-size: .78rem; max-width: calc(100% - 12px); left: 6px; top: 6px; translate: none; } .b4 .says { max-width: 41%; font-size: .8rem; } .comic .says.shout { font-size: 1.15rem; padding: 1.1em 1.2em; } .comic-choice { font-size: 1.7rem; } .comic .mt-btn { min-width: 52px; min-height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .comic-box { transition: none; } .comic .mt-btn, .comic-choice { animation: none; } }
 @keyframes says { from { transform: scale(.4); opacity: 0; } }
+
+/* an old photo out of the album */
+.old-photo { width: min(92vw, 560px, calc((100dvh - 190px) * 1.35)); padding: 14px 14px 6px; background: #f3e9d0; box-shadow: 0 10px 34px #0009; rotate: 1.6deg; } .old-photo svg { display: block; width: 100%; } .old-photo p { margin: .25em 0 0; text-align: center; font: 400 1.5rem/1.2 'Caveat', cursive; color: #4a3423; }
+
+/* the notebook of the grandparents */
+.nb h2 { margin: 0 0 .3em; font: 400 1.5em/1.1 'Caveat', cursive; color: #9c3522; } .nb-list { list-style: none; margin: 0; padding: 0; } .nb .nb-row p { animation: none; opacity: 1; }
+.nb-row { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 7px 2px; border-bottom: 1.5px dashed #8a6a3455; } .nb-pic { font-size: 1.35em; line-height: 1.1; } .nb-row > div { flex: 1; min-width: 0; } .nb-row p { margin: .1em 0 0; font-size: .88em; line-height: 1.12; }
+.nb-row.later { opacity: .62; } .nb-row.now { background: #f2bd6d55; border-radius: 10px; padding: 9px 8px; } .nb-row.now strong { font-size: 1.12em; } .nb-old { color: #5a6072; } .nb-old em { font-style: normal; color: #9c3522; } .nb-tick { color: #4f8a3a; font-size: 1.4em; line-height: 1; } .letter-paper .nb-end { margin: .7em 0 0; animation: none; opacity: 1; font-size: .92em; }
+
+/* work with both hands: a button to hold, and what is measured */
+.sc-hold { display: flex; align-items: center; gap: 9px; min-width: 150px; min-height: 72px; touch-action: none; user-select: none; -webkit-user-select: none; } .sc-hold span { font-size: 1.7rem; } .sc-hold.held { transform: translateY(4px) scale(.98); box-shadow: 0 1px 0 #0007; filter: brightness(1.07); }
+.sc-gauge { opacity: 0; transition: opacity .3s; padding: 6px 16px; border: 3px solid var(--inky); border-radius: 14px; background: var(--cream); color: var(--inky); font: 400 1.5rem/1.1 'Bangers', Impact, sans-serif; letter-spacing: .04em; font-variant-numeric: tabular-nums; } .sc-gauge.on { opacity: 1; } .sc-gauge.good { background: #cfe3b4; } .sc-gauge.bad { background: #f0c3b0; }
+.sc-fuel.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sc-rope-ok { bottom: calc(env(safe-area-inset-bottom) + 108px); }
+@media (max-height: 460px) and (orientation: landscape) { .is-screen .mt:not(.easy) .dl-pile { display: none; } .is-screen .mt .dl { gap: 3px; } }

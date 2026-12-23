@@ -22,6 +22,9 @@ import { tripRates } from './tools';
 import { ask, drainTank, tankSetup, waterDay, type WaterCtx } from './water';
 import { landStep, pathChoice, seaStep, waterIntro, wellDig, type PathCtx } from './waterpaths';
 import { workshop } from './workshop';
+import { HINT_AFTER, QUESTION, atTower, hint, understand } from './riddle';
+import { nextRepair } from '../story/repairs';
+import { PLAYED } from '../repairs/list';
 import { DOOR, N, WOODS, idx, inside, newId, shelterSpot, turnedSize, whyNot, type Kind, type Placed } from './world';
 
 export interface Job { label: string; run: () => Promise<unknown> }
@@ -98,7 +101,7 @@ export class Jobs {
   }
   /** The next step of the story of the island: water, then the land or the sea, then the mill and its oil. */
   private story(): Job | null {
-    const { g } = this, q = g.quest, c = this.paths, st = q.pathStep ?? 0; if (q.house && !q.house.tested) return null;
+    const { g } = this, q = g.quest, c = this.paths, st = q.pathStep ?? 0, first = this.light(); if (first) return first; if (q.house && !q.house.tested) return null;
     if (!q.water) return { label: '💧 Plan our water', run: () => waterIntro(c) };
     if (!q.waterDone) return null;
     if (!q.path) return { label: '🧭 What next?', run: () => pathChoice(c) };
@@ -111,6 +114,18 @@ export class Jobs {
     if (no === 'short') return q.gathered?.olives === g.farm.day ? null : { label: '🫒 Fetch olives', run: () => this.fetchOlives(missing(q, oil)[0][1]) };
     return { label: '🫗 Press the olives', run: async () => { await g.walk.to(idx(FIND.windmill.x - 1, FIND.windmill.z + 1)); makeIt(this.sites, oil); await g.mentor.say('hero', oil.done, ['▸']); } };
   }
+  /** The way back to the light: the riddle, then one repair after the other. */
+  private light(): Job | null {
+    const { g } = this, { riddle, done } = g.story, r = nextRepair(done);
+    if (riddle === 'open') return { label: '✨ The empty nail', run: async () => { await g.walk.to(idx(DOOR.x, DOOR.z)); await g.enterHome(); } };
+    if (riddle === 'remembered') return { label: '💭 Where is such a light?', run: () => hint(g) };
+    return r && PLAYED.includes(r.id) ? { label: `${r.icon} ${r.go}`, run: () => g.repair(r.id) } : null;
+  }
+  /** The hero came to a tile: maybe it is the answer. */
+  reached(tile: number) { const { g } = this; this.still = 0; if (g.story.riddle === 'remembered' && !g.busy && atTower(tile)) void g.run(() => understand(g)); }
+  private still = 0;
+  /** Nothing happened for some seconds: whoever is stuck at the riddle gets the next hint. */
+  quiet(seconds: number) { const { g } = this; if (g.story.riddle !== 'remembered' || g.story.hints > 3 || !g.walk.free()) return; this.still += seconds; if (this.still >= HINT_AFTER) { this.still = 0; void g.run(() => hint(g)); } }
   private now(): Job {
     const { g } = this, day = g.farm.day, hs = this.hutState(), story = this.story(), end = { label: `🌙 End day ${day}`, run: this.weather.nightfall };
     if (story) return story;
@@ -127,7 +142,7 @@ export class Jobs {
   }
   /** What the player is in the middle of (shown on the goal line). */
   pending(): string | null {
-    const { quest: q, items } = this.g;
+    const { quest: q, items, story } = this.g; if (story.riddle !== 'understood') return story.riddle === 'open' ? 'What chased the dark away when you were six?' : QUESTION;
     if (q.water && !q.waterDone) return q.water === 'channel' ? 'Water plan: dig a channel from the stream (🏞️ Channel)' : q.water === 'well' ? 'Water plan: place the 🪣 well' : 'Water plan: place the 🛢️ rain tank';
     if (q.path === 'land' && !items.some((i) => i.kind === 'field')) return 'Land: place a 🥕 field near water';
     return null;

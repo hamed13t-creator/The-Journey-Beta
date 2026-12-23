@@ -93,9 +93,10 @@ export class Walker {
     const found = this.reach(i);
     if (this.refused && !this.atSite(this.refused)) this.refused = null;
     this.checkArrive();
+    if (!found.length) this.g.jobs.reached(i);
     if (found.length) { this.g.setQuest(this.g.quest); void (async () => { for (const f of found) await this.announce(f); })(); }
   }
-  parked() { this.g.setQuest(this.g.quest); this.offerSite(); }
+  parked() { this.g.setQuest(this.g.quest); this.offerSite(); this.g.jobs.reached(this.g.quest.at); }
   /** Walk to a tile; the fog clears on the way, and the walk stops where something is found. */
   async to(tile: number): Promise<void> {
     const { g } = this, v = g.view; if (!v) return;
@@ -109,7 +110,7 @@ export class Walker {
     if (my !== this.count && !found.length) return;
     for (const f of found) await this.announce(f);
     if (found.length && my === this.count && g.quest.at !== tile && this.outside && !this.talking) { await this.to(tile); return; }      // carry on to where the player tapped
-    this.refused = null; this.offerSite();
+    this.refused = null; this.offerSite(); g.jobs.reached(g.quest.at);
   }
   /** Resolves when the hero stands on or next to this tile (the player walks there freely). */
   arrive(tile: number): Promise<void> { return near(tile, this.g.quest.at) ? Promise.resolve() : new Promise((done) => this.arrivals.push({ tile, done })); }

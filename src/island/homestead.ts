@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { Sailboat } from '../crossing/sailboat';
-import { DRIPS } from '../house/leaks';
+import { DRIPS, type DripId } from '../house/leaks';
 import { FURNITURE, HOUSE, WALLS } from '../house/plan';
 import { wall } from '../house/rooms';
 import { Mason, type Paint } from '../stage/mason';
@@ -19,7 +19,10 @@ export const SCALE = 0.46;
 const MID = { x: HOME.x + HOME.w - HOUSE.w * SCALE / 2 - 0.02, z: HOME.z + HOME.d / 2 };
 /** The roof of the kit, made to fit: over the walls by half a metre, and lower than it was. */
 const ROOF = { y: HOUSE.wall + 0.02, span: 0.9, high: 0.6, long: 0.93 };
-const roofAt = (z: number) => ROOF.y + ROOF.high * (6 - (6.78 / 4.98) * (Math.abs(z) / ROOF.span));
+/** The three places where the rain comes in, until somebody repairs them. */
+export const HOLES: DripId[] = DRIPS.map((d) => d.id);
+/** The height of the tiles over a place in the house (metres). */
+export const roofAt = (z: number) => ROOF.y + ROOF.high * (6 - (6.78 / 4.98) * (Math.abs(z) / ROOF.span));
 const DARK: Paint = { grain: 'dark' };
 
 export class Homestead {
@@ -30,7 +33,7 @@ export class Homestead {
   constructor(t: Terrain) {
     const house = new THREE.Group(); house.name = 'home'; house.scale.setScalar(SCALE);
     house.position.set(MID.x - N / 2, TOP[t.h[idx(HOME.x, HOME.z)] as Level] + 0.03, MID.z - N / 2);
-    house.add(walls(), this.door);
+    house.add(oldHouse(), this.door);
     this.door.add(partOf('door', '#C9A67E')); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1);
     const p = pier(), bx = t.boat % N, bz = (t.boat / N) | 0; p.name = 'pier'; p.position.set(bx + 0.5 - N / 2, 0, bz + 0.1 - N / 2);
     this.berth = new THREE.Vector3(p.position.x + 0.98, SEA_Y + 0.05, p.position.z + 3.05);
@@ -51,21 +54,22 @@ export class Homestead {
 }
 
 /** A hole in the roof with a ragged edge, over every place where the rain comes in. */
-function hole(p: THREE.Vector3): boolean {
-  return DRIPS.some((d) => { const a = Math.atan2(p.z - d.z, p.x - d.x), r = (d.id === 'fast' ? 0.85 : d.id === 'steady' ? 0.68 : 0.52) * (1 + 0.28 * Math.sin(a * 3 + d.x) + 0.15 * Math.sin(a * 7)); return Math.hypot(p.x - d.x, p.z - d.z) < r; });
+function hole(p: THREE.Vector3, open: DripId[]): boolean {
+  return DRIPS.some((d) => { if (!open.includes(d.id)) return false; const a = Math.atan2(p.z - d.z, p.x - d.x), r = (d.id === 'fast' ? 0.85 : d.id === 'steady' ? 0.68 : 0.52) * (1 + 0.28 * Math.sin(a * 3 + d.x) + 0.15 * Math.sin(a * 7)); return Math.hypot(p.x - d.x, p.z - d.z) < r; });
 }
 
-function walls(): THREE.Group {
+/** The house from outside in real metres, with its garden wall plants; the 3D view and the repairs show the same one. */
+export function oldHouse(open: DripId[] = HOLES, gap: (p: THREE.Vector3) => boolean = () => false): THREE.Group {
   const m = new Mason(), W = HOUSE.w / 2, D = HOUSE.d / 2, H = HOUSE.wall;
   for (const w of WALLS) if (w.id !== 'split' && w.id !== 'cross') wall(m, { ...w, low: undefined });
   m.box('stone', -W - 0.16, -0.5, -D - 0.16, W + 0.16, 0.03, D + 0.16, { tint: '#B9AE9B', skip: 'd' });
   m.box('plaster', -W + 0.3, 0.03, -D + 0.3, W - 0.3, H - 0.05, D - 0.4, { tint: '#17110D', skip: 'd' });          // it is dark behind the windows
   // the roof, its gables, and the rafters that show where the tiles are gone
-  m.part('roof', 0, ROOF.y, 0, Math.PI / 2, [ROOF.span, ROOF.high, ROOF.long], '#A9CDB6', hole);
+  m.part('roof', 0, ROOF.y, 0, Math.PI / 2, [ROOF.span, ROOF.high, ROOF.long], '#A9CDB6', (p) => hole(p, open) || gap(p));
   for (const s of [-1, 1]) m.part('gable', s * (W - 0.1), ROOF.y, 0, (s * Math.PI) / 2, [ROOF.span * 1.03, ROOF.high * 0.99, 1], '#E6D8B6');
 
   m.shape(prism(2 * W - 0.5, D - 0.15, roofAt(0) - ROOF.y - 0.42), '#1A130E', new THREE.Matrix4().makeTranslation(0, ROOF.y, 0));
-  for (const d of DRIPS) { const s = Math.sign(d.z); for (const x of [-0.55, 0, 0.55]) m.beam(d.x + x, roofAt(d.z - 1) - 0.12, d.z - s, d.x + x, roofAt(d.z + s) - 0.12, d.z + s, 0.09, 0.12, DARK); }
+  for (const d of DRIPS.filter((q) => open.includes(q.id))) { const s = Math.sign(d.z); for (const x of [-0.55, 0, 0.55]) m.beam(d.x + x, roofAt(d.z - 1) - 0.12, d.z - s, d.x + x, roofAt(d.z + s) - 0.12, d.z + s, 0.09, 0.12, DARK); }
   // timber on the corners, a stone step, the chimney over the stove
   for (const x of [-W, W]) for (const z of [-D, D]) m.block('wood', x, 0, z, 0.3, H + 0.05, 0.3, DARK);
   m.block('stone', -3.08, -0.12, D + 0.52, 1.7, 0.14, 0.75, { tint: '#CDC3B2' });
