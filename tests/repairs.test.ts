@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cleanRepairs, finish, nextRepair, REPAIRS } from '../src/story/repairs';
 import * as field from '../src/repairs/field/rules';
 import * as shop from '../src/repairs/workshop/rules';
+import * as port from '../src/repairs/port/rules';
 import * as roof from '../src/repairs/roof/rules';
 import { cleanStory } from '../src/story/save';
 import { ARMS, bucketsFor, DEEP, fallen, gap, litresFor, reaches, ROPE_MAX, splashAfter, waterAt, weight } from '../src/repairs/well/rules';
@@ -46,4 +47,9 @@ describe('the workshop', () => {
   it('gets four steps out of a board, and dust', () => { expect(shop.stepsFrom()).toBe(4); expect(shop.rest(4)).toBeCloseTo(9.52, 2); expect(shop.rest(5)).toBeLessThan(0); });
   it('has stairs that feet like', () => { expect(shop.comfortable(shop.RISE, shop.GOING)).toBe(true); expect(shop.comfortable(26, 20)).toBe(false); expect(shop.STEEP).toBeCloseTo(37.6, 1); });
   it('lets a marble roll down, and lie still when the step is level', () => { expect([-9, 0.5, 9].map((t) => shop.rolls(t, 'builder'))).toEqual([-1, 0, 1]); expect(shop.rolled(9, 0.65)).toBeGreaterThan(0.22); });
+});
+describe('the port', () => {
+  it('has a pier that carries two people, but not the lamp', () => { expect(port.carries(null)).toBeGreaterThan(140); expect(port.carries(null)).toBeLessThan(port.NEED); expect([2, 3, 4].map((n) => port.bears(n * port.BARREL, null))).toEqual(['fine', 'fine', 'breaks']); });
+  it('carries the most with a post in the middle, and bends an eighth', () => { expect(port.carries(2)).toBeCloseTo(2 * port.carries(null), 5); expect(port.carries(1)).toBeLessThan(port.carries(2)); expect(port.sag(100, 2) * 8).toBeCloseTo(port.sag(100, 4), 9); expect(port.bears(port.BARRELS * port.BARREL, 2)).toBe('fine'); expect(port.bears(port.BARRELS * port.BARREL, 0.8)).not.toBe('fine'); expect(port.BARRELS * port.BARREL).toBeGreaterThanOrEqual(port.NEED); });
+  it('waits for the sea', () => { expect([0, 3, 5, 6, 7, 9, 12].map(port.shore)).toEqual(['deep', 'deep', 'dry', 'dry', 'dry', 'deep', 'deep']); expect(port.water(port.TIDE_H)).toBeCloseTo(1, 6); });
 });

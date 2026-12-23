@@ -7,8 +7,9 @@ const LONG = 5, WIDE = 1.75;
 const section = (u: number) => ({ w: (WIDE / 2) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.27 + u * 0.73)), 0.62) * (u > 0.985 ? 0.05 : 1), edge: 0.56 + Math.pow(Math.abs(u - 0.42) * 1.6, 2.2) * 0.42, keel: -0.3 + Math.pow(u, 5) * 0.42 });
 /** Half the width inside the hull at the height of the floor boards. */
 const inner = (z: number) => { const { w, edge, keel } = section(z / LONG + 0.5), v = Math.pow(Math.max(0, 0.085 - keel) / (edge - keel), 1 / 1.6); return w * Math.pow(v, 0.55); };
-function hull(): THREE.BufferGeometry {
-  const P: number[] = [], C: number[] = [], I: number[] = [], S = 18, c = new THREE.Color(), BANDS: [number, number, string][] = [[0, 0.16, '#7A3A2C'], [0.16, 0.32, '#7A3A2C'], [0.32, 0.5, '#2F6A73'], [0.5, 0.7, '#2F6A73'], [0.7, 0.9, '#EADFC3'], [0.9, 1, '#6B4A2E']];
+const FAMILY: [number, number, string][] = [[0, 0.16, '#7A3A2C'], [0.16, 0.32, '#7A3A2C'], [0.32, 0.5, '#2F6A73'], [0.5, 0.7, '#2F6A73'], [0.7, 0.9, '#EADFC3'], [0.9, 1, '#6B4A2E']];
+function hull(BANDS = FAMILY): THREE.BufferGeometry {
+  const P: number[] = [], C: number[] = [], I: number[] = [], S = 18, c = new THREE.Color();
   const at = (i: number, v: number, s: number) => {
     const u = i / S, z = (u - 0.5) * LONG, { w, edge, keel } = section(u);
     return [s * w * Math.pow(v, 0.55), keel + (edge - keel) * Math.pow(v, 1.6), z];
@@ -72,4 +73,10 @@ function canvas(colour: string, star: boolean): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = colour; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#8f7a5133'; g.lineWidth = 2; for (let y = 20; y < 256; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
   if (star) { g.fillStyle = '#C4553A'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = i % 2 ? 7 : i % 4 ? 15 : 27; g.lineTo(82 + Math.sin(a) * r, 256 - 78 - Math.cos(a) * r); } g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/** The boat that brings what an island cannot make: seven metres, a white hull with a brick-red stripe, a small wheelhouse. The bow points to +z. */
+export function supplyBoat(): THREE.Group {
+  const g = grp(), K = 1.45, h = new THREE.Mesh(hull([[0, 0.3, '#3A4A50'], [0.3, 0.62, '#E9E2D0'], [0.62, 0.8, '#C4553A'], [0.8, 1, '#E9E2D0']]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })); h.scale.setScalar(K); h.castShadow = true; const l = lid(); l.scale.setScalar(K); g.add(h, l);
+  const b = grp(); add(BOX(1.9, 0.04, 5.4), M('#B08C5C'), 0, 0.42, -0.4, b); add(RB(1.15, 1.25, 1.2, 0.05), M('#E9E2D0'), 0, 1.05, -2.0, b); add(RB(1.35, 0.09, 1.5, 0.03), M('#2F7480'), 0, 1.72, -1.95, b); add(BOX(0.85, 0.42, 0.02), M('#5E7F88', { roughness: 0.2 }), 0, 1.3, -1.39, b); for (const x of [-0.585, 0.585]) add(BOX(0.02, 0.42, 0.7), M('#5E7F88', { roughness: 0.2 }), x, 1.3, -1.95, b); add(CYL(0.05, 0.05, 0.75, 9), M('#54524C'), 0.4, 2.05, -2.3, b); add(CYL(0.025, 0.03, 1.5, 7), M('#8F7450'), 0, 2.4, -1.7, b); for (const z of [-0.6, 0.9, 2.1]) add(TOR(0.16, 0.055, 7, 16), M('#3A3A38'), z > 2 ? 0.95 : 1.3, 0.62, z, b).rotation.y = Math.PI / 2; for (const z of [-0.6, 0.9]) add(TOR(0.16, 0.055, 7, 16), M('#3A3A38'), -1.3, 0.62, z, b).rotation.y = Math.PI / 2; g.add(bake(b)); return g;
 }

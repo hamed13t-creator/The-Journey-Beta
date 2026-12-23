@@ -70,3 +70,12 @@ export async function workshop(T) {
   for (const to of [9, 0]) { await T.when(() => window.__island.scene().of.set.touching === 'step', 90000); for (let i = 0; i < 8; i++) await of(T, (p, t) => { const now = (-p.set.trial.rotation.z * 180) / Math.PI; p.set.drag(Math.max(-0.4, Math.min(0.4, (t - now) / 26))); }, to); await T.step(500); await T.shot(`tilt-${to}`); await T.click('.sc-put'); await T.step(700); await T.shot(`marble-${to}`); }
   return n;
 }
+
+export async function port(T) {
+  await T.until(`[data-do=boards]${pins}`, 60000); await T.step(800); await T.shot('the-old-pier'); const n = await calls(T); await go(T, 'boards'); await go(T, 'b7'); await hold(T, 'nail'); await go(T, 'b15'); await T.step(1700); await T.shot('rotten'); await go(T, 'b15'); await hold(T, 'nail'); await go(T, 'b24'); await hold(T, 'nail');
+  const barrels = async (k) => { for (let i = 0; i < k; i++) { await T.when(() => { const b = document.querySelector('.sc-put'); return b && !b.hidden && b.textContent.includes('barrel'); }, 90000); await T.click('.sc-put'); await T.step(700); if (i === 2) await T.shot('three-barrels'); } };
+  await barrels(4); await T.step(1300); await T.shot('krrrack'); await T.step(2500); await T.shot('no-post'); await go(T, 'stick');
+  for (const more of [2, 2]) { await dialTo(T, more); await T.click('.mt.on .dl [data-act=go]'); await T.step(1400); await T.shot('the-sea-goes'); }
+  for (const to of [0.8, 2]) { await T.when(() => window.__island.scene().of.set.touching === 'post', 90000); for (let i = 0; i < 8; i++) await of(T, (p, t) => { p.set.drag(Math.max(-0.4, Math.min(0.4, (t - p.set.slide) / 5))); }, to); await T.step(1300); await T.shot(`post-${to}`); await T.click('.sc-put'); await hold(T, 'dig'); await barrels(5); await T.step(800); await T.shot(`barrels-${to}`); }
+  await go(T, 'flag'); await hold(T, 'flag'); await T.shot('the-flag'); await T.when(() => window.__island.scene().of.set.ship.visible, 60000); await T.step(4500); await T.shot('a-boat'); await T.until('[data-hold=push]', 90000); let k = 0; await hold(T, 'push', async () => ++k > 22); await T.shot('over-the-pier'); await hold(T, 'push'); await T.when(() => window.__island.scene().of.set.part.visible, 60000); await T.step(1500); await T.shot('the-new-part'); return n;
+}

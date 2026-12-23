@@ -35,7 +35,7 @@ export function tufts(n: number, half: { w: number; d: number }, not: (x: number
 }
 
 export abstract class Outdoors extends Place {
-  protected readonly sun = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight(); private green: THREE.Group | null = null; private waves: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; private sky: THREE.Mesh; private hour: Hour;
+  protected readonly sun = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight(); private green: THREE.Group | null = null; protected sea: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; private sky: THREE.Mesh; private hour: Hour;
   readonly solid: Rect[] = [];
 
   constructor(look: Look, frame: Frame, land: Land) {
@@ -43,7 +43,7 @@ export abstract class Outdoors extends Place {
     this.sky = skyDome(wind.time, { top: col(h.top), low: col(h.low), glow: col(h.glow), night: { value: 0 } }); this.sky.frustumCulled = false;
     s.background = new THREE.Color(h.low); s.fog = new THREE.Fog(h.low, ...h.fog); this.hemi.color.set(h.hemi[0]); this.hemi.groundColor.set(h.hemi[1]); this.hemi.intensity = h.hemi[2];
     const L = this.sun; L.color.set(h.sun); L.intensity = h.sunK; L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.03; L.shadow.radius = 3; Object.assign(L.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
-    s.add(this.sky, this.hemi, L, L.target, this.ground(land)); if (land.sea !== undefined) s.add(this.waves = sea(land.sea, h));
+    s.add(this.sky, this.hemi, L, L.target, this.ground(land)); if (land.sea !== undefined) s.add(this.sea = sea(land.sea, h));
     if (NATURE) s.add(this.green = NATURE.build(land.plants.map((p) => ({ ...p, y: p.y + (land.height?.(p.x, p.z) ?? 0) })))); this.light(0, 0);
   }
   /** Plants that can be taken away again (dropNature). */
@@ -57,7 +57,7 @@ export abstract class Outdoors extends Place {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; return m;
   }
   protected solidRects() { return this.solid; }
-  protected live(_dt: number, _t: number) { this.sky.position.copy(this.camera.position); if (this.waves) this.waves.material.uniforms.uT.value = wind.time.value; }
+  protected live(_dt: number, _t: number) { this.sky.position.copy(this.camera.position); if (this.sea) this.sea.material.uniforms.uT.value = wind.time.value; }
   dispose() { dropNature(this.green); freeScene(this.scene); this.sun.shadow.map?.dispose(); }
 }
 
@@ -74,5 +74,5 @@ export function sea(from: number, h: Hour): THREE.Mesh<THREE.PlaneGeometry, THRE
         gl_FragColor = vec4(mix(c, uFar, smoothstep(25.0, 95.0, far)), smoothstep(-0.2, 0.7, e) * 0.94);
         #include <colorspace_fragment>
       }` }));
-  m.position.set(0, 0.02, from - 55); m.renderOrder = 1; return m;
+  m.position.set(0, 0.02, from - 55); m.renderOrder = 2; return m;
 }

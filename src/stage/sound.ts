@@ -88,6 +88,10 @@ export const hear = {
   munch: () => { for (let i = 0; i < 3; i++) burst(i * 0.19, 0.07, 1500 + (i % 2) * 500, 0.035, 1.5); },
   /** One stroke of a saw, forth (deep) or back (light). */
   saw: (forth: boolean) => burst(0, forth ? 0.3 : 0.22, forth ? 1500 : 2300, forth ? 0.05 : 0.026, 1.6),
+  /** The horn of a ship. */
+  horn: () => { for (const k of [1, 1.26]) bend([[0, 148 * k], [0.12, 156 * k], [1.3, 152 * k]], 'sawtooth', 0.05, 620, 0.08); },
+  /** Wood that gives way. */
+  crack: () => { burst(0, 0.05, 2600, 0.12); burst(0.06, 0.12, 900, 0.1); bend([[0, 210], [0.25, 60]], 'triangle', 0.12); },
   milk: () => burst(0, 0.2, 2600, 0.035, 1.1),
   rope: () => burst(0, 0.25, 700, 0.03, 3),
   lock: () => { bend([[0, 900], [0.04, 700]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2600, 0.05); setTimeout(() => { bend([[0, 800], [0.04, 640]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2400, 0.05); }, 170); },
