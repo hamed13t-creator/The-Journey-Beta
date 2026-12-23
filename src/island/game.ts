@@ -18,7 +18,7 @@ import type { Isle } from './isle';
 import { Jobs } from './jobs';
 import { CARD, dueCards, journalPage, journalQuiz, learn } from './journal';
 import { libraryPage } from './library';
-import { Mentor } from './mentor';
+import { Mentor, wait } from './mentor';
 import { isEasy, notice, stageForAge } from './placement';
 import { addPlay, loadProfile, localDate, minutesLeft, saveProfile } from './profile';
 import { CARD_NOTE, addPhoto, changes, loadAlbum, noteDid, saveAlbum, storySoFar, timeState } from './rhythm';
@@ -151,6 +151,7 @@ export function islandGame(root: HTMLElement): () => void {
     await arrival.run(); mentor.hide(); g.refresh();
     const back = first.step === 'free', quiz = dueCards(g.farm, localDate()).length > 0 && g.farm.lastQuiz !== localDate();
     if (back) await g.run(async () => {
+      while (g.view && !g.view.frames) await wait(120); await wait(400);          // first the island, then the words
       await mentor.say('tamo', storySoFar(g.quest, g.name(), g.dog()), ['Let\'s go on ▸']);
       if (quiz) await journalQuiz(mentor, g.farm, localDate(), g.setFarm);
     });

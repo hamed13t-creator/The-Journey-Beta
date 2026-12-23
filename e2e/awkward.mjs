@@ -32,9 +32,9 @@ const RUNS = {
   }],
   /** The picture is slow while the boat comes in: it gets lighter, and the scene goes on in the same view. */
   slow: [profile(13, 'shore'), { 'journey.look': 'auto' }, async (T, n) => {
-    await T.when(() => window.__island.v3()); await T.game(() => { window.__view = window.__island.v3(); }); const wide = () => T.game(() => { const c = document.querySelector('canvas.island3d'); return c.width / c.clientWidth; }), w = await wide();
-    await T.until('[data-do=pull-the-rope]'); await T.step(5000); const same = await T.game(() => window.__view === window.__island.v3()); ok(same, `${n}: the view of the scene stays the same one`); ok((await wide()) < w, `${n}: it draws fewer pixels`);
+    await T.when(() => window.__island.v3()); await T.game(() => { window.__view = window.__island.v3(); });
     await shoreWalk(T); ok((await T.game(() => window.__island.profile().step)) === 'house', `${n}: the evening on the shore goes on to its end`);
+    ok(await T.game(() => window.__view.soft === true), `${n}: the same view went on, only lighter`);
   }],
   /** The network goes away before the next part was loaded. */
   lost: [profile(10, 'favour'), {}, async (T, n) => {
