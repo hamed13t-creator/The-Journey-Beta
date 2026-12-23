@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { makeTerrain, idx, N, OLD_N, shelterSpot, footprint, cleanItems, LIGHT } from '../src/island/world';
-import { FINDS, FIND, findPath, blockedSet, newQuest, loadQuest, fogAll } from '../src/island/explore';
+import { makeTerrain, idx, N, OLD_N, shelterSpot, footprint, cleanItems, isHome, whyNot, HOME, DOOR, LIGHT, KIND_ORDER } from '../src/island/world';
+import { FINDS, FIND, findPath, blockedSet, newQuest } from '../src/island/explore';
 import { shapeOf, joined, edgesOf,  goodShape, defaultDoor, parseEdge, hasCell } from '../src/island/shape';
 import { area, perimeter } from '../src/island/shelter';
 import { fits, spotFor, comfort, bedFor, cleanPieces, PIECES } from '../src/island/interior';
-import { storyLight, lightReach, caveWater, caveOpen, beamAfter, BEAM_DEG, SAIL, OIL, EVENINGS, nextEvening, laterLine } from '../src/island/noor';
-import { judgePlan, missionFor } from '../src/island/opening';
+import { SAIL } from '../src/island/mill';
 import { RES, SITE, SITES, RECIPES, take, bagKg, canGather, canMake, make, missing, fairTake } from '../src/island/resources';
 
 const t = makeTerrain(), q0 = newQuest(t);
@@ -25,13 +24,6 @@ describe('the bigger island', () => {
     }
   });
   it('no two places share a tile', () => { expect(new Set(FINDS.map((f) => idx(f.x, f.z))).size).toBe(FINDS.length); });
-  it('a save from the smaller island moves over', () => {
-    const fog = Array.from({ length: OLD_N * OLD_N }, (_, i) => (i === 5 * OLD_N + 7 ? '1' : '0')).join('');
-    const st = { getItem: () => JSON.stringify({ ...q0, fog, at: 18 * OLD_N + 11 }) };
-    const q = loadQuest(t, st)!;
-    expect(q.fog).toHaveLength(N * N); expect(q.fog[idx(7, 5)]).toBe('1'); expect(q.at).toBe(idx(11, 18));
-    expect(fogAll(true)).toHaveLength(N * N);
-  });
 });
 
 describe('any house shape', () => {
@@ -69,37 +61,25 @@ describe('furniture must fit', () => {
   it('drops rubbish from a save', () => { expect(cleanPieces(room, door, [{ kind: 'dragon', x: 0 }, null])).toEqual([]); });
 });
 
-describe('The Last Light', () => {
-  it('the light grows with real steps, and only the lamp gives all of it', () => {
-    const steps = [q0, { ...q0, fireLit: true }, { ...q0, fireLit: true, shelter: 2 as const }, { ...q0, fireLit: true, shelter: 2 as const, waterDone: true, finds: ['page1', 'page2', 'page3', 'page4', 'page5'], mill: true, pathStep: 2 as const }];
-    const k = steps.map((q) => storyLight(q));
-    expect(k[0]).toBe(0); for (let i = 1; i < k.length; i++) expect(k[i]).toBeGreaterThan(k[i - 1]);
-    expect(k[3]).toBeLessThan(0.8); expect(storyLight({ ...q0, relit: true })).toBe(1);
-    expect(lightReach(1)).toBeGreaterThan(Math.hypot(N, N)); expect(lightReach(0)).toBe(0);
-    expect(t.h[idx(LIGHT.x, LIGHT.z)]).toBeGreaterThan(0);
+describe('the old house and the tower on the island', () => {
+  const door = idx(DOOR.x, DOOR.z), pier = idx(t.boat % N, ((t.boat / N) | 0) - 1), blocked = blockedSet(t, []);
+  it('stand on flat dry land, and nobody walks through the walls', () => {
+    for (let x = HOME.x; x < HOME.x + HOME.w; x++) for (let z = HOME.z; z < HOME.z + HOME.d; z++) { expect(t.h[idx(x, z)]).toBeGreaterThan(0); expect(t.river[idx(x, z)]).toBe(false); expect(blocked.has(idx(x, z)), `${x},${z}`).toBe(true); }
+    expect(isHome(DOOR.x, DOOR.z)).toBe(false); expect(t.h[idx(LIGHT.x, LIGHT.z)]).toBeGreaterThan(0);
   });
-  it('the cave opens about 6 hours after high tide', () => {
-    expect(caveWater(0)).toBe(1); expect(caveOpen(1)).toBe(false); expect(caveOpen(6)).toBe(true); expect(caveOpen(12)).toBe(false);
+  it('have a way from the pier to the door, and from the door to every place', () => {
+    expect(findPath(t, blocked, pier, door)).not.toBeNull();
+    for (const f of FINDS) expect(findPath(t, blocked, door, idx(f.x, f.z)), f.id).not.toBeNull();
   });
-  it('sail, oil and mirror sums are right', () => {
-    expect(SAIL.builder.need).toBe((2 / 0.5) * (1 / 0.5)); expect(SAIL.engineer.need).toBe((2 / 0.5) * (1.5 / 0.5)); expect(SAIL.planner.need).toBe((((1 + 1.5) / 2) * 2) / 0.25);
-    expect(OIL.builder.need * 2).toBe(10); expect(OIL.engineer.need).toBe(12 * 1.5); expect(beamAfter(30)).toBe(BEAM_DEG);
+  it('are not built over', () => {
+    for (const kind of KIND_ORDER) expect(whyNot(t, [], { kind, x: HOME.x + 1, z: HOME.z + 1, r: 0 }), kind).not.toBeNull();
   });
-  it('one evening after another, and choices are remembered once', () => {
-    let told: string[] = [];
-    for (const e of EVENINGS) { expect(nextEvening(told)!.id).toBe(e.id); told = [...told, e.id]; }
-    expect(nextEvening(told)).toBeNull();
-    const l = laterLine({ chose: { figs: 1 }, told: [] })!; expect(l.id).toBe('figs+'); expect(laterLine({ chose: { figs: 1 }, told: ['figs+'] })).toBeNull();
-  });
+  it('no place lies inside the house', () => { for (const f of FINDS) expect(isHome(f.x, f.z), f.id).toBe(false); });
 });
 
-describe('the first day fits the child', () => {
-  it('interests pick the first mission', () => { expect(missionFor(['space', 'art'])).toBe('space'); expect(missionFor([])).toBe('building'); });
-  it('the plan must fit in the light and hold what matters', () => {
-    expect(judgePlan([['wood', 'water', 'shelter', 'fire']], 120).ok).toBe(true);
-    expect(judgePlan([['wood', 'water', 'shelter', 'fire', 'hill']], 120)).toMatchObject({ late: 60, ok: false });
-    expect(judgePlan([['wood', 'shelter'], ['water', 'fire']], 90).ok).toBe(true);
-    expect(judgePlan([['wood']], 120).missing.length).toBeGreaterThan(0);
+describe('the windmill', () => {
+  it('sail sums are right', () => {
+    expect(SAIL.builder.need).toBe((2 / 0.5) * (1 / 0.5)); expect(SAIL.engineer.need).toBe((2 / 0.5) * (1.5 / 0.5)); expect(SAIL.planner.need).toBe((((1 + 1.5) / 2) * 2) / 0.25);
   });
 });
 

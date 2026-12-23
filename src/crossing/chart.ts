@@ -21,7 +21,7 @@ export function paper(small = false): string {
 export const boatSign = (head: number, k = 1) => `<g transform="rotate(${head}) scale(${k})"><path d="M0 -30Q17 -4 11 24H-11Q-17 -4 0 -30z" fill="#c4553a" stroke="#14222a" stroke-width="5" stroke-linejoin="round"/></g>`;
 
 /** Draw the course. Resolves with its straight legs, from home to the port, past the rocks. */
-export function drawCourse(host: HTMLElement, o: { easy: boolean; numbers: boolean; onMiss: () => void }): Promise<P[]> {
+export function drawCourse(host: HTMLElement, o: { easy: boolean; numbers: boolean; onMiss: () => void; onGood: () => void }): Promise<P[]> {
   return new Promise((done) => {
     let way: P[] = [HOME], on = false, over = false, misses = 0;
     const pic = svg(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sea chart. Draw from the boat at the bottom to the port at the top, around the rocks.">${paper()}<path class="c-tip" d="M${sx(HOME[0])} ${sy(HOME[1])}V${sy(4.7)}Q${sx(2.4)} ${sy(5.6)} ${sx(5)} ${sy(7.6)}"/><path class="c-way"/><g class="c-legs"></g><g class="c-boat"></g></svg>`) as unknown as SVGSVGElement;
@@ -39,7 +39,7 @@ export function drawCourse(host: HTMLElement, o: { easy: boolean; numbers: boole
     pic.addEventListener('pointermove', (e) => { if (!on || over) return; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) if (!reach(at(q as PointerEvent))) { on = false; break; } });
     for (const t of ['pointerup', 'pointercancel'] as const) pic.addEventListener(t, () => { on = false; });
     async function finish() {
-      over = true; again.hidden = true; const l = plan(way); way = l; path.classList.add('ruled'); paint(); boat.innerHTML = boatSign(bearing(l[l.length - 2], PORT), 1.25);
+      over = true; o.onGood(); again.hidden = true; const l = plan(way); way = l; path.classList.add('ruled'); paint(); boat.innerHTML = boatSign(bearing(l[l.length - 2], PORT), 1.25);
       if (!o.easy) note.innerHTML = l.slice(1).map((p, i) => { const a = l[i], deg = bearing(a, p), mx = (a[0] + p[0]) / 2, my = (a[1] + p[1]) / 2, t = o.numbers ? `${String(Math.round(deg)).padStart(3, '0')}° · ${Math.hypot(p[0] - a[0], p[1] - a[1]).toFixed(1)}` : `${Math.round(Math.hypot(p[0] - a[0], p[1] - a[1]))} squares ${compass(deg)}`; return l.length > 5 ? '' : `<text x="${sx(mx) + 16}" y="${sy(my)}" font-size="29" font-weight="800" paint-order="stroke" stroke="#eddcb2" stroke-width="9" fill="#9c3522">${t}</text>`; }).join('');
       for (let i = 0; i < 3; i++) setTimeout(() => sfx.place(), i * 160); setTimeout(() => { stamp.classList.add('on'); hear.thud(); sfx.badge(); }, 750);
       const foot = page.querySelector('.c-foot span')!; foot.textContent = o.easy ? '⭐⭐⭐' : `${miles(l).toFixed(1)} miles at ${BOAT} miles an hour: ${clock(miles(l) / BOAT)}.`;

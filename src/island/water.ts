@@ -98,7 +98,7 @@ export async function why(m: Mentor, who: Who, p: Problem) {
 export async function waterDay(c: WaterCtx): Promise<void> {
   const m = c.mentor, f0 = c.farm(), items = c.items(), stage = c.stage(), n = needs(items, f0.day);
   const season = seasonOf(f0.day), young = stage === 'helper';
-  if (!n.total) { await m.say('mira', 'My goats are waiting on the beach. Build a goat pen first, then we bring them water.', ['OK ▸']); return; }
+  if (!n.total) { await m.say('mira', 'The goats run free on the island. Build a goat pen first, then you bring them water.', ['OK ▸']); return; }
   if (f0.doneToday) { await m.say('mira', 'The farm has its water for today. Press "End the day" when you are ready.', ['OK ▸']); return; }
   const rng = new SeededRandom(f0.day * 977 + items.length * 31);
 
@@ -156,7 +156,7 @@ export async function waterDay(c: WaterCtx): Promise<void> {
     await m.say('mira', young ? 'Slurp… and it is empty! One goat is looking at you. She is still thirsty.' : `The trough is empty by noon, and the last goat is looking at you. ${n.fields.length ? 'The carrots hang their leaves too.' : 'The hens found only mud.'}`, ['Sorry, goat! ▸']);
     const more = await dial(m, 'mira', 'Back to the water. How many more?', { icon: '🪣', min: 0, max: Math.max(6, need - amount + 4), start: 0, unit: 'buckets', pictures: young, go: 'Carry them ▸' });
     sfx.pour();
-    await m.say('mira', more === need - amount ? `Now everybody drinks. ${sum}` : more < need - amount ? `Still not enough, so I ran once more. ${sum}` : `Now it runs over my feet, but nobody is thirsty! ${sum}`, ['OK ▸'], more === need - amount ? undefined : demoEl('short'));
+    await m.say('mira', more === need - amount ? `Now everybody drinks. ${sum}` : more < need - amount ? `Still not enough, so you run once more. ${sum}` : `Now it runs over your feet, but nobody is thirsty! ${sum}`, ['OK ▸'], more === need - amount ? undefined : demoEl('short'));
     farm = { ...c.farm() }; applyWater(farm, n, 1); c.saveFarm(farm); c.refresh();
   } else {
     await m.say('mira', `Splash! It runs over the edge and ${amount - need === 1 ? 'one bucket ends' : `${amount - need} buckets end`} up in the mud. The ${n.hens ? 'hens' : 'goats'} love it. Our arms do not. ${sum}`, ['Oops ▸'], young ? undefined : demoEl('capacity'));

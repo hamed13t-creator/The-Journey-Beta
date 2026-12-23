@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SeededRandom } from '../src/core/rng';
-import { crateItem, insideCrate, stoneItem, signalItem, notice, levelNow, startLevel, startPoint, stageForAge, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
+import { notice, levelNow, startLevel, startPoint, stageForAge, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
 import { blank, loadProfile, saveProfile, cleanNickname, addPlay, minutesLeft, grownUpQuestion, localDate } from '../src/island/profile';
 import { makeTerrain, shelterSpot, whyNot, N } from '../src/island/world';
 
@@ -8,17 +7,6 @@ const SKILLS: Skill[] = ['reading', 'number', 'logic', 'memory'];
 const seen = (ok: (s: Skill) => boolean, age: number): Runs => { let r: Runs = {}; for (const s of SKILLS) for (let i = 0; i < 4; i++) r = notice(r, s, ok(s), { age }); return r; };
 
 describe('levels are noticed from what the child does', () => {
-  it('crates and stones have one right answer among different choices, at every level', () => {
-    for (let level = 1; level <= 5; level++) for (let seed = 1; seed < 60; seed++) for (const make of [crateItem, stoneItem]) {
-      const it = make(new SeededRandom(seed), level);
-      expect(new Set(it.choices).size).toBe(it.choices.length); expect(it.choices.length).toBeGreaterThanOrEqual(3);
-      expect(it.answer).toBeGreaterThanOrEqual(0); expect(it.answer).toBeLessThan(it.choices.length);
-      if (make === crateItem) { expect(insideCrate(it.choices[it.answer])).not.toBe('📦'); expect(it.ask).not.toContain(it.choices[it.answer]); }
-    }
-  });
-  it('the lamp signal gets longer and always has both flashes', () => {
-    for (let l = 1; l <= 5; l++) for (let s = 1; s < 30; s++) { const r = signalItem(new SeededRandom(s), l).route!; expect(r).toHaveLength(l + 2); expect(new Set(r).size).toBe(2); }
-  });
   it('is a quiet staircase that stops when it has seen enough', () => {
     let r: Runs = {}; const who = { age: 9 };
     expect(levelNow(r, 'number', who)).toBe(3);
@@ -65,11 +53,11 @@ describe('profile', () => {
   it('saves and loads, and survives broken data', () => {
     const mem = new Map<string, string>();
     const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    saveProfile({ ...blank(), nickname: 'Kiki', age: 7, step: 'shelter' }, st);
-    expect(loadProfile(st)).toMatchObject({ nickname: 'Kiki', age: 7, step: 'shelter' });
-    mem.set('journey.profile.v2', '{"v":1,"step":"hacked"}');
+    saveProfile({ ...blank(), nickname: 'Kiki', age: 7, step: 'house' }, st);
+    expect(loadProfile(st)).toMatchObject({ nickname: 'Kiki', age: 7, step: 'house' });
+    mem.set('journey.profile.v3', '{"v":1,"step":"hacked"}');
     expect(loadProfile(st).step).toBe('parent');
-    mem.set('journey.profile.v2', 'nope');
+    mem.set('journey.profile.v3', 'nope');
     expect(loadProfile(st)).toEqual(blank());
   });
   it('accepts nicknames only', () => {

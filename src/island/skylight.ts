@@ -39,9 +39,9 @@ export class SkyLight {
     this.k = Math.min(1, Math.max(0, k)); this.grey = grey;
     const mix = (n: keyof typeof C) => { const [a, b, c] = C[n], o = this.k < 0.5 ? new THREE.Color(a).lerp(new THREE.Color(b), this.k * 2) : new THREE.Color(b).lerp(new THREE.Color(c), (this.k - 0.5) * 2); return grey ? o.lerp(new THREE.Color(RAIN[n]).multiplyScalar(1 - this.k * 0.72), grey) : o; };
     this.u.top.value.copy(mix('top')); this.u.low.value.copy(mix('low')); this.u.glow.value.copy(mix('glow'));
-    this.u.night.value = this.k; this.lit.value = (1 - 0.8 * this.k ** 1.6) * (1 - grey * 0.45);
+    this.u.night.value = this.k; this.lit.value = (1 - 0.8 * this.k ** 1.6) * (1 - grey * 0.3);
     (this.scene.fog as THREE.Fog).color.copy(this.u.low.value);
-    this.hemi.color.copy(mix('sky')); this.hemi.groundColor.copy(mix('ground')); this.hemi.intensity = 1.55 - this.k * 0.15 + grey * 0.5;
+    this.hemi.color.copy(mix('sky')); this.hemi.groundColor.copy(mix('ground')); this.hemi.intensity = 1.55 - this.k * 0.15 + grey * 0.85;
     this.sun.color.copy(mix('sun')); this.sun.intensity = (3.1 - this.k * 2.6) * (1 - grey * 0.55);
     this.fire.intensity = this.k > 0.6 && this.lit0 ? 6 * (this.k - 0.5) : 0;
     this.place();

@@ -31,15 +31,15 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
   const T = {
     p, errors, said: [],
     game: (f, a) => p.evaluate(f, a),
-    step: async (ms) => { if (film) { for (let t = 0; t < ms; t += film.dt) { await p.evaluate((d) => window.__step(d, d / Math.max(1, Math.round(d / 50))), film.dt); await film.frame(p); } } else await p.evaluate((m) => { window.__blind = true; return window.__step(m); }, ms); },
+    step: async (ms) => { if (film?.on) { for (let t = 0; t < ms; t += film.dt) { await p.evaluate((d) => window.__step(d, d / Math.max(1, Math.round(d / 50))), film.dt); await film.frame(p); } } else await p.evaluate((m) => { window.__blind = true; return window.__step(m); }, ms); },
     shot: async (name) => { await p.evaluate(async () => { window.__blind = false; await window.__step(100); }); await p.screenshot({ path: `${OUT}/${tag}-${String(shots++).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 86 }); },
     has: (q) => p.evaluate(usable, q),
     text: (q) => p.evaluate((s) => document.querySelector(s)?.textContent ?? '', q),
-    click: async (q) => { if (film) await film.tap(p, q); await p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('not there: ' + s); e.click(); }, q); },
+    click: async (q) => { if (film?.on) await film.tap(T, q); await p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('not there: ' + s); e.click(); }, q); },
     /** Answer a line that has one button, as a player does after reading it. */
     next: async () => {
       const q = '.mt.on:not(.note) .mt-btns .mt-btn', t = await p.evaluate((s) => { const b = document.querySelectorAll(s); return b.length === 1 && !b[0].disabled && !document.querySelector('.mt.on .mt-extra, .mt.on .dl') ? document.querySelector('.mt.on .mt-text').textContent : null; }, q);
-      if (t === null) return false; T.said.push(t); if (film) await T.step(film.read(t)); await T.click(q); return true;
+      if (t === null) return false; T.said.push(t); if (film?.on) await T.step(Math.min(3400, 900 + t.length * 38)); await T.click(q); return true;
     },
     /** Let time pass until this can be pressed; lines with one button are answered on the way. */
     until: async (q, max = 60000) => { for (let t = 0; t < max; t += 250) { if (await T.has(q)) return; await T.next(); await T.step(250); } throw new Error(`waited ${max / 1000} s for ${q}; the bubble says: ${await T.text('.mt.on')}`); },

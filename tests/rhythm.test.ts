@@ -17,7 +17,7 @@ describe('S5 day rhythm', () => {
     const a = newQuest(t), b = { ...a, shelter: 1 as const, donkey: true, waterDone: true, water: 'well' as const };
     const ch = changes(a, b);
     expect(ch.notes).toContain('met Dusty the donkey');
-    expect(ch.photos.map((p) => p.id)).toEqual(['leanto', 'donkey', 'water']);
+    expect(ch.photos.map((p) => p.id)).toEqual(['donkey', 'water']);
     expect(changes(b, b)).toEqual({ notes: [], photos: [] });
   });
   it('recaps the day simply', () => {
@@ -32,7 +32,7 @@ describe('S5 day rhythm', () => {
   });
   it('tells the story so far', () => {
     const q = { ...newQuest(t), finds: ['spring', 'woods'], shelter: 1 as const, donkey: true };
-    expect(storySoFar(q, 'Sam', 'Pip')).toBe('Welcome back, Sam! The story so far: we washed up on this island, explored 2 places, built a lean-to and met Dusty the donkey. Pip missed you!');
+    expect(storySoFar(q, 'Sam', 'Pip')).toBe('Welcome back, Sam! The story so far: we sailed to the old island, slept under a leaking roof, found a letter, explored 2 places and met Dusty the donkey. Pip missed you!');
   });
   it('keeps one photo per milestone and at most 12', () => {
     let a = addPhoto([], { id: 'x', caption: 'x', day: 1, src: 'data:image/jpeg;base64,AA' });
@@ -45,7 +45,7 @@ describe('S5 day rhythm', () => {
     const big = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, caption: '', day: i, src: 'data:image/jpeg;base64,' + 'A'.repeat(100) }));
     const m = new Map<string, string>(), st = { setItem: (k: string, v: string) => { if (v.length > 400) throw new Error('full'); m.set(k, v); } };
     saveAlbum(big, st);
-    expect(JSON.parse(m.get('journey.album.v1')!).map((p: { id: string }) => p.id)).toEqual(['p3', 'p4']);
+    expect(JSON.parse(m.get('journey.album.v2')!).map((p: { id: string }) => p.id)).toEqual(['p3', 'p4']);
   });
   it('asks about feelings once a day', () => {
     let f = addFeeling([], { date: '2026-12-09', day: 1, f: 4 });

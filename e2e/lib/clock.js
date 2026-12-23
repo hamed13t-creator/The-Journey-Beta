@@ -9,6 +9,7 @@
   const step = (ms) => {
     now += ms;
     for (const [i, t] of [...timers]) if (timers.has(i) && t.at <= now) { if (t.every) t.at = now + t.every; else timers.delete(i); if (typeof t.f === 'function') t.f(...t.a); }
+    for (const a of document.getAnimations?.() ?? []) { a.pause(); const end = a.effect?.getComputedTiming().endTime ?? 0; if ((a.currentTime ?? 0) + ms >= end) a.finish(); else a.currentTime = (a.currentTime ?? 0) + ms; }       // CSS moves on the same clock
     const list = [...raf.values()]; raf.clear(); for (const f of list) f(now);
   };
   window.__step = async (ms, dt = 50) => { for (let t = 0; t < ms; t += dt) { step(dt); if (((t / dt) & 3) === 0) await new Promise((r) => real(r, 0)); else await null; } };

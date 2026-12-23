@@ -30,7 +30,7 @@ const WHERE: Record<SiteId, { who: Who; text: string; easy: string }> = {
   quarry: { who: 'tamo', text: 'Flat stones, already split by the frost. We only take loose ones from the ground, never from the wall.', easy: 'Heavy stones! Only the ones on the ground.' },
   clay: { who: 'mira', text: 'Roll a bit into a worm and bend it. No cracks? Then it is good clay.', easy: 'Squish! It feels like dough.' },
   salt: { who: 'mira', text: 'Scrape the white crust off the top, and leave the grey mud below.', easy: 'It looks like snow! Don\'t eat it all.' },
-  bees: { who: 'mira', text: 'Slowly. Mira wears the veil and takes the combs from the empty side. The rest stays: bees need it for the winter.', easy: 'Shhh. Mira does it, we watch. The bees keep most of it.' },
+  bees: { who: 'mira', text: 'Slowly. My old veil hangs on the nail by the hives: put it on, and take only the combs from the empty side. The rest stays: bees need it for the winter.', easy: 'Shhh. Put my old veil on, and go slowly. The bees keep most of it.' },
   dates: { who: 'mira', text: 'The brown soft ones are ripe. The yellow ones wait for next time.', easy: 'Sweet brown ones for us, yellow ones for later!' },
   wreck: { who: 'tamo', text: 'Good cloth and good rope. We take what is loose, and we do not climb on the old wood.', easy: 'A ship! We take the loose cloth. No climbing!' },
 };

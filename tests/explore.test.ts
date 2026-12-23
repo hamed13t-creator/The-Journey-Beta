@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeTerrain, N, idx, shelterSpot, type Placed } from '../src/island/world';
-import { FINDS, FIND, FORD, reveal, fogAll, isSeen, findPath, blockedSet, canStand, findsNear, boardOf, mapQuestion, compass, bearing, newQuest, loadQuest, saveQuest, seenShare, PAGES } from '../src/island/explore';
+import { FINDS, FIND, FORD, reveal, fogAll, isSeen, findPath, blockedSet, canStand, findsNear, boardOf, mapQuestion, compass, bearing, newQuest, loadQuest, saveQuest, seenShare } from '../src/island/explore';
 import { SeededRandom } from '../src/core/rng';
 
 const t = makeTerrain();
@@ -8,10 +8,8 @@ const boat = { x: t.boat % N, z: (t.boat / N) | 0 };
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, m }; };
 
 describe('finds', () => {
-  it('are on land, inside the island, and pages count 1 to 5', () => {
+  it('are on land, inside the island', () => {
     for (const f of FINDS) expect(t.h[idx(f.x, f.z)], f.id).toBeGreaterThan(0);
-    expect(FINDS.filter((f) => f.page).map((f) => f.page).sort()).toEqual([1, 2, 3, 4, 5]);
-    expect(PAGES.length).toBe(5);
   });
   it('the spring find is the real spring, the stream find is beside the river', () => {
     expect(idx(FIND.spring.x, FIND.spring.z)).toBe(t.spring);
@@ -60,10 +58,10 @@ describe('fog', () => {
     expect(seenShare(t, fogAll(true))).toBe(1);
   });
   it('finds show only when near and not under fog', () => {
-    const near = findsNear(15, 20, [], fogAll(true)).map((f) => f.id);
-    expect(near).toContain('page1');
-    expect(findsNear(15, 20, [], fogAll(false))).toEqual([]);
-    expect(findsNear(15, 20, ['page1'], fogAll(true)).map((f) => f.id)).not.toContain('page1');
+    const near = findsNear(19, 18, [], fogAll(true)).map((f) => f.id);
+    expect(near).toContain('fishing');
+    expect(findsNear(19, 18, [], fogAll(false))).toEqual([]);
+    expect(findsNear(19, 18, ['fishing'], fogAll(true)).map((f) => f.id)).not.toContain('fishing');
   });
 });
 
@@ -105,8 +103,8 @@ describe('map questions', () => {
     const f = places.find((x) => p.text.includes(x.name))!;
     expect(p.answer).toBe(Math.round(Math.hypot(f.x - from.x, f.z - from.z)));
   });
-  it('skips journal pages and needs at least one place', () => {
-    expect(mapQuestion('builder', 2, from, [FIND.page1], new SeededRandom(1))).toBeNull();
+  it('needs at least one place', () => {
+    expect(mapQuestion('builder', 2, from, [], new SeededRandom(1))).toBeNull();
   });
 });
 
@@ -115,10 +113,10 @@ describe('quest save', () => {
     const s = mem(), q = { ...newQuest(t), finds: ['woods', 'nope'] };
     saveQuest(q, s);
     expect(loadQuest(t, s)!.finds).toEqual(['woods']);
-    s.setItem('journey.quest.v1', '{"v":1,"fog":"xx","at":-4}');
+    s.setItem('journey.quest.v2', '{"v":1,"fog":"xx","at":-4}');
     const r = loadQuest(t, s)!;
     expect(r.fog.length).toBe(N * N); expect(r.at).toBe(newQuest(t).at);
-    s.setItem('journey.quest.v1', 'bad');
+    s.setItem('journey.quest.v2', 'bad');
     expect(loadQuest(t, s)).toBeNull();
   });
 });

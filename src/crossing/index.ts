@@ -54,7 +54,7 @@ export class Crossing {
   async play(): Promise<void> {
     const { hud, sea, ctx } = this, m = hud.mentor, by = this.by.bind(this), say = (a: string, b: string, btn = '▸') => m.say('hero', by(a, b), [btn]); let missed = 0;
     hud.air.set({ sea: 0.5, wind: 0.15 }); await hud.dim(true, 10); void hud.dim(false, 900);
-    this.legs = await drawCourse(hud.el, { easy: ctx.easy, numbers: ctx.stage === 'engineer' || ctx.stage === 'planner', onMiss: () => { missed++; void m.note('hero', by('Rocks! Go around them.', 'Rocks under the water. The course has to go around them.')); } });
+    this.legs = await drawCourse(hud.el, { easy: ctx.easy, numbers: ctx.stage === 'engineer' || ctx.stage === 'planner', onMiss: () => { missed++; void m.note('hero', by('Rocks! Go around them.', 'Rocks under the water. The course has to go around them.')); }, onGood: () => m.hide() });
     ctx.noticed('logic', missed < 2); this.s = { x: this.legs[0][0], y: this.legs[0][1], head: bearing(this.legs[0], this.legs[1]), hours: 0 }; this.planned = miles(this.legs) / BOAT; this.small = new SmallChart(this.legs); hud.side.append(this.small.el); this.dial.className = 'c-dial'; hud.el.append(this.dial);
     hud.air.set({ sea: 1, wind: 0.5 }); Object.assign(sea.shot, { dist: 6.2, up: 2.6, side: 2.6, look: 1.3 }); this.speed = 0.012; await hud.stage.wait(1.2); hear.bark();
     await say('A perfect line! I am good at this.', 'Not one mistake. Four years of navigation school, and full marks for every course on paper.');

@@ -27,7 +27,7 @@ import { bagPage } from './sites';
 import { NEED_INFO, needOf } from './tools';
 import { IslandView, hasWebGL } from './view';
 import { DEEP, Walker } from './walker';
-import { DOOR, footprint, idx, isHome, loadItems, makeTerrain, saveItems } from './world';
+import { DOOR, N, footprint, idx, isHome, loadItems, makeTerrain, saveItems } from './world';
 import { Stage } from '../stage/stage';
 
 type LookPref = 'auto' | 'light' | 'full';
@@ -136,7 +136,7 @@ export function islandGame(root: HTMLElement): () => void {
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.dam !== undefined) v.setDam(g.quest.dam); if (g.quest.mill) v.setMill(true);
     v.setLight(0); g.refresh(); g.walk.show();
-    if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { const c = g.jobs.camp(); v.overview(); v.flyTo(c.x + 1, c.z + 1, 13, 0); }                     // come home; ⌂ shows the whole island
+    if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) + 0.6, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
     lookBtn.textContent = '⚙ ' + (pref === 'auto' ? `Auto (${light ? 'light' : 'full'})` : LOOK_NAME[pref]);
   }

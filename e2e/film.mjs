@@ -1,0 +1,45 @@
+// Films one part of the opening on the virtual clock: node e2e/film.mjs <part> <age> <WxH> <out.mp4>
+// Every frame is drawn in full and kept as a JPEG picture; ffmpeg makes the film at the end. Needs the built game.
+import { spawn } from 'node:child_process';
+import { serve, player } from './lib/play.mjs';
+import { seed } from './lib/seeds.mjs';
+
+const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
+const STEP = { hero: 'profile', favour: 'favour', chart: 'sea', sea: 'sea', shore: 'shore', night: 'house', hatch: 'house', morning: 'house' };
+const pots = { saucepan: 'fast', stewpot: 'steady', bucket: 'slow' }, met = { pots, bed: [-3.1, 0.4], fire: true, kettle: 'safe', drunk: true, eaten: true };
+const STORY = { night: null, hatch: { night: { ...met, bed: [-2.9, -0.6], beat: 'howl' } }, morning: { night: { ...met, beat: 'asleep' } } };
+const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+let frames = 0;
+const film = {
+  on: false, dt,
+  frame: async (p) => { ff.stdin.write(await p.screenshot({ type: 'jpeg', quality: 88 })); frames++; },
+  /** A ring where the finger goes down. */
+  tap: async (T, q) => { await T.game((s) => { const r = document.querySelector(s).getBoundingClientRect(), d = document.createElement('div'); d.className = 'film-tap'; d.style.cssText = `position:fixed;z-index:99;pointer-events:none;left:${r.x + r.width / 2 - 26}px;top:${r.y + r.height / 2 - 26}px;width:52px;height:52px;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 2px #0008;opacity:.9`; document.body.append(d); }, q); await T.step(dt * 2); await T.game(() => document.querySelectorAll('.film-tap').forEach((x) => x.remove())); },
+};
+const S = await serve(4200 + Object.keys(STEP).indexOf(part)), T = await player(S.browser, S.url, { size: [w, h], film, tag: `film-${part}`, seed: { ...seed(+age, STEP[part]), ...(STORY[part] ? { 'journey.story.v1': { v: 1, ...STORY[part] } } : {}) } });
+await T.game(() => { window.__blind = false; });
+const roll = async (ms) => { film.on = true; await T.game(() => { window.__blind = false; }); await T.step(ms); }, cut = () => { film.on = false; }, go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), M = T.p.mouse;
+/** Drag the mouse along a way while the film runs. */
+const drag = async (...way) => { await M.move(...way[0]); await M.down(); for (let i = 1; i < way.length; i++) for (let k = 1; k <= 14; k++) { await M.move(way[i - 1][0] + ((way[i][0] - way[i - 1][0]) * k) / 14, way[i - 1][1] + ((way[i][1] - way[i - 1][1]) * k) / 14); await T.step(dt); } await M.up(); };
+const chart = async () => { await T.until('.c-chart svg'); const b = await T.game(() => { const r = document.querySelector('.c-chart svg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }); return (x, y) => [b[0] + (x / 8) * b[2], b[1] + (1 - y / 9) * b[3]]; };
+
+const PLAY = {
+  favour: async () => { await T.until('.comic .comic-box.on'); await roll(1700); for (let i = 0; i < 14 && await T.has('.comic'); i++) { if (await T.has('[data-act=yes]')) { await T.step(900); await T.click('[data-act=yes]'); } else if (await T.has('.comic [data-act=next]')) await T.click('.comic [data-act=next]'); await T.step(2100); if (!(await T.has('.comic-go .mt-btn')) && !(await T.has('[data-act=yes]'))) break; } },
+  chart: async () => { const at = await chart(); await roll(1500); await drag(at(2, 0.6), at(3.6, 3.5)); await T.step(1700); await T.click('[data-act=again]'); await T.step(500); await drag(at(2, 0.6), at(2.1, 4.8), at(4.9, 7.9)); await T.step(3400); await T.click('[data-act=sail]'); await T.step(8000); },
+  sea: async () => {
+    const at = await chart(); cut(); await drag(at(2, 0.6), at(2.1, 4.8), at(4.9, 7.9)); await T.press('[data-act=sail]'); await T.until('.mt.on:not(.note) .mt-btn'); await T.next(); await T.step(7000); await T.when(() => window.__island.scene().of.state.y > 5.1);
+    await roll(100); await T.until('.tiller', 120000); await T.step(2500);
+    for (let n = 0; n < 400 && await T.has('.tiller'); n++) { const k = await T.game(() => { const s = window.__island.scene().of.state; return ((s.best - s.head + 540) % 360) - 180; }); await T.p.keyboard[k < -4 ? 'down' : 'up']('ArrowLeft'); await T.p.keyboard[k > 4 ? 'down' : 'up']('ArrowRight'); await T.step(dt * 3); }
+    await T.p.keyboard.up('ArrowLeft'); await T.p.keyboard.up('ArrowRight'); await T.when(() => window.__island.profile().step !== 'sea');
+  },
+  shore: async () => { await T.until('[data-do=pull-the-rope]'); await roll(1800); for (let k = 0; k < 3; k++) { await T.press('[data-do=pull-the-rope]'); await T.step(700); } await T.when(() => document.querySelector('.is-goal.on') && !window.__island.busy()); await T.step(1500); const a = await T.game(() => window.__island.tileToScreen(12, 18)); await M.click(a.x, a.y); await T.until('[data-do=push-the-door]'); await T.step(1800); for (let k = 0; k < 3; k++) { await T.press('[data-do=push-the-door]'); await T.step(700); } await T.when(() => window.__island.profile().step === 'house'); },
+  night: async () => {
+    await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="pot:bucket"].sc-pin', 60000); await T.step(600); await go('pot:bucket'); await go('drip:fast'); await T.step(1500); cut();
+    for (const [a, b] of [['stewpot', 'steady'], ['saucepan', 'slow']]) { await go(`pot:${a}`); await go(`drip:${b}`); } await T.until('[data-do=stove].sc-pin'); await roll(300); await go('stove');
+    for (const set of [['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) { await T.click(`[data-fuel=${f}]`); await T.step(300); } await T.click('[data-act=match]'); await T.step(4200); }
+  },
+  hatch: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do=carpet].sc-pin', 60000); await T.step(700); await go('carpet'); await T.step(1500); await go('hatch'); await T.step(1500); await go('sleep'); await T.step(5000); },
+  morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="ball"].sc-pin', 90000); await T.step(600); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); await go('ball'); await T.step(5000); cut(); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`); await roll(100); await T.when(() => window.__island.profile().step === 'free', 90000); await T.step(4500); },
+};
+try { await PLAY[part](); } catch (e) { console.log('stopped:', e.message); process.exitCode = 1; }
+ff.stdin.end(); await new Promise((r) => ff.on('close', r)); console.log(`${part}: ${frames} pictures, ${(frames / FPS).toFixed(0)} s`, T.errors); await S.close();
