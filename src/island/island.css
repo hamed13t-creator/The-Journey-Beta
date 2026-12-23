@@ -65,6 +65,9 @@
 .ob-layer > * { pointer-events: auto; }
 .ob-page { position: absolute; inset: 0; overflow-y: auto; background: #bfe9f7ee; padding: calc(env(safe-area-inset-top) + 16px) 12px calc(env(safe-area-inset-bottom) + 24px); }
 .ob-card { max-width: 560px; margin: 0 auto; background: #fffdf6; border-radius: 24px; padding: 18px 18px 22px; box-shadow: 0 6px 24px #0002; display: flex; flex-direction: column; gap: 10px; }
+.ob-logo { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 auto 14px; max-width: 560px; }
+.ob-logo h1 { margin: 0; width: min(82%, 380px); } .ob-logo h1 img { display: block; width: 100%; } .ob-mark { height: min(34vh, 300px); }
+@media (max-height: 480px) { .ob-logo { flex-direction: row; justify-content: center; gap: 18px; margin-bottom: 8px; } .ob-mark { height: 110px; } .ob-logo h1 { width: 240px; } }
 .ob-card.center { text-align: center; align-items: center; margin-top: 10vh; }
 .ob-card h1 { margin: 0; font-size: 1.6rem; } .ob-card h2 { margin: 8px 0 0; font-size: 1.15rem; } .ob-card p { margin: 0; }
 .ob-input { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 2px solid #cfd8dc; min-height: 48px; background: #fff; }

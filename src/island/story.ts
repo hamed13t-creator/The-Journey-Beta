@@ -50,15 +50,17 @@ export function parentSetup(ctx: StoryCtx): Promise<void> {
     const page = h('div.ob-page');
     const gateIn = h('input.ob-input', { type: 'number', inputmode: 'numeric', 'aria-label': 'Answer' }) as HTMLInputElement;
     const gateMsg = h('p.muted.small');
+    const logo = h('div.ob-logo',
+      h('img.ob-mark', { src: `${import.meta.env.BASE_URL}icons/logo-mark.svg`, alt: '' }),
+      h('h1', h('img', { src: `${import.meta.env.BASE_URL}icons/logo-title.svg`, alt: 'The Journey' })));
     const gate = h('div.ob-card',
-      h('h1', 'The Journey'),
       h('p', 'A living island where children learn by building, farming and fixing things.'),
       h('h2', 'Grown-ups first'),
       h('p', `Please answer: what is ${q.text}?`),
       h('div.row', gateIn, h('button.ob-btn.go', { type: 'button', onclick: () => {
         if (Number(gateIn.value) === q.answer) { clear(page); page.append(form()); } else gateMsg.textContent = 'Not quite. This part is for a parent or guardian.';
       } }, 'Continue')), gateMsg);
-    page.append(gate);
+    page.append(logo, gate);
     ctx.root.append(page);
 
     function form(): HTMLElement {
