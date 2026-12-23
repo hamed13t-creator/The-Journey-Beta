@@ -80,7 +80,7 @@ export class OldRoom extends Place {
     if (this.carried) { const m = this.mira.obj; this.lamp.position.set(m.position.x + Math.sin(m.rotation.y + 0.35) * 0.36, 0.82, m.position.z + Math.cos(m.rotation.y + 0.35) * 0.36); }
     // the lamp: a soft light all around, and when its door is open one beam that goes straight
     const flick = 0.95 + 0.05 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17), on = this.lamp.visible ? 1 : 0; this.warmth = ease(this.warmth, on * (1 - this.open * 0.62), 3, dt);
-    const L = this.lamp.position; this.warm.position.set(L.x - 0.12, L.y + 0.42, L.z + 0.1); this.warm.intensity = this.warmth * 9 * flick; this.halo.position.set(L.x, L.y + 0.15, L.z); this.halo.material.opacity = on * 0.6 * flick;
+    const L = this.lamp.position; const m0 = this.mira.obj.rotation.y, held = this.carried ? 1 : 0; this.warm.position.set(L.x - 0.12 + held * Math.sin(m0) * 0.45, L.y + 0.42 - held * 0.3, L.z + 0.1 + held * Math.cos(m0) * 0.45); this.warm.intensity = this.warmth * (9 - held * 3) * flick;          // in her hand it hangs in front of her, not in her face this.halo.position.set(L.x, L.y + 0.15, L.z); this.halo.material.opacity = on * 0.6 * flick;
     const hit = this.open * lit(this.points, this.toBall, this.ease); this.bright = ease(this.bright, hit, 9, dt); const m = this.ball.middle, at = this.lampAt, far = Math.hypot(m[0] - at[0], m[1] - at[1], m[2] - at[2]);
     this.beam.shine(at, along(this.points), ROOM, this.open * flick, hit > 0.5 ? far : undefined);
     this.ball.speed = slow(this.ball.speed, dt); this.ball.update(dt, at, this.bright, ROOM, this.camera.position);

@@ -115,15 +115,20 @@ export class Jobs {
   private still = 0;
   /** Nothing happened for some seconds: whoever is stuck at the riddle gets the next hint. */
   quiet(seconds: number) { const { g } = this; if (g.story.riddle !== 'remembered' || g.story.hints > 3 || !g.walk.free()) return; this.still += seconds; if (this.still >= HINT_AFTER) { this.still = 0; void g.run(() => hint(g)); } }
-  private now(): Job {
-    const { g } = this, day = g.farm.day, hs = this.hutState(), story = this.story(), end = { label: `🌙 End day ${day}`, run: this.weather.nightfall };
-    if (story) return story;
+  /** The next step of the hut that the player began: one a day, and never in the middle of the riddle. */
+  private hutJob(): Job | null {
+    const hs = this.hutState(), day = this.g.farm.day; if (this.g.story.riddle !== 'understood') return null;
     if (hs === 'logs') return { label: `🪵 Gather logs · day ${day}`, run: () => gatherScene(this.hutwork) };
     if (hs === 'reeds') return { label: `🌾 Cut reeds · day ${day}`, run: () => gatherScene(this.hutwork) };
-    if (hs === 'storm') return { label: '🌧️ Is the roof dry?', run: () => stormTest(this.hutwork) };
+    return hs === 'storm' ? { label: '🌧️ Is the roof dry?', run: () => stormTest(this.hutwork) } : null;
+  }
+  private animals = () => waterDay(this.water);
+  private oki = async () => { const call = this.call(); if (call) { await runCall(this.water, call); await this.weather.didYouKnow(); } };
+  private now(): Job {
+    const { g } = this, day = g.farm.day, end = { label: `🌙 End day ${day}`, run: this.weather.nightfall }, first = this.hutJob() ?? this.story(); if (first) return first;
     if (!this.hasPen()) return end;
-    if (!g.farm.doneToday) return { label: `💧 Water the farm · day ${day}`, run: () => waterDay(this.water) };
-    const call = this.call(); return call ? { label: '🔧 Oki needs help!', run: async () => { await runCall(this.water, call); await this.weather.didYouKnow(); } } : end;
+    if (!g.farm.doneToday) return { label: `💧 Water the farm · day ${day}`, run: this.animals };
+    return this.call() ? { label: '🔧 Oki needs help!', run: this.oki } : end;
   }
   showButton() {
     const { g } = this; this.button.hidden = g.profile.step !== 'free' || g.busy || g.build.active || !!g.build.selected;
@@ -134,13 +139,13 @@ export class Jobs {
     const { riddle } = this.g.story; return riddle === 'open' ? 'What chased the dark away when you were six?' : riddle === 'remembered' ? QUESTION : null;
   }
   plan(): PlanItem[] {
-    const { g } = this, out: PlanItem[] = [], hs = this.hutState(), story = this.story(), pend = this.pending(), left = SITES.filter((s) => !g.quest.finds.includes(s)).length;
-    if (hs) out.push(hs === 'storm' ? { text: 'Test the roof in the rain', done: false } : { text: hs === 'reeds' ? 'Cut reeds for the roof' : 'Carry logs for the hut', done: hs === 'rest' });
-    if (story) out.push({ text: story.label.replace(/^\S+\s/, ''), done: false }); else if (pend) out.push({ text: pend.replace(/\s*\(.*\)$/, ''), done: false });
+    const { g } = this, out: PlanItem[] = [], hs = this.hutState(), hut = this.hutJob()?.run, story = this.story(), pend = this.pending(), left = SITES.filter((s) => !g.quest.finds.includes(s)).length;
+    if (hs) out.push(hs === 'storm' ? { text: 'Test the roof in the rain', done: false, run: hut } : { text: hs === 'reeds' ? 'Cut reeds for the roof' : 'Carry logs for the hut', done: hs === 'rest', run: hut });
+    if (story) out.push({ text: story.label.replace(/^\S+\s/, ''), done: false, run: story.run }); else if (pend) out.push({ text: pend.replace(/\s*\(.*\)$/, ''), done: false });
     if (left) out.push({ text: `Explore the island (${SITES.length - left} of ${SITES.length} places)`, done: false });
-    if (this.hasPen()) out.push({ text: 'Water the animals', done: g.farm.doneToday });
-    if (this.hasPen() && g.farm.doneToday && this.call()) out.push({ text: 'Help Oki', done: false });
-    return morningPlan(out);
+    if (this.hasPen()) out.push({ text: 'Water the animals', done: g.farm.doneToday, run: this.animals });
+    if (this.hasPen() && g.farm.doneToday && this.call()) out.push({ text: 'Help Oki', done: false, run: this.oki });
+    return morningPlan(out, this.weather.nightfall);
   }
 
   /* ---------- answers to what the player builds ---------- */

@@ -15,9 +15,9 @@ export function holdButton(p: Any, icon: string, label: string, name: string): H
   window.addEventListener('keydown', down); window.addEventListener('keyup', up); p.hud.el.append(el);
   return { el, held: () => on, end: () => { on = false; window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); el.remove(); } };
 }
-/** Hold the button until `step` says that it is done; `step` gets the seconds since the picture before (0 while nobody holds it). */
+/** Hold the button until `step` says that it is done; `step` gets the seconds since it was asked before (0 while nobody holds it). */
 export async function holdUntil(p: Any, icon: string, label: string, name: string, step: (dt: number) => boolean): Promise<void> {
-  const b = holdButton(p, icon, label, name); try { for (;;) { await p.wait(1 / 60); if (step(b.held() ? p.lastStep : 0)) return; } } finally { b.end(); }
+  const b = holdButton(p, icon, label, name); let t = p.clock; try { for (;;) { await p.wait(1 / 60); const dt = p.clock - t; t = p.clock; if (step(b.held() ? dt : 0)) return; } } finally { b.end(); }
 }
 /** Take one of several things. */
 export function choose<T extends string>(p: Any, who: Who, text: string, items: { id: T; icon: string; name: string; off?: boolean }[]): Promise<T> {

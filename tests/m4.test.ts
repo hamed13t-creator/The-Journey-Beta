@@ -106,6 +106,10 @@ describe('Field Journal', () => {
     expect(dueCards(f, '2026-12-03')).toEqual(['goat']);
     expect(dueCards(f, '2026-12-08')).toEqual(['goat', 'hen']);
   });
+  it('forgets cards that the game no longer has', () => {
+    const f = newFarm(); f.journal = { gone: { got: '2026-12-01', box: 0, due: '2026-12-02' } };
+    expect(dueCards(f, '2026-12-08')).toEqual([]);
+  });
   it('every quiz has its answer among the choices and a reason', () => {
     for (const c of CARDS) { expect(c.quiz.choices[c.quiz.answer]).toBeTruthy(); expect(c.quiz.why.length).toBeGreaterThan(10); }
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);

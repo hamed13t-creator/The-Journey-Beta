@@ -119,6 +119,10 @@ describe('quest save', () => {
     s.setItem('journey.quest.v2', 'bad');
     expect(loadQuest(t, s)).toBeNull();
   });
+  it('an older save keeps its fish and its raft', () => {
+    const old = JSON.stringify({ ...newQuest(t), path: 'sea', pathStep: 2 });
+    expect(loadQuest(t, { getItem: () => old })!.sea).toBe(2);
+  });
 });
 
 describe('find zones', () => {

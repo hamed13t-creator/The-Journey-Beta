@@ -47,6 +47,6 @@ export class TopBar {
     const goals = g.walk.board(), need = needOf(quest.fedDay ?? 0, quest.house?.day ?? 0, farm.day), info = NEED_INFO[need];
     this.board.replaceChildren(...goals.map((b) => h('button.is-goalchip', { type: 'button', 'data-goal': b.goal, 'data-state': b.state, 'aria-label': `${GOAL_INFO[b.goal].name}: ${b.next}`, onclick: () => g.pages.append(boardPage(goals, seenShare(g.terrain, quest.fog), this.acts.map)) }, h('span', GOAL_INFO[b.goal].emoji), h('i', { 'aria-hidden': 'true' }))),
       h('button.is-goalchip.need', { type: 'button', 'data-need': need, 'aria-label': info.text, onclick: () => g.say(info.text) }, h('span', info.emoji)));
-    this.plan.replaceChildren(h('strong.is-plan-h', `📋 Day ${farm.day} plan`), ...g.jobs.plan().map((it) => h('div.is-plan-i' + (it.done ? '.done' : ''), it.done ? '✓ ' : '○ ', it.text)));
+    this.plan.replaceChildren(h('strong.is-plan-h', `📋 Day ${farm.day} plan`), ...g.jobs.plan().map((it) => it.run && !it.done ? h('button.is-plan-i', { type: 'button', onclick: () => { if (g.walk.free()) void g.run(it.run!); } }, '○ ', it.text) : h('div.is-plan-i' + (it.done ? '.done' : ''), it.done ? '✓ ' : '○ ', it.text)));
   }
 }

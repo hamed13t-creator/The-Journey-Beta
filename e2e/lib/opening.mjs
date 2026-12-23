@@ -69,7 +69,7 @@ export async function memory(T, { look = true } = {}) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), set = (f) => T.game(`(${f})(window.__island.scene().of.set)`), M = T.p.mouse, { width: w, height: h } = T.p.viewportSize();
   await go('nail'); await T.until('[data-do=cousin].sc-pin', 90000); await T.shot('six-years-old'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
   if (look) { await go('window'); await T.step(5000); await T.shot('the-big-light'); }
-  await go('cousin'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
+  await go('cousin'); await T.when(() => document.querySelector('.mt.on')?.textContent.includes('only the wind'), 90000); await T.step(700); await T.shot('grandma'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
   for (let n = 0; n < 40 && await set((s) => s.touching === 'lamp'); n++) {                      // slide the light toward the ball, as a finger would
     const [a, b] = await set((s) => { const d = (x) => Math.atan2(Math.sin(x), Math.cos(x)); return [d(s.points.turn - s.toBall.turn) / 2.6, (s.toBall.tip - s.points.tip) / 2.6]; }), k = Math.min(1, 0.12 / Math.max(0.001, Math.hypot(a, b)));
     await M.move(w * 0.6, h * 0.62); await M.down(); for (let j = 1; j < 5; j++) { await M.move(w * 0.6 + (a * k * w * j) / 4, h * 0.62 - (b * k * w * j) / 4); await T.step(80); } await M.up(); await T.step(120); if (n === 2) await T.shot('light-goes-straight');

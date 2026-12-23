@@ -83,8 +83,8 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   /** Two ways to say it: short for the youngest, the real thing for the others. */
   by(short: string, full: string) { return this.easy ? short : full; }
   wait(s: number) { return this.hud.stage.wait(s); }
-  /** Seconds between the last two pictures of the scene. */
-  get lastStep() { return this.hud.stage.dt; }
+  /** Seconds since the scene opened; it stands still when the scene does. */
+  get clock() { return this.hud.stage.time; }
   end() { if (this.closed) return; this.closed = true; this.busy = true; this.hud.destroy(); }
   get over12() { return this.ctx.age >= 12; }
 }

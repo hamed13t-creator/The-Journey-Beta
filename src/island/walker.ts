@@ -105,7 +105,7 @@ export class Walker {
     if (!path) { g.say(g.terrain.h[tile] && g.terrain.river[tile] ? DEEP : 'You can\'t walk there.'); return; }
     if (!path.length) { const [x, z] = xz(g.quest.at); if (g.profile.step === 'free') for (const f of findsNear(x, z, g.quest.finds, g.quest.fog, g.terrain)) await this.announce(f); return; }
     const my = ++this.count, found: Find[] = []; sfx.tap();
-    await v.walkPath('kid', path, (i) => { const seen = this.reach(i, found); if (seen.length) { found.push(...seen); g.view?.stopWalk('kid'); } }, path.length > 14 ? 190 : 330);
+    await v.walkPath('kid', path, (i) => { const seen = this.reach(i, found); if (!seen.length) return; if (g.story.riddle === 'remembered') seen.forEach((f) => void this.announce(f)); else { found.push(...seen); g.view?.stopWalk('kid'); } }, path.length > 14 ? 190 : 330);
     g.setQuest(g.quest); this.checkArrive();
     if (my !== this.count && !found.length) return;
     for (const f of found) await this.announce(f);
@@ -129,6 +129,9 @@ export class Walker {
   }
   async announce(f: Find): Promise<void> {
     const { g } = this; if (g.quest.finds.includes(f.id)) return;
+    if (g.story.riddle === 'remembered') {          // the riddle comes first: what lies on the way goes onto the map without a talk
+      g.setQuest({ ...g.quest, finds: [...g.quest.finds, f.id] }); if (f.id === 'stream' || f.id === 'spring') g.learn('boil'); sfx.tap(); g.say(`${f.emoji} ${f.name}: on my map`); return;
+    }
     const outer = this.announcing, wasOn = g.mentor.el.classList.contains('on'); this.announcing = true;
     g.view?.stopWalk('kid'); g.view?.petJoy(); sfx.right(); g.setQuest({ ...g.quest, finds: [...g.quest.finds, f.id] });
     try {

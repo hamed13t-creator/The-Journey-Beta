@@ -13,7 +13,7 @@ import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
 import { heroSetup, parentSetup } from './setup';
 import { DOOR, idx } from './world';
-import { rainsOn } from './farm';
+import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
 import type { Story } from '../story/save';
 import type { RepairId } from '../story/repairs';
@@ -90,12 +90,12 @@ export class Arrival {
   }
   /** One repair on the stage. What it changed is on the island when the picture comes back. */
   async repair(id: RepairId): Promise<void> {
-    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(), code = await import('../repairs').catch((e: unknown) => { console.error(e); return null; });
-    if (!code) { g.say('The tools did not arrive. Is this phone connected to the internet?'); return; }
-    await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look); let good = false;
-    try { good = await code.playRepair(id, { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed }, (r) => this.on(r)); if (good) repaired(g, id); }
+    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(), play = await import('../repairs').then((m) => m.loadRepair(id)).catch((e: unknown) => { console.error(e); return null; });
+    if (!play) { g.say('The tools did not arrive. Is this phone connected to the internet?'); return; }
+    await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look); let good = false, night: DayReport | null = null;
+    try { good = await play({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed }, (r) => this.on(r)); if (good) night = repaired(g, id); }
     finally { this.scene = null; menu.remove(); this.island.open(); void this.dark(false, 900); }
-    if (good) await showRepaired(g, id);
+    if (night) await showRepaired(g, id, night);
   }
   private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }

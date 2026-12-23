@@ -8,10 +8,11 @@ import { loadVillage } from '../stage/village';
 import type { RepairId } from '../story/repairs';
 
 export type RepairPlay = Play<Place>;
-type Scene = (ctx: PlayCtx, onOpen: (p: RepairPlay) => void) => Promise<boolean>;
+export type Scene = (ctx: PlayCtx, onOpen: (p: RepairPlay) => void) => Promise<boolean>;
 const SCENES: Partial<Record<RepairId, () => Promise<Scene>>> = { well: async () => (await import('./well')).playWell, roof: async () => (await import('./roof')).playRoof, field: async () => (await import('./field')).playField, workshop: async () => (await import('./workshop')).playWorkshop, port: async () => (await import('./port')).playPort };
 
-export async function playRepair(id: RepairId, ctx: PlayCtx, onOpen: (p: RepairPlay) => void): Promise<boolean> {
+/** Fetch everything that a repair needs. It fails when the phone is offline and has not kept it. */
+export async function loadRepair(id: RepairId): Promise<Scene | null> {
   const [scene] = await Promise.all([SCENES[id]?.(), loadVillage(), loadPeople(), loadBeasts(), loadNature()]);
-  return scene ? scene(ctx, onOpen) : false;
+  return scene ?? null;
 }

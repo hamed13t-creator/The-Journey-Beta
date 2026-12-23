@@ -54,7 +54,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   };
   const buttons = () => { p.put = laid.length === need ? { label: '💧 Pour water over it ▸', go: test } : null; p.refresh(); };
   p.help = () => ({ x: s.hero.at.x, z: s.hero.at.z, think: laid.length < need ? p.by('Tap a gap to lay a tile!', 'I tap a gap, and a tile lies there. In which order? I will see when the water comes.') : 'Now the test with water.', radio: p.by('Where does the rain run, dear? Down!', 'Think like a drop of rain, dear. You come from above and you want to get in.') });
-  p.hud.canWalk = false; s.look(WORK, 1.8); s.hands('tiles'); void p.think(p.by('Tap the gaps!', 'Tap the gaps and lay the tiles.')); p.free(true); await tight; s.hands('none'); p.begin(); sign.set(null);
+  p.hud.canWalk = false; s.look(WORK, 1.8); s.hands('tiles'); void p.think(p.by('Tap the gaps!', 'Tap the gaps and lay the tiles.')); p.free(true); const slots = keys(s); p.hud.el.append(slots); await tight; slots.remove(); s.hands('none'); p.begin(); sign.set(null);
 
   async function test() {
     const bad = leaks(laid, size); tests++; if (tests === 1) ctx.noticed('logic', bad.length === 0); s.look({ ...WORK, dist: 3.3, pitch: 0.55 }, 2); s.hero.hold('use'); await p.wait(0.6); hear.pour(); hear.splash(); s.pour(bad); await p.wait(2.2); s.hero.hold(null);
@@ -71,4 +71,8 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): P
   await p.say('hero', p.by(`Rain! And no drop falls into our house. Listen, ${dog}!`, `Let it rain. Listen, ${dog}: no plic, no ping. Three pots stand on the shelf tonight and have nothing to do.`));
   if (ctx.age < 12) await p.say('mira', 'In real life only grown-ups climb onto a roof, with a rope and a helper.'); else await p.say('tamo', 'I would have worn a rope up there. Promise me that you do it the next time.');
   mentor.hide(); s.dog.joy(2.5); sfx.badge(); await p.wait(1.4); await p.hud.dim(true, 1000); p.end(); return true;
+}
+/** One button for every place of a tile, for a keyboard or a switch: they show up as soon as one of them is reached. */
+function keys(s: RoofYard): HTMLElement {
+  return h('div.sc-slots', { role: 'group', 'aria-label': 'The hole in the roof', style: `--cols: ${s.cols}`, onfocusout: () => s.reach(-1, -1) }, ...Array.from({ length: s.rows * s.cols }, (_, i) => { const row = Math.floor(i / s.cols), col = i % s.cols; return h('button', { type: 'button', 'aria-label': `Row ${row + 1} from the top, tile ${col + 1}`, onfocus: () => s.reach(row, col), onclick: () => s.onSlot(row, col) }); }));
 }

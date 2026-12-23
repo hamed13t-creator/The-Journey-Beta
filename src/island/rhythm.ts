@@ -54,10 +54,10 @@ export function recap(did: string[], nick: string, short: boolean): string {
 }
 
 /* ---------- the morning plan ---------- */
-export interface PlanItem { text: string; done: boolean }
+export interface PlanItem { text: string; done: boolean; /** Do it now: a tap on the line in the plan. */ run?: () => Promise<unknown> }
 /** The day's plan: up to 3 jobs, then the campfire. */
-export function morningPlan(jobs: PlanItem[]): PlanItem[] {
-  return [...jobs.slice(0, 3), { text: 'Campfire and sleep', done: false }];
+export function morningPlan(jobs: PlanItem[], sleep?: () => Promise<unknown>): PlanItem[] {
+  return [...jobs.slice(0, 3), { text: 'Campfire and sleep', done: false, run: sleep }];
 }
 
 /* ---------- the story so far (on return) ---------- */

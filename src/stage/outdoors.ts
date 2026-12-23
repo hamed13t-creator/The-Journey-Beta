@@ -35,12 +35,12 @@ export function tufts(n: number, half: { w: number; d: number }, not: (x: number
 }
 
 export abstract class Outdoors extends Place {
-  protected readonly sun = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight(); private green: THREE.Group | null = null; protected sea: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; private sky: THREE.Mesh; private hour: Hour;
+  protected readonly sun = new THREE.DirectionalLight('#fff', 3); private hemi = new THREE.HemisphereLight(); private green: THREE.Group | null = null; protected sea: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null; private sky: THREE.Mesh; private air: Record<'top' | 'low' | 'glow' | 'night', { value: THREE.Color | number }>; private hour: Hour;
   readonly solid: Rect[] = [];
 
   constructor(look: Look, frame: Frame, land: Land) {
     super(look, frame); const s = this.scene, h = this.hour = land.hour, col = (c: string) => ({ value: new THREE.Color(c) }); wind.gust.value = 0.16;
-    this.sky = skyDome(wind.time, { top: col(h.top), low: col(h.low), glow: col(h.glow), night: { value: 0 } }); this.sky.scale.setScalar(0.7);      // inside what the camera of a stage can see (90 m)
+    const air = { top: col(h.top), low: col(h.low), glow: col(h.glow), night: { value: 0 } }; this.air = air; this.sky = skyDome(wind.time, air); this.sky.scale.setScalar(0.7);      // inside what the camera of a stage can see (90 m)
     s.background = new THREE.Color(h.low); s.fog = new THREE.Fog(h.low, ...h.fog); this.hemi.color.set(h.hemi[0]); this.hemi.groundColor.set(h.hemi[1]); this.hemi.intensity = h.hemi[2];
     const L = this.sun; L.color.set(h.sun); L.intensity = h.sunK; L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.03; L.shadow.radius = 3; Object.assign(L.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
     s.add(this.sky, this.hemi, L, L.target, this.ground(land)); if (land.sea !== undefined) s.add(this.sea = sea(land.sea, h));
@@ -57,6 +57,11 @@ export abstract class Outdoors extends Place {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; return m;
   }
   protected solidRects() { return this.solid; }
+  /** An evening with rain clouds: 0 = the hour of this place, 1 = grey and nearly dark. The sun is for the scene itself. */
+  protected gloom(k: number) {
+    const h = this.hour, mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k), low = mix(h.low, '#55636E');
+    this.air.top.value = mix(h.top, '#2E3B48'); this.air.low.value = low; this.air.glow.value = mix(h.glow, '#000000'); this.air.night.value = k * 0.85; (this.scene.background as THREE.Color).copy(low); this.scene.fog!.color.copy(low); this.hemi.intensity = h.hemi[2] * (1 - k * 0.32); this.hemi.color.set(mix(h.hemi[0], '#8FA6BC'));
+  }
   protected live(_dt: number, _t: number) { this.sky.position.copy(this.camera.position); if (this.sea) this.sea.material.uniforms.uT.value = wind.time.value; }
   dispose() { dropNature(this.green); freeScene(this.scene); this.sun.shadow.map?.dispose(); }
 }

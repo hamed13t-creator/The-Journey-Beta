@@ -123,3 +123,7 @@
 /* the end of a board with a tape on it */
 .ws-tape { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top) + 58px); width: min(94vw, 640px); translate: -50% 0; border: 3px solid var(--inky); border-radius: 14px; overflow: hidden; box-shadow: 0 5px 14px #0006; opacity: 0; transition: opacity .3s; pointer-events: none; } .ws-tape.on { opacity: 1; } .ws-tape svg { display: block; width: 100%; } .scene:has(.ws-tape.on) .mt.note { top: calc(env(safe-area-inset-top) + 70px + min(17.5vw, 118px)); }
 @media (max-height: 460px) and (orientation: landscape) { .ws-tape { width: min(62vw, 520px); top: calc(env(safe-area-inset-top) + 54px); } .scene:has(.ws-tape.on) .mt.note { top: calc(env(safe-area-inset-top) + 156px); } }
+
+/* the places of the tiles as small buttons: only seen by whoever plays with the keyboard */
+.sc-slots { position: absolute; left: 14px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: grid; grid-template-columns: repeat(var(--cols), 30px); gap: 5px; padding: 8px; border-radius: 12px; background: #14222acc; opacity: 0; pointer-events: none; }
+.sc-slots:focus-within { opacity: 1; } .sc-slots button { height: 26px; border: 2px solid #f2bd6d; border-radius: 6px; background: #c4553a; } .sc-slots button:focus { outline: 3px solid #fff8e6; }

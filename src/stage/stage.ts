@@ -40,7 +40,8 @@ export class Stage {
   private pace = new Pace(); private softer = look.light ? 2 : 0;
   frames = 0;
   /** Seconds between the last two pictures. */
-  dt = 0;
+  /** Seconds since the first picture. */
+  get time() { return this.t; }
   /** Called after every picture (signs over things follow them). */
   onFrame: () => void = () => {};
 
@@ -88,7 +89,7 @@ export class Stage {
   private frame(now: number) {
     this.raf = 0; const set = this.set; if (!set || this.dead) return;
     if (this.last && this.softer < 2 && this.pace.add(now - this.last)) this.ease(set);
-    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt; this.dt = dt;
+    const dt = this.last ? Math.min(0.1, Math.max(0, (now - this.last) / 1000)) : 0.016; this.last = now; this.t += dt;
     wind.time.value = this.t;
     set.update(dt, this.t);
     for (const w of this.timers.slice()) if (this.t >= w.at) { this.timers.splice(this.timers.indexOf(w), 1); w.done(); }

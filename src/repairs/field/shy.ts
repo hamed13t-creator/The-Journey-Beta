@@ -25,8 +25,8 @@ export async function befriend(f: Field): Promise<void> {
   /* ---- move only when she does not look ---- */
   s.look(null); await p.say('hero', p.by('When she looks at me, I stand still.', 'Now slowly. While her head is down I may walk. When she looks up, I am a tree.')); mentor.hide();
   let a = newShy(ctx.stage), mood = a.mood, scared = 0; p.help = () => ({ x: s.hero.at.x + 0.5, z: s.hero.at.z + 0.4, think: 'Closer, when she eats. Still, when she looks.', radio: 'You do not have to do anything, dear. That is the hard part.' }); const help = p.helpAfter, tap = s.onTap; p.helpAfter = [20, 30, 50]; s.onTap = (to) => { const w = s.way(s.hero, to.x, to.z) ?? s.way(s.hero, ...s.nearFree(to.x, to.z)); if (w) { s.steer(0, 0); void s.hero.go(first(s.hero.at, w, 1.5)); } }; p.free(true);          // a tap is only a few steps here
-  for (let near = 0; near < 0.2; ) {
-    await p.wait(1 / 30); const h = s.hero, d = Math.hypot(h.at.x - s.goat.at.x, h.at.z - s.goat.at.z), dt = Math.max(p.lastStep, 1 / 60); a = shy(a, ctx.stage, { dist: d, moving: h.walking || h.drive > 0 }, dt);
+  for (let near = 0, then = p.clock; near < 0.2; ) {
+    await p.wait(1 / 30); const h = s.hero, d = Math.hypot(h.at.x - s.goat.at.x, h.at.z - s.goat.at.z), dt = p.clock - then; then = p.clock; a = shy(a, ctx.stage, { dist: d, moving: h.walking || h.drive > 0 }, dt);
     if (a.mood !== mood) {
       mood = a.mood; if (mood === 'look') { s.goat.dogRest('idle'); s.kid.dogRest('idle'); s.goat.face(h.at.x, h.at.z); hear.bleat(false, 0.35); p.hud.word('?', p.over(s.goat.at, 1.25), { big: true, ms: 900 }); sign.set(ctx.easy ? '👀 Stop!' : '👀', 'bad'); }
       else if (mood === 'flee') { scared++; hear.bleat(); p.hud.word('MEEEH!', p.over(s.goat.at, 1.3).clone(), { big: true }); s.flee(); sign.set(null); void p.think(scared === 1 ? p.by('I moved, and she saw me!', 'She looked, and I moved. Again, and slower.') : p.by('Stand still when you see the eyes!', 'As soon as her head goes up, I must already stand.')); }
@@ -40,8 +40,8 @@ export async function befriend(f: Field): Promise<void> {
 
   /* ---- she comes along, at her own speed ---- */
   s.look(null); s.goat.dogRest('idle'); void p.think(p.by('Slowly to the pen. Is she coming?', 'And now slowly to the pen, with the leaves in my hand.')); let next = 0, t = 0, home = false; p.help = () => ({ x: PEN.x - 2, z: PEN.gate, think: 'Through the gate, and she comes behind me.', radio: 'Not faster than she can chew.' }); p.list = () => [{ id: 'in', icon: '🏡', label: 'Into the pen', x: PEN.x, y: 0.9, z: PEN.z + 0.5, stand: [PEN.x - 0.2, PEN.gate + 0.4], next: true }]; p.act = async () => {}; p.free(true);
-  while (!home) {
-    await p.wait(1 / 30); t += Math.max(p.lastStep, 1 / 60); const h = s.hero.at, g = s.goat, d = Math.hypot(h.x - g.at.x, h.z - g.at.z);
+  const began = p.clock; while (!home) {
+    await p.wait(1 / 30); t = p.clock - began; const h = s.hero.at, g = s.goat, d = Math.hypot(h.x - g.at.x, h.z - g.at.z);
     if (t > next) { next = t + 0.5; if (d > 5) { if (!g.walking) { g.face(h.x, h.z); hear.bleat(false, 0.4); next = t + 1.6; void p.think(p.by('Too fast! She waits.', 'Too fast for her. I go back a little.')); } } else if (d > 1.5) { const k = 1.15 / d; void s.lead(g, h.x + (g.at.x - h.x) * k, h.z + (g.at.z - h.z) * k); void s.lead(s.kid, h.x + (g.at.x - h.x) * k * 1.7, h.z + (g.at.z - h.z) * k * 1.7 + 0.2, 'run'); } }
     if (d > 5 && d < 5.4 && !g.walking) void s.lead(g, h.x, h.z); home = h.x > PEN.x - 1.15 && Math.abs(h.z - PEN.z) < 1.5 && d < 2.6;
   }

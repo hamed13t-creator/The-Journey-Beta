@@ -318,3 +318,5 @@ body.cine .is-build { opacity: 0; pointer-events: none; }
 @media (max-width: 600px) and (orientation: portrait) { .is-job { left: auto; right: 12px; transform: none; max-width: calc(100% - 134px); white-space: normal; line-height: 1.15; } .is-home { bottom: 78px; } }
 /* the question of the moment stands under the buttons at the top; a message covers it for a moment */
 @media (min-width: 1200px) { .is-goal { top: calc(env(safe-area-inset-top) + 12px); } } .is-toast { z-index: 6; }
+button.is-plan-i { display: block; width: 100%; min-height: 26px; padding: 2px 0; border: 0; background: none; font: inherit; text-align: left; text-decoration: underline dotted #ffffff55; text-underline-offset: 3px; cursor: pointer; }
+@media (min-width: 521px) { .is-screen:has(.is-goal.on) .is-toast { top: calc(env(safe-area-inset-top) + 104px); } }

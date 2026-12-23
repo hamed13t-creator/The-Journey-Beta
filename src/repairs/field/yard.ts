@@ -27,6 +27,9 @@ function plants(): Spot[] {
   return [...out, ...tufts(420, { w: 9.5, d: 9.5 }, (x, z) => (Math.abs(x) < 1.5 && z > 0.1 && z < 1.6) || (Math.abs(x - PEN.x) < 1.6 && Math.abs(z - PEN.z) < 1.5), 1.25)];
 }
 
+/** So many heaps of grain can lie there; the oldest one goes first. */
+const HEAPS = 20;
+
 export class FieldYard extends Outdoors {
   readonly goat = Actor.animal('goat', 0.85); readonly kid = Actor.animal('goat', 0.45); readonly hens = [0, 1, 2].map(() => Actor.animal('hen', 0.38));
   readonly weeds: (THREE.Group | null)[] = []; readonly pail = grp(BUCKET.x, 0, BUCKET.z); readonly basket = grp(); readonly eggs: THREE.Object3D[] = []; readonly leaves = grp();
@@ -87,7 +90,7 @@ export class FieldYard extends Outdoors {
   /** The goat jumps away to where nobody is. */
   flee() { const h = this.hero.at, to = MEADOW.map((p) => ({ p, d: Math.hypot(p.x - h.x, p.z - h.z) })).filter((q) => q.d > 3.5).sort((a, b) => Math.hypot(a.p.x - this.goat.at.x, a.p.z - this.goat.at.z) - Math.hypot(b.p.x - this.goat.at.x, b.p.z - this.goat.at.z)).find((q) => Math.hypot(q.p.x - this.goat.at.x, q.p.z - this.goat.at.z) > 1.5)?.p ?? MEADOW[0]; void this.lead(this.goat, to.x, to.z, 'run'); void this.lead(this.kid, to.x + 0.7, to.z + 0.4, 'run'); }
   async lead(a: Actor, x: number, z: number, tempo: 'walk' | 'run' = 'walk') { const w = this.way(a, x, z); if (w) await a.go(w, tempo); }
-  strew(x: number, z: number) { this.spread.push({ x, z }); this.paintGrain(); }
+  strew(x: number, z: number) { this.spread.push({ x, z }); if (this.spread.length > HEAPS) this.spread.shift(); this.paintGrain(); }
   pick(i: number) { this.spread.splice(i, 1); this.paintGrain(); }
   private paintGrain() { const m = new THREE.Matrix4(); let k = 0; for (const g of this.spread) for (let i = 0; i < 9; i++) this.grains.setMatrixAt(k++, m.makeTranslation(g.x + (chance(i + g.x * 9) - 0.5) * 0.34, 0.02, g.z + (chance(i * 3 + g.z * 7) - 0.5) * 0.3)); this.grains.count = k; this.grains.instanceMatrix.needsUpdate = true; }
   close(on: boolean) { this.gateWant = on ? 1 : 0; }

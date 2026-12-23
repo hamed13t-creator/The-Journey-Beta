@@ -129,7 +129,7 @@ export function learn(f: Farm, id: string, today: string): { farm: Farm; isNew: 
 
 /** Cards due for a quiz today, the most overdue first. */
 export function dueCards(f: Farm, today: string): string[] {
-  return Object.entries(f.journal).filter(([, c]) => c.due <= today).sort((a, b) => (a[1].due < b[1].due ? -1 : 1)).map(([id]) => id);
+  return Object.entries(f.journal).filter(([id, c]) => CARD[id] && c.due <= today).sort((a, b) => (a[1].due < b[1].due ? -1 : 1)).map(([id]) => id);
 }
 
 /** Remembered: up one box, back later. Forgotten: back to box 0, back tomorrow. */

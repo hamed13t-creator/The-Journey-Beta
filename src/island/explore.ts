@@ -327,7 +327,7 @@ export function loadQuest(t: Terrain, st: Pick<Storage, 'getItem'> = localStorag
   try {
     const q = JSON.parse(st.getItem(KEY) || 'null') as Partial<Quest> | null;
     if (!q || q.v !== 1) return null;
-    const b = newQuest(t);
+    const b = newQuest(t), old = q as { path?: string; pathStep?: number }; if (old.path === 'sea' && q.sea === undefined) q.sea = Math.min(2, old.pathStep ?? 0);      // an older save
     const fog = typeof q.fog === 'string' && q.fog.length === N * N && /^[01]+$/.test(q.fog) ? q.fog : b.fog;
     const at = Number.isInteger(q.at) && q.at! >= 0 && q.at! < N * N && t.h[q.at!] > 0 ? q.at! : b.at;
     return { ...b, ...q, fog, at, finds: Array.isArray(q.finds) ? q.finds.filter((f) => f in FIND) : [] } as Quest;
