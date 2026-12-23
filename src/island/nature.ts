@@ -14,8 +14,8 @@ export interface Spot { m: ModelName; x: number; y: number; z: number; ry: numbe
 
 /** Leaf paint per model: shade colour, sunlit colour. */
 const PAINT: Partial<Record<ModelName, [string, string]>> = {
-  tree1: ['#2F6B2C', '#9CC94B'], tree2: ['#35702B', '#A9CF55'], tree3: ['#2C6433', '#86BF4E'], pine1: ['#1F5138', '#5F9E54'], pine2: ['#235A3A', '#6FA957'],
-  bush: ['#2E6A34', '#8FC04C'], bushf: ['#2D6A3A', '#7DB855'], grass1: ['#5F8F36', '#BBD565'], grass2: ['#688F38', '#D3D57A'],
+  tree1: ['#2F6B2C', '#96B457'], tree2: ['#35702B', '#A0BA60'], tree3: ['#2C6433', '#82AC59'], pine1: ['#1F5138', '#5F9E54'], pine2: ['#235A3A', '#6FA957'],
+  bush: ['#2E6A34', '#8BAE58'], bushf: ['#2D6A3A', '#7CA65D'], grass1: ['#5F8F36', '#B2C46F'], grass2: ['#688F38', '#C8C982'],
 };
 const WIND: Partial<Record<ModelName, number>> = { grass1: 0.35, grass2: 0.4, flower1: 0.14, flower2: 0.14, clover: 0.1, fern: 0.1, plant: 0.12, bush: 0.05, bushf: 0.05, rock1: 0, rock2: 0, rock3: 0, pebble1: 0, pebble2: 0, mushroom: 0 };
 

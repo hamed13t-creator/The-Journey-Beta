@@ -9,11 +9,14 @@ import { look, geo, grp, add, BOX, CYL, SPH, TOR, M, bake, drop, hash } from './
 import { cellsOf, edgesOf, edgeKey, STEP, type Shape, type Side } from './shape';
 import type { Piece } from './interior';
 import { Land, TOP, skyDome } from './land';
+import { naturalColours } from './natural';
 import { Nature, dropNature, type ModelName, type Spot } from './nature';
 import { BUILD, tree, palm, rock, boat, springRock, shelter, dam, lighthouse, pieceModel, type ModelOpts } from './models';
-import { buildPerson, loadOutfits, type Look, type Person } from './people';
+import { buildPerson, loadPeople, type Look, type Person } from './people';
 import { N, idx, inside, footprint, turnedSize, decorAt, KINDS, LIGHT, WOODS, type Terrain, type Placed, type Size, type Kind, type Turn, type Level } from './world';
-import { buildAnimal, buildDonkey, buildOx, type Animal, type Pet } from './animals';
+import { buildAnimal, buildBeast, buildDonkey, buildOx, type Animal, type Pet } from './animals';
+import type { Adult } from './adults';
+import { hasBeast, loadBeasts, type Beast } from './beasts';
 import { findModel, steppingStones, seaCave, keepsakeModel, windmill, beacon } from './finds3d';
 import { FINDS, FORD, FIND, clearTiles, isSeen, pageReady, type FindId, type Keepsake } from './explore';
 
@@ -74,7 +77,7 @@ export class IslandView {
     look.light = light;
     this.rn = new THREE.WebGLRenderer({ antialias: !light, powerPreference: 'low-power' });
     this.rn.outputColorSpace = THREE.SRGBColorSpace;
-    this.rn.toneMapping = THREE.ACESFilmicToneMapping;
+    naturalColours(this.rn);
     this.rn.shadowMap.enabled = !light;
     this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.rn.shadowMap.autoUpdate = false;
@@ -100,7 +103,13 @@ export class IslandView {
     this.scene.add(this.itemsG, this.decorG, this.ghostG);
     this.land = new Land(t);
     this.buildGround();
-    void loadOutfits().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
+    void loadPeople().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
+    void loadBeasts().then((ok) => {                           // swap the simple animals for the real ones
+      if (!ok || this.dead) return;
+      if (this.pet) { const { a, joy, route } = this.pet, n = buildAnimal(a.userData.pet); n.position.copy(a.position); n.rotation.copy(a.rotation); this.ground0(n, 0.34); drop(a); this.scene.add(n); this.pet = { a: n, joy, moving: false, route }; }
+      if (this.donkey) { const a = this.donkey.a, n = buildDonkey(); n.position.copy(a.position); n.rotation.copy(a.rotation); this.ground0(n, 0.6); drop(a); this.scene.add(n); this.donkey = { a: n }; }
+      this.itemsG.children.forEach((o) => this.livestock(o)); this.animals = []; this.kick();
+    });
     void Nature.load(this.windT).then((n) => { if (!n || this.dead) return; this.nature = n; n.season.value = this.land.season.value; this.buildDecor(this.decorItems); this.rn.shadowMap.needsUpdate = true; this.kick(); });
 
     this.ro = new ResizeObserver(() => this.fit());
@@ -165,7 +174,7 @@ export class IslandView {
   }
   private readonly windT = { value: 0 };
   /** Sky colours shared by the dome, the haze and the reflections on the water. */
-  private readonly skyU = { top: { value: new THREE.Color('#3E8FD0') }, low: { value: new THREE.Color('#CFE6EA') }, glow: { value: new THREE.Color('#FFD9A0') }, night: { value: 0 } };
+  private readonly skyU = { top: { value: new THREE.Color('#5794C4') }, low: { value: new THREE.Color('#CFE6EA') }, glow: { value: new THREE.Color('#FFD9A0') }, night: { value: 0 } };
   private readonly lit = { value: 1 };
   private stars: THREE.Points | null = null;
   private dome!: THREE.Mesh;
@@ -351,14 +360,14 @@ export class IslandView {
   setItems(items: Placed[], opts: Record<string, ModelOpts> = this.opts) {
     this.opts = opts;
     drop(this.itemsG); this.itemsG = grp(); this.scene.add(this.itemsG);
-    this.animals = [];
+    this.animals = []; this.flock = [];
     for (const a of this.anchors.values()) a.el.remove();
     this.anchors.clear();
     for (const p of items) {
       const o = this.model(p.kind, p.x, p.z, p.r, opts[p.id], p);
       o.name = p.id;
       this.itemsG.add(o);
-      o.traverse((c) => { if (c.parent?.name === 'animals') this.animals.push(c); });
+      this.livestock(o);
       const el = document.createElement('button');
       el.className = 'anchor';
       el.dataset.id = p.id;
@@ -371,6 +380,70 @@ export class IslandView {
     if (this.insideId) { const f = this.roofPart(); if (f) f.visible = false; }
     this.rn.shadowMap.needsUpdate = true;
     this.kick();
+  }
+
+  /** The goats and hens of a pen: with the packed animals loaded, they walk about, eat and look around. */
+  private livestock(o: THREE.Object3D) {
+    const pen = o.getObjectByName('animals'); if (!pen) return;
+    for (const c of [...pen.children]) {
+      const kind = c.userData.kind as 'goat' | 'hen';
+      if (!hasBeast(kind)) { this.animals.push(c); continue; }
+      const a = buildBeast(kind); a.position.copy(c.position); a.rotation.copy(c.rotation); this.ground0(a, kind === 'goat' ? 0.42 : 0.2);
+      pen.remove(c); pen.add(a); this.flock.push({ a, home: a.position.clone(), to: null, until: this.flock.length * 0.9, eats: true });
+    }
+  }
+  private flock: { a: Animal; home: THREE.Vector3; to: THREE.Vector3 | null; until: number; eats: boolean }[] = [];
+  /** A soft shadow under someone who moves. */
+  private ground0(o: THREE.Object3D, size: number) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), blobMat()); sh.geometry.userData.own = true; sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(size, size * 1.5, 1); sh.renderOrder = 1; o.add(sh); }
+  /** One moment in the life of the pen: eat or look around for a while, then stroll to another spot near home. */
+  private live(T: number, dt: number) {
+    for (const f of this.flock) {
+      const b = f.a.userData.beast!, p = f.a.position;
+      if (f.to) {
+        const dx = f.to.x - p.x, dz = f.to.z - p.z, d = Math.hypot(dx, dz), v = f.a.userData.beast!.pace * 0.8;
+        turn(f.a, Math.atan2(dx, dz), Math.min(1, dt * 5));
+        if (d < 0.04) { f.to = null; f.until = T + 4 + Math.random() * 6; f.eats = Math.random() < 0.7; }
+        else { const k = Math.min(1, (v * dt) / d); p.x += dx * k; p.z += dz * k; }
+        b.go(v, T);
+      } else {
+        b.play(f.eats ? 'eat' : 'idle', T);
+        if (T > f.until) {
+          const r = Math.random() * 6.283, l = 0.15 + Math.random() * 0.25, to = f.home.clone().add(new THREE.Vector3(Math.cos(r) * l, 0, Math.sin(r) * l)), room = b.length * 0.9;
+          if (this.flock.some((o) => o !== f && o.a.parent === f.a.parent && (o.to ?? o.a.position).distanceTo(to) < Math.max(room, o.a.userData.beast!.length * 0.8))) f.until = T + 0.4; else f.to = to;      // not on top of a friend
+        }
+      }
+      b.pose(T);
+    }
+  }
+  /** Animals that follow stand on the ground under them, not at the height of the child; stepping stones count as ground. */
+  private footing(a: THREE.Object3D, kid: THREE.Object3D) {
+    const x = Math.floor(a.position.x + N / 2), z = Math.floor(a.position.z + N / 2), y = inside(x, z) && idx(x, z) === FORD ? kid.position.y : this.land.at(a.position.x, a.position.z);
+    a.position.y += (y - a.position.y) * 0.35;
+  }
+  /** The camera follows the explorer unless the child has moved it. */
+  private camAfter(o: THREE.Object3D) { if (this.follow) { this.target.x += (o.position.x - this.target.x) * 0.08; this.target.y += (o.position.z + 1.2 - this.target.y) * 0.08; } }
+  /** How fast something really moves (units per second), a little smoothed. Ask once per frame. */
+  private speedOf(o: THREE.Object3D, T: number): number {
+    const g = (o.userData.gait ??= { x: o.position.x, z: o.position.z, T, v: 0 }) as { x: number; z: number; T: number; v: number }, dt = T - g.T;
+    if (dt > 0) { const v = Math.hypot(o.position.x - g.x, o.position.z - g.z) / dt; g.v += (Math.min(6, v) - g.v) * Math.min(1, dt * 8); g.x = o.position.x; g.z = o.position.z; g.T = T; }
+    return Math.max(0.1, g.v);
+  }
+  /** An axe in the hands while a person cuts wood. */
+  private axe(id: string, a: Adult, on: boolean) {
+    let o = this.axes.get(id); if (o && o.parent !== a.bone.hand_r) { o.removeFromParent(); o = undefined; }
+    if (on && !o) {
+      o = grp(-0.1, -0.03, 0); add(CYL(0.028, 0.034, 0.85, 7), M('#8A5A30'), 0, 0, 0.25, o).rotation.x = Math.PI / 2;
+      add(BOX(0.05, 0.1, 0.1), M('#8F989D'), 0, 0, 0.61, o); add(BOX(0.028, 0.11, 0.17), M('#A9B1B5'), 0, -0.1, 0.61, o);
+      a.bone.hand_r.add(o); this.axes.set(id, o);
+    }
+    if (o) o.visible = on;
+  }
+  private axes = new Map<string, THREE.Object3D>();
+  /** Walk or run at the speed something really moves, or stand still. */
+  private gait(o: THREE.Object3D, b: Beast, moving: boolean, still: 'idle' | 'eat', T: number) {
+    const v = this.speedOf(o, T);
+    if (moving) b.go(v, T); else b.play(still, T);
+    b.pose(T);
   }
 
   /* ---------- the hut plan on the ground, and inside the hut ---------- */
@@ -470,7 +543,7 @@ export class IslandView {
   /** Put a person on a tile (about a quarter of a tile wide). `face` turns them toward another tile. */
   setPerson(id: string, look: Partial<Look> | null, x: number, z: number, face?: [number, number]) {
     let e = this.people.get(id);
-    if (!look) { if (e) { this.scene.remove(e.p); this.people.delete(id); this.kick(); } return; }
+    if (!look) { if (e) { drop(e.p); this.people.delete(id); this.kick(); } return; }
     if (!e || JSON.stringify(e.p.userData.look) !== JSON.stringify(look)) {
       e = this.dress(id, look);
     }
@@ -483,8 +556,8 @@ export class IslandView {
   }
   /** Build a person in their clothes (again when the clothes change or have just loaded). */
   private dress(id: string, look: Partial<Look>) {
-    const old = this.people.get(id); if (old) this.scene.remove(old.p);
-    const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(id === 'kid' ? 0.29 : 0.33);
+    const old = this.people.get(id); if (old) drop(old.p);
+    const p = buildPerson(look, true); bake(p, false); p.scale.setScalar(p.userData.who === 'kid' ? 0.42 : p.userData.adult ? 0.36 : id === 'kid' ? 0.29 : 0.33);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), blobMat()); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.05; sh.renderOrder = 1; p.add(sh);
     const e = { ...(old ?? { wave: 0 }), p }; this.people.set(id, e); this.scene.add(p);
     return e;
@@ -501,7 +574,7 @@ export class IslandView {
     const home = e.p.position.clone();
     this.walks.push({ id, a: at(to[0], to[1]), b: at(from[0], from[1]), t0: performance.now(), leg, trips, prop });
     this.kick();
-    const per = prop ? 2.5 : 2;
+    const per = prop ? 2 + CHOP / leg : 2;
     return new Promise((r) => setTimeout(() => { e.p.position.copy(home); this.showProp(id, null); this.kick(); r(); }, trips * leg * per + 60));
   }
   /** A log or a bundle of reeds on a person's shoulder (made once, then shown or hidden). */
@@ -510,7 +583,7 @@ export class IslandView {
     let pr = this.props.get(id);
     if (kind && (!pr || pr.userData.kind !== kind || pr.parent !== e.p)) {
       if (pr) pr.removeFromParent();
-      pr = grp(0.32, 1.3, 0, e.p); pr.userData.kind = kind;
+      const kid = e.p.userData.who === 'kid', real = !!e.p.userData.adult; pr = kid ? grp(-0.25, 1.03, 0.1, e.p) : real ? grp(-0.34, 1.62, 0.12, e.p) : grp(0.32, 1.3, 0, e.p); if (kid) pr.scale.setScalar(0.8); pr.userData.kind = kind;
       const m = add(kind === 'log' ? CYL(0.1, 0.1, 1.7, 7) : CYL(0.16, 0.12, 1.3, 7), M(kind === 'log' ? '#A86A3A' : '#E2B85C'), 0, 0, 0, pr);
       m.rotation.x = Math.PI / 2 - 0.25;
       if (kind === 'reeds') add(TOR(0.15, 0.025, 4, 10), M('#8A6A2E'), 0, 0, 0.1, pr).rotation.x = 0.25;   // the rope tie
@@ -563,7 +636,7 @@ export class IslandView {
   setPet(kind: Pet | null, tile?: number) {
     if (this.pet) { drop(this.pet.a); this.pet = null; }
     if (kind) {
-      const a = buildAnimal(kind); this.scene.add(a);
+      const a = buildAnimal(kind); this.scene.add(a); if (a.userData.beast) this.ground0(a, 0.34);
       this.pet = { a, joy: 0, moving: false };
       if (tile !== undefined) a.position.copy(this.at(tile));
       a.rotation.y = YAW;
@@ -597,7 +670,7 @@ export class IslandView {
   setSky(k: number, fireAt?: { x: number; z: number }) {
     this.sky = Math.min(1, Math.max(0, k));
     const mix3 = (a: string, b: string, c: string) => this.sky < 0.5 ? new THREE.Color(a).lerp(new THREE.Color(b), this.sky * 2) : new THREE.Color(b).lerp(new THREE.Color(c), (this.sky - 0.5) * 2);
-    this.skyU.top.value.copy(mix3('#3E8FD0', '#5A5E9E', '#0B1536'));
+    this.skyU.top.value.copy(mix3('#5794C4', '#5A5E9E', '#0B1536'));
     this.skyU.low.value.copy(mix3('#CFE6EA', '#F2A671', '#24345F'));
     this.skyU.glow.value.copy(mix3('#FFD9A0', '#FF9450', '#1B2A55'));
     this.skyU.night.value = this.sky; this.lit.value = 1 - 0.8 * this.sky ** 1.6;
@@ -796,6 +869,8 @@ export class IslandView {
   /* ---------- drawing ---------- */
   /** Last time anything changed or the child touched the island; gentle idle life sleeps 20 s after it (battery). */
   private woke = performance.now();
+  private lived = 0;
+  private dt = 0.016;                                          // seconds since the frame before
   kick() { this.woke = performance.now(); this.need = Math.max(this.need, 2); if (!this.raf) this.raf = requestAnimationFrame((n) => this.loop(n)); }
 
   private loop(now: number) {
@@ -813,6 +888,8 @@ export class IslandView {
       if (this.house && this.glow >= 0.3) this.house.userData.beam.rotation.y = T * 0.35;
       this.animals.forEach((a, i) => { a.position.y = Math.max(0, Math.sin(T * 2.2 + i * 1.7)) * 0.03; a.rotation.y += Math.sin(T * 0.5 + i) * 0.004; });
     }
+    if (this.flock.length && (idle || this.need > 0)) this.live(T, Math.min(0.1, T - this.lived));
+    this.dt = Math.min(0.1, Math.max(0, T - this.lived)); this.lived = T;
     if (this.millG && (idle || this.need > 0)) { const s = this.millG.getObjectByName('sails'); if (s) s.rotation.z = 0.35 - T * 0.9; }
     if (this.farG) this.farG.material.opacity = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0][Math.floor(T * 2.4) % 10];
     if (this.sail) {
@@ -839,11 +916,11 @@ export class IslandView {
         e.p.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
         tripPose.set(w.id, 'walk');
       } else {
-        const trip = Math.floor(t / 2.5), u = t - trip * 2.5;
+        const work = CHOP / w.leg, trip = Math.floor(t / (2 + work)), u = t - trip * (2 + work);      // out, one full swing of the axe, back
         if (trip >= w.trips) return false;
         if (u < 1) { e.p.position.lerpVectors(w.b, w.a, u); e.p.rotation.y = Math.atan2(w.a.x - w.b.x, w.a.z - w.b.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, null); }
-        else if (u < 1.5) { e.p.position.copy(w.a); tripPose.set(w.id, 'chop'); }
-        else { e.p.position.lerpVectors(w.a, w.b, u - 1.5); e.p.rotation.y = Math.atan2(w.b.x - w.a.x, w.b.z - w.a.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, w.prop); }
+        else if (u < 1 + work) { e.p.position.copy(w.a); tripPose.set(w.id, 'chop'); }
+        else { e.p.position.lerpVectors(w.a, w.b, u - 1 - work); e.p.rotation.y = Math.atan2(w.b.x - w.a.x, w.b.z - w.a.z); tripPose.set(w.id, 'walk'); this.showProp(w.id, w.prop); }
       }
       this.need = Math.max(this.need, 2);
       return true;
@@ -853,8 +930,12 @@ export class IslandView {
       const pose = tripPose.get(id);
       const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk';
       if (u.adult) {
-        u.adult.play(moving ? 'walk' : pose === 'chop' ? 'fix' : 'idle', T); u.adult.pose(T, waving && !moving);
-        if (moving || waving) this.need = Math.max(this.need, 2);
+        const load = !!this.props.get(id)?.visible, tool = pose === 'chop' ? this.walks.find((w) => w.id === id)?.prop : undefined;
+        if (moving) u.adult.go(this.speedOf(e.p, T) / e.p.scale.x, T, load ? 'carry' : 'walk'); else { this.speedOf(e.p, T); u.adult.play(tool === 'reeds' ? 'fix' : pose === 'chop' ? 'chop' : waving ? 'wave' : 'idle', T); }
+        this.axe(id, u.adult, tool === 'log');
+        u.adult.pose(T);
+        if (moving || waving || pose) this.need = Math.max(this.need, 2);
+        if (id === 'kid') { if (moving) this.camAfter(e.p); this.petFollow(e.p, now, T); this.donkeyFollow(e.p, T); }
         continue;
       }
       if (pose === 'chop') {
@@ -867,13 +948,11 @@ export class IslandView {
         u.legs[0].rotation.x = sw * 0.7; u.legs[1].rotation.x = -sw * 0.7;
         u.arms[0].rotation.x = -sw * 0.6; u.arms[1].rotation.x = sw * 0.6;
         u.body.position.y = Math.abs(Math.cos(T * 12)) * 0.06;
-        if (u.bend) { u.bend[0].rotation.x = -0.35 - Math.max(0, sw) * 0.5; u.bend[1].rotation.x = -0.35 - Math.max(0, -sw) * 0.5; u.bend[2].rotation.x = Math.max(0, -sw) * 0.9 + 0.1; u.bend[3].rotation.x = Math.max(0, sw) * 0.9 + 0.1; }
-        if (id === 'kid' && this.follow) { this.target.x += (e.p.position.x - this.target.x) * 0.08; this.target.y += (e.p.position.z + 1.2 - this.target.y) * 0.08; }
+        if (id === 'kid') this.camAfter(e.p);
         this.need = Math.max(this.need, 2);
       } else {
         u.legs[0].rotation.x = 0; u.legs[1].rotation.x = 0; u.arms[0].rotation.x = 0;
         u.arms[1].rotation.x = 0;
-        if (u.bend) { u.bend[0].rotation.x = u.bend[1].rotation.x = -0.18; u.bend[2].rotation.x = u.bend[3].rotation.x = 0; }
         u.body.position.y = Math.abs(Math.sin(T * 2.4)) * 0.03;
       }
       u.arms[1].rotation.z = waving ? 2.6 + Math.sin(T * 9) * 0.3 : 0.14;
@@ -926,18 +1005,23 @@ export class IslandView {
     let moving = false;
     if (p.route) moving = this.stepRoute(p.route, a, now);
     else {
-      const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.45 + 0.18, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.45);
+      const want = beside(kid, 0.3, 0.42);
       const d = want.clone().sub(a.position); d.y = 0;
       const dist = d.length();
       if (dist > 0.12) {
         moving = true;
-        const sp = Math.min(dist, 0.045 + dist * 0.04);
+        const sp = Math.min(dist, (1.6 + dist * 2.4) * this.dt);           // quicker when left behind
         a.position.addScaledVector(d.normalize(), sp);
-        a.position.y += (kid.position.y - a.position.y) * 0.2;
+        this.footing(a, kid);
         const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.25;
       }
     }
     const joy = now < p.joy;
+    if (u.beast) {
+      this.gait(a, u.beast, moving, 'idle', T); u.beast.root.position.y = joy ? Math.abs(Math.sin(T * 10)) * 0.08 : 0;
+      if (moving || joy) this.need = Math.max(this.need, 2);
+      return;
+    }
     const sw = Math.sin(T * 16);
     u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.6 : 0; });
     u.tail.rotation.y = Math.sin(T * (joy ? 20 : 6)) * (joy || !moving ? 0.6 : 0.2);
@@ -951,7 +1035,7 @@ export class IslandView {
   setDonkey(on: boolean, tile?: number) {
     if (this.donkey) { drop(this.donkey.a); this.donkey = null; }
     if (on) {
-      const a = buildDonkey(); this.scene.add(a); this.donkey = { a };
+      const a = buildDonkey(); this.scene.add(a); if (a.userData.beast) this.ground0(a, 0.6); this.donkey = { a };
       const k = this.people.get('kid')?.p;
       if (tile !== undefined) a.position.copy(this.at(tile)); else if (k) a.position.set(k.position.x - 0.6, k.position.y, k.position.z - 0.3);
       a.rotation.y = YAW;
@@ -961,15 +1045,16 @@ export class IslandView {
   private donkeyFollow(kid: THREE.Object3D, T: number) {
     const d0 = this.donkey; if (!d0) return;
     const a = d0.a, u = a.userData;
-    const want = new THREE.Vector3(kid.position.x - Math.sin(kid.rotation.y) * 0.75 - 0.2, kid.position.y, kid.position.z - Math.cos(kid.rotation.y) * 0.75);
+    const want = beside(kid, 0.85, -0.6);
     const d = want.clone().sub(a.position); d.y = 0;
     const dist = d.length(), moving = dist > 0.15;
     if (moving) {
-      a.position.addScaledVector(d.normalize(), Math.min(dist, 0.035 + dist * 0.035));
-      a.position.y += (kid.position.y - a.position.y) * 0.2;
+      a.position.addScaledVector(d.normalize(), Math.min(dist, (1.2 + dist * 2) * this.dt));
+      this.footing(a, kid);
       const yaw = Math.atan2(d.x, d.z), dd = Math.atan2(Math.sin(yaw - a.rotation.y), Math.cos(yaw - a.rotation.y)); a.rotation.y += dd * 0.2;
       this.need = Math.max(this.need, 2);
     }
+    if (u.beast) { this.gait(a, u.beast, moving, T % 14 < 9 ? 'eat' : 'idle', T); return; }                       // grazes when still
     const sw = Math.sin(T * 11);
     u.legs.forEach((l, i) => { l.rotation.x = moving ? (i % 3 === 0 ? sw : -sw) * 0.45 : 0; });
     u.tail.rotation.z = Math.sin(T * 3) * 0.3;
@@ -1004,7 +1089,8 @@ export class IslandView {
         const p = pts[i], q = pts[i + 1];
         team.position.lerpVectors(p, q, Math.min(1, f));
         team.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-        const sw = Math.sin(performance.now() / 120);
+        const sw = Math.sin(performance.now() / 120), T = performance.now() / 1000;
+        for (const ox of [a, b]) if (ox.userData.beast) { ox.userData.beast.go(p.distanceTo(q) / (ms / 1000), T); ox.userData.beast.pose(T); }
         for (const ox of [a, b]) ox.userData.legs.forEach((l, j) => { l.rotation.x = (j % 3 === 0 ? sw : -sw) * 0.35; });
         this.kick();
         if (k >= segs) { setTimeout(() => { drop(team); this.kick(); done(); }, 300); return; }
@@ -1085,6 +1171,12 @@ function textSprite(text: string): THREE.Sprite {
 const STONE = new THREE.Color(3.4, 2.9, 2.5);
 let BLOB: THREE.MeshBasicMaterial | null = null;
 /** A soft contact shadow under people. */
+/** A place behind and to the side of someone, seen from where they look. */
+const beside = (o: THREE.Object3D, back: number, side: number) => { const s = Math.sin(o.rotation.y), c = Math.cos(o.rotation.y); return new THREE.Vector3(o.position.x - s * back + c * side, o.position.y, o.position.z - c * back - s * side); };
+/** One swing of the axe (ms): the length of the chop movement. */
+const CHOP = 1400;
+/** Turn something toward an angle, the short way round. */
+const turn = (o: THREE.Object3D, to: number, k: number) => { o.rotation.y += Math.atan2(Math.sin(to - o.rotation.y), Math.cos(to - o.rotation.y)) * k; };
 const blobMat = () => (BLOB ??= new THREE.MeshBasicMaterial({ map: haloTex(), color: '#0d1a10', transparent: true, opacity: 0.55, depthWrite: false }));
 let HALO: THREE.Texture | null = null;
 /** A soft round glow (made once). */

@@ -30,9 +30,17 @@ const PEOPLE = [
   { n: 'tamo', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_SimpleParted', body: 4200 },
   { n: 'mira', sex: 'Female', outfit: 'Female_Ranger', hair: 'Hair_Long', skip: /Hood|Pauldron/, body: 4200 },
   { n: 'noor', sex: 'Female', outfit: 'Female_Peasant', hood: 'Female_Ranger', body: 4200 },
-  // children: the plain tunic body for everyone, rebuilt to a child's proportions
-  { n: 'kidA', sex: 'Female', outfit: 'Male_Peasant', hair: 'Hair_Buns', body: 3600, child: true },
-  { n: 'kidB', sex: 'Female', outfit: 'Male_Peasant', hair: 'Hair_SimpleParted', body: 3600, child: true },
+  { n: 'oki', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_Buzzed', beard: true, body: 4200 },
+  // children: one body for every child, rebuilt to a child's proportions, in two kinds of clothes, plus loose hair pieces
+  { n: 'kid', sex: 'Female', outfit: 'Male_Peasant', body: 3600, child: true },
+  { n: 'kid_head', sex: 'Female', child: true },
+  { n: 'kid_ranger', outfit: 'Female_Ranger', skip: /Hood|Pauldron/, body: 3800, child: true },
+  { n: 'hair_parted', hair: 'Hair_SimpleParted', child: true, wide: true },
+  { n: 'hair_buzz', hair: 'Hair_BuzzedFemale', child: true },
+  { n: 'hair_long', hair: 'Hair_Long', child: true },
+  { n: 'hair_swept', hair: 'Hair_Buns', piece: (lo, hi) => !(hi[0] - lo[0] < 0.11 && hi[2] < 0), child: true },
+  { n: 'hair_buns', hair: 'Hair_Buns', piece: (lo, hi) => hi[0] - lo[0] < 0.11 && hi[2] < 0, child: true, tris: 360 },
+  { n: 'hood', hood: 'Female_Ranger', child: true },
 ];
 /** A child next to a grown-up: short legs and arms, narrow shoulders, a head almost as big. [x, y, z] around each joint. */
 const SMALL = (b) => (/thigh|calf/.test(b) ? [0.74, 0.62, 0.74] : /foot|ball/.test(b) ? [0.8, 0.72, 0.74] : /upperarm|lowerarm/.test(b) ? [0.66, 0.74, 0.74] : /hand/.test(b) ? [0.74, 0.74, 0.74] : /clavicle/.test(b) ? [0.66, 0.7, 0.72] : b === 'neck_01' ? [0.62, 0.5, 0.62] : b === 'Head' ? [1.06, 1.06, 1.06] : [0.68, 0.7, 0.74]);
@@ -152,29 +160,77 @@ function friendly(v, e, brow, child) {
   if (child) { const low = Math.max(0, Math.min(1, (e[1] - 0.03 - v[1]) / 0.07)); if (v[2] > e[2] - 0.09) { out[0] *= 1 - low * 0.1; out[1] += low * 0.014; } const cheek = near([s * 0.045, e[1] - 0.045, e[2] - 0.01], 0.028); out[0] += s * cheek * 0.006; out[2] += cheek * 0.005; }
   return out;
 }
+/** Keep only the loose parts of a hairstyle that pass `want(low corner, high corner)`, measured in head space. */
+function loose(idx, P, want, head, scale) {
+  const up = new Map(), key = (v) => [0, 1, 2].map((m) => Math.round(P[v * 3 + m] * 3000)).join(), id = new Map(), of = (v) => { const k = key(v); if (!id.has(k)) { id.set(k, v); up.set(v, v); } return id.get(k); };
+  const find = (v) => { while (up.get(v) !== v) v = up.get(v); return v; };
+  for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [0, 1, 2].map((m) => find(of(idx[t + m]))); up.set(a, b); up.set(find(c), find(b)); }
+  const box = new Map(); for (const v of idx) { const r = find(of(v)), b = box.get(r) ?? [[9, 9, 9], [-9, -9, -9]]; for (let m = 0; m < 3; m++) { const x = (P[v * 3 + m] / scale - head[m]) / HEAD; b[0][m] = Math.min(b[0][m], x); b[1][m] = Math.max(b[1][m], x); } box.set(r, b); }
+  const out = []; for (let t = 0; t < idx.length; t += 3) if (want(...box.get(find(of(idx[t]))))) out.push(idx[t], idx[t + 1], idx[t + 2]);
+  return Uint32Array.from(out);
+}
+/**
+ * A child's clothes are cut along clean lines into areas the avatar maker can dye on their own. Added to the kinds above:
+ * 6 trousers, 7 shoes, 8 stripes, 9 lower sleeve (leather), 10 trousers below the knee, 11 the open front of a jacket,
+ * 12 where stripes cross the front, 13 lower sleeve (cloth), 14 leather on the body,
+ * 15 where stripes cross that leather.
+ */
+function zones(idx, names, src, rest, out) {
+  const at = (b) => rest[IX(b)], sleeve = at('upperarm_l')[0] + (at('lowerarm_l')[0] - at('upperarm_l')[0]) * 0.62, knee = at('calf_l')[1] + (at('thigh_l')[1] - at('calf_l')[1]) * 0.22, hem = at('pelvis')[1] + 0.03, top = at('clavicle_l')[1] - 0.04, band = (top - hem) / 6, front = 0.055;
+  const corner = (v) => ({ p: src.P.slice(v * 3, v * 3 + 3), c: src.C.slice(v * 3, v * 3 + 3), k: src.K[v], j: src.J[v] }), lerp = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
+  const cut = (list, axis, value) => list.flatMap((t) => {
+    const s = t.map((v) => v.p[axis] - value); if (s.every((x) => x > -1e-4) || s.every((x) => x < 1e-4)) return [t];
+    const i = s.findIndex((x, m) => (x > 0) !== (s[(m + 1) % 3] > 0) && (x > 0) !== (s[(m + 2) % 3] > 0)), [a, b, c] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]], [x, y, z] = [s[i], s[(i + 1) % 3], s[(i + 2) % 3]];
+    const mix = (u, v, k) => ({ p: lerp(u.p, v.p, k), c: lerp(u.c, v.c, k), k: k < 0.5 ? u.k : v.k, j: lerp(u.j, v.j, k) }), ab = mix(a, b, x / (x - y)), ac = mix(a, c, x / (x - z));
+    return [[a, ab, ac], [ab, b, c], [ab, c, ac]];
+  });
+  const map = new Map();
+  for (const part of ['Arms', 'Legs', 'Feet', 'Body']) {
+    let list = []; for (let t = 0; t < idx.length; t += 3) if (names[t].includes('_' + part)) list.push([corner(idx[t]), corner(idx[t + 1]), corner(idx[t + 2])]);
+    if (part === 'Arms') list = cut(cut(list, 0, sleeve), 0, -sleeve);
+    if (part === 'Legs') list = cut(list, 1, knee);
+    if (part === 'Body') { for (let i = 1; i < 6; i++) list = cut(list, 1, hem + band * i); list = cut(cut(list, 0, front), 0, -front); }
+    for (const t of list) {
+      const m = [0, 1, 2].map((i) => (t[0].p[i] + t[1].p[i] + t[2].p[i]) / 3), stripe = Math.floor((m[1] - hem) / band) % 2 === 1 && m[1] > hem, open = Math.abs(m[0]) < front && m[2] > 0;
+      for (const v of t) {
+        const k = part === 'Legs' ? (m[1] < knee ? 10 : 6) : part === 'Feet' ? 7 : part === 'Arms' ? (v.k !== 1 && Math.abs(m[0]) > sleeve ? (v.k === 2 ? 13 : 9) : v.k) : v.k !== 2 ? (v.k === 0 ? (stripe ? 15 : 14) : v.k) : open ? (stripe ? 12 : 11) : stripe ? 8 : 2;
+        const id = k + ',' + v.p.map((x) => Math.round(x * 4000)).join() + ',' + v.c.map((x) => x >> 3).join();
+        if (!map.has(id)) {
+          map.set(id, out.pos.length / 3); out.pos.push(...v.p); out.col.push(...v.c.map(Math.round), k);
+          const o = v.j.map((w, b) => [w, b]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = o.reduce((q, x) => q + x[0], 0), u = o.map((x) => Math.round((x[0] / s) * 255)); u[0] += 255 - u.reduce((q, x) => q + x, 0);
+          out.jnt.push(...o.map((x) => x[1])); out.wgt.push(...u);
+        }
+        out.index.push(map.get(id));
+      }
+    }
+  }
+}
 const pixels = new Map();
 const image = async (tex) => { const k = tex.getURI() || tex.getName(); if (!pixels.has(k)) pixels.set(k, await sharp(Buffer.from(tex.getImage())).resize(1024, 1024).ensureAlpha().raw().toBuffer()); return pixels.get(k); };
 const B = join(BASE, 'Base Characters/Godot - UE'), H = join(BASE, 'Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)');
 const people = [];
 for (const who of PEOPLE) {
   const parts = [
-    [join(OUTFITS, who.outfit + '.gltf'), (n) => !(who.skip?.test(n)), who.body, 'cloth'],
-    [join(B, `Superhero_${who.sex}_FullBody.gltf`), () => true, 2600, 'head'],
-    ...(who.hair ? [[join(H, who.hair + '.gltf'), () => true, 1000, 'hair']] : []),
+    ...(who.outfit ? [[join(OUTFITS, who.outfit + '.gltf'), (n) => !(who.skip?.test(n)), who.body, 'cloth']] : []),
+    ...(who.sex ? [[join(B, `Superhero_${who.sex}_FullBody.gltf`), () => true, 2600, 'head']] : []),
+    ...(who.hair ? [[join(H, who.hair + '.gltf'), () => true, who.tris ?? 1000, 'hair']] : []),
+    ...(who.beard ? [[join(H, 'Hair_Beard.gltf'), () => true, 500, 'hair']] : []),
     ...(who.hood ? [[join(OUTFITS, who.hood + '.gltf'), (n) => /Hood/.test(n), 900, 'hood']] : []),
   ];
   const size = (b) => (who.child ? SMALL(b) : [1, 1, 1]);
   const pos = [], col = [], jnt = [], wgt = [], index = []; let rest = null, scale = 1, tris = 0;
+  // everyone of one size shares one skeleton: a child's is the plain tunic's
+  const frame = await io.read(join(OUTFITS, (who.child ? 'Male_Peasant' : who.outfit) + '.gltf')), F0 = {}; frame.getRoot().listNodes().forEach((n) => { F0[n.getName()] = n.getWorldMatrix().slice(12, 15); });
+  {
+    // each joint keeps its place on the (possibly smaller) bone above it
+    const W = F0; rest = []; BONES.forEach((b, i) => { const p = PAR[i]; if (p < 0) { rest.push([...W[b]]); return; } const k = size(BONES[p]), o = W[BONES[p]]; rest.push(W[b].map((x, m) => rest[p][m] + (x - o[m]) * k[m])); });
+    const low = (W.foot_l[1]) * size('foot_l')[1] - rest[BONES.indexOf('foot_l')][1]; rest.forEach((p) => { p[1] += low; });
+    scale = HEIGHT / (W.Head[1] + 0.25 * HEAD);
+  }
   for (const [file, want, target, kind] of parts) {
     const doc = await io.read(file), W = {}; doc.getRoot().listNodes().forEach((n) => { W[n.getName()] = n.getWorldMatrix().slice(12, 15); });
-    if (!rest) {
-      // each joint keeps its place on the (possibly smaller) bone above it
-      rest = []; BONES.forEach((b, i) => { const p = PAR[i]; if (p < 0) { rest.push([...W[b]]); return; } const k = size(BONES[p]), o = W[BONES[p]]; rest.push(W[b].map((x, m) => rest[p][m] + (x - o[m]) * k[m])); });
-      const low = (W.foot_l[1]) * size('foot_l')[1] - rest[BONES.indexOf('foot_l')][1]; rest.forEach((p) => { p[1] += low; });
-      scale = HEIGHT / (W.Head[1] + 0.25 * HEAD);
-    }
     const eyes = kind === 'head' ? eyesOf(doc) : null;
-    const P = [], C = [], K = [], J = [], I = [], pieces = [], Y = [], X = [], head = W.Head;
+    const P = [], C = [], K = [], J = [], I = [], pieces = [], lined = new Set(), Y = [], X = [], head = W.Head;
     for (const n of doc.getRoot().listNodes().filter((x) => x.getMesh() && want(x.getName()))) {
       const names = n.getSkin().listJoints().map((j) => j.getName());
       for (const p of n.getMesh().listPrimitives()) {
@@ -208,19 +264,28 @@ for (const who of PEOPLE) {
           const v = [at + ix[t], at + ix[t + 1], at + ix[t + 2]];
           // only the head and the neck of a base character, down to just inside the collar
           if (kind === 'head' && !v.every((x) => Y[x] > W.neck_01[1] - 0.05 && Math.abs(X[x]) < 0.16)) continue;
+          // nor its shoulders, which would poke through the shirt
+          if (kind === 'head' && v.some((x) => Y[x] < W.neck_01[1] + 0.03 && Math.abs(X[x]) > 0.07)) continue;
+          // the pack hides a whole arm inside the sleeves: where the simplified cloth has a gap, that shows as lining
+          if (kind === 'cloth' && K[v[0]] === 1 && /Male_Peasant_Arms/.test(n.getName()) && v.every((x) => Math.abs(X[x]) < 0.47)) for (const x of v) lined.add(x);
           I.push(...v);
         }
-        pieces.push([from, I.length - from]);
+        pieces.push([from, I.length - from, n.getName()]);
       }
     }
+    for (const x of lined) { K[x] = 2; C.splice(x * 3, 3, 120, 112, 100); }
     const seen = new Map(), to = Uint32Array.from({ length: P.length / 3 }, (_, v) => { const q = K[v] + ',' + [0, 1, 2].map((m) => Math.round(P[v * 3 + m] * 2000)).join(); if (!seen.has(q)) seen.set(q, v); return seen.get(q); });
     let idx = Uint32Array.from(I, (v) => to[v]);
-    if (kind === 'hair' && who.n === 'kidB') { const o = plus(rest[IX('Head')].map((x) => x * scale), [0, 0.12, 0]); for (let i = 0; i < P.length; i++) P[i] = o[i % 3] + (P[i] - o[i % 3]) * [1.05, 1.05, 1.12][i % 3] - (i % 3 === 2 ? 0.012 : 0); }
+    if (who.piece) idx = loose(idx, P, who.piece, rest[IX('Head')], scale);
+    if (kind === 'hair' && who.wide) { const o = plus(rest[IX('Head')].map((x) => x * scale), [0, 0.12, 0]); for (let i = 0; i < P.length; i++) P[i] = o[i % 3] + (P[i] - o[i % 3]) * [1.05, 1.05, 1.12][i % 3] - (i % 3 === 2 ? 0.012 : 0); }
     const F = Float32Array.from(C, (x) => x / 255), cw = kind === 'head' ? 0.8 : kind === 'cloth' ? 0.9 : 0.35;
-const total = idx.length, PF = Float32Array.from(P), done = [];
+    const total = idx.length, PF = Float32Array.from(P), done = [];
     // each piece on its own, so that small ones (shoes, belts) keep their share
-    for (const [from, count] of pieces) if (count) done.push(...MeshoptSimplifier.simplifyWithAttributes(idx.slice(from, from + count), PF, 3, F, 3, [cw, cw, cw], null, Math.floor((target * count) / total) * 3, 0.06, ['Prune'])[0]);
+    const names = [];
+    if (who.piece) pieces.splice(0, pieces.length, [0, idx.length, 'hair']);
+    for (const [from, count, name] of pieces) if (count) { done.push(...MeshoptSimplifier.simplifyWithAttributes(idx.slice(from, from + count), PF, 3, F, 3, [cw, cw, cw], null, Math.min(count, Math.floor((target * count) / total) * 3), 0.06, ['Prune'])[0]); while (names.length < done.length) names.push(name); }
     idx = Uint32Array.from(done);
+    if (who.child && kind === 'cloth') { zones(idx, names, { P, C, K, J }, rest.map((p) => p.map((x) => x * scale)), { pos, col, jnt, wgt, index }); tris += index.length / 3; console.log(' ', who.n, kind, I.length / 3, '->', index.length / 3); continue; }
     const map = new Map();
     for (const v of idx) {
       if (!map.has(v)) {

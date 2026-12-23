@@ -93,7 +93,7 @@ export class Land {
     const per = look.light ? 2.5 : 4, pad = 5, n = (N + pad * 2) * per, g = new THREE.BufferGeometry();
     const P = new Float32Array((n + 1) * (n + 1) * 3), C = new Float32Array((n + 1) * (n + 1) * 3);
     const col = (h: string) => new THREE.Color(h);
-    const sand = col('#EBCF95'), wet = col('#B99763'), sea = col('#A9A07A'), g1 = col('#6E9C3B'), g2 = col('#8DB34A'), g3 = col('#557F33'), dry = col('#B7B152'), hill = col('#5F8A3A'), earth = col('#8C6A45'), rock = col('#8B8578'), mud = col('#7A6A48'), c = new THREE.Color();
+    const sand = col('#EBCF95'), wet = col('#B99763'), sea = col('#A9A07A'), g1 = col('#74934A'), g2 = col('#90A85B'), g3 = col('#5C7A41'), dry = col('#B7B152'), hill = col('#66834A'), earth = col('#8C6A45'), rock = col('#8B8578'), mud = col('#7A6A48'), c = new THREE.Color();
     const Y = (i: number, j: number) => P[(j * (n + 1) + i) * 3 + 1];
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
       const o = (j * (n + 1) + i) * 3, wx = i / per - pad - HALF, wz = j / per - pad - HALF;
