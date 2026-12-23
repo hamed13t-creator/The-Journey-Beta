@@ -60,3 +60,13 @@ export async function field(T) {
   if (await T.when(() => document.querySelector('[data-do=water].sc-pin, [data-do=egg0].sc-pin'), 60000).then(() => T.has('[data-do=water].sc-pin'))) { await T.step(600); await T.shot('no-rain'); await go(T, 'water'); await T.step(6000); await T.shot('the-sun-drinks'); await go(T, 'cover'); await T.when(() => document.querySelector('[data-do=water].next')); await go(T, 'water'); await T.step(5000); await T.shot('under-a-blanket'); }
   for (let i = 0; i < 3; i++) await go(T, `egg${i}`); for (const ms of [6000, 3300]) { held = 0; await hold(T, 'milk', async () => (held += 200) > ms); await T.step(1200); await T.shot(`milk-${ms}`); } return n;
 }
+
+export async function workshop(T) {
+  await T.until(`[data-do=window]${pins}`, 60000); await T.shot('a-dark-shed'); await go(T, 'window'); await T.step(3200); const n = await calls(T); await T.shot('shapes-on-the-wall');
+  for (const id of ['hammer', 'saw', 'plane', 'square']) { await go(T, id); await T.step(600); if (id === 'saw') { await go(T, 'slot-square'); await T.step(300); await T.shot('it-does-not-fit'); } await go(T, `slot-${id}`); } await T.step(1500); await T.shot('order'); await hold(T, 'rub');
+  const mark = async (cm) => { await T.when(() => window.__island.scene().of.set.touching === 'mark', 90000); for (let i = 0; i < 12; i++) await of(T, (p, to) => { const x = p.set.mark.position.x * 100; p.set.drag(Math.max(-0.4, Math.min(0.4, (to - x) / 60))); }, cm); await T.step(1200); await T.shot(`mark-${cm}`); await T.click('.sc-put'); };
+  await mark(await of(T, (p) => p.ctx.easy) ? 52 : 58); await hold(T, 'saw'); await T.shot('a-splinter'); await go(T, 'goggles'); let s = 0; await hold(T, 'saw', async () => ++s > 6); await T.shot('ritsch-ratsch'); await hold(T, 'saw'); await T.step(1600); await T.shot('too-short'); await mark(66); await hold(T, 'saw'); await mark(60.1); await hold(T, 'saw'); await T.step(1700); await T.shot('it-fits');
+  for (const k of [4, 3]) { await dialTo(T, k); await T.step(400); await T.shot(`steps-${k + 1}`); await T.click('.mt.on .dl [data-act=go]'); await T.step(1200); }
+  for (const to of [9, 0]) { await T.when(() => window.__island.scene().of.set.touching === 'step', 90000); for (let i = 0; i < 8; i++) await of(T, (p, t) => { const now = (-p.set.trial.rotation.z * 180) / Math.PI; p.set.drag(Math.max(-0.4, Math.min(0.4, (t - now) / 26))); }, to); await T.step(500); await T.shot(`tilt-${to}`); await T.click('.sc-put'); await T.step(700); await T.shot(`marble-${to}`); }
+  return n;
+}

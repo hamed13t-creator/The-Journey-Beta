@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanRepairs, finish, nextRepair, REPAIRS } from '../src/story/repairs';
 import * as field from '../src/repairs/field/rules';
+import * as shop from '../src/repairs/workshop/rules';
 import * as roof from '../src/repairs/roof/rules';
 import { cleanStory } from '../src/story/save';
 import { ARMS, bucketsFor, DEEP, fallen, gap, litresFor, reaches, ROPE_MAX, splashAfter, waterAt, weight } from '../src/repairs/well/rules';
@@ -39,4 +40,10 @@ describe('the field', () => {
     expect(play(() => true).fled).toBeGreaterThan(3); expect(play((m) => m === 'eat')).toMatchObject({ fled: 0, trust: 1 }); expect(play(() => true, 9)).toMatchObject({ fled: 0, trust: 0 });
   });
   it('lets hens go from grain to grain, and no further than they see', () => { const g = [{ x: 1, z: 0 }, { x: 2.4, z: 0.2 }, { x: 6, z: 0 }]; expect(field.trail({ x: 0, z: 0 }, g)).toEqual([0, 1]); expect(field.trail({ x: -3, z: 0 }, g)).toEqual([]); });
+});
+describe('the workshop', () => {
+  it('knows the tape that lost its first piece', () => { expect(shop.reads(58, false)).toBe(60); expect(shop.reads(60, true)).toBe(60); expect(shop.fits(58, 'builder')).toBe('short'); expect(shop.fits(60.4, 'planner')).toBe('good'); expect(shop.fits(63, 'helper')).toBe('long'); });
+  it('gets four steps out of a board, and dust', () => { expect(shop.stepsFrom()).toBe(4); expect(shop.rest(4)).toBeCloseTo(9.52, 2); expect(shop.rest(5)).toBeLessThan(0); });
+  it('has stairs that feet like', () => { expect(shop.comfortable(shop.RISE, shop.GOING)).toBe(true); expect(shop.comfortable(26, 20)).toBe(false); expect(shop.STEEP).toBeCloseTo(37.6, 1); });
+  it('lets a marble roll down, and lie still when the step is level', () => { expect([-9, 0.5, 9].map((t) => shop.rolls(t, 'builder'))).toEqual([-1, 0, 1]); expect(shop.rolled(9, 0.65)).toBeGreaterThan(0.22); });
 });

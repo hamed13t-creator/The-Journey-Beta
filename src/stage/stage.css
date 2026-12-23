@@ -117,3 +117,7 @@
 /* a look into the earth */
 .fd-cut { position: absolute; z-index: 3; left: 14px; top: calc(env(safe-area-inset-top) + 64px); width: min(43vw, 200px); border: 3px solid var(--inky); border-radius: 16px; overflow: hidden; background: #9b7449; box-shadow: 0 5px 14px #0005; opacity: 0; transform: translateY(-8px); transition: opacity .35s, transform .35s; pointer-events: none; } .fd-cut.on { opacity: 1; transform: none; } .fd-cut svg { display: block; width: 100%; }
 .is-screen .scene:has(.fd-cut.on) .mt.note, .scene:has(.fd-cut.on) .mt.note { top: calc(env(safe-area-inset-top) + 76px + min(43vw, 200px) * .75); } @media (orientation: landscape) { .is-screen .scene:has(.fd-cut.on) .mt.note, .scene:has(.fd-cut.on) .mt.note { top: calc(env(safe-area-inset-top) + 60px); left: 232px; margin-left: 0; margin-right: auto; } }
+
+/* the end of a board with a tape on it */
+.ws-tape { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top) + 58px); width: min(94vw, 640px); translate: -50% 0; border: 3px solid var(--inky); border-radius: 14px; overflow: hidden; box-shadow: 0 5px 14px #0006; opacity: 0; transition: opacity .3s; pointer-events: none; } .ws-tape.on { opacity: 1; } .ws-tape svg { display: block; width: 100%; } .scene:has(.ws-tape.on) .mt.note { top: calc(env(safe-area-inset-top) + 70px + min(17.5vw, 118px)); }
+@media (max-height: 460px) and (orientation: landscape) { .ws-tape { width: min(62vw, 520px); top: calc(env(safe-area-inset-top) + 54px); } .scene:has(.ws-tape.on) .mt.note { top: calc(env(safe-area-inset-top) + 156px); } }
