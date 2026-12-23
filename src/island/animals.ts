@@ -4,7 +4,8 @@
  * About 0.35 m tall in the world (1 unit = 1 m), facing +z.
  */
 import * as THREE from 'three';
-import { RB, SPH, CYL, CONE, M, grp, add, part, bake } from './kit';
+import { RB, SPH, CYL, CONE, TOR, M, grp, add, part, bake } from './kit';
+import { Beast, hasBeast, type BeastKind } from './beasts';
 
 export type Pet = 'dog' | 'goat' | 'cat';
 export const PETS: { id: Pet; emoji: string; name: string; care: string }[] = [
@@ -14,7 +15,16 @@ export const PETS: { id: Pet; emoji: string; name: string; care: string }[] = [
 ];
 export const PET_NAMES: Record<Pet, string> = { dog: 'Pip', goat: 'Nibbles', cat: 'Miso' };
 
-export type Animal = THREE.Group & { userData: { head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[]; pet: Pet } };
+export type Animal = THREE.Group & { userData: { head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[]; pet: Pet; beast?: Beast } };
+
+/** How tall each animal stands on the island (1 unit = 1 m on the ground; friends are a little big so children can see them). */
+export const TALL: Record<BeastKind, number> = { dog: 0.42, goat: 0.46, cat: 0.38, hen: 0.24, donkey: 0.78, ox: 0.74 };
+/** An animal with a real skeleton: it plays clips, so the simple moving parts stay empty. */
+export function buildBeast(kind: BeastKind, pet: Pet = 'goat', tall = TALL[kind]): Animal {
+  const g = grp(), beast = new Beast(kind, tall); g.add(beast.root);
+  g.userData = { head: grp(), tail: grp(), legs: [], pet, beast };
+  return g as unknown as Animal;
+}
 
 const LOOK: Record<Pet, { fur: string; dark: string; nose: string }> = {
   dog: { fur: '#C98B4F', dark: '#8A5A30', nose: '#2B2238' },
@@ -23,6 +33,11 @@ const LOOK: Record<Pet, { fur: string; dark: string; nose: string }> = {
 };
 
 export function buildAnimal(pet: Pet): Animal {
+  if (hasBeast(pet)) {
+    const a = buildBeast(pet, pet);
+    if (pet === 'dog') { const c = add(TOR(0.052, 0.011, 6, 14), M('#C8402F'), 0, 0.295, 0.155, a); c.rotation.x = 1.0; }       // collar
+    return a;
+  }
   const L = LOOK[pet], fur = M(L.fur), dark = M(L.dark), eye = M('#2B2238', { roughness: 0.3 });
   const g = grp(), body = grp(0, 0, 0, g);
   const len = pet === 'cat' ? 0.3 : 0.34, hgt = pet === 'goat' ? 0.2 : 0.17, legH = pet === 'goat' ? 0.17 : pet === 'cat' ? 0.11 : 0.13;
@@ -64,6 +79,12 @@ export function buildAnimal(pet: Pet): Animal {
 
 /** Dusty the donkey (S3): grey-brown, long ears, a pale nose, a pack saddle with two baskets. About 0.5 m at the back. */
 export function buildDonkey(): Animal {
+  if (hasBeast('donkey')) {
+    const a = buildBeast('donkey'), load = grp(0, 0, 0, a), h = TALL.donkey;
+    add(RB(0.25, 0.045, 0.2, 0.02), M('#7A4A26'), 0, h * 0.735, 0, load);                                                      // pack saddle
+    [-1, 1].forEach((s) => add(RB(0.08, 0.14, 0.18, 0.03), M('#B98F45'), s * 0.15, h * 0.61, 0, load));                       // two baskets, balanced
+    bake(load, false); return a;
+  }
   const fur = M('#8D8178'), pale = M('#E7DED3'), dark = M('#4A403A'), eye = M('#2B2238', { roughness: 0.3 }), basket = M('#C99A3E');
   const g = grp(), legH = 0.26, hgt = 0.24, len = 0.5;
   add(RB(0.22, hgt, len, 0.09), fur, 0, legH + hgt / 2, 0, g);
@@ -91,6 +112,7 @@ export function buildDonkey(): Animal {
 
 /** An ox (S4, Land path): big, brown, short horns; two are yoked together to pull the plough. About 0.55 m at the back. */
 export function buildOx(dark = false): Animal {
+  if (hasBeast('ox')) return buildBeast('ox', 'goat', TALL.ox * (dark ? 0.96 : 1));
   const fur = M(dark ? '#6B4A33' : '#9A6B45'), pale = M('#E7DED3'), hoof = M('#3A302A'), horn = M('#EDE3C8'), eye = M('#2B2238', { roughness: 0.3 });
   const g = grp(), legH = 0.24, hgt = 0.3, len = 0.6;
   add(RB(0.3, hgt, len, 0.1), fur, 0, legH + hgt / 2, 0, g);

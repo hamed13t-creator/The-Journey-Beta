@@ -93,8 +93,8 @@ export function pen(o: ModelOpts = {}): THREE.Group {
   add(BOX(0.4, 0.12, 0.3), M(C.thatch), 0.9, 0.06, 0.6, still);                      // hay
   bake(still);
   const animals = grp(0, 0, 0, g); animals.name = 'animals';
-  [[-0.2, 0.2, 0.6], [0.4, -0.3, -2.2]].forEach(([x, z, ry]) => { const a = goat(); a.position.set(x, 0, z); a.rotation.y = ry; animals.add(a); });
-  [[-0.9, 0.7], [-0.6, 1.0], [0.3, 0.9], [-1.05, 0.25]].forEach(([x, z], i) => { const a = hen(); a.position.set(x, 0, z); a.rotation.y = i * 1.7; animals.add(a); });
+  [[-0.15, 0.5, 0.6], [0.45, -0.4, -2.2]].forEach(([x, z, ry]) => { const a = goat(); a.position.set(x, 0, z); a.rotation.y = ry; a.userData.kind = 'goat'; animals.add(a); });
+  [[-0.9, 0.7], [-0.6, 1.0], [0.3, 0.9], [-1.05, 0.25]].forEach(([x, z], i) => { const a = hen(); a.position.set(x, 0, z); a.rotation.y = i * 1.7; a.userData.kind = 'hen'; animals.add(a); });
   return g;
 }
 

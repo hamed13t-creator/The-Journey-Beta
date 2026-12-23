@@ -99,7 +99,7 @@
 @keyframes rain { to { transform: translate(-30px, 60px); } }
 @media (prefers-reduced-motion: reduce) { .rain { animation: none; } }
 
-@media (max-width: 520px) { .is-toast { top: calc(env(safe-area-inset-top) + 118px); } .is-tools { max-width: 250px; } }
+@media (max-width: 520px) { .is-toast { top: calc(env(safe-area-inset-top) + 118px); } .is-tools { max-width: 164px; flex: none; } }
 
 /* ---------- M3: water and farm ---------- */
 .badge { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); white-space: nowrap; background: #fffdf6ee; color: #2d3142; font-size: .8rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; box-shadow: 0 2px 6px #0002; pointer-events: none; }
@@ -148,8 +148,8 @@
 .lib-page h2 { margin: 6px 0 2px; } .lib-page p { margin: 0 0 8px; line-height: 1.4; }
 
 /* ---------- story beta S1: board, goal line, map ---------- */
-.is-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.is-board { display: flex; gap: 4px; background: #fffdf6e6; border-radius: 14px; padding: 4px; box-shadow: 0 2px 0 #0001; }
+.is-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; flex: 0 1 auto; min-width: 0; }
+.is-board { display: flex; flex-wrap: wrap; gap: 4px; background: #fffdf6e6; border-radius: 14px; padding: 4px; box-shadow: 0 2px 0 #0001; }
 .is-board[hidden] { display: none; }
 .is-goalchip { position: relative; border: none; background: #eef1f4; border-radius: 10px; width: 40px; height: 40px; font-size: 1.2rem; padding: 0; }
 .is-goalchip i { position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%; background: #c9ccd3; box-shadow: 0 0 0 2px #fff; }
