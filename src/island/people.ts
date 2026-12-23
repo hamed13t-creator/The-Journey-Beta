@@ -3,6 +3,7 @@
  * A look is a small object of short ids and colours: { skin, hair, hc, top, tc, bottom, bc, shoes, hat, hatc, glasses, extra, xc }.
  * Unknown ids fall back to the first choice, so saves stay safe. Original designs (toy figures).
  */
+import { Adult, hasAdult, loadAdults } from './adults';
 import * as THREE from 'three';
 
 export const LOOKS: Record<string, string[]> = {
@@ -40,7 +41,9 @@ export const NOOR: Look = normLook({ skin: '#B47B52', hair: 'long', hc: '#2A1A14
 /** The next castaway, at the very end: the child teaches Lio. */
 export const LIO: Look = normLook({ skin: '#D09A6E', hair: 'short', hc: '#B5652B', top: 'tunic', tc: '#7AA0C9', bottom: 'shorts', bc: '#7C4A21', shoes: '#7C4A21' });
 
-export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; bend?: THREE.Object3D[] } };
+export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; bend?: THREE.Object3D[]; adult?: Adult } };
+/** Which packed grown-up plays this person, if any. */
+const adultOf = (L: Look): string | null => { for (const [n, p] of [['tamo', TAMO], ['mira', MIRA], ['noor', NOOR]] as const) if (L.skin === p.skin && L.hc === p.hc && L.top === p.top && L.tc === p.tc) return n; return null; };
 
 /* ---- tiny kit: shared geometries and materials ---- */
 const GC = new Map<string, THREE.BufferGeometry>(), MC = new Map<string, THREE.Material>();
@@ -82,7 +85,10 @@ const OUTFITS = new Map<string, { geo: THREE.BufferGeometry; bones: number[][]; 
 let loading: Promise<boolean> | null = null;
 /** Load the outfits once. Until they are here (or if they cannot load) people wear the simple code-built clothes. */
 export function loadOutfits(): Promise<boolean> {
-  return (loading ??= fetch(import.meta.env.BASE_URL + 'art/outfits.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no outfits')))).then((buf) => {
+  return (loading ??= Promise.all([loadClothes(), loadAdults()]).then(([a, b]) => { SNAP.clear(); return a || b; }));
+}
+function loadClothes(): Promise<boolean> {
+  return (fetch(import.meta.env.BASE_URL + 'art/outfits.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no outfits')))).then((buf) => {
     const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as OutfitHead[], base = (4 + n + 3) & ~3;
     for (const o of head) {
       const g = new THREE.BufferGeometry(), J = new Uint8Array(buf, base + o.j, o.v * 2), W = new Uint8Array(buf, base + o.w, o.v * 2), j4 = new Uint8Array(o.v * 4), w4 = new Float32Array(o.v * 4);
@@ -128,8 +134,14 @@ function outfitBody(name: string, L: Look, body: THREE.Group): { arms: THREE.Gro
 
 /* a person (about 2.2 units tall): userData {body, head, arms, legs, eyes} for the animations */
 export function buildPerson(look: Partial<Look> | null | undefined, world = false): Person {
+  const L = normLook(look), who = adultOf(L);
+  if (hasAdult(who)) {                             // a grown-up with a real skeleton: the view plays clips instead of turning arms and legs
+    const a = new Adult(who, { skin: L.skin, hair: L.hc, cloth: L.tc, hood: L.hatc }), g = grp(), e = () => grp(); a.pose(0.4); g.add(a.root);
+    g.userData = { body: e(), head: e(), arms: [e(), e()], legs: [e(), e()], eyes: e(), look: L, adult: a };
+    return g as Person;
+  }
   inWorld = world;
-  const L = normLook(look), k = grp(), body = part(grp(0, 0, 0, k));
+  const k = grp(), body = part(grp(0, 0, 0, k));
   const skin = M(L.skin), hair = M(L.hc), top = M(L.tc), bot = M(L.bc);
   const long = L.top === 'dress' || L.top === 'abaya';
   const fit = (L.top === 'tunic' || L.top === 'ranger') && OUTFITS.has(L.top) ? outfitBody(L.top, L, body) : null;
@@ -251,7 +263,7 @@ export function snap(look: Partial<Look>, o: { w?: number; h?: number; frame?: '
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#FFFFFF', '#B89A80', 2.1)); const d = new THREE.DirectionalLight('#FFE7C4', 2.2); d.position.set(-3, 5, 6); sc.add(d);
     const p = buildPerson(look); p.rotation.y = ry; sc.add(p);
     const cam = new THREE.PerspectiveCamera(frame === 'full' ? 24 : 22, w / h, .1, 50);
-    if (frame === 'full') { cam.position.set(0, 1.7, 6.6); cam.lookAt(0, 1.08, 0); } else { cam.position.set(0, 1.95, 3.25); cam.lookAt(0, 1.72, 0); }
+    if (frame === 'full') { cam.position.set(0, 1.7, 6.6); cam.lookAt(0, 1.08, 0); } else if (p.userData.adult) { cam.position.set(0, 1.98, 1.9); cam.lookAt(0, 1.9, 0); } else { cam.position.set(0, 1.95, 3.25); cam.lookAt(0, 1.72, 0); }
     SR.setSize(w, h, false); SR.setClearColor(0, 0); SR.render(sc, cam);
     const url = SR.domElement.toDataURL('image/png');
     if (SNAP.size > 60) SNAP.delete(SNAP.keys().next().value!);

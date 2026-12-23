@@ -852,6 +852,11 @@ export class IslandView {
       const u = e.p.userData, waving = now < e.wave;
       const pose = tripPose.get(id);
       const moving = (!!e.route && this.stepRoute(e.route, e.p, now)) || pose === 'walk';
+      if (u.adult) {
+        u.adult.play(moving ? 'walk' : pose === 'chop' ? 'fix' : 'idle', T); u.adult.pose(T, waving && !moving);
+        if (moving || waving) this.need = Math.max(this.need, 2);
+        continue;
+      }
       if (pose === 'chop') {
         const sw = Math.sin(T * 9);
         u.arms[0].rotation.x = -1.6 + sw * 1.1; u.arms[1].rotation.x = -1.6 + sw * 1.1;
