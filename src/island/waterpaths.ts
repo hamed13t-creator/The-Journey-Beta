@@ -66,7 +66,7 @@ const readFor = (c: PathCtx) => (c.stage() === 'helper' ? (t: string) => c.mento
 
 export async function waterIntro(c: PathCtx): Promise<void> {
   const m = c.mentor;
-  await m.say('mira', `Our hut is dry, ${c.nick()}. But carrying every bucket from the stream is hard work. Let's choose how to bring water closer for good.`, ['Show me ▸']);
+  await m.say('mira', `A roof over your head and a warm stove, ${c.nick()}! But carrying every bucket from the stream is hard work. Let's choose how to bring water closer for good.`, ['Show me ▸']);
   const plan = await choicePage<WaterPlan>(c.root, '💧 How do we bring water?', 'Each way is real, and each has a catch. Pick one: you can add others later.',
     plansFor(c.age()).map((p) => ({ id: p.id, emoji: p.emoji, name: p.name, lines: [`👍 ${p.good}`, `⚠️ ${p.hard}`] })), 'data-plan', readFor(c));
   c.setQuest({ ...c.quest(), water: plan });
@@ -74,7 +74,7 @@ export async function waterIntro(c: PathCtx): Promise<void> {
     await m.say('tamo', 'A well! Choose a spot: tap 🪣 Well and put it where you think the water is. Not too close to the sea…', ['Choose a spot ▸']);
     c.place('well');
   } else if (plan === 'tank') {
-    await m.say('tamo', 'A rain tank: rain from the hut roof runs into it. Put it right next to the hut, then we build its stand.', ['Place the tank ▸']);
+    await m.say('tamo', 'A rain tank: rain from a roof runs into it. Put it right next to the old house or the hut, then we build its stand.', ['Place the tank ▸']);
     c.place('tank');
   } else if (plan === 'channel') {
     const p = channelQuestion(c.stage(), c.level('flow'), new SeededRandom(randomSeed()));

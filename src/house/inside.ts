@@ -15,7 +15,7 @@ import { buildOutside } from './outside';
 import { Carpet, bookModel, fillPot, fuelModel, hatchModel, kettleModel, lanternModel, mattressModel, potModel, windowLeaf, type BookId, type PotModel } from './props';
 import { Drips, Flames, Puffs, rainAround } from './weather';
 import { CARPET, DOORSTEP, FURNITURE, HATCH, HOUSE, solids, type Rect } from './plan';
-import { free, route, slide } from './walk';
+import { nearFree, route, slide } from './walk';
 import { DRIPS, POTS, byMorning, drip, pot, type DripId, type Placed, type PotId } from './leaks';
 import type { Fuel } from './night';
 
@@ -134,7 +134,8 @@ export class Inside implements Set3D {
   async walk(x: number, z: number, look?: [number, number]): Promise<void> { this.pad = { x: 0, y: 0 }; const w = this.way(this.hero, x, z); if (w) { const held = this.hands || this.dragging; const g = this.hero.go(w); if (held) this.hero.hold('carry'); await g; } if (look) this.hero.face(...look); }
   async dogTo(x: number, z: number, run = false, look?: [number, number]): Promise<void> { this.dogBusy = true; this.dog.dogRest('idle'); const w = this.way(this.dog, x, z); if (w) await this.dog.go(w, run ? 'run' : 'walk'); if (look) this.dog.face(...look); }
   dogFree() { this.dogBusy = false; this.dog.dogRest('idle'); }
-  isFree(x: number, z: number) { return free(x, z, this.solid); }
+  /** Where somebody can stand, as near to (x, z) as possible. */
+  nearFree(x: number, z: number) { return nearFree(x, z, this.solid); }
   solidNow(): Rect[] { return [...this.solid, CARPET]; }
   groundAt(ndc: THREE.Vector2): { x: number; z: number } | null {
     const r = new THREE.Raycaster(); r.setFromCamera(ndc, this.camera); const p = new V(); if (!r.ray.intersectPlane(new THREE.Plane(new V(0, 1, 0), 0), p)) return null;

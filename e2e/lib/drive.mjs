@@ -11,7 +11,7 @@ export async function drive(T) {
   for (const q of ['.fc-page .fc-btn', '[data-act=no-page]', '[data-act=gave]', '.map-page [data-act=close-map]']) if (await T.has(q)) { await T.click(q); return true; }
   if (await T.has('.lib-page')) { await T.game(() => [...document.querySelectorAll('.lib-page button')].find((b) => b.textContent.includes('Close')).click()); return true; }
   if (!(await T.game(() => !!document.querySelector('.mt.on:not(.note)')))) return false;
-  const text = await T.text('.mt.on .mt-text'); T.said.push(text); again = text === last ? again + 1 : 0; last = text;
+  const text = await T.text('.mt.on .mt-text'); T.said.push(text); (T.names ??= new Set()).add((await T.text('.mt.on .mt-name')).trim()); again = text === last ? again + 1 : 0; last = text;
   if (await T.has(DIAL)) { await dial(T, often(text) + Math.min(8, again)); return true; }
   for (const q of ['.mt.on [data-tap]:not([disabled])', '.mt.on .mt-btns .mt-btn.go', '.mt.on .task-choice:not([disabled])']) if (await T.has(q)) { await T.click(q); return true; }
   if (await T.has('.mt.on .pad-key[data-key="1"]')) { await T.click('.mt.on .pad-key[data-key="1"]'); await T.click('.mt.on .pad-key[data-key="✓"]'); return true; }

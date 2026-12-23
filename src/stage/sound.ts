@@ -26,6 +26,9 @@ export class Ambience {
   }
   /** After the player switched the sound on. */
   again() { this.set(this.want); }
+  /** After the player switched the sound off: what was playing stops, and `again` brings it back. */
+  hush() { this.stopAll(0.15, 700); }
+  private stopAll(fade: number, ms: number) { const a = audio(true); for (const v of this.beds.values()) { if (a) { v.gain.gain.cancelScheduledValues(a.currentTime); v.gain.gain.setTargetAtTime(0, a.currentTime, fade); } setTimeout(v.stop, ms); } this.beds.clear(); }
   private later(ms: number, f: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); f(); }, ms); this.timers.add(id); }
   private start(a: AudioContext, k: Bed): Voice {
     const gain = a.createGain(); gain.gain.value = 0; gain.connect(a.destination);
@@ -36,7 +39,7 @@ export class Ambience {
     if (k === 'fire') { const crack = () => { if (this.dead || !this.beds.has('fire')) return; burst(0, 0.025, 1500 + Math.random() * 2500, 0.05); this.later(180 + Math.random() * 1100, crack); }; this.later(600, crack); }
     return { gain, stop: () => { src.stop(); lfo.stop(); gain.disconnect(); } };
   }
-  destroy() { this.dead = true; for (const t of this.timers) clearTimeout(t); const a = audio(true); for (const v of this.beds.values()) { if (a) v.gain.gain.setTargetAtTime(0, a.currentTime, 0.2); setTimeout(v.stop, 900); } this.beds.clear(); }
+  destroy() { this.dead = true; for (const t of this.timers) clearTimeout(t); this.stopAll(0.2, 900); }
 }
 
 function chirp(a: AudioContext, to: AudioNode, at: number, f: number, vol: number) {

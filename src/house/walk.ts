@@ -12,6 +12,12 @@ const hits = (x: number, z: number, r: Rect, room: number) => {
 };
 export const free = (x: number, z: number, solid: Rect[], room = ROOM) => !solid.some((r) => hits(x, z, r, room));
 
+/** The free place nearest to (x, z): somebody who is put down there can walk away from it. */
+export function nearFree(x: number, z: number, solid: Rect[], room = ROOM): [number, number] {
+  for (let r = 0; r <= 2; r += 0.06) for (let i = 0, n = r ? 16 : 1; i < n; i++) { const a = (i / n) * Math.PI * 2, at: [number, number] = [x + Math.cos(a) * r, z + Math.sin(a) * r]; if (free(...at, solid, room)) return at; }
+  return [x, z];
+}
+
 export function slide(x: number, z: number, dx: number, dz: number, solid: Rect[], room = ROOM): { x: number; z: number } {
   if (free(x + dx, z + dz, solid, room)) return { x: x + dx, z: z + dz };
   const len = Math.hypot(dx, dz);

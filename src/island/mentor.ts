@@ -67,7 +67,7 @@ export class Mentor {
   private notes = 0;
   /** Put a line away that was answered; a note stays until it was read. */
   close() { if (!this.el.classList.contains('note')) this.hide(); }
-  hide() { this.el.classList.remove('on', 'note'); clear(this.el); this.hush(); }
+  hide() { this.notes++; this.el.classList.remove('on', 'note'); clear(this.el); this.hush(); }
 }
 
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARPET, DOORSTEP, FURNITURE, HOUSE, ROOMS, WALLS, roomAt, solids } from '../src/house/plan';
-import { clear, free, route, slide } from '../src/house/walk';
+import { clear, free, lay, nearFree, route, slide } from '../src/house/walk';
 import { DRIPS, POTS, allCaught, byMorning, drip, holdsAllNight, hoursToFill, litres, pot, say } from '../src/house/leaks';
 import { bedAt, cleanNight, LENTILS, light, met, newNight, nextTask, openDrip, POUR, soup, WATER_PER_CUP } from '../src/house/night';
 
@@ -63,5 +63,14 @@ describe('the four needs', () => {
     expect(cleanNight(null)).toEqual(newNight());
     expect(cleanNight({ pots: { saucepan: 'slow', bucket: 'slow', stewpot: 'x' }, bed: ['a', 1], kettle: 'rolling', beat: 'hatch' })).toEqual({ ...newNight(), pots: { saucepan: 'slow' }, kettle: 'rain' });
     const full = { ...newNight(), pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, bed: [-3, 0.6], fire: true, kettle: 'safe', drunk: true, eaten: true, beat: 'carpet' }; expect(cleanNight(full).beat).toBe('carpet'); expect(cleanNight({ ...full, beat: 'nonsense' }).beat).toBe('howl');
+  });
+});
+
+describe('waking up', () => {
+  it('puts the hero where the arrows work, wherever the bed was made', () => {
+    for (let x = -4.5; x <= 4.5; x += 0.5) for (let z = -3.5; z <= 3.5; z += 0.5) {
+      const bed = lay(x, z, 0.95, 1.75, solids()); if (!bed) continue; const all = [...solids(), { x: bed.x, z: bed.z, w: bed.turned ? 1.75 : 0.95, d: bed.turned ? 0.95 : 1.75 }];
+      const [a, b] = nearFree(bed.x + 0.8, bed.z + 0.2, all); expect(free(a, b, all)).toBe(true); expect(Math.hypot(a - bed.x, b - bed.z)).toBeLessThan(3);
+    }
   });
 });

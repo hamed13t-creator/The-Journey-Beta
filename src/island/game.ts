@@ -27,7 +27,7 @@ import { bagPage } from './sites';
 import { NEED_INFO, needOf } from './tools';
 import { IslandView, hasWebGL } from './view';
 import { DEEP, Walker } from './walker';
-import { DOOR, N, footprint, idx, isHome, loadItems, makeTerrain, saveItems } from './world';
+import { DOOR, N, footprint, idx, inside, isHome, loadItems, makeTerrain, saveItems } from './world';
 import { Stage } from '../stage/stage';
 import { chooseLook, lookName, nextLook, tooSlow } from './quality';
 
@@ -125,7 +125,7 @@ export function islandGame(root: HTMLElement): () => void {
     const v = g.view = new IslandView(stage, layer, terrain, {
       tapTile, dragGhost: (x, z) => g.build.move(x, z), tapItem: (id) => g.build.select(id),
       mayDrive: g.walk.free, open: (i) => g.walk.open(i), entered: (i) => g.walk.entered(i), parked: () => g.walk.parked(), stuck: (i) => { if (terrain.river[i]) say(DEEP); },
-      slow: () => { if (tooSlow()) { makeView(); say('Switched to the light look so the island moves smoothly.'); } },
+      slow: () => { if (!tooSlow()) return; if (g.busy || g.profile.step !== 'free') { g.view?.soften(); return; } makeView(); say('Switched to the light look so the island moves smoothly.'); },
     }, chooseLook());
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
@@ -139,7 +139,8 @@ export function islandGame(root: HTMLElement): () => void {
   function tapTile(x: number, z: number) {
     if (g.build.active ? g.busy : !g.walk.free()) return;
     if (g.profile.step === 'free' && g.build.tap(x, z)) return;
-    const door = idx(DOOR.x, DOOR.z); if (!isHome(x, z)) { void g.walk.to(idx(x, z)); return; }
+    const door = idx(DOOR.x, DOOR.z); if (!inside(x, z) || !terrain.h[idx(x, z)]) return;          // the open sea
+    if (!isHome(x, z)) { void g.walk.to(idx(x, z)); return; }
     void g.walk.to(door).then(() => { if (g.profile.step === 'free' && g.quest.at === door && g.walk.free()) g.walk.goIn(); });
   }
 

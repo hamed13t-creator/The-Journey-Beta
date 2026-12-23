@@ -4,6 +4,7 @@
  * every part (and inside the house after everything that was done), so the player always goes on where they stopped.
  */
 import { h } from '../game/dom';
+import type { CrossingCtx } from '../crossing';
 import type { Isle } from './isle';
 import { eveningOnTheShore } from './shore';
 import { reveal } from './explore';
@@ -29,7 +30,7 @@ export class Arrival {
   constructor(private g: Isle, private island: Doors, private grownUps: () => void) {}
 
   /** The voice or the sound was switched. */
-  switched() { const { profile: p } = this.g; if (!this.scene) return; this.scene.mentor.voice = p.voice; if (!p.voice) this.scene.mentor.hush(); if (p.sound) this.scene.air?.again(); }
+  switched() { const { profile: p } = this.g; if (!this.scene) return; this.scene.mentor.voice = p.voice; if (!p.voice) this.scene.mentor.hush(); if (p.sound) this.scene.air?.again(); else this.scene.air?.hush(); }
   end() { this.scene?.end(); this.scene = null; }
   /** Night falls over the picture, or it lifts. */
   private dark(on: boolean, ms = 900): Promise<void> { this.black.style.transitionDuration = `${ms}ms`; void this.black.offsetWidth; this.black.classList.toggle('on', on); return new Promise((r) => setTimeout(r, ms + 30)); }
@@ -39,32 +40,40 @@ export class Arrival {
   async run(): Promise<void> {
     const { g } = this, setup = { root: g.pages, profile: () => g.profile, save: g.setProfile };
     for (;;) {
-      const p = g.profile;
+      const p = g.profile, look = normLook(p.look ?? HERO0); heroIs(g.name(), look);
       if (p.step === 'free') return;
       if (p.step === 'parent') { await parentSetup(setup); continue; }
       if (p.step === 'profile') { await heroSetup(setup); continue; }
-      const look = normLook(p.look ?? HERO0), base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
-      heroIs(base.name, look); const menu = this.menu(); this.el.append(menu);
+      const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
+      const menu = this.menu(); this.el.append(menu);
       if (p.step === 'shore') { await this.dark(true, 0); this.island.open(); await eveningOnTheShore(g, (on, ms) => this.dark(on, ms), (s) => { this.scene = s; }); this.next('house'); menu.remove(); continue; }
       this.island.close(); this.black.classList.add('on');
-      if (p.step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); }
-      else if (p.step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => this.on(c)); this.next('shore'); }
-      else {
-        const { firstNight } = await import('../house'); let story = loadStory();
-        await firstNight({ ...base, age: g.age(), night: story.night, morning: story.morning, saveNight: (night) => saveStory(story = { ...story, night }), saveMorning: (morning) => saveStory(story = { ...story, morning }) }, (h2) => this.on(h2));
-        this.wake();
-      }
+      try { await this.play(p.step, base); } catch (e) { console.error(e); this.lost(); return new Promise(() => {}); }
       this.scene = null; menu.remove();
       if (g.profile.step === 'free') { this.island.open(); void this.dark(false, 1600); }
     }
   }
+  /** One part of the story on the stage. Its code comes over the network the first time. */
+  private async play(step: Isle['profile']['step'], base: CrossingCtx): Promise<void> {
+    const { g } = this;
+    if (step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); return; }
+    if (step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => this.on(c)); this.next('shore'); return; }
+    const { firstNight } = await import('../house'); let story = loadStory();
+    await firstNight({ ...base, age: g.age(), night: story.night, morning: story.morning, saveNight: (night) => saveStory(story = { ...story, night }), saveMorning: (morning) => saveStory(story = { ...story, morning }) }, (h2) => this.on(h2));
+    this.wake();
+  }
+  /** A part could not be opened, most often because the network went away before the phone had the whole game. Everything played so far is saved. */
+  private lost() {
+    this.end(); this.g.pages.append(h('div.ob-page', { role: 'alert' }, h('div.ob-card.center', h('h2', '🌊 The next part did not arrive'), h('p', 'Is this phone connected to the internet? Everything you did is saved.'),
+      h('button.ob-btn.go', { type: 'button', 'data-act': 'try-again', onclick: () => location.reload() }, 'Try again ▸'))));
+  }
   /** Later days: into the old house and out again. The island is taken down meanwhile, and stands again at the door. */
   async visit(): Promise<void> {
     const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(); let story = loadStory();
+    const rooms = await import('../house').catch((e: unknown) => { console.error(e); return null; }); if (!rooms) { g.say('The door is stuck. Is this phone connected to the internet?'); return; }
     hear.creak(1.1); await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look);
     try {
-      const { visitHouse } = await import('../house');
-      await visitHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed, night: story.night, morning: story.morning, saveNight: () => {}, saveMorning: () => {},
+      await rooms.visitHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed, night: story.night, morning: story.morning, saveNight: () => {}, saveMorning: () => {},
         wet: rainsOn(g.farm.day), shut: story.shut, saveShut: () => saveStory(story = { ...story, shut: true }) }, (v) => this.on(v));
     } finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(DOOR.x, DOOR.z), [DOOR.x, DOOR.z + 2]); void this.dark(false, 700); }
   }

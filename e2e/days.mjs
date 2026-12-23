@@ -65,6 +65,7 @@ for (const [name, [play, age, size]] of Object.entries(RUNS)) {
   if (only && !only.includes(name)) continue;
   const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: name, seed: { 'journey.look': 'light', 'journey.profile.v3': profile(age, 'free'), ...(play === farLands ? FAR : { 'journey.profile.v3': profile(age, 'house'), 'journey.story.v1': { v: 1, night: { beat: 'asleep', pots: { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, bed: [-3.1, 0.4], fire: true, kettle: 'safe', drunk: true, eaten: true }, morning: { woke: true, taken: ['recipes', 'plants', 'engine', 'photos'], dropped: 'photos', read: true, looked: true, called: true } } }) } });
   try { await play(T, name, age); } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
+  ok(!T.names?.has('You'), `${name}: the hero speaks with their own name (${[...(T.names ?? [])].join(', ')})`);
   ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
 }
 await S.close(); process.exit(failures() ? 1 : 0);

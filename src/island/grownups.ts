@@ -86,8 +86,8 @@ function deleteButton(): HTMLElement {
   let sure = false;
   const del = h('button.ob-btn.danger', { type: 'button', onclick: () => {
     if (!sure) { sure = true; del.textContent = 'Tap again to delete everything'; return; }
-    for (const k of KEYS_TO_DELETE) try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was saved */ }
-    location.reload();
+    const wipe = () => { for (const k of KEYS_TO_DELETE) try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was saved */ } };
+    wipe(); window.addEventListener('pagehide', wipe); location.reload();          // once more as the page goes: the game may still save until then
   } }, 'Delete all data on this phone');
   return del;
 }

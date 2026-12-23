@@ -11,7 +11,7 @@ import { SeededRandom } from '../core/rng';
 import type { Mentor, Who } from './mentor';
 import { wait } from './mentor';
 import type { Stage } from './placement';
-import { BUCKET_L, emptyKg, tankKg, safeLitres, HUT_ROOF_M2, ROOF_LOSS, needs, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
+import { BUCKET_L, emptyKg, tankKg, safeLitres, ROOF_M2, ROOF_LOSS, needs, distances, pipeNet, seasonOf, wellYield, endDay, overloaded, STAND, TANK_SIZES, GOATS, type Farm, type Tank, type StandKind, type DayReport } from './farm';
 import { deliveryProblem, rateProblem, loadProblem, routeProblem, droughtProblem, optimiseProblem, OPTIMISE, check, amountOf, tierOf, nextTier, type Problem, type Demo, type Family } from './problems';
 import { N, levelOf, type Terrain, type Placed } from './world';
 
@@ -211,7 +211,7 @@ export async function tankSetup(c: WaterCtx, id: string): Promise<void> {
   const m = c.mentor, stage = c.stage();
   let cap = 100, stand: StandKind = 'short';
   if (stage === 'helper' || stage === 'builder') {
-    await m.say('tamo', `I'll put your tank on a short stand. It holds ${STAND.short.kg} kg. When full, the ${cap} L tank weighs ${cap} kg of water plus ${emptyKg(cap)} kg of tank: ${cap + emptyKg(cap)} kg, so it is safe. Rain from the hut's roof fills it if it stands close to the hut.`, ['Great ▸']);
+    await m.say('tamo', `I'll put your tank on a short stand. It holds ${STAND.short.kg} kg. When full, the ${cap} L tank weighs ${cap} kg of water plus ${emptyKg(cap)} kg of tank: ${cap + emptyKg(cap)} kg, so it is safe. Rain from a roof fills it if it stands close to the old house or the hut.`, ['Great ▸']);
   } else if (stage === 'engineer') {
     cap = TANK_SIZES[await m.say('tamo', 'Which tank? A bigger one keeps more rain.', TANK_SIZES.map((s) => `${s} L tank`))];
     stand = (['short', 'tall'] as const)[await m.say('tamo', `Which stand? Short holds ${STAND.short.kg} kg. Tall holds ${STAND.tall.kg} kg and lifts the water 1 m higher, so it reaches higher ground and flows faster.`, ['Short stand', 'Tall stand'])];
@@ -242,7 +242,7 @@ export async function endTheDay(c: WaterCtx): Promise<DayReport> {
   const lines: [Who, string, Demo?][] = [];
   if (report.happy) lines.push(['mira', `Good night! The animals drank well: ${report.eggs} eggs and ${report.milk} L of milk today.`]);
   else if (needs(c.items(), before.day).goats) lines.push(['mira', `The goats went to sleep thirsty and gave no milk today. Tomorrow we bring enough water.`]);
-  if (report.rain) lines.push(['tamo', `It rained ${report.mm} mm in the night: ${report.rain} L went into the tanks.${c.stage() !== 'helper' ? ` Each mm of rain on 1 m² of roof gives 1 L, and the gutter catches about ${Math.round(ROOF_LOSS * 100)}% of it from the ${HUT_ROOF_M2} m² hut roof.` : ''}${report.spilled ? ` ${report.spilled} L overflowed: a full tank can't hold more (rule 2).` : ''}`, report.spilled ? 'capacity' : undefined]);
+  if (report.rain) lines.push(['tamo', `It rained ${report.mm} mm in the night: ${report.rain} L went into the tanks.${c.stage() !== 'helper' ? ` Each mm of rain on 1 m² of roof gives 1 L, and the gutter catches about ${Math.round(ROOF_LOSS * 100)}% of it from ${ROOF_M2} m² of roof.` : ''}${report.spilled ? ` ${report.spilled} L overflowed: a full tank can't hold more (rule 2).` : ''}`, report.spilled ? 'capacity' : undefined]);
   for (const id of report.leaning) { const tk = farm.tanks[id]; lines.push(['tamo', `Creak… the tank stand leans! ${tk.L} L of water weigh ${tk.L} kg, plus ${emptyKg(tk.cap)} kg of tank: ${tankKg(tk)} kg, but the stand holds ${STAND[tk.stand].kg} kg. Let some water out today, or it may crack.`, 'weight']); }
   for (const id of report.cracked) { void id; lines.push(['tamo', 'Crack! A stand broke under the weight and the water ran out. Nobody was hurt. Tap the tank to build a stronger stand.', 'weight']); }
   if (report.seasonTurned) lines.push(['mira', 'The dry season has begun. No rain for a while, and in this heat the goats, the hens and the carrots all need more water. Plan your water well!', 'season']);

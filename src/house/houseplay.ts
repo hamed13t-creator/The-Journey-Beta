@@ -31,7 +31,7 @@ export class HousePlay {
   list: () => Doable[] = () => []; act: (id: string) => Promise<void> = async () => {}; help: () => Nudge | null = () => null;
   /** A second button that is there while something is carried (put the mattress down here). */
   put: { label: string; go: () => Promise<void> } | null = null;
-  private busy = true; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; private lastT = 0; private closed = false;
+  private busy = true; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; private lastT = 0; private closed = false; private part = 0;
 
   constructor(readonly ctx: HouseCtx) {
     heroIs(ctx.name, ctx.look);
@@ -77,8 +77,10 @@ export class HousePlay {
   refresh() { this.now = this.closed ? [] : this.list(); this.hud.setPins(this.busy ? [] : this.now); this.putBtn.hidden = this.busy || !this.put; if (this.put) this.putBtn.textContent = this.put.label; }
   /** The player may act (true), or something plays (false). */
   free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.inside.steer(0, 0); this.hud.play(on); this.refresh(); }
+  /** The next part of the story begins with the player's hands off; whatever still ran in the part before gives nothing back. */
+  begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.inside.dogFree(); this.free(false); }
   /** Do something with the player's hands off, then give the controls back. */
-  async run(f: () => Promise<void>) { if (this.busy) return; this.touched(); this.free(false); try { await f(); } finally { if (!this.closed) { this.hud.mentor.close(); this.inside.dogFree(); this.free(true); } } }
+  async run(f: () => Promise<void>) { if (this.busy) return; const part = this.part; this.touched(); this.free(false); try { await f(); } finally { if (!this.closed && part === this.part) { this.hud.mentor.close(); this.inside.dogFree(); this.free(true); } } }
   private async use(id: string) {
     const d = this.now.find((q) => q.id === id); if (!d || this.busy) return;
     await this.run(async () => { await this.goTo(d); await this.act(id); });
@@ -92,6 +94,8 @@ export class HousePlay {
   /* ---- words ---- */
   say(who: Who, text: string, buttons = ['▸']) { return this.hud.mentor.say(who, text, buttons); }
   think(text: string) { return this.hud.mentor.note('hero', text); }
+  /** The player tapped a sign to hear what it is. While something plays, its own words matter more: a question must not vanish. */
+  tell(text: string) { if (!this.busy) { this.touched(); void this.think(text); } }
   /** Two ways to say it: short for the youngest, the real thing for the others. */
   by(short: string, full: string) { return this.easy ? short : full; }
   wait(s: number) { return this.hud.stage.wait(s); }

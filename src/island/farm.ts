@@ -18,7 +18,7 @@
  * - a child carries a 5 L bucket; a watering can holds 10 L. A 100 L plastic tank weighs about 8 kg empty, 200 L about 15 kg.
  */
 import { channelNet } from './paths';
-import { N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
+import { HOME, N, idx, inside, footprint, levelOf, type Terrain, type Placed } from './world';
 
 export type Season = 'rainy' | 'dry';
 export const RAINY_DAYS = 5;
@@ -31,7 +31,7 @@ export type StandKind = 'short' | 'tall';
 export const STAND = { short: { levels: 1, kg: 150 }, tall: { levels: 2, kg: 250 } } as const;  // 1 level = 1 m
 export const TANK_SIZES = [100, 200] as const;
 export const TANK_KG: Record<number, number> = { 100: 8, 200: 15 };
-export const HUT_ROOF_M2 = 6, TANK_TOP_M2 = 0.5, ROOF_LOSS = 0.8;
+export const ROOF_M2 = 6, TANK_TOP_M2 = 0.5, ROOF_LOSS = 0.8;
 /** Rain in mm on each night of the rainy season (night after day 1, 2, ...). */
 export const RAIN_MM = [10, 6, 14, 8, 12];
 
@@ -147,16 +147,17 @@ export const safeLitres = (tk: Tank) => Math.min(tk.cap, STAND[tk.stand].kg - em
 /* ---------- rule 2 and 5: rain into tanks, a new day ---------- */
 /** Rain in mm on the night after `day` (none in the dry season). */
 export const rainMm = (day: number) => (seasonOf(day) === 'rainy' ? RAIN_MM[(day - 1) % RAIN_MM.length] : 0);
-/** Is the tank close enough to the hut for the roof gutter to feed it? */
-export function byHut(items: Placed[], tank: Placed): boolean {
-  const hut = items.find((p) => p.kind === 'hut');
-  return !!hut && footprint('hut', hut.x, hut.z, hut.r, hut).some(([x, z]) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2);
+/** Does the tank stand close enough to a roof (the old house, or a hut) for its gutter to feed it? */
+export function byRoof(items: Placed[], tank: Placed): boolean {
+  const hut = items.find((p) => p.kind === 'hut'), near = (x: number, z: number) => Math.abs(x - tank.x) + Math.abs(z - tank.z) <= 2;
+  const away = (at: number, from: number, long: number) => Math.min(Math.max(at, from), from + long - 1);        // the tile of the house that is nearest
+  return near(away(tank.x, HOME.x, HOME.w), away(tank.z, HOME.z, HOME.d)) || (!!hut && footprint('hut', hut.x, hut.z, hut.r, hut).some(([x, z]) => near(x, z)));
 }
-/** Rain into a tank on the night after `day`: its own open top, plus the hut roof through the gutter if it stands by the hut. */
+/** Rain into a tank on the night after `day`: its own open top, plus the part of a roof that the gutter drains (ROOF_M2) if it stands by one. */
 export function rainFor(t: Terrain, items: Placed[], tank: Placed, day: number): number {
   void t;
   const mm = rainMm(day);
-  return Math.round(mm * (TANK_TOP_M2 + (byHut(items, tank) ? HUT_ROOF_M2 * ROOF_LOSS : 0)));
+  return Math.round(mm * (TANK_TOP_M2 + (byRoof(items, tank) ? ROOF_M2 * ROOF_LOSS : 0)));
 }
 
 export interface DayReport { happy: boolean; troughShort: number; fieldsShort: number; rain: number; spilled: number; cracked: string[]; leaning: string[]; seasonTurned: boolean; droughtStarted: boolean; eggs: number; milk: number; mm: number }

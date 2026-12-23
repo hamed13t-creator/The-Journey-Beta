@@ -19,12 +19,13 @@ export async function serve(port) {
 /** Is this thing on the screen, and can it be pressed? */
 const usable = (q) => { const e = document.querySelector(q); if (!e || e.hidden || e.disabled) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && s.pointerEvents !== 'none'; };
 
-export async function player(browser, url, { size: [width, height], seed = {}, dsf = 1, tag = 'play', film = null }) {
+export async function player(browser, url, { size: [width, height], seed = {}, dsf = 1, tag = 'play', film = null, before = null }) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000, deviceScaleFactor: dsf, serviceWorkers: 'block' });
   await ctx.addInitScript({ path: 'e2e/lib/clock.js' });
-  await ctx.addInitScript((s) => { for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { 'journey.look': 'full', ...seed });
+  await ctx.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { 'journey.look': 'full', ...seed });
   const p = await ctx.newPage(), errors = []; let shots = 0;
   p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1] ?? ''}`)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  if (before) await before(p);
   await p.goto(url); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 });
   const gone = () => p.addStyleTag({ content: '#splash { display: none !important; }' });       // the logo fades on the real clock, which nobody waits for
   await gone();

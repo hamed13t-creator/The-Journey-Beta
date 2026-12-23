@@ -702,10 +702,13 @@ export class IslandView {
   }
 
   /* ---------- camera ---------- */
+  private soft = false;
+  /** Fewer pixels and no shadows at once, in the middle of a scene: the view stays the same one, and the next one is built light. */
+  soften() { this.soft = true; this.scene.traverse((o) => { if (o instanceof THREE.Light) o.castShadow = false; }); this.fit(); }
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light ? 0.85 : 2));
+    this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, look.light || this.soft ? 0.85 : 2));
     this.rn.setSize(w, h, false);
     this.cam.aspect = w / h;
     // portrait screens need the camera further back to show the same width of island

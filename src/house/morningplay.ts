@@ -27,21 +27,21 @@ export async function playMorning(p: HousePlay): Promise<void> {
   const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.15, 6, 2), new THREE.MeshStandardMaterial({ color: '#F4E8C8', side: THREE.DoubleSide, roughness: 0.9 })); letter.geometry.userData.own = true; letter.visible = false; s.scene.add(letter);
 
   /* ---- the rooms in the morning ---- */
+  p.begin();
   const n = p.ctx.night, bed = n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null;
   s.setHour('morning'); s.rollCarpet(true, true); s.bedAt(bed); s.setStove([]); p.words = false;
   for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d);
   s.morningWater(n.pots); for (const b of m.taken) s.books[b].visible = false;
-  if (bed) { s.hero.put(bed.x + 0.8, bed.z + 0.2, Math.PI / 2); s.dog.put(bed.x + 1.2, bed.z + 0.8, Math.PI); }
+  if (bed) { s.hero.put(...s.nearFree(bed.x + 0.8, bed.z + 0.2), Math.PI / 2); s.dog.put(bed.x + 1.2, bed.z + 0.8, Math.PI); }
   p.hud.air.set({ birds: 1, wind: 0.12 });
   const fallen = () => { const b = BOOKS[m.dropped!], [x, z] = STAND[m.dropped!]; return new THREE.Vector3(x + (x < b.x ? 0.32 : -0.32), 0.03, z + (z > b.z ? 0.3 : -0.3)); };
   if (m.dropped && !m.read) { letter.visible = true; letter.position.copy(fallen()); letter.rotation.set(-Math.PI / 2, 0, 0.4); }
 
   /* ---- the list ---- */
-  const chips = Object.fromEntries(LIST.map((q) => [q.id, h('button.sc-need', { type: 'button', 'data-list': q.id, 'aria-label': q.name, onclick: () => void p.think(`${q.name}.`) }, h('span', q.icon), h('small', q.name.replace(/^The /, '').replace(/^\w+'s /, '')))]));
+  const chips = Object.fromEntries(LIST.map((q) => [q.id, h('button.sc-need', { type: 'button', 'data-list': q.id, 'aria-label': q.name, onclick: () => p.tell(`${q.name}.`) }, h('span', q.icon), h('small', q.name.replace(/^The /, '').replace(/^\w+'s /, '')))]));
   const show = () => { for (const q of LIST) chips[q.id].classList.toggle('done', q.id === 'ball' ? false : m.taken.includes(q.id)); chips.ball.classList.toggle('gone', m.looked); };
   p.needs.classList.add('come'); p.needs.replaceChildren(...LIST.map((q) => chips[q.id])); show();
 
-  p.put = null;
   p.list = () => {
     const out: Doable[] = [];
     if (m.dropped && !m.read) { const f = fallen(); out.push({ id: 'letter', icon: '✉️', label: 'Pick up the letter', x: f.x, y: 0.4, z: f.z, next: true }); return out; }
