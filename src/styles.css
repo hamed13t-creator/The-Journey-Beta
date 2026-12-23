@@ -41,7 +41,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------------- island ---------------- */
 .island-screen { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; position: relative; }
 .island-top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
-.island-top h1 { margin: 0; font-size: 1.6rem; }
+.island-top h1 { margin: 0; font-size: 1.6rem; } .top-title { display: block; height: 56px; }
 .island { position: relative; width: 100%; max-width: 640px; flex: 1; min-height: 200px; max-height: 720px; }
 .btn.play { position: relative; z-index: 2; }
 .island .sea { position: absolute; inset: 0; border-radius: 24px; background: radial-gradient(circle at 50% 60%, #6cc6e8, var(--sea)); }

@@ -43,7 +43,7 @@ export function islandScreen(root: HTMLElement, nav: Nav): void {
 
   root.append(h('div.island-screen',
     h('div.island-top',
-      h('h1', 'The Journey'),
+      h('h1', h('img.top-title', { src: `${import.meta.env.BASE_URL}icons/logo-title.svg`, alt: 'The Journey' })),
       h('button.icon.parent-btn', { onclick: nav.parents, 'aria-label': 'For parents' }, '👪'),
     ),
     h('div.island', h('div.sea'), h('div.land'), places, h('div.island-creature', svg(creatureSvg('PV2', 'happy')))),

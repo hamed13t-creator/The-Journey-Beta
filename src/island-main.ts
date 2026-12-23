@@ -2,6 +2,7 @@ import './island/island.css';
 import { islandGame } from './island/game';
 
 islandGame(document.getElementById('app')!);
+document.getElementById('splash')?.classList.add('go');
 
 // Offline support: register the service worker (built by scripts/build-sw.mjs).
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
