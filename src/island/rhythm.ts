@@ -67,7 +67,7 @@ export function storySoFar(q: Quest, done: RepairId[], nick: string, petName?: s
   if (q.house?.tested) bits.push('built a hut that stays dry');
   else if (q.house?.id) bits.push('started our hut');
   if (q.donkey) bits.push('met Dusty the donkey');
-  if (done.length) bits.push(done.length > 2 ? `repaired ${done.length} things from the notebook` : `repaired ${done.map((id) => repair(id).name.replace('The', 'the')).join(' and ')}`);
+  if (done.includes('tower')) bits.push('repaired everything in the notebook', 'lit the big light again'); else if (done.length) bits.push(done.length > 2 ? `repaired ${done.length} things from the notebook` : `repaired ${done.map((id) => repair(id).name.replace('The', 'the')).join(' and ')}`);
   if (q.sea) bits.push(q.sea > 1 ? 'built a raft' : 'learned the tides');
   if (q.mill) bits.push('repaired the mill');
   const said = `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;

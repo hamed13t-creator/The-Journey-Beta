@@ -51,7 +51,7 @@ export class Walker {
   private sync() {
     const { g } = this, v = g.view, pet = g.profile.pet, has = (w: Friend) => v?.tileOfFriend(w) != null;
     this.pad.show(this.free(), this.outside && !!v && !g.busy && !this.announcing && !this.talking && !g.pages.childElementCount);
-    const at = this.free() && this.atDoor(); this.door.hidden = !at; if (at) this.door.textContent = at === 'tower' ? '🚪 Go into the tower' : '🚪 Go in';
+    const at = this.free() && this.atDoor(); this.door.hidden = !at; if (at) this.door.dataset.to = at;
     this.pad.setFriends([...(pet && has('pet') ? [{ who: 'pet' as const, emoji: PETS.find((p) => p.id === pet.kind)!.emoji, name: pet.name, called: v!.called('pet') }] : []),
       ...(g.quest.donkey && has('donkey') ? [{ who: 'donkey' as const, emoji: '🫏', name: 'Dusty', called: v!.called('donkey') }] : [])]);
   }

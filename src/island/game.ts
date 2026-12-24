@@ -55,7 +55,7 @@ export function islandGame(root: HTMLElement): () => void {
     say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
     note: (text) => { g.quest = { ...g.quest, today: noteDid(g.quest.today, g.farm.day, text) }; saveQuest(g.quest); },
-    enter: (place) => arrival.visit(place), repair: (id) => arrival.repair(id),
+    photo: (id, caption) => takePhoto(id, caption), enter: (place) => arrival.visit(place), repair: (id) => arrival.repair(id),
     run: async (task) => {
       if (g.busy) return; g.busy = true; g.build.drop(); g.build.render();
       try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); }

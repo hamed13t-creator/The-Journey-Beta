@@ -35,6 +35,8 @@ export interface Isle {
   goal(text: string | null, at?: { x: number; z: number } | null): void;
   /** A new card for the Field Journal. */
   learn(id: string): void;
+  /** A picture of this moment for the album. */
+  photo(id: string, caption: string): void;
   /** Something for the recap in the evening. */
   note(text: string): void;
   /** Into the old house, and back out to its door. */

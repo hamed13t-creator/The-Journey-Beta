@@ -33,7 +33,7 @@ export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Pro
 }
 /** The first night with the light, seen from the island itself; then the morning, and a call from home. */
 async function lightOverTheIsland(g: Isle): Promise<void> {
-  const v = g.view!, wide = innerWidth > innerHeight, lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); const page = g.pages.parentElement!; page.classList.add('is-clear'); v.setSky(1); v.setLight(1); v.gaze(9, wide ? 2.2 : 1.9, true); v.flyTo(LIGHT.x, LIGHT.z + 1, wide ? 15 : 12, 0); hear.star(4); await wait(6500);
+  const v = g.view!, wide = innerWidth > innerHeight, lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); const page = g.pages.parentElement!; page.classList.add('is-clear'); v.setSky(1); v.setLight(1); v.gaze(9, wide ? 2.2 : 1.9, true); v.flyTo(LIGHT.x, LIGHT.z + 1, wide ? 15 : 12, 0); hear.star(4); await wait(4600); g.photo('light', 'The big light turns again'); await wait(1900);
   for (const k of [0.6, 0.3, 0]) { v.setSky(k); await wait(420); } page.classList.remove('is-clear'); v.gaze(null); v.flyTo(LIGHT.x, LIGHT.z + 1.5, 10, 1600); await wait(1500);
   await g.mentor.say('mira', g.easy() ? 'We saw it, dear! Your light! Grandpa is so happy.' : 'Oki called us in the night. "There is a light on your island," he said, "where there was none for eleven years." Grandpa has not said a word since then. He is standing at the window.', ['▸']);
   await g.mentor.say('hero', g.easy() ? 'It shines every night now!' : 'It shines every night now. And whatever answered it out there: it is still waiting.', ['▸']); g.mentor.hide();

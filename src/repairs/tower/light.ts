@@ -20,10 +20,10 @@ export async function light(p: TowerPlay): Promise<void> {
   await p.say('hero', p.by('It turns! The big light turns!', 'It turns. Over the sea, over the house, over the field. Over everything that we have repaired.')); mentor.hide();
 
   /* ---- the answer ---- */
-  await p.hud.dim(true, 350); const SIDE = { x: -0.7, y: Y + 1.55, z: 3.3, dist: 5.6, yaw: 2.12, pitch: 0.06, tall: { dist: 5.4, x: -0.9, y: Y + 1.9 } }; s.hero.put(-0.35, 2.64, FAR_WAY, Y); s.dog.put(0.25, 2.72, FAR_WAY, Y); s.watched = true; s.look(SIDE, 9); s.cut(); aim(3.6); void p.hud.dim(false, 500); let met = 0; s.onMeet = () => { met++; }; while (!met) await p.wait(0.05);
+  await p.hud.dim(true, 350); const SIDE = { x: -0.7, y: Y + 1.55, z: 3.3, dist: 5.6, yaw: 2.12, pitch: 0.06, tall: { dist: 5.4, x: -0.9, y: Y + 2.35 } }; s.hero.put(-0.35, 2.64, FAR_WAY, Y); s.dog.put(0.25, 2.72, FAR_WAY, Y); s.watched = true; s.look(SIDE, 9); s.cut(); aim(3.6); void p.hud.dim(false, 500); let met = 0; s.onMeet = () => { met++; }; while (!met) await p.wait(0.05);
   hear.star(7); hear.star(4, 0.6); await p.wait(0.5); s.dog.heading = FAR_WAY; hear.bark(2); s.dog.joy(1); await p.wait(1.2);
   await p.say('hero', p.by('Did you see that? Something is shining!', `What was that? Over there, on the far side. Did you see it too, ${dog}?`)); mentor.hide();
-  aim(2.2); s.shower = true; met = 0; while (!met) await p.wait(0.05); s.look({ x: -9, y: Y + 1.9, z: 8.5, dist: 7.5, yaw: 2.12, pitch: 0.015, tall: { x: -1.7, y: Y + 2.3, z: 3.6, dist: 5.4 } }, 0.55); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await p.wait(0.3); } hear.bark(3);
+  aim(2.2); s.shower = true; met = 0; while (!met) await p.wait(0.05); s.look({ x: -9, y: Y + 1.9, z: 8.5, dist: 7.5, yaw: 2.12, pitch: 0.015, tall: { x: -1.7, y: Y + 2.75, z: 3.6, dist: 5.4 } }, 0.55); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await p.wait(0.3); } hear.bark(3);
   await p.wait(1.5); await p.say('hero', p.by('Little stars! Like in our room. The star ball!', 'Little stars. Hundreds of them, exactly like on the ceiling of our room.')); if (!p.easy) await p.say('hero', '"Light it again, for the whole island, and wait for the answer."'); await p.say('hero', 'The star ball.', ['…']); mentor.hide(); await p.wait(2.4);
 
   /* ---- the end of part one ---- */
