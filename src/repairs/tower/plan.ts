@@ -33,8 +33,8 @@ function ring(r: number, from: number, to: number, size: number): Rect[] {
 }
 const thing = (k: keyof typeof AT, size: number): Rect => { const [x, z] = at(k); return { x, z, w: size, d: size }; };
 /** What nobody can walk through on each floor. */
-export function solids(floor: number, done: { boards: boolean; trunk: boolean }): Rect[] {
-  if (floor === 0) return [...ring(R + 0.12, 0, 360, 0.3), ...ring(STAIR.r, STAIR.from + 12, 190, 0.5), ...(done.boards ? [] : [thing('boards', 0.5)]), thing('part', 0.6)];
+export function solids(floor: number, done: { boards: boolean; part: boolean }): Rect[] {
+  if (floor === 0) return [...ring(R + 0.12, 0, 360, 0.3), ...ring(STAIR.r, STAIR.from + 12, 190, 0.5), ...(done.boards ? [] : [thing('boards', 0.5)]), ...(done.part ? [] : [thing('part', 0.6)])];
   if (floor === 1) return [...ring(R + 0.12, 0, 360, 0.3), ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), ...ring(STAIR.r, STAIR.from + 14, HOLE.from, 0.5), thing('trunk', 0.6), thing('bucket', 0.3)];
   return [...ring(R - 0.1, DOOR + 6, 354 - DOOR, 0.22), ...ring(GALLERY + 0.1, 0, 360, 0.3), ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), { x: 0, z: 0, w: 0.95, d: 0.95 }, thing('battery', 0.5)];
 }

@@ -28,7 +28,7 @@ export function repaired(g: Isle, id: RepairId): DayReport {
 /** The picture is back on the island: the next page of the notebook. */
 export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Promise<void> {
   const thing = g.items.find((q) => q.kind === ({ field: 'field', workshop: 'shed' } as Partial<Record<RepairId, Kind>>)[id]), [x, z] = thing ? [thing.x + 1, thing.z + turnedSize(thing.kind, thing.r, thing).d] : PLACE[id];
-  g.walk.stand(nearest(g, x, z)); if (id === 'tower') { await lightOverTheIsland(g); return; } g.view?.flyTo(x, z, 9, 0); if (nextRepair(g.story.done)) await notebook(g);
+  g.walk.stand(nearest(g, x, z)); if (id === 'tower') await lightOverTheIsland(g); else { g.view?.flyTo(x, z, 9, 0); if (nextRepair(g.story.done)) await notebook(g); }
   if (night.cracked.length) g.say('🪵 Crack! A tank was too heavy for its stand. Tap it to build a stronger one.'); else if (night.seasonTurned) g.say('☀️ The dry season has begun. No rain for a while.');
 }
 /** The first night with the light, seen from the island itself; then the morning, and a call from home. */

@@ -34,7 +34,7 @@ export async function lamp(p: TowerPlay): Promise<void> {
   await p.hud.dim(true, 700); const card = h('div.sc-later', '🥾 Six times up, six times down'); p.hud.el.append(card); for (let i = 0; i < 6; i++) { hear.step('wood'); await p.wait(0.3); } s.mount(); s.power.visible = true; await p.wait(0.5); card.remove(); s.look(GLASS_ROOM, 9); s.cut(); void p.hud.dim(false, 800); for (const n of [0, 2, 4]) { hear.star(n); await p.wait(0.22); } await p.wait(0.9);
 
   /* ---- a ring for the electricity ---- */
-  await s.walk(...SWITCH.stand, [SWITCH.x, SWITCH.z]); s.look(BOARD, 1.7); await p.wait(0.7); const parts = board(ctx.stage), w = new Board(parts, p.easy, p.by('⚡ Switch on', '⚡ Close the switch'));
+  await s.walk(...SWITCH.stand, [SWITCH.x, SWITCH.z]); s.look(BOARD, 1.7); await p.wait(0.7); const parts = board(p.easy ? 'helper' : ctx.stage), w = new Board(parts, p.easy, p.by('⚡ Switch on', '⚡ Close the switch'));
   const TELL: Record<Exclude<Flow['is'], 'ring'>, [string, string]> = {
     open: ['It stops there! The way is not finished.', 'The electricity runs as far as the red circle, and there is no way on. It only moves when it can get home again.'],
     short: ['Bang! It ran home without the lamp.', 'A short way home, past the lamp! Everything rushes through at once, the wire gets hot, and the fuse gives its life for the tower.'],
@@ -48,7 +48,7 @@ export async function lamp(p: TowerPlay): Promise<void> {
   sfx.right(); mentor.hide(); s.look(GLASS_ROOM, 1.6); await p.wait(0.8); await p.say('hero', p.by('It shines! The way is a ring.', `Out of the battery, through the switch, ${parts.includes('fuse') ? 'through the fuse, ' : ''}through the lamp, and home again. A ring. One gap anywhere, and it is dark.`)); mentor.hide(); s.lamp.power = 0; hear.click();
 
   /* ---- nights without sun ---- */
-  if (ctx.stage === 'engineer' || ctx.stage === 'planner') await nights();
+  if (!p.easy && (ctx.stage === 'engineer' || ctx.stage === 'planner')) await nights();
   async function nights() {
     const strip = new Nights(p.hud.el); s.look(BOARD, 1.7);
     await p.say('hero', `By day the panel fills the battery. But what if the clouds stay? The battery says ${VOLT} volts and ${AMP_H} amp hours, the lamp says ${LAMP_W} watts, and a winter night has ${NIGHT_H} hours.`);

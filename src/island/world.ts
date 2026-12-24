@@ -132,7 +132,7 @@ export function whyNot(t: Terrain, items: Placed[], p: Omit<Placed, 'id'> & { id
   if (tiles.some(([x, z]) => t.h[idx(x, z)] === 0)) return 'sea';
   if (tiles.some(([x, z]) => t.river[idx(x, z)])) return 'river';
   if (tiles.some(([x, z]) => idx(x, z) === t.boat)) return 'boat';
-  if (tiles.some(([x, z]) => x === LIGHT.x && z === LIGHT.z)) return 'light';
+  if (tiles.some(([x, z]) => x === LIGHT.x && (z === LIGHT.z || z === LIGHT.z + 1))) return 'light';          // the tower, and the ground in front of its door
   if (tiles.some(([x, z]) => isHome(x, z) || (x === DOOR.x && z === DOOR.z))) return 'home';
   const l0 = t.h[idx(tiles[0][0], tiles[0][1])];
   if (tiles.some(([x, z]) => t.h[idx(x, z)] !== l0)) return 'slope';

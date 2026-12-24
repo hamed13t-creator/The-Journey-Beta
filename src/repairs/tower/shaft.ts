@@ -34,9 +34,9 @@ export class Shaft extends Outdoors {
   level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly parts = lampPart(); readonly boards = grp(); readonly coat: THREE.Mesh<THREE.PlaneGeometry>; readonly bottles: THREE.Group[] = []; readonly power = grp();
   /** 0 = afternoon, 1 = night. How much salt and soot is on every pane (0..1). How hard the wind blows through the crack. */
   late = 0; readonly dirt: number[] = Array.from({ length: 7 }, () => 1); open = 1; gust = 0.5; ribbonOn = false; lanternOn = false;
-  onMeet: () => void = () => {}; shower = false;
+  onMeet: () => void = () => {}; shower = false; /** Somebody looks that way: only then something far off meets the light. */ watched = false;
   private stairs: { storey: number; u: number; moving: number; down: boolean } | null = null; touching: Hands = 'none'; push = 0;
-  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, trunk: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
+  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, part: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
 
   constructor(look: Look) {
     super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
@@ -69,11 +69,14 @@ export class Shaft extends Outdoors {
   protected light(x: number, z: number) { super.light(x, z); }
   get climbing() { return this.stairs; }
   /** Stand on a floor. */
-  stand(level: number, deg: number, r: number, face?: number) { this.stairs = null; this.level = level; this.floor = FLOORS[level]; const [x, z] = spot(deg, r); this.hero.put(x, z, face, this.floor); const d = this.nearFree(...spot(deg + 28, r)); this.dog.put(d[0], d[1], face, this.floor); this.dogStays = false; }
+  stand(level: number, deg: number, r: number, face?: number) { this.stairs = null; this.level = level; this.floor = FLOORS[level]; const [x, z] = this.nearFree(...spot(deg, r)); this.hero.put(x, z, face, this.floor); const d = this.nearFree(...spot(deg + 28, r)); this.dog.put(d[0], d[1], face, this.floor); this.dogStays = false; }
   /** Step onto the stairs, `u` rises above their floor, looking up or down. */
-  step(storey: number, u: number, down = false) { this.stairs = { storey, u, moving: 0, down }; this.dogStays = true; }
+  step(storey: number, u: number, down = false) { this.hero.stop(); this.dog.stop(); this.stairs = { storey, u, moving: 0, down }; this.dogStays = true; }
   /** Up (or down) the stairs; the feet go as long as it is called. */
   climb(du: number) { const q = this.stairs!; q.u = Math.max(0, Math.min(RISES, q.u + du)); q.moving = 0.12; }
+  /** On the stairs there is only up and down: nobody walks to a place. */
+  tap(ndc: THREE.Vector2) { if (!this.stairs) super.tap(ndc); }
+  async dogTo(x: number, z: number, run = false, look?: [number, number]) { if (!this.stairs) await super.dogTo(x, z, run, look); }
   protected stride() { return this.stairs && this.stairs.moving > 0 ? 0.95 : 0; }
   took() { this.done.boards = true; this.boards.visible = false; }
   steer(x: number, y: number) { if (this.touching === 'none') super.steer(x, y); else { super.steer(0, 0); this.push = y > 0.2 || Math.abs(x) > 0.5 ? 1 : 0; } }
@@ -96,7 +99,7 @@ export class Shaft extends Outdoors {
   close(k: number) { this.open = 1 - k; this.fill.visible = k > 0.01; this.fill.scale.y = Math.max(0.01, k); this.line.visible = k < 1; }
 
   /* ---------- the lamp ---------- */
-  mount() { this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
+  mount() { this.done.part = true; this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
   /** Everything is repaired: steps, wall, lamp and glass. */
   finished() { this.took(); this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.mount(); this.power.visible = true; this.dirt.fill(0); }
   outside(on: boolean) { this.shell.visible = on; }
@@ -118,7 +121,7 @@ export class Shaft extends Outdoors {
     this.ribbon.visible = this.ribbonOn; if (this.ribbonOn) this.flutter(t, draught(this.toCrack) * this.open);
     // glass, lamp, and what is far away
     const dirt = this.dirt.map((k) => k.toFixed(2)).join(); if (dirt !== this.shownDirt) { this.shownDirt = dirt; const c = this.panes.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setW(i, this.dirt[Math.floor(i / 4)]); c.needsUpdate = true; }
-    this.lamp.update(dt, n); this.far.update(dt, t, this.camera); if (this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
+    this.lamp.update(dt, n); this.far.update(dt, t, this.camera); if (this.watched && this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
   }
   /** The ribbon hangs down in still air, and flies away from the crack where the air comes in. */
   private flutter(t: number, k: number) {

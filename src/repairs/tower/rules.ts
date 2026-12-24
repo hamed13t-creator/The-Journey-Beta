@@ -68,7 +68,8 @@ export function flow(wires: Wire[], parts: Part[]): Flow {
   const home: Port[][] = []; let far: Port[] = ['plus'];
   const walk = (way: Port[]) => { const at = way[way.length - 1]; if (at === 'minus') { home.push(way); return; } if (way.length > far.length) far = way; for (const n of next(at)) if (!way.includes(n)) walk([...way, n]); };
   walk(['plus']); if (!home.length) return { is: 'open', way: far };
-  const meets = (way: Port[], p: Part) => way.includes(PARTS[p][0]) && way.includes(PARTS[p][1]), without = (p: Part) => (parts.includes(p) ? home.find((w) => !meets(w, p)) : undefined);
+  // a wire from one end of a part to its other end leads around it: the electricity takes that way
+  const around = (p: Part) => wires.some((w) => same(w, [PARTS[p][0], PARTS[p][1]])), meets = (way: Port[], p: Part) => way.includes(PARTS[p][0]) && way.includes(PARTS[p][1]) && !around(p), without = (p: Part) => (parts.includes(p) ? home.find((w) => !meets(w, p)) : undefined);
   const short = without('lamp'); if (short) return { is: 'short', way: short }; const on = without('switch'); if (on) return { is: 'always', way: on }; const bare = without('fuse'); return bare ? { is: 'bare', way: bare } : { is: 'ring', way: home[0] };
 }
 
