@@ -59,6 +59,8 @@ export class Actor {
     return new Promise((done) => { this.arrive = done; });
   }
   stop() { this.path = []; const a = this.arrive; this.arrive = null; a?.(); }
+  /** Where the hand is that a person holds out (their left one). */
+  hand(out: THREE.Vector3): THREE.Vector3 { const b = this.adult?.bone.hand_l; return b ? b.getWorldPosition(out) : out.copy(this.at).setY(this.at.y + 1.2); }
   /** Hold a movement until the next order (null = stand). */
   hold(m: Move | null) { this.held = m; }
   /** Play a movement for some seconds, then stand again. */

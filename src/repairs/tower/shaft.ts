@@ -51,7 +51,7 @@ export class Shaft extends Outdoors {
     // four boards from the workshop, the new lamp, three bottles, the ribbon
     for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); this.parts.scale.setScalar(1.7); this.lay(this.parts, 'part', 0, 0.3); s.add(this.boards, this.parts);
     const [tx, tz] = at('trunk'); [[0.06, 0.2, 0.5], [0.075, 0.28, 0.45], [0.1, 0.36, 0]].forEach(([r, tall, water], i) => { const b = bottle(r, tall, water); bake(b); b.position.set(tx - 0.16 + (i - 1) * 0.03, FLOORS[1] + 0.48, tz + (i - 1) * -0.17); this.bottles.push(b); t.front.add(b); });
-    const rg = new THREE.PlaneGeometry(0.9, 0.06, 16, 1); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
+    const rg = new THREE.PlaneGeometry(0.8, 0.06, 16, 1); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
     own(t.front); this.electric(); s.add(this.power); this.panes = panes(); s.add(this.panes);
     this.hero.put(-0.5, 1.1, 2.9); this.dog.put(-1.0, 1.3, 2.6); this.cut();
   }
@@ -123,10 +123,10 @@ export class Shaft extends Outdoors {
     const dirt = this.dirt.map((k) => k.toFixed(2)).join(); if (dirt !== this.shownDirt) { this.shownDirt = dirt; const c = this.panes.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setW(i, this.dirt[Math.floor(i / 4)]); c.needsUpdate = true; }
     this.lamp.update(dt, n); this.far.update(dt, t, this.camera); if (this.watched && this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
   }
-  /** The ribbon hangs down in still air, and flies away from the crack where the air comes in. */
+  /** The ribbon hangs from the hand in still air, and flies away from the crack where the air comes in. Who stands still holds it out. */
   private flutter(t: number, k: number) {
-    const h = this.hero, a = h.obj.rotation.y, x = h.at.x + Math.sin(a - 0.5) * 0.36, z = h.at.z + Math.cos(a - 0.5) * 0.36, [cx, cz] = spot(CRACK, R), way = Math.atan2(z - cz, x - cx), w = this.ribbon.geometry.attributes.position, up = k * 1.45; this.ribbon.position.set(x, h.at.y + 1.32, z); this.ribbon.rotation.set(0, -way, 0);
-    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.3 + k * 0.35) * s + 0.5 * (1 - k) * Math.cos(s * 5); if (i) { px += Math.cos(lift) * 0.056; py += Math.sin(lift) * 0.056; } for (const j of [0, 17]) { const e = j ? -0.028 : 0.028; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
+    const h = this.hero, [cx, cz] = spot(CRACK, R), w = this.ribbon.geometry.attributes.position, up = k * 1.45, at = h.hand(this.ribbon.position); h.hold(h.walking || h.drive > 0 ? null : 'use'); this.ribbon.rotation.set(0, -Math.atan2(at.z - cz, at.x - cx), 0);
+    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.12 + k * 0.5) * s + 0.55 * (1 - k) * Math.sin(s * 5) * s; if (i) { px += Math.cos(lift) * 0.05; py += Math.sin(lift) * 0.05; } for (const j of [0, 17]) { const e = j ? -0.03 : 0.03; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
   }
   dispose() { this.far.dispose(); (this.coat.material as THREE.MeshStandardMaterial).map?.dispose(); super.dispose(); }
 }
