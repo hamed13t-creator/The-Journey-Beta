@@ -1,0 +1,61 @@
+/**
+ * The page around a scene on the stage: the 3D picture, the walking pad, one big button for what is near, small signs
+ * over things that can be used, drawn sound words, and the speech bubble. The same page serves the house and the sea.
+ */
+import * as THREE from 'three';
+import { h } from '../game/dom';
+import { Mentor } from '../island/mentor';
+import { Controls } from '../island/controls';
+import { sfx } from '../island/sfx';
+import { Stage } from './stage';
+import { Ambience } from './sound';
+
+export interface Pin { id: string; icon: string; label: string; x: number; y: number; z: number; next?: boolean }
+export interface HudEvents { steer(x: number, y: number): void; use(id: string): void; key?(): void }
+
+export class Hud {
+  readonly el: HTMLElement; readonly stage: Stage; readonly mentor = new Mentor(); readonly air = new Ambience();
+  readonly top = h('div.sc-top'); readonly side = h('div.sc-side');
+  private pins = new Map<string, { pin: Pin; el: HTMLElement }>(); private layer = h('div.sc-pins'); private act: HTMLButtonElement; private dark = h('div.sc-dark'); private pad: Controls; private near: Pin | null = null; private off: () => void; private stopped = false;
+  private words: { el: HTMLElement; at: THREE.Vector3; until: number }[] = [];
+
+  constructor(host: HTMLElement, private ev: HudEvents, voice: boolean, easy: boolean) {
+    this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) this.ev.use(this.near.id); } }) as HTMLButtonElement;
+    const zero = () => { /* the camera of a scene moves by itself */ };
+    this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, call: zero });
+    this.el = h('div.scene', this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
+    this.mentor.voice = voice; this.mentor.easy = easy; this.stage = new Stage(this.el); this.stage.onFrame = () => this.frame();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && this.near && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.ev.use(this.near.id); } };
+    window.addEventListener('keydown', key); this.off = () => window.removeEventListener('keydown', key);
+  }
+  /** False while the hands work and the feet stay where they are. */
+  canWalk = true;
+  /** Give the player the pad, or take it away while something plays. */
+  play(on: boolean) { this.pad.show(on && this.canWalk, false); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
+  setPins(list: Pin[]) {
+    const keep = new Set(list.map((p) => p.id));
+    for (const [id, p] of this.pins) if (!keep.has(id)) { p.el.remove(); this.pins.delete(id); }
+    for (const pin of list) {
+      const old = this.pins.get(pin.id);
+      if (old) { old.pin = pin; old.el.classList.toggle('next', !!pin.next); old.el.setAttribute('aria-label', pin.label); continue; }
+      const el = h('button.sc-pin' + (pin.next ? '.next' : ''), { type: 'button', 'data-do': pin.id, 'aria-label': pin.label, onclick: () => { sfx.tap(); this.ev.use(pin.id); } }, h('span', pin.icon));
+      this.layer.append(el); this.pins.set(pin.id, { pin, el });
+    }
+    if (this.near && !keep.has(this.near.id)) this.setNear(null);
+  }
+  setNear(p: Pin | null) { const was = this.near; this.near = p; if (was?.id === p?.id && was?.label === p?.label) return; this.act.hidden = !p; if (p) { this.act.replaceChildren(h('span', p.icon), p.label); this.act.dataset.do = p.id; } }
+  /** Make the signs call for attention (after a quiet moment). */
+  call(on: boolean) { this.layer.classList.toggle('call', on); }
+  /** A drawn sound word in the picture, as in a comic. */
+  word(text: string, at: THREE.Vector3, o: { big?: boolean; cold?: boolean; ms?: number } = {}) {
+    const el = h('div.sc-word' + (o.big ? '.big' : '') + (o.cold ? '.cold' : ''), { 'aria-hidden': 'true' }, text); this.layer.append(el); this.words.push({ el, at, until: performance.now() + (o.ms ?? 900) }); this.frame();
+  }
+  dim(on: boolean, ms = 900): Promise<void> { this.dark.style.transitionDuration = `${ms}ms`; void this.dark.offsetWidth; this.dark.classList.toggle('on', on); return new Promise((r) => setTimeout(r, ms + 40)); }
+  private v = new THREE.Vector3();
+  private frame() {
+    const put = (el: HTMLElement, x: number, y: number, z: number) => { const p = this.stage.project(this.v.set(x, y, z)); el.style.visibility = p ? '' : 'hidden'; if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
+    for (const { pin, el } of this.pins.values()) { put(el, pin.x, pin.y, pin.z); el.classList.toggle('near', this.near?.id === pin.id); }
+    const now = performance.now(); for (const w of this.words.slice()) { if (now > w.until) { w.el.remove(); this.words.splice(this.words.indexOf(w), 1); } else { put(w.el, w.at.x, w.at.y, w.at.z); const r = w.el.getBoundingClientRect(), over = Math.min(0, innerWidth - 6 - r.right) || Math.max(0, 6 - r.left); if (over) w.el.style.transform = `translate(${over.toFixed(1)}px) ${w.el.style.transform}`; } }
+  }
+  destroy() { if (this.stopped) return; this.stopped = true; this.off(); this.pad.destroy(); this.mentor.hide(); this.air.destroy(); this.stage.destroy(); this.el.remove(); }
+}

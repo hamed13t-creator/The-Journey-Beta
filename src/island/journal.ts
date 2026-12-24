@@ -84,9 +84,6 @@ export const CARDS: CardInfo[] = [
   { id: 'wells', emoji: '🪣', who: 'tamo', title: 'Wells and hand pumps',
     text: 'A hand pump at the top of a well lifts water only about 7 m: air pressure can\'t push it higher. Deeper wells need a pump down below, or a rope and bucket. Near the sea, wells can turn salty.',
     quiz: { q: 'The water is 9 m down. Will a hand pump at the top lift it?', choices: ['Yes', 'No, about 7 m is the limit'], answer: 1, why: 'Suction pumps lift water only about 7 m.' } },
-  { id: 'dam', emoji: '🧱', who: 'tamo', title: 'Dams and water pressure',
-    text: 'Water pressure grows with depth, about 1 bar more for every 10 m. So a dam wall is thickest at the bottom, and a spillway lets flood water pass safely.',
-    quiz: { q: 'Where is a dam wall thickest?', choices: ['At the top', 'At the bottom'], answer: 1, why: 'The deeper the water, the harder it pushes.' } },
   { id: 'crops', emoji: '🌱', who: 'mira', title: 'Seeds and seasons',
     text: 'Each crop has its season. Broad beans and wheat grow through the cool, rainy months; tomatoes need warmth. Rows have space between them so each plant gets light and water (RHS).',
     quiz: { q: 'Which crop needs warm weather?', choices: ['Broad beans', 'Tomatoes', 'Wheat'], answer: 1, why: 'Tomatoes are planted out when the cold is over.' } },
@@ -96,7 +93,7 @@ export const CARDS: CardInfo[] = [
   { id: 'float', emoji: '🛶', who: 'tamo', title: 'Why wood floats',
     text: 'Wood is lighter than the same amount of water (pine about 500 kg per m³, water 1000). The water pushes up with the weight of the water moved aside (Archimedes), so logs can carry a load.',
     quiz: { q: 'Why does a log float?', choices: ['It is lighter than the same amount of water', 'It is long', 'It is brown'], answer: 0, why: 'Less dense than water: the water holds it up.' } },
-  // "The Last Light" (geometry; reflection law; Polaris stands within 1 degree of the celestial pole, NASA)
+  // measuring, stars and light (geometry; reflection law; Polaris stands within 1 degree of the celestial pole, NASA)
   { id: 'measure', emoji: '📏', who: 'tamo', title: 'Measure, then make',
     text: 'Furniture must fit the room and you must fit the furniture: a bed is a bit longer than its sleeper, and you need about half a metre to walk past.',
     quiz: { q: 'You are 1 m 30 tall. Which bed do we build?', choices: ['1 m long', '1 m 50 long', '4 m long'], answer: 1, why: 'A bit longer than you: room for your feet, and it still fits in the hut.' } },
@@ -132,7 +129,7 @@ export function learn(f: Farm, id: string, today: string): { farm: Farm; isNew: 
 
 /** Cards due for a quiz today, the most overdue first. */
 export function dueCards(f: Farm, today: string): string[] {
-  return Object.entries(f.journal).filter(([, c]) => c.due <= today).sort((a, b) => (a[1].due < b[1].due ? -1 : 1)).map(([id]) => id);
+  return Object.entries(f.journal).filter(([id, c]) => CARD[id] && c.due <= today).sort((a, b) => (a[1].due < b[1].due ? -1 : 1)).map(([id]) => id);
 }
 
 /** Remembered: up one box, back later. Forgotten: back to box 0, back tomorrow. */

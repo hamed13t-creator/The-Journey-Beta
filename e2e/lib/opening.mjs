@@ -1,0 +1,95 @@
+// How a player gets through the opening, scene by scene. Used by the play-throughs and for the films.
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const story = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}'));
+export const scene = (T) => T.until('.scene .stage3d', 60000).then(() => T.step(100));
+
+export async function setUp(T, age) {
+  await T.until('.ob-card input[type=number]'); await T.shot('first-screen');
+  const m = (await T.text('.ob-card')).match(/is (\w+) times (\w+)/), type = (q, v) => T.game(([s, x]) => { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, [q, v]);
+  await type('.ob-card input[type=number]', String(WORDS.indexOf(m[1]) * WORDS.indexOf(m[2]))); await T.click('.ob-card .ob-btn.go');
+  await T.click(`[data-age="${age}"]`); await T.click('#ob-agree'); await T.shot('grown-ups'); await T.click('.ob-card > .ob-btn.go');
+  await T.until('[aria-label=Nickname]'); await type('[aria-label=Nickname]', age % 2 ? 'Zed' : 'Sky'); await T.click('[data-interest=animals]'); await T.click('[data-part=tc]'); await T.step(400); await T.shot('hero'); await T.click('.ob-card > .ob-btn.go');
+}
+export async function sayYes(T) {
+  await T.until('.comic .comic-box.on');
+  for (let i = 0; i < 14 && await T.has('.comic'); i++) { await T.step(1600); if (await T.has('[data-act=yes]')) { await T.shot('yes'); await T.click('[data-act=yes]'); } else if (await T.has('.comic [data-act=next]')) await T.click('.comic [data-act=next]'); }
+  await T.when(() => window.__island.profile().step !== 'favour');
+}
+export async function crossOver(T, crash = true) {
+  const M = T.p.mouse; await T.until('.c-chart svg'); await T.step(1200);
+  const b = await T.game(() => { const r = document.querySelector('.c-chart svg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), at = (x, y) => [b[0] + (x / 8) * b[2], b[1] + (1 - y / 9) * b[3]];
+  const draw = async (...way) => { await M.move(...at(...way[0])); await M.down(); for (const p of way.slice(1)) { await M.move(...at(...p), { steps: 14 }); await T.step(300); } await M.up(); await T.step(600); };
+  if (crash) { await draw([2, 0.6], [3.6, 3.5]); await T.shot('rocks'); await T.press('[data-act=again]'); }
+  await draw([2, 0.6], [2.1, 4.8], [4.9, 7.9]); await T.step(1600); await T.shot('course'); await T.press('[data-act=sail]');
+  await T.step(9000); await T.shot('at-sea'); await T.until('.tiller', 120000); await T.step(1200); await T.shot('tiller');
+  let n = 0; for (; n < 480 && await T.has('.tiller'); n++) {
+    const k = await T.game(() => { const s = window.__island.scene().of.state; return ((s.best - s.head + 540) % 360) - 180; });
+    await T.p.keyboard[k < -4 ? 'down' : 'up']('ArrowLeft'); await T.p.keyboard[k > 4 ? 'down' : 'up']('ArrowRight'); await T.step(250); if (n === 14) await T.shot('against-the-current');
+  }
+  await T.p.keyboard.up('ArrowLeft'); await T.p.keyboard.up('ArrowRight'); await T.when(() => window.__island.profile().step !== 'sea'); return { seconds: n / 4 };
+}
+export async function shoreWalk(T) {
+  await T.until('[data-do=pull-the-rope]'); await T.step(1200); await T.shot('landed'); const calls = await T.game(() => window.__island.view().calls);
+  for (let k = 0; k < 3; k++) await T.press('[data-do=pull-the-rope]');
+  await T.step(3300); await T.shot('dark-tower'); await T.when(() => document.querySelector('.is-goal.on') && !window.__island.busy()); await T.step(1500); await T.shot('find-the-house');
+  const a = await T.game(() => window.__island.tileToScreen(12, 18)); await T.p.mouse.click(a.x, a.y);
+  await T.until('[data-do=push-the-door]'); await T.step(1200); await T.shot('door');
+  for (let k = 0; k < 3; k++) await T.press('[data-do=push-the-door]');
+  await T.when(() => window.__island.profile().step === 'house'); return { calls };
+}
+export async function night(T, { leave = false } = {}) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), pin = '[data-do="pot:saucepan"].sc-pin';
+  await scene(T); await T.until(pin, 90000); await T.step(900); await T.shot('house-at-night'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
+  for (const [a, b] of [['saucepan', 'fast'], ['stewpot', 'steady'], ['bucket', 'slow']]) { await go(`pot:${a}`); await go(`drip:${b}`); }
+  await T.until('[data-do=stove].sc-pin');
+  if (leave) { await T.reload(); await scene(T); await T.until('[data-do=stove].sc-pin', 90000); }                     // the pots are still where they were put
+  await go('stove'); for (const set of [['log'], ['grass'], ['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) await T.click(`[data-fuel=${f}]`); await T.click('[data-act=match]'); if (set.includes('wetlog')) { await T.step(2000); await T.shot('smoke'); } }
+  await go('mattress'); await T.press('.sc-put', 60000); await T.until('.sc-put', 60000); await T.step(300);                // the first place is under a drip or in the way: drag it on
+  await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); await T.shot('dry-corner');
+  await go('kettle'); await T.until('[data-do^="fill"].sc-pin'); await T.click('[data-do^="fill"].sc-pin'); await go('kettle:back'); await go('boil');
+  await T.press('[data-act=off]'); await T.step(18500); await T.click('[data-act=off]'); await go('drink');                 // too early the first time, then a full minute of rolling water
+  await go('pantry'); for (const f of ['jar', 'lentils']) { await T.press(`[data-food=${f}]`, 30000); await T.step(500); }
+  for (const more of [1, 8, 3, 3]) {                                                                                 // too little water, too much, then right
+    await T.when(() => document.querySelector('.mt.on [data-act=more]') || JSON.parse(localStorage.getItem('journey.story.v1')).night.eaten); if (!(await T.has('.mt.on [data-act=more]'))) break;
+    for (let q = 0; q < more; q++) await T.game(() => document.querySelector('.mt.on [data-act=more]').click()); await T.click('.mt.on [data-act=go]'); await T.step(400);
+  }
+  await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat !== 'needs'); await T.step(5000); await T.shot('the-tower-howls');
+  await go('carpet'); await T.step(1500); await go('hatch'); await T.step(1700); await T.shot('hatch'); await go('sleep');
+  await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat === 'asleep'); return { night: (await story(T)).night, calls };
+}
+export async function morning(T) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000);
+  await T.until('[data-do="ball"].sc-pin', 90000); await T.shot('morning'); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await T.shot('letter-on-the-floor'); await go('letter');
+  await T.until('[data-act=fold]', 30000); await T.step(9000); await T.shot('letter'); await T.click('[data-act=fold]');
+  await go('ball'); await T.step(3000); await T.shot('nail'); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`);
+  await T.until('[data-do=nail].sc-pin', 90000); return (await story(T)).morning;
+}
+/** Touch the empty nail: the night of long ago, with the lamp and the ball of stars. */
+export async function memory(T, { look = true } = {}) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), set = (f) => T.game(`(${f})(window.__island.scene().of.set)`), M = T.p.mouse, { width: w, height: h } = T.p.viewportSize();
+  await go('nail'); await T.until('[data-do=cousin].sc-pin', 90000); await T.shot('six-years-old'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
+  if (look) { await go('window'); await T.step(5000); await T.shot('the-big-light'); }
+  await go('cousin'); await T.when(() => document.querySelector('.mt.on')?.textContent.includes('only the wind'), 90000); await T.step(700); await T.shot('grandma'); await T.when(() => window.__island.scene().of.set.touching === 'lamp', 90000); await T.step(1800); await T.shot('the-lamp');
+  for (let n = 0; n < 40 && await set((s) => s.touching === 'lamp'); n++) {                      // slide the light toward the ball, as a finger would
+    const [a, b] = await set((s) => { const d = (x) => Math.atan2(Math.sin(x), Math.cos(x)); return [d(s.points.turn - s.toBall.turn) / 2.6, (s.toBall.tip - s.points.tip) / 2.6]; }), k = Math.min(1, 0.12 / Math.max(0.001, Math.hypot(a, b)));
+    await M.move(w * 0.6, h * 0.62); await M.down(); for (let j = 1; j < 5; j++) { await M.move(w * 0.6 + (a * k * w * j) / 4, h * 0.62 - (b * k * w * j) / 4); await T.step(80); } await M.up(); await T.step(120); if (n === 2) await T.shot('light-goes-straight');
+  }
+  await T.when(() => window.__island.scene().of.set.touching === 'ball', 90000); await T.shot('stars'); const still = await set((s) => s.ball.stars.count);
+  for (let n = 0; n < 60 && !(await T.has('.sc-put')); n++) { await M.move(w * 0.4, h * 0.5); await M.down(); for (let j = 1; j < 5; j++) { await M.move(w * (0.4 + 0.04 * j), h * 0.5); await T.step(60); } await M.up(); await T.step(900); if (n === 4) await T.shot('stars-travel'); }
+  await T.step(1500); await T.shot('dance'); await T.click('.sc-put'); await T.until('[data-do=photo].sc-pin', 90000); await T.shot('twelve-years-later'); return { calls, still, riddle: (await story(T)).riddle };
+}
+export async function outOfTheHouse(T) { await T.press('[data-do=out].sc-pin', 90000); await T.when(() => window.__island.profile().step === 'free' && !window.__island.scene() && window.__island.view(), 90000); }
+/** On the island: `hints` times the big button, then up to the tower alone, where the riddle falls into place and the notebook opens. */
+export async function riddle(T, hints = 0) {
+  const free = () => T.when(() => !window.__island.busy() && !document.querySelector('.mt.on:not(.note)') && document.querySelector('.is-job')?.textContent.includes('light'), 60000); await free(); await T.step(600); await T.shot('where-is-such-a-light');
+  for (let i = 0; i < hints; i++) { await T.click('.is-job'); if (i === 1) { await T.until('[data-act=fold]', 30000); await T.step(600); await T.shot('the-old-photo'); await T.click('[data-act=fold]'); } if (i === 2) { await T.step(2600); await T.shot('the-dog-knows'); } await free(); }
+  await T.game(() => window.__island.walkTo(15, 8)); await T.when(() => window.__island.busy(), 60000); await T.step(2300); await T.shot('the-big-lamp'); await T.until('[data-act=close-notebook]', 60000); await T.step(700); await T.shot('the-notebook'); const said = (await story(T)).riddle; await T.click('[data-act=close-notebook]'); await T.when(() => !window.__island.busy()); return said;
+}
+/** Later: into the old house again by a tap on it, the letter once more, the window shut with a push of the foot, and out. */
+export async function visit(T) {
+  const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), at = await T.game(() => window.__island.tileToScreen(12, 17)); await T.p.mouse.click(at.x, at.y);
+  if (await T.has('[data-act=go-home]')) await T.click('[data-act=go-home]');
+  await scene(T); await T.until('[data-do=letter].sc-pin', 60000); await T.step(1500); await T.shot('house-by-day'); await go('letter'); await T.until('[data-act=fold]', 30000); await T.click('[data-act=fold]');
+  await go('window'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).shut); await T.step(500); await T.shot('window-shut'); await T.until('[data-do=out].sc-pin', 60000); const windowGone = !(await T.has('[data-do=window].sc-pin')); await go('out');
+  await T.when(() => !window.__island.scene() && window.__island.view()); await T.step(1500); await T.shot('outside-again'); return { windowGone, at: await T.game(() => window.__island.quest().at) };
+}

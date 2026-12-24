@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "BASE=/ npm run build && node e2e/island.mjs"
+    "e2e": "BASE=/ npm run build && node e2e/story.mjs && node e2e/repairs.mjs && node e2e/whole.mjs && node e2e/days.mjs && node e2e/awkward.mjs && node e2e/island.mjs"
   },
   "devDependencies": {
     "@types/three": "0.187.0",

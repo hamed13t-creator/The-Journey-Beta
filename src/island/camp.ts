@@ -122,7 +122,7 @@ export async function petJob(c: CampCtx, pen: number[]): Promise<void> {
 /* ---------------------------------------------------------------- weather clothes */
 export async function sunHat(c: CampCtx): Promise<void> {
   const m = c.mentor;
-  await m.say('mira', `The sun is strong in the dry season. I wove us hats from palm leaves, with a wide brim, about ${HAT_BRIM_CM} cm all round, to shade your face, ears and neck. Drink water often too!`, ['👒 Put it on']);
+  await m.say('mira', `The sun is strong in the dry season. Take a hat from palm leaves, with a wide brim, about ${HAT_BRIM_CM} cm all round, to shade your face, ears and neck. Drink water often too!`, ['👒 Put it on']);
   c.setQuest({ ...c.quest(), clothes: [...(c.quest().clothes ?? []), 'sunhat'] });
   c.learn('sunhat');
 }

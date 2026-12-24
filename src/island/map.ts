@@ -26,7 +26,7 @@ export function drawMap(cv: HTMLCanvasElement, t: Terrain, q: Quest, stage: Stag
     for (let k = 0; k <= S; k++) { g.beginPath(); g.moveTo(k * px + 0.5, 0); g.lineTo(k * px + 0.5, S * px); g.moveTo(0, k * px + 0.5); g.lineTo(S * px, k * px + 0.5); g.stroke(); }
   }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(px * 1.1)}px system-ui, sans-serif`;
-  for (const f of FINDS) if (q.finds.includes(f.id) && !f.page) g.fillText(f.emoji, (f.x + 0.5) * px, (f.z + 0.5) * px);
+  for (const f of FINDS) if (q.finds.includes(f.id)) g.fillText(f.emoji, (f.x + 0.5) * px, (f.z + 0.5) * px);
   if (isSeen(q.fog, t.boat)) g.fillText('⛵', ((t.boat % N) + 0.5) * px, (((t.boat / N) | 0) + 0.5) * px);
   // you are here
   const kx = ((kidAt % N) + 0.5) * px, kz = (((kidAt / N) | 0) + 0.5) * px;
@@ -56,7 +56,7 @@ export function mapPage(t: Terrain, q: Quest, stage: Stage, kidAt: number, onClo
   const cv = h('canvas.map-cv', { width: side * 2, height: side * 2, style: { width: side + 'px', height: side + 'px' }, role: 'img', 'aria-label': 'Your map of the island' }) as HTMLCanvasElement;
   drawMap(cv, t, q, stage, kidAt);
   const pct = Math.round(seenShare(t, q.fog) * 100);
-  const found = FINDS.filter((f) => q.finds.includes(f.id) && !f.page);
+  const found = FINDS.filter((f) => q.finds.includes(f.id));
   const extra = h('div.map-extra');
   const el = h('div.ob-page.map-page', h('div.ob-card.center',
     h('div.row.between', h('h1', '🗺️ My map'), h('button.ob-btn', { type: 'button', 'data-act': 'close-map', onclick: () => { el.remove(); onClose(); } }, 'Close')),

@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * The people: heads, hair, clothes and movements from Quaternius' CC0 packs, packed by scripts/art/build-adults.mjs.
  * Their skeletons rest without rotations, so every clip fits everyone and a bone is just a point.
  */
-export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'jump' | 'chop' | 'wave' | 'carry';
+export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'jump' | 'chop' | 'wave' | 'carry' | 'push';
 interface Stored { n: string; v: number; i: number; bones: number[][]; p: number; c: number; j: number; w: number; x: number }
 interface Head { bones: string[]; par: number[]; clips: Record<Move, { v: number; f: number; d: number; q: number; p: number }>; people: Stored[] }
 /** A body or a loose piece (hair, hood): colours and kinds in `col`, joints of the resting body in `bones`. */
@@ -51,7 +51,7 @@ export class Adult {
   /** Start a movement at time `t`; it blends in over a quarter of a second. */
   play(m: Move, t: number) { if (m === this.now) return; this.was = this.now; this.now = m; this.t0 = t; this.speed = 0; if (!CLIPS.get(m)!.v) this.at[m] = 0; }
   /** Walk, or run when that is too fast for walking (body units per second), with feet that stay on the ground. */
-  go(speed: number, t: number, how: 'walk' | 'carry' = 'walk') { const w = CLIPS.get('walk')!.v * this.rest[0][1]; this.play(how === 'walk' && speed > w * (this.now === 'run' ? 1.7 : 2) ? 'run' : how, t); this.speed = speed; }
+  go(speed: number, t: number, how: 'walk' | 'carry' | 'push' = 'walk') { const w = CLIPS.get('walk')!.v * this.rest[0][1]; this.play(how === 'walk' && speed > w * (this.now === 'run' ? 1.7 : 2) ? 'run' : how, t); this.speed = speed; }
   /** Put the body where it is at time `t` (seconds). */
   pose(t: number) {
     const dt = Math.max(0, Math.min(0.1, t - this.last)); this.last = t;

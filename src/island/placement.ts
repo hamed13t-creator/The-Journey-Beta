@@ -1,12 +1,10 @@
 /**
  * The hidden starting level (Ak, 2026-12-22: no quiz screens). The child never sees a task: what they do in the story
- * is quietly noticed. Opening the crate with the right label is reading, planning a load is number sense, following
- * Noor's marks over the stones is logic, sending her lamp signal is memory.
+ * is quietly noticed. A course around the rocks is logic, the lentils and the water are number sense, reading alone is reading,
+ * finding a thing again is memory.
  * Each skill is a staircase over 5 levels (it worked = one level up, not yet = one level down). It starts from the age
  * and the school year the parent gave. No score is ever shown to the child. Pure TypeScript, seeded, so it can be tested.
  */
-import { SeededRandom } from '../core/rng';
-
 export type TaskId = 'labels' | 'crates' | 'path' | 'route';
 export type Skill = 'reading' | 'number' | 'logic' | 'memory';
 export const TASK_SKILL: Record<TaskId, Skill> = { labels: 'reading', crates: 'number', path: 'logic', route: 'memory' };
@@ -29,53 +27,6 @@ export function gradeAge(grade?: string): number | null {
 export const startLevel = (age: number, grade?: string): number => { const g = gradeAge(grade); return expectedLevel(g === null ? age : Math.round((age + g) / 2)); };
 /** Pictures and voice instead of digits and reading: ages 5 to 7, and any child who does not read alone yet. */
 export const isEasy = (p: { age?: number; readsAlone?: string }): boolean => stageForAge(p.age ?? 8) === 'helper' || p.readsAlone === 'no';
-
-/** One small moment in the story: things to choose from, and the one that works (or a signal to repeat). */
-export interface Item { level: number; ask?: string; seen?: string[]; choices: string[]; answer: number; route?: string[] }
-
-const shuffleIn = (rng: SeededRandom, right: string, wrong: string[]): { choices: string[]; answer: number } => {
-  const all = [right, ...wrong.filter((w, i, a) => w !== right && a.indexOf(w) === i).slice(0, 3)];
-  for (let i = all.length - 1; i > 0; i--) { const j = rng.range(0, i); [all[i], all[j]] = [all[j], all[i]]; }
-  return { choices: all, answer: all.indexOf(right) };
-};
-/* ---- the crates on the beach: Tamo says what we need, the labels are only written (reading) ---- */
-/** The label on a crate, and what is in it. */
-const WORDS: [string, string][][] = [
-  [['cat', '🐱'], ['sun', '☀️'], ['egg', '🥚'], ['hat', '🎩'], ['cup', '🥤'], ['dog', '🐶'], ['bus', '🚌']],
-  [['fish', '🐟'], ['tree', '🌳'], ['milk', '🥛'], ['boat', '⛵'], ['rope', '🪢'], ['corn', '🌽'], ['star', '⭐']],
-  [['hammer', '🔨'], ['carrot', '🥕'], ['bucket', '🪣'], ['candle', '🕯️'], ['lemon', '🍋'], ['pencil', '✏️'], ['rabbit', '🐰']],
-  [['a fruit that grows on trees', '🍎'], ['a tool for cutting wood', '🪚'], ['something that keeps rain off', '☂️'], ['an animal that gives wool', '🐑'], ['a light for the night', '🔦'], ['a drink from cows', '🥛']],
-  [['what you need to fix a loose nail', '🔨'], ['a seed that turns into bread', '🌾'], ['something that shows the way north', '🧭'], ['a thing that stops a boat from drifting', '⚓'], ['what keeps a cut clean', '🩹'], ['something that measures how hot it is', '🌡️']],
-];
-const NEED: Record<string, string> = { '🥚': 'something for breakfast', '🥤': 'something to drink from', '🎩': 'something for your head in the sun', '🪢': 'something to tie the poles with', '🥛': 'something to drink', '🌽': 'something to eat', '🐟': 'something to eat', '🔨': 'something to hit pegs into the ground', '🪣': 'something to carry water in', '🕯️': 'a light for tonight', '🪚': 'something to cut the poles with', '☂️': 'something to keep the rain off', '🔦': 'a light for tonight', '🍎': 'something to eat', '🧭': 'something to find our way', '⚓': 'something to hold the raft in place', '🩹': 'something for a scratch', '🌾': 'something to sow later' };
-/** Three crates; the text says what we need, never the word on the label. */
-export function crateItem(rng: SeededRandom, level: number): Item {
-  const set = WORDS[level - 1], able = set.filter(([, p]) => NEED[p]), [word, pic] = able[rng.range(0, able.length - 1)];
-  const others = set.filter(([, p]) => p !== pic && NEED[p] !== NEED[pic]).map(([w]) => w);
-  const a = others.splice(rng.range(0, others.length - 1), 1)[0], b = others[rng.range(0, others.length - 1)];
-  const { choices, answer } = shuffleIn(rng, word, [a, b]);
-  return { level, ask: NEED[pic], choices, answer };
-}
-/** What is inside a crate, by its label. */
-export const insideCrate = (label: string) => WORDS.flat().find(([w]) => w === label)?.[1] ?? '📦';
-
-/* ---- Noor's marks on the stepping stones (logic: which stone comes next) ---- */
-export function stoneItem(rng: SeededRandom, level: number): Item {
-  let seq: string[], right: string, wrong: string[];
-  if (level === 1) { const [a, b] = rng.range(0, 1) ? ['🔴', '🔵'] : ['🟡', '🟢']; seq = [a, b, a, b, a]; right = b; wrong = [a, '🟣', '🟠']; }
-  else if (level === 2) { const s = rng.range(1, 5); seq = [s, s + 1, s + 2, s + 3].map(String); right = String(s + 4); wrong = [s + 5, s + 3, s + 6].map(String); }
-  else if (level === 3) { const st = rng.range(2, 5), s = rng.range(1, 4) * st; seq = [0, 1, 2, 3].map((i) => String(s + i * st)); right = String(s + 4 * st); wrong = [s + 4 * st + 1, s + 3 * st + 1, s + 5 * st].map(String); }
-  else if (level === 4) { const s = rng.range(1, 3); seq = [0, 1, 2, 3].map((i) => String(s * 2 ** i)); right = String(s * 16); wrong = [s * 10, s * 12, s * 14].map(String); }
-  else { const s = rng.range(1, 3); seq = [0, 1, 2, 3].map((i) => String((s + i) ** 2)); right = String((s + 4) ** 2); wrong = [(s + 4) ** 2 - 1, (s + 3) ** 2 + 2 * (s + 3), (s + 3) ** 2 + 4].map(String); }
-  return { level, seen: seq, ...shuffleIn(rng, right, wrong) };
-}
-
-/* ---- Noor's lamp signal, short and long flashes (memory) ---- */
-export function signalItem(rng: SeededRandom, level: number): Item {
-  const route = Array.from({ length: level + 2 }, () => (rng.range(0, 1) ? '●' : '▬'));
-  if (new Set(route).size === 1) route[route.length - 1] = route[0] === '●' ? '▬' : '●';
-  return { level, route, choices: ['●', '▬'], answer: -1 };
-}
 
 export interface TaskRun { task: TaskId; level: number; asked: number; best: number; answers: { level: number; ok: boolean; ms: number }[] }
 

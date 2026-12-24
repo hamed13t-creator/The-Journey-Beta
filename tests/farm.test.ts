@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeTerrain, idx, N, type Placed, type Terrain } from '../src/island/world';
+import { HOME, makeTerrain, idx, N, type Placed, type Terrain } from '../src/island/world';
 import { needs, needsInBuckets, newFarm, pipeNet, endDay, overloaded, safeLitres, seasonOf, wellYield, rainFor, loadFarm, saveFarm, RAINY_DAYS, type Farm } from '../src/island/farm';
 import { deliveryProblem, rateProblem, loadProblem, routeProblem, droughtProblem, optimiseProblem, OPTIMISE, nextTier, tierOf, check, amountOf } from '../src/island/problems';
 import { SeededRandom } from '../src/core/rng';
@@ -76,10 +76,11 @@ describe('a day ends (rules 2, 3 and 5)', () => {
     expect(dry.report.eggs).toBeLessThan(3);
     expect(dry.farm.day).toBe(2);
   });
-  it('rain from the hut roof fills a tank next to it, and the extra spills', () => {
+  it('rain from the hut roof or the old house fills a tank next to it, and the extra spills', () => {
     // 10 mm on day 1: roof 6 m² x 10 mm x 0.8 = 48 L, plus the tank's own 0.5 m² top = 5 L
     expect(rainFor(t, farmItems, farmItems[1], 1)).toBe(53);
-    expect(rainFor(t, [P('hut', 2, 2), P('tank', 15, 15, 'T')], P('tank', 15, 15, 'T'), 1)).toBe(5);
+    expect(rainFor(t, [P('hut', 2, 2), P('tank', 25, 25, 'T')], P('tank', 25, 25, 'T'), 1)).toBe(5);
+    const by = P('tank', HOME.x - 2, HOME.z + 1, 'T'); expect(rainFor(t, [by], by, 1)).toBe(53); expect(rainFor(t, [by], P('tank', HOME.x - 3, HOME.z + 1), 1)).toBe(5);
     expect(rainFor(t, farmItems, farmItems[1], RAINY_DAYS + 1)).toBe(0);
     const r = endDay(t, farmItems, withTank('tall', 80), 8);
     expect(r.farm.tanks.T.L).toBe(100);

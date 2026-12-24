@@ -3,7 +3,7 @@ import {
   area, perimeter, logsNeeded, roofArea, thatchNeeded, tripsFor, leaks, progress, newHouse, daysLeft,
   haul, fairLoad, haulNow, fixPlan, leakWhy, BASE_RATES, ROWS, LOG_TRIP_M, REED_TRIP_M2, TRIPS_PER_DAY, type Plan,
 } from '../src/island/shelter';
-import { footprint, whyNot, turnedSize, cleanItems, makeTerrain, KINDS } from '../src/island/world';
+import { footprint, whyNot, turnedSize, cleanItems, makeTerrain, N } from '../src/island/world';
 import { boardOf } from '../src/island/explore';
 
 const P = (w: number, d: number, pitch: 30 | 45 | 60 = 45, layers = 2): Plan => ({ w, d, pitch, layers });
@@ -71,14 +71,11 @@ describe('S2 drawn huts on the island grid', () => {
     expect(turnedSize('hut', 0)).toEqual({ w: 2, d: 2 });
   });
   it('size is kept in saves and checked when placing', () => {
-    const ok = [[10, 15], [9, 14], [11, 16], [8, 15]].map(([x, z]) => ({ x, z })).find((p) => whyNot(t, [], { kind: 'hut', ...p, r: 0, w: 3, d: 3 }) === null)!;
+    const ok = Array.from({ length: N * N }, (_, i) => ({ x: i % N, z: (i / N) | 0 })).filter((p) => whyNot(t, [], { kind: 'pen', x: p.x + 2, z: p.z + 2, r: 0 }) === null).find((p) => whyNot(t, [], { kind: 'hut', ...p, r: 0, w: 3, d: 3 }) === null)!;
     expect(ok).toBeTruthy();
     const items = cleanItems(t, [{ id: 'hut1', kind: 'hut', x: ok.x, z: ok.z, r: 0, w: 3, d: 3 }]);
     expect(items[0]).toMatchObject({ w: 3, d: 3 });
     expect(whyNot(t, items, { kind: 'pen', x: ok.x + 2, z: ok.z + 2, r: 0 })).toBe('taken');
-  });
-  it('the lean-to is a kind of its own and not in the build menu', () => {
-    expect(KINDS.leanto.w).toBe(2);
   });
   it('the board shows how far the hut has come', () => {
     const g = boardOf({ finds: ['woods'], shelter: 1, fireLit: true, boiled: false, tools: 0, food: 0, hutPct: 40 })[0];

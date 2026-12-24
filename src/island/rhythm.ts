@@ -3,6 +3,7 @@
  * the morning plan, milestones that go into the photo album, the "story so far" on return,
  * and the local feelings check. Everything stays on this phone (§16: no child data leaves the device).
  */
+import { repair, type RepairId } from '../story/repairs';
 import type { Quest, SiteId } from './explore';
 import { RECIPES } from './resources';
 
@@ -20,7 +21,6 @@ export interface Change { notes: string[]; photos: { id: string; caption: string
 export function changes(a: Quest, b: Quest): Change {
   const notes: string[] = [], photos: { id: string; caption: string }[] = [];
   const ha = a.house, hb = b.house;
-  if (b.shelter >= 1 && a.shelter < 1) { notes.push('built the lean-to'); photos.push({ id: 'leanto', caption: 'Our first shelter: the lean-to' }); }
   if (hb && (hb.logs > (ha?.logs ?? 0))) notes.push(`carried logs for the hut (${hb.logs} so far)`);
   if (hb && (hb.thatch > (ha?.thatch ?? 0))) notes.push('cut reeds for the roof');
   if (hb?.tested && !ha?.tested) { notes.push('kept the hut dry in the storm'); photos.push({ id: 'hut', caption: 'Our hut stayed dry in the storm' }); }
@@ -28,19 +28,12 @@ export function changes(a: Quest, b: Quest): Change {
   if (b.donkey && !a.donkey) { notes.push('met Dusty the donkey'); photos.push({ id: 'donkey', caption: 'Dusty the donkey joined us' }); }
   if (b.petJob && !a.petJob) notes.push('found a job for our animal friend');
   if ((b.clothes?.length ?? 0) > (a.clothes?.length ?? 0)) notes.push('made a sun hat');
-  if (b.water && !a.water) notes.push('chose how to bring water');
-  if (b.waterDone && !a.waterDone) { notes.push('brought water closer'); photos.push({ id: 'water', caption: 'Water close to home' }); }
-  if (b.path && !a.path) notes.push(b.path === 'land' ? 'chose to farm the land' : 'chose to go to sea');
-  if ((b.pathStep ?? 0) > (a.pathStep ?? 0)) {
-    notes.push(b.path === 'land' ? (b.pathStep === 2 ? 'sowed the field' : 'ploughed the field') : (b.pathStep === 2 ? 'built a raft' : 'went fishing at the right tide'));
-    if (b.pathStep === 2) photos.push({ id: 'path', caption: b.path === 'land' ? 'Our first field is sown' : 'Our raft floats!' });
-  }
+  if (b.waterDone && !a.waterDone) { notes.push('brought the old well back'); photos.push({ id: 'water', caption: 'Water close to home' }); }
+  if (b.crop && !a.crop) { notes.push('sowed the field'); photos.push({ id: 'field', caption: 'Our first field is sown' }); }
+  if ((b.sea ?? 0) > (a.sea ?? 0)) { notes.push(b.sea === 2 ? 'built a raft' : 'went fishing at the right tide'); if (b.sea === 2) photos.push({ id: 'raft', caption: 'Our raft floats!' }); }
   if (b.mill && !a.mill) { notes.push('repaired the windmill'); photos.push({ id: 'mill', caption: 'The windmill turns again' }); }
-  if (b.relit && !a.relit) { notes.push('lit the lighthouse'); photos.push({ id: 'light', caption: 'The light is back' }); }
-  if (b.ending && !a.ending) { notes.push('welcomed Lio'); photos.push({ id: 'lio', caption: 'Lio, on the first day' }); }
   if ((b.room?.length ?? 0) > (a.room?.length ?? 0)) notes.push('made furniture for our house');
   if ((b.room?.length ?? 0) >= 3 && (a.room?.length ?? 0) < 3) photos.push({ id: 'room', caption: 'Our house from the inside' });
-  if (b.keepsake && !a.keepsake) notes.push('left our first mark at the camp');
   if (b.finds.includes('lookout') && !a.finds.includes('lookout')) photos.push({ id: 'lookout', caption: 'The view from the high lookout' });
   for (const m of b.made ?? []) if (!a.made?.includes(m)) notes.push(`made ${RECIPES.find((r) => r.id === m)?.name.toLowerCase() ?? m}`);
   if (b.made?.includes('stonehouse') && !a.made?.includes('stonehouse')) photos.push({ id: 'stonehouse', caption: 'Our stone house' });
@@ -61,30 +54,28 @@ export function recap(did: string[], nick: string, short: boolean): string {
 }
 
 /* ---------- the morning plan ---------- */
-export interface PlanItem { text: string; done: boolean }
+export interface PlanItem { text: string; done: boolean; /** Do it now: a tap on the line in the plan. */ run?: () => Promise<unknown> }
 /** The day's plan: up to 3 jobs, then the campfire. */
-export function morningPlan(jobs: PlanItem[]): PlanItem[] {
-  return [...jobs.slice(0, 3), { text: 'Campfire and sleep', done: false }];
+export function morningPlan(jobs: PlanItem[], sleep?: () => Promise<unknown>): PlanItem[] {
+  return [...jobs.slice(0, 3), { text: 'Campfire and sleep', done: false, run: sleep }];
 }
 
 /* ---------- the story so far (on return) ---------- */
-export function storySoFar(q: Quest, nick: string, petName?: string): string {
-  const bits: string[] = ['we washed up on this island', `explored ${q.finds.length} places`];
-  if (q.shelter >= 1) bits.push('built a lean-to');
+export function storySoFar(q: Quest, done: RepairId[], nick: string, petName?: string): string {
+  const bits: string[] = ['we sailed to the old island', 'slept under a leaking roof', 'found a letter'], n = q.finds.length;
+  if (n) bits.push(`explored ${n} ${n === 1 ? 'place' : 'places'}`);
   if (q.house?.tested) bits.push('built a hut that stays dry');
   else if (q.house?.id) bits.push('started our hut');
   if (q.donkey) bits.push('met Dusty the donkey');
-  if (q.waterDone) bits.push('brought water closer');
-  if (q.path === 'land') bits.push((q.pathStep ?? 0) >= 2 ? 'sowed our first field' : 'started a farm');
-  if (q.path === 'sea') bits.push((q.pathStep ?? 0) >= 2 ? 'built a raft' : 'learned the tides');
+  if (done.includes('tower')) bits.push('repaired everything in the notebook', 'lit the big light again'); else if (done.length) bits.push(done.length > 2 ? `repaired ${done.length} things from the notebook` : `repaired ${done.map((id) => repair(id).name.replace('The', 'the')).join(' and ')}`);
+  if (q.sea) bits.push(q.sea > 1 ? 'built a raft' : 'learned the tides');
   if (q.mill) bits.push('repaired the mill');
-  if (q.relit) bits.push(q.ending ? 'brought Noor home' : 'lit the lighthouse');
   const said = `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;
   return `Welcome back, ${nick}! The story so far: ${said}.${petName ? ` ${petName} missed you!` : ''}`;
 }
 
-/* ---------- photo album (journey.album.v1) ---------- */
-export const ALBUM_KEY = 'journey.album.v1';
+/* ---------- photo album (journey.album.v2) ---------- */
+export const ALBUM_KEY = 'journey.album.v2';
 export const ALBUM_MAX = 12;
 export interface Photo { id: string; caption: string; day: number; src: string }
 export function loadAlbum(st: Pick<Storage, 'getItem'> = localStorage): Photo[] {
@@ -101,8 +92,8 @@ export function saveAlbum(a: Photo[], st: Pick<Storage, 'setItem'> = localStorag
   }
 }
 
-/* ---------- feelings check (journey.feelings.v1, parent download only) ---------- */
-export const FEEL_KEY = 'journey.feelings.v1';
+/* ---------- feelings check (journey.feelings.v2, parent download only) ---------- */
+export const FEEL_KEY = 'journey.feelings.v2';
 export const FEELS = [
   { id: 5, emoji: '😀', name: 'Great' },
   { id: 4, emoji: '🙂', name: 'Good' },

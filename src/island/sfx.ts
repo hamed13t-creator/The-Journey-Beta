@@ -3,15 +3,24 @@
  * and add nothing to the download). Quiet, short and friendly: a wrong answer gets a soft "hmm", never a buzzer.
  */
 let ctx: AudioContext | null = null;
+/** Why everything is silent now: the page is in the background, or the play time is over. */
+const quiet = new Set<string>();
+export function hush(why: 'hidden' | 'rest', on: boolean): void {
+  if (on) quiet.add(why); else quiet.delete(why);
+  if (ctx) void (quiet.size ? ctx.suspend() : ctx.resume()).catch(() => { /* no sound on this phone */ });
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => hush('hidden', document.hidden));
 export const sound = { on: true };
 
+/** The one audio engine of the game, or null when the sound is off (`anyway` = to fade something out). */
+export const audio = (anyway = false): AudioContext | null => (anyway ? ctx : ac());
 function ac(): AudioContext | null {
   if (!sound.on) return null;
   try {
     const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!A) return null;
     ctx ??= new A();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state === 'suspended' && !quiet.size) void ctx.resume();
     return ctx;
   } catch { return null; }
 }
@@ -44,5 +53,7 @@ export const sfx = {
   note: (freq: number) => { tone(freq, 0, 0.7, 'sine', 0.14); tone(freq * 3, 0, 0.35, 'sine', 0.02); noise(0, 0.12, 1800, 0.02); },
   creak: () => tone(110, 0, 0.6, 'sawtooth', 0.03, 90),
   badge: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.25, 'triangle', 0.09)),
+  /** Somebody answers on the radio. */
+  radio: () => { noise(0, 0.09, 2600, 0.05); noise(0.13, 0.16, 1500, 0.04); },
   rain: () => { for (let i = 0; i < 10; i++) noise(i * 0.08, 0.1, 2500, 0.03); },
 };
