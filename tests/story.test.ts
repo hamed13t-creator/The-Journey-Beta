@@ -83,4 +83,8 @@ describe('the story on the device', () => {
     const no = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     expect(loadStory(no)).toEqual(newStory()); expect(() => saveStory(newStory(), no)).not.toThrow();
   });
+  it('the tower goes on where it was left, but only when its time has come', () => {
+    const ready = { night: {}, morning: { woke: true, taken: ['recipes', 'plants', 'engine', 'photos'], dropped: 'photos', read: true, looked: true, called: true }, riddle: 'understood' };
+    expect(cleanStory({ ...ready, tower: 2 }).tower).toBe(2); expect(cleanStory({ ...ready, tower: 9 }).tower).toBe(3); expect(cleanStory({ ...ready, tower: 'x' }).tower).toBe(0); expect(cleanStory({ ...ready, riddle: 'open', tower: 2 }).tower).toBe(0); expect(newStory().tower).toBe(0);
+  });
 });

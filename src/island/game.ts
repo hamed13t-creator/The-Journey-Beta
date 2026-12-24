@@ -55,7 +55,7 @@ export function islandGame(root: HTMLElement): () => void {
     say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
     note: (text) => { g.quest = { ...g.quest, today: noteDid(g.quest.today, g.farm.day, text) }; saveQuest(g.quest); },
-    enterHome: () => arrival.visit(), repair: (id) => arrival.repair(id),
+    enter: (place) => arrival.visit(place), repair: (id) => arrival.repair(id),
     run: async (task) => {
       if (g.busy) return; g.busy = true; g.build.drop(); g.build.render();
       try { await task(); } finally { g.busy = false; document.body.classList.remove('cine'); mentor.hide(); g.view?.release(); g.refresh(); }
@@ -113,7 +113,7 @@ export function islandGame(root: HTMLElement): () => void {
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.mill) v.setMill(true);
-    v.setLight(0); g.refresh(); g.walk.show();
+    v.setLight(g.story.done.includes('tower') ? 1 : 0); g.refresh(); g.walk.show();
     if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
     top?.switched();
@@ -123,9 +123,9 @@ export function islandGame(root: HTMLElement): () => void {
     if (g.build.active ? g.busy : !g.walk.free()) return;
     if (g.profile.step === 'free' && g.build.tap(x, z)) return;
     const door = idx(DOOR.x, DOOR.z), tower = Math.abs(x - LIGHT.x) <= 1 && z <= LIGHT.z && z >= LIGHT.z - 4; if (!inside(x, z) || (!terrain.h[idx(x, z)] && !tower)) return;          // the open sea
-    if (tower) { void g.walk.to(idx(LIGHT.x, LIGHT.z + 1)); return; }          // the tower is tall: a tap on its top meets the ground behind it
+    if (tower) { void g.walk.to(idx(LIGHT.x, LIGHT.z + 1)).then(() => g.walk.goIn()); return; }          // the tower is tall: a tap on its top meets the ground behind it
     if (!isHome(x, z)) { void g.walk.to(idx(x, z)); return; }
-    void g.walk.to(door).then(() => { if (g.profile.step === 'free' && g.quest.at === door && g.walk.free()) g.walk.goIn(); });
+    void g.walk.to(door).then(() => g.walk.goIn());
   }
 
   /* ---------- the way in, and today's play time ---------- */

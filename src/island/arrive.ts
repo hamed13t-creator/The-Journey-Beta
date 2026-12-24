@@ -12,7 +12,7 @@ import { heroIs, type Mentor } from './mentor';
 import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
 import { heroSetup, parentSetup } from './setup';
-import { DOOR, idx } from './world';
+import { DOOR, LIGHT, idx } from './world';
 import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
 import type { Story } from '../story/save';
@@ -80,20 +80,20 @@ export class Arrival {
     this.end(); this.g.pages.append(h('div.ob-page', { role: 'alert' }, h('div.ob-card.center', h('h2', '🌊 The next part did not arrive'), h('p', 'Is this phone connected to the internet? Everything you did is saved.'),
       h('button.ob-btn.go', { type: 'button', 'data-act': 'try-again', onclick: () => location.reload() }, 'Try again ▸'))));
   }
-  /** Later days: into the old house and out again. The island is taken down meanwhile, and stands again at the door. */
-  async visit(): Promise<void> {
-    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu();
-    const ready = await Promise.all([import('../house'), import('../memory')]).catch((e: unknown) => { console.error(e); return null; }); if (!ready) { g.say('The door is stuck. Is this phone connected to the internet?'); return; }
+  /** Later days: into the old house or the tower, and out again. The island is taken down meanwhile, and stands again at the door. */
+  async visit(to: 'house' | 'tower' = 'house'): Promise<void> {
+    const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(), out = to === 'house' ? DOOR : { x: LIGHT.x, z: LIGHT.z + 1 }, base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
+    const play = await (to === 'house' ? Promise.all([import('../house'), import('../memory')]).then(() => () => this.inHouse(base)) : import('../repairs').then((m) => m.loadTower()).then((tower) => () => tower({ ...base, age: g.age() }, (t) => this.on(t)))).catch((e: unknown) => { console.error(e); return null; });
+    if (!play) { g.say('The door is stuck. Is this phone connected to the internet?'); return; }
     hear.creak(1.1); await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look);
-    try { await this.inHouse({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed }); }
-    finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(DOOR.x, DOOR.z), [DOOR.x, DOOR.z + 2]); void this.dark(false, 700); }
+    try { await play(); } finally { this.scene = null; menu.remove(); this.island.open(); g.walk.stand(idx(out.x, out.z), [out.x, out.z + 2]); void this.dark(false, 700); }
   }
   /** One repair on the stage. What it changed is on the island when the picture comes back. */
   async repair(id: RepairId): Promise<void> {
     const { g } = this, p = g.profile, look = normLook(p.look ?? HERO0), menu = this.menu(), play = await import('../repairs').then((m) => m.loadRepair(id)).catch((e: unknown) => { console.error(e); return null; });
     if (!play) { g.say('The tools did not arrive. Is this phone connected to the internet?'); return; }
     await this.dark(true, 500); this.island.close(); this.el.append(menu); heroIs(g.name(), look); let good = false, night: DayReport | null = null;
-    try { good = await play({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed }, (r) => this.on(r)); if (good) night = repaired(g, id); }
+    try { good = await play({ host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), age: g.age(), noticed: g.noticed, part: g.story.tower, savePart: (tower) => g.setStory({ tower }) }, (r) => this.on(r)); if (good) night = repaired(g, id); }
     finally { this.scene = null; menu.remove(); this.island.open(); void this.dark(false, 900); }
     if (night) await showRepaired(g, id, night);
   }

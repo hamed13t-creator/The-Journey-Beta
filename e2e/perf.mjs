@@ -63,8 +63,8 @@ console.log(`JS memory: ${heap ?? '?'} MB`);
 await ctx.close();
 }
 
-// the scenes on the same slow phone: the sea, the old house at night, the children's room, and the five repairs
-const REPAIRS = ['well', 'roof', 'field', 'workshop', 'port'], none = async () => {};
+// the scenes on the same slow phone: the sea, the old house at night, the children's room, and the repairs
+const REPAIRS = ['well', 'roof', 'field', 'workshop', 'port', 'tower'], none = async () => {};
 const SCENES = [['sea', 'sea', sail], ['house', 'house', none], ['memory', 'house', none, { ...STORY, riddle: 'open' }], ...REPAIRS.map((r, i) => [r, 'free', repair, { ...STORY, riddle: 'understood', done: REPAIRS.slice(0, i) }])];
 for (const [name, step, begin, story] of SCENES) {
   if (only && !only.split(',').includes(name)) continue;

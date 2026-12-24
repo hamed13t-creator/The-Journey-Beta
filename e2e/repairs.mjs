@@ -4,9 +4,9 @@ import { serve, player, ok, failures } from './lib/play.mjs';
 import * as R from './lib/repairs.mjs';
 import { STORY, seed } from './lib/seeds.mjs';
 
-const FIRST = ['well', 'roof', 'field'], THEN = ['workshop', 'port'], SIZE = { 6: [390, 844], 10: [844, 390], 13: [1280, 720], 18: [390, 844] };
-const LABEL = { well: 'well', roof: 'roof', field: 'field', workshop: 'workshop', port: 'pier' }, THING = { well: 'well', field: 'field', workshop: 'shed' };
-const RUNS = Object.fromEntries([6, 10, 13, 18].flatMap((age) => [[`age${age}a`, [age, FIRST, []]], [`age${age}b`, [age, THEN, FIRST]]]));
+const FIRST = ['well', 'roof', 'field'], THEN = ['workshop', 'port'], ALL = [...FIRST, ...THEN], SIZE = { 6: [390, 844], 10: [844, 390], 13: [1280, 720], 18: [390, 844] };
+const LABEL = { well: 'well', roof: 'roof', field: 'field', workshop: 'workshop', port: 'pier', tower: 'tower' }, THING = { well: 'well', field: 'field', workshop: 'shed' };
+const RUNS = Object.fromEntries([6, 10, 13, 18].flatMap((age) => [[`age${age}a`, [age, FIRST, []]], [`age${age}b`, [age, THEN, FIRST]], [`age${age}c`, [age, ['tower'], ALL]]]));
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4170);
 for (const [name, [age, ids, done]] of Object.entries(RUNS)) {
   if (only && !only.includes(name)) continue;
@@ -15,8 +15,9 @@ for (const [name, [age, ids, done]] of Object.entries(RUNS)) {
     await T.when(() => document.querySelector('.mt.on .mt-btn') || !window.__island.busy()); await T.next(); let left = false;
     for (const id of ids) {
       await R.start(T, LABEL[id]);
-      if (!left && age === 10) { left = true; await T.until('.sc-pin', 60000); await T.reload(); await T.until('.is-job', 60000); ok(!(await R.done(T)).includes(id), `${name}: leaving in the middle of "${id}" does not count as done`); await R.start(T, LABEL[id]); }
-      const calls = await R[id](T); await R.finished(T, id); ok((await R.done(T)).includes(id), `${name}: ${id} is repaired`); ok(calls < 120, `${name}: ${id} needs ${calls} draw calls (under 120)`);
+      if (!left && age === 10 && id !== 'tower') { left = true; await T.until('.sc-pin', 60000); await T.reload(); await T.until('.is-job', 60000); ok(!(await R.done(T)).includes(id), `${name}: leaving in the middle of "${id}" does not count as done`); await R.start(T, LABEL[id]); }
+      let calls = 0, from = 0; if (id === 'tower' && age === 10) for (; from < 3; from++) { calls = Math.max(calls, await R.tower(T, from, from + 1)); await T.reload(); await T.until('.is-job', 60000); ok((await R.saved(T)).tower === from + 1 && !(await R.done(T)).includes(id), `${name}: part ${from + 1} of the tower is saved when the player leaves`); await R.start(T, LABEL[id]); }
+      calls = Math.max(calls, await R[id](T, from)); await R.finished(T, id); ok((await R.done(T)).includes(id), `${name}: ${id} is repaired`); if (id === 'tower') await R.towerVisit(T, ok, name); ok(calls < 120, `${name}: ${id} needs ${calls} draw calls (under 120)`);
       if (THING[id]) ok((await T.game(() => window.__island.items())).some((i) => i.kind === THING[id]), `${name}: the ${THING[id]} stands on the island`);
     }
     await T.reload(); await T.when(() => window.__island.view()); await T.step(1500); await T.shot('at-the-end'); ok((await R.done(T)).length === done.length + ids.length, `${name}: everything is still repaired after closing the game`); const v = await T.game(() => window.__island.view()); ok(v.calls < 120, `${name}: the island needs ${v.calls} draw calls (under 120)`);

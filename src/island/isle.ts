@@ -38,7 +38,7 @@ export interface Isle {
   /** Something for the recap in the evening. */
   note(text: string): void;
   /** Into the old house, and back out to its door. */
-  enterHome(): Promise<void>;
+  enter(place: 'house' | 'tower'): Promise<void>;
   /** Play one repair on the stage; the island shows it afterwards. */
   repair(id: RepairId): Promise<void>;
   /** Play a scene; afterwards the island is free again. */

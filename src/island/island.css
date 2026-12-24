@@ -320,3 +320,5 @@ body.cine .is-build { opacity: 0; pointer-events: none; }
 @media (min-width: 1200px) { .is-goal { top: calc(env(safe-area-inset-top) + 12px); } } .is-toast { z-index: 6; }
 button.is-plan-i { display: block; width: 100%; min-height: 26px; padding: 2px 0; border: 0; background: none; font: inherit; text-align: left; text-decoration: underline dotted #ffffff55; text-underline-offset: 3px; cursor: pointer; }
 @media (min-width: 521px) { .is-screen:has(.is-goal.on) .is-toast { top: calc(env(safe-area-inset-top) + 104px); } }
+/* a picture without buttons and without rain, for a moment to look at */
+.is-screen.is-clear .is-top, .is-screen.is-clear .is-stage > :not(canvas):not(.is-anchors) { opacity: 0; pointer-events: none; transition: opacity .5s; }

@@ -3,7 +3,9 @@ import type { Isle } from './isle';
 import { finish, nextRepair, repair, type RepairId } from '../story/repairs';
 import { FIND, reveal } from './explore';
 import { endDay, type DayReport } from './farm';
-import { N, newId, turnedSize, type Kind } from './world';
+import { wait } from './mentor';
+import { hear } from '../stage/sound';
+import { LIGHT, N, newId, turnedSize, type Kind } from './world';
 import { notebook } from './notebook';
 
 const PLACE: Record<RepairId, [number, number]> = { well: [FIND.oldwell.x, FIND.oldwell.z + 1], roof: [12, 18], field: [10, 17], workshop: [12, 18], port: [12, 19], tower: [15, 8] };
@@ -26,8 +28,15 @@ export function repaired(g: Isle, id: RepairId): DayReport {
 /** The picture is back on the island: the next page of the notebook. */
 export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Promise<void> {
   const thing = g.items.find((q) => q.kind === ({ field: 'field', workshop: 'shed' } as Partial<Record<RepairId, Kind>>)[id]), [x, z] = thing ? [thing.x + 1, thing.z + turnedSize(thing.kind, thing.r, thing).d] : PLACE[id];
-  g.walk.stand(nearest(g, x, z)); g.view?.flyTo(x, z, 9, 0); if (nextRepair(g.story.done)) await notebook(g);
+  g.walk.stand(nearest(g, x, z)); if (id === 'tower') { await lightOverTheIsland(g); return; } g.view?.flyTo(x, z, 9, 0); if (nextRepair(g.story.done)) await notebook(g);
   if (night.cracked.length) g.say('🪵 Crack! A tank was too heavy for its stand. Tap it to build a stronger one.'); else if (night.seasonTurned) g.say('☀️ The dry season has begun. No rain for a while.');
+}
+/** The first night with the light, seen from the island itself; then the morning, and a call from home. */
+async function lightOverTheIsland(g: Isle): Promise<void> {
+  const v = g.view!, wide = innerWidth > innerHeight, lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); const page = g.pages.parentElement!; page.classList.add('is-clear'); v.setSky(1); v.setLight(1); v.gaze(9, wide ? 2.2 : 1.9, true); v.flyTo(LIGHT.x, LIGHT.z + 1, wide ? 15 : 12, 0); hear.star(4); await wait(6500);
+  for (const k of [0.6, 0.3, 0]) { v.setSky(k); await wait(420); } page.classList.remove('is-clear'); v.gaze(null); v.flyTo(LIGHT.x, LIGHT.z + 1.5, 10, 1600); await wait(1500);
+  await g.mentor.say('mira', g.easy() ? 'We saw it, dear! Your light! Grandpa is so happy.' : 'Oki called us in the night. "There is a light on your island," he said, "where there was none for eleven years." Grandpa has not said a word since then. He is standing at the window.', ['▸']);
+  await g.mentor.say('hero', g.easy() ? 'It shines every night now!' : 'It shines every night now. And whatever answered it out there: it is still waiting.', ['▸']); g.mentor.hide();
 }
 /** The free tile next to a place. */
 function nearest(g: Isle, x: number, z: number): number {

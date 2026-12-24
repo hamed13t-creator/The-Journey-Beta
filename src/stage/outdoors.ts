@@ -63,7 +63,7 @@ export abstract class Outdoors extends Place {
   /** The light goes over from the hour of this place (0) to another one (1). The sun is for the scene itself. */
   protected dusk(to: Dusk, k: number) {
     const h = this.hour, mix = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), k), low = mix(h.low, to.low);
-    this.air.top.value = mix(h.top, to.top); this.air.low.value = low; this.air.glow.value = mix(h.glow, to.glow); this.air.night.value = k * to.night; (this.scene.background as THREE.Color).copy(low); this.scene.fog!.color.copy(low); this.hemi.intensity = h.hemi[2] * (1 - k * (1 - to.hemi[1])); this.hemi.color.set(mix(h.hemi[0], to.hemi[0]));
+    this.air.top.value = mix(h.top, to.top); this.air.low.value = low; this.air.glow.value = mix(h.glow, to.glow); this.air.night.value = k * to.night; (this.scene.background as THREE.Color).copy(low); this.scene.fog!.color.copy(low); this.hemi.intensity = h.hemi[2] * (1 - k * (1 - to.hemi[1])); this.hemi.color.set(mix(h.hemi[0], to.hemi[0])); if (this.sea) { const u = this.sea.material.uniforms; u.uFar.value = low; u.uDark.value = k * to.night; }
   }
   protected live(_dt: number, _t: number) { this.sky.position.copy(this.camera.position); if (this.sea) this.sea.material.uniforms.uT.value = wind.time.value; }
   dispose() { dropNature(this.green); freeScene(this.scene); this.sun.shadow.map?.dispose(); }
@@ -72,13 +72,13 @@ export abstract class Outdoors extends Place {
 /** Water to the horizon: small waves that catch the light, and foam at the shore. */
 export function sea(from: number, h: Hour): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
   const g = new THREE.PlaneGeometry(220, 110); g.rotateX(-Math.PI / 2); g.userData.own = true;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uFar: { value: new THREE.Color(h.low) }, uSun: { value: new THREE.Color(h.glow) } }, transparent: true,
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uFar: { value: new THREE.Color(h.low) }, uSun: { value: new THREE.Color(h.glow) }, uDark: { value: 0 } }, transparent: true,
     vertexShader: 'varying vec3 vP; varying float vE; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vE = position.z + 55.0; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uT; uniform vec3 uFar, uSun; varying vec3 vP; varying float vE;
+    fragmentShader: `uniform float uT, uDark; uniform vec3 uFar, uSun; varying vec3 vP; varying float vE;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
       void main(){ float far = distance(vP, cameraPosition), e = 110.0 - vE, a = n(vP.xz * vec2(0.7, 1.6) + vec2(uT * 0.25, uT * 0.5)), b = n(vP.xz * vec2(2.3, 4.6) - vec2(uT * 0.4, -uT * 0.7));
         vec3 c = mix(vec3(0.27, 0.52, 0.52), vec3(0.13, 0.33, 0.41), smoothstep(0.0, 16.0, e)); c += (a - 0.5) * 0.1 + (b - 0.5) * 0.07; c = mix(c, uSun, smoothstep(0.78, 0.95, a * 0.55 + b * 0.5) * 0.45);
-        float line = e - 0.5 - 0.45 * sin(uT * 0.8) - n(vec2(vP.x * 0.9, uT * 0.2)) * 0.9; c = mix(c, vec3(0.93, 0.95, 0.92), smoothstep(0.5, 0.0, abs(line)) * 0.7);
+        float line = e - 0.5 - 0.45 * sin(uT * 0.8) - n(vec2(vP.x * 0.9, uT * 0.2)) * 0.9; c = mix(c, vec3(0.93, 0.95, 0.92), smoothstep(0.5, 0.0, abs(line)) * 0.7); c *= mix(vec3(1.0), vec3(0.10, 0.15, 0.22), uDark);
         gl_FragColor = vec4(mix(c, uFar, smoothstep(25.0, 95.0, far)), smoothstep(-0.2, 0.7, e) * 0.94);
         #include <colorspace_fragment>
       }` }));

@@ -106,7 +106,7 @@ export class Jobs {
   /** The way back to the light: the riddle, then one repair after the other. */
   private light(): Job | null {
     const { g } = this, { riddle, done } = g.story, r = nextRepair(done);
-    if (riddle === 'open') return { label: '✨ The empty nail', run: async () => { await g.walk.to(idx(DOOR.x, DOOR.z)); await g.enterHome(); } };
+    if (riddle === 'open') return { label: '✨ The empty nail', run: async () => { await g.walk.to(idx(DOOR.x, DOOR.z)); await g.enter('house'); } };
     if (riddle === 'remembered') return { label: '💭 Where is such a light?', run: () => hint(g) };
     return r && PLAYED.includes(r.id) ? { label: `${r.icon} ${r.go}`, run: () => g.repair(r.id) } : null;
   }
