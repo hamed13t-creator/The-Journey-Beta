@@ -125,11 +125,13 @@ export class Shaft extends Outdoors {
   }
   /** The ribbon hangs from the hand in still air, and flies away from the crack where the air comes in. Who stands still holds it out. */
   private flutter(t: number, k: number) {
-    const h = this.hero, [cx, cz] = spot(CRACK, R), w = this.ribbon.geometry.attributes.position, up = k * 1.45, at = h.hand(this.ribbon.position); h.hold(h.walking || h.drive > 0 ? null : 'use'); this.ribbon.rotation.set(0, -Math.atan2(at.z - cz, at.x - cx), 0);
-    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.12 + k * 0.5) * s + 0.55 * (1 - k) * Math.sin(s * 5) * s; if (i) { px += Math.cos(lift) * 0.05; py += Math.sin(lift) * 0.05; } for (const j of [0, 17]) { const e = j ? -0.03 : 0.03; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
+    const h = this.hero, [cx, cz] = spot(CRACK, R), w = this.ribbon.geometry.attributes.position, up = Math.min(1, k * 1.7) * 1.55, at = h.hand(this.ribbon.position); h.hold(h.walking || h.drive > 0 ? null : 'use'); const dx = at.x - cx, dz = at.z - cz, l = Math.hypot(dx, dz) || 1, f = h.obj.rotation.y; this.ribbon.rotation.set(0, -Math.atan2(dz / l - Math.sin(f) * AROUND, dx / l + Math.cos(f) * AROUND), 0);
+    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.86 + 0.14 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.12 + k * 0.5) * s + 0.55 * (1 - k) * Math.sin(s * 5) * s; if (i) { px += Math.cos(lift) * 0.05; py += Math.sin(lift) * 0.05; } for (const j of [0, 17]) { const e = j ? -0.03 : 0.03; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
   }
   dispose() { this.far.dispose(); (this.coat.material as THREE.MeshStandardMaterial).map?.dispose(); super.dispose(); }
 }
+/** The air goes around a person, on the side of the hand that holds the ribbon. */
+const AROUND = 0.75;
 const EVENING = new THREE.Color('#FF8A4A');
 const tint = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 /** The sky between two hours. */
