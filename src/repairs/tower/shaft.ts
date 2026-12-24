@@ -14,7 +14,7 @@ import { AT, FLOORS, R, STAIR, at, onStairs, solids, spot } from './plan';
 import { CRACK, GOOD, RISES, draught, split } from './rules';
 
 const RAD = Math.PI / 180, V = THREE.Vector3;
-const NIGHT: Dusk = { top: '#0A1322', low: '#1C2B3C', glow: '#1A2230', night: 1, hemi: ['#6E8AB0', 0.5] }, SEA = -5.2, SHORE = -19;
+const NIGHT: Dusk = { top: '#0A1322', low: '#1C2B3C', glow: '#1A2230', night: 1, hemi: ['#6E8AB0', 0.5] }, SUNSET: Dusk = { top: '#4A5E86', low: '#F0A873', glow: '#FF9A55', night: 0.25, hemi: ['#D9A994', 0.95] }, SEA = -5.2, SHORE = -19;
 /** Where the light meets something, on the other side of the land. */
 const FAR = { x: -39, z: 27 };
 export const FAR_WAY = Math.atan2(FAR.x, FAR.z);
@@ -39,7 +39,7 @@ export class Shaft extends Outdoors {
   private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, part: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
 
   constructor(look: Look) {
-    super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
+    super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, top: '#4C8AB8', low: '#C4DDE6', from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
     const s = this.scene; this.sea!.position.y = SEA; const t = buildTower(), things = furniture(); this.front = t.front; t.front.add(things.landing); s.add(t.house, t.front, glassRoom(), things.below, this.shell, this.trial, this.made, this.stars, this.lantern, this.lanternGlow); this.shell.visible = false;
     this.lamp = new BigLamp(new V(0, FLOORS[2] + 1.45, 0)); this.far = new FarGlow(new V(FAR.x, height(FAR.x, FAR.z) + 2.7, FAR.z)); s.add(this.lamp.obj, this.far.group);
     // light that falls through the windows, and through the crack
@@ -51,7 +51,7 @@ export class Shaft extends Outdoors {
     // four boards from the workshop, the new lamp, three bottles, the ribbon
     for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); this.parts.scale.setScalar(1.7); this.lay(this.parts, 'part', 0, 0.3); s.add(this.boards, this.parts);
     const [tx, tz] = at('trunk'); [[0.06, 0.2, 0.5], [0.075, 0.28, 0.45], [0.1, 0.36, 0]].forEach(([r, tall, water], i) => { const b = bottle(r, tall, water); bake(b); b.position.set(tx - 0.16 + (i - 1) * 0.03, FLOORS[1] + 0.48, tz + (i - 1) * -0.17); this.bottles.push(b); t.front.add(b); });
-    const rg = new THREE.PlaneGeometry(0.7, 0.035, 16, 1); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
+    const rg = new THREE.PlaneGeometry(0.9, 0.06, 16, 1); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
     own(t.front); this.electric(); s.add(this.power); this.panes = panes(); s.add(this.panes);
     this.hero.put(-0.5, 1.1, 2.9); this.dog.put(-1.0, 1.3, 2.6); this.cut();
   }
@@ -112,7 +112,7 @@ export class Shaft extends Outdoors {
     else { d.drive = 0; h.at.y = d.at.y = FLOORS[this.level]; this.floor = FLOORS[this.level]; }
     const to = this.folded ? 0 : 1; if (this.seen !== to) { this.seen = Math.abs(this.seen - to) < 0.02 ? to : ease(this.seen, to, 5, dt); const k = this.seen; this.front.visible = k > 0; this.front.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) { m.opacity = k * (m.userData.full as number); m.transparent = m.opacity < 1; o.castShadow = k > 0.5 && m.userData.full === 1; } }); }
     // the hour of the day
-    this.dusk(NIGHT, n); const moon = n > 0.8; sun.intensity = moon ? (n - 0.8) * 3.6 : 3.1 * (1 - n * 1.25); if (moon) sun.color.set('#9DB8DC'); else sun.color.set('#FFD59C').lerp(EVENING, Math.min(1, n * 1.8)); sun.target.position.set(0, this.floor, 0); sun.position.set(moon ? 5 : -8, this.floor + (moon ? 9 : 9 - n * 6.5), 7); this.stars.material = this.stars.material as THREE.PointsMaterial; (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, n - 0.55) * 2.1; this.stars.position.copy(this.camera.position);
+    this.dusk(n < 0.5 ? SUNSET : between(SUNSET, NIGHT, n * 2 - 1), Math.min(1, n * 2)); const moon = n > 0.8; sun.intensity = moon ? (n - 0.8) * 3.6 : 3.1 * (1 - n * 1.25); if (moon) sun.color.set('#9DB8DC'); else sun.color.set('#FFD59C').lerp(EVENING, Math.min(1, n * 1.8)); sun.target.position.set(0, this.floor, 0); sun.position.set(moon ? 5 : -8, this.floor + (moon ? 9 : 9 - n * 6.5), 7); this.stars.material = this.stars.material as THREE.PointsMaterial; (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, n - 0.55) * 2.1; this.stars.position.copy(this.camera.position);
     for (const r of [...this.rays, this.crackLight]) (r.material as THREE.ShaderMaterial).uniforms.uK.value = (r === this.crackLight ? 0.24 * this.open * (this.coat.visible ? 0 : 1) : 0.12) * Math.max(0, 1 - n * 1.4);
     // one lamp for two uses: by day the light that comes in at the open side, by night the lantern in the hand
     const lit = this.lanternOn, day = Math.max(0, 1 - n * 1.6) * (this.floor > FLOORS[2] - 1 ? 2 : 11); this.lantern.color.set(lit ? '#FFBE74' : '#FFF4E2'); this.lantern.intensity = ease(this.lantern.intensity, lit ? 4.5 : day, 3, dt); if (lit) this.lantern.position.set(h.at.x + 0.25, h.at.y + 0.95, h.at.z + 0.45); else this.lantern.position.set(0.5, h.at.y + 2.1, 2.5); this.lanternGlow.position.copy(this.lantern.position); this.lanternGlow.material.opacity = lit ? this.lantern.intensity * 0.06 : 0;
@@ -126,11 +126,14 @@ export class Shaft extends Outdoors {
   /** The ribbon hangs down in still air, and flies away from the crack where the air comes in. */
   private flutter(t: number, k: number) {
     const h = this.hero, a = h.obj.rotation.y, x = h.at.x + Math.sin(a - 0.5) * 0.36, z = h.at.z + Math.cos(a - 0.5) * 0.36, [cx, cz] = spot(CRACK, R), way = Math.atan2(z - cz, x - cx), w = this.ribbon.geometry.attributes.position, up = k * 1.45; this.ribbon.position.set(x, h.at.y + 1.32, z); this.ribbon.rotation.set(0, -way, 0);
-    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.3 + k * 0.35) * s + 0.5 * (1 - k) * Math.cos(s * 5); if (i) { px += Math.cos(lift) * 0.043; py += Math.sin(lift) * 0.043; } for (const j of [0, 17]) { const e = j ? -0.017 : 0.017; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
+    let px = 0, py = 0; for (let i = 0; i <= 16; i++) { const s = i / 16, lift = -Math.PI / 2 + up * (0.7 + 0.3 * s) + Math.sin(t * (2 + k * 9) - s * 7) * (0.3 + k * 0.35) * s + 0.5 * (1 - k) * Math.cos(s * 5); if (i) { px += Math.cos(lift) * 0.056; py += Math.sin(lift) * 0.056; } for (const j of [0, 17]) { const e = j ? -0.028 : 0.028; w.setXYZ(i + j, px - Math.sin(lift) * e, py + Math.cos(lift) * e, Math.sin(t * (1.6 + k * 6) - s * 5) * (0.03 + k * 0.06) * s); } } w.needsUpdate = true;
   }
   dispose() { this.far.dispose(); (this.coat.material as THREE.MeshStandardMaterial).map?.dispose(); super.dispose(); }
 }
 const EVENING = new THREE.Color('#FF8A4A');
+const tint = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+/** The sky between two hours. */
+const between = (a: Dusk, b: Dusk, k: number): Dusk => ({ top: tint(a.top, b.top, k), low: tint(a.low, b.low, k), glow: tint(a.glow, b.glow, k), night: a.night + (b.night - a.night) * k, hemi: [tint(a.hemi[0], b.hemi[0], k), a.hemi[1] + (b.hemi[1] - a.hemi[1]) * k] });
 /** Materials of its own, so that this group can fade without the rest of the tower. */
 function own(g: THREE.Group) { g.traverse((o) => { const q = o as THREE.Mesh; if (!q.isMesh) return; const m = (q.material as THREE.Material).clone(); m.userData.full = m.opacity; m.forceSinglePass = true; q.castShadow &&= m.opacity === 1; q.material = m; }); }
 /** New wood: bright boards from the workshop, and posts under them on the ledge along the wall. */

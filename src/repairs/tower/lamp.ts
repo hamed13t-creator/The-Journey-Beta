@@ -26,7 +26,7 @@ export async function lamp(p: TowerPlay): Promise<void> {
   p.help = () => ({ x: off ? 0.2 : SWITCH.stand[0], z: off ? 0.9 : SWITCH.stand[1], think: off ? p.by('Now the old lamp.', 'No power any more. Now the old lamp comes out.') : p.by('First the red switch!', 'The red switch on the board. Is there still power on the wires?'), radio: 'Power off first, always. Even when you are sure. Above all when you are sure.' });
   p.act = async (id) => {
     if (id === 'main') { s.hero.hold('use'); await p.wait(0.4); hear.click(); off = true; s.hero.hold(null); p.hud.word('CLICK', new THREE.Vector3(SWITCH.x, Y + 1.4, SWITCH.z)); void p.think(p.by('Off! Now it is safe.', 'Off. Now nothing can bite me.')); return; }
-    if (off) { out(); return; } ctx.noticed('logic', false); s.hero.hold('fix'); await p.wait(0.6); hear.zap(); s.lamp.power = 0.7; p.hud.word('BZZZT!', up, { big: true }); await p.wait(0.16); s.lamp.power = 0; s.hero.hold(null); hear.whine(); await p.wait(0.8);
+    if (off) { out(); return; } ctx.noticed('logic', false); s.hero.hold('fix'); await p.wait(0.6); hear.zap(); s.lamp.power = 3; p.hud.word('BZZZT!', up, { big: true }); await p.wait(0.16); s.lamp.power = 0; s.hero.hold(null); hear.whine(); await p.wait(0.8);
     await p.say('hero', p.by('Ouch! A spark! There is still power.', 'A spark as long as my finger! My screwdriver has touched both wires at once, and the old battery was not as dead as it looks.')); await p.say('tamo', p.by('First the switch. Always!', 'Power off first. Always. Then look. Then touch. In this order you can grow as old as me.')); mentor.hide();
   }; p.free(true); await old; p.begin();
   s.look({ x: 0, y: Y + 1.45, z: 0, dist: 4.4, yaw: 0.15, pitch: 0.1, low: 0.2, tall: { dist: 4 } }, 1.6); let k = 0, tick = 0; s.hero.hold('fix'); await holdUntil(p, '🔧', p.by('Turn!', 'Unscrew it'), 'unscrew', (dt) => { k += dt / 2; if (dt && (tick += dt) > 0.3) { tick = 0; hear.creak(0.35); s.lamp.old.rotation.y += 0.7; } return k >= 1; }); s.hero.hold(null); s.lamp.old.visible = false; hear.thud(); await p.wait(0.4);
@@ -70,5 +70,5 @@ export async function lamp(p: TowerPlay): Promise<void> {
 
   /* ---- waiting for the dark ---- */
   await s.walk(-0.35, 2.62, [-3, 5]); void s.dogTo(0.45, 2.62, false, [3, 6]); s.look({ x: 0, y: Y + 1.2, z: 1.4, dist: 7.6, yaw: 0.42, pitch: 0.08, low: 0.2, tall: { dist: 6 } }, 1.1); await p.wait(0.9);
-  await p.say('hero', p.by('All clean! Now we wait for the night.', `Everything is done, ${dog}. For the first time in my life I am waiting for the dark.`)); mentor.hide(); p.hud.air.set({ wind: 0.2, sea: 0.7 }); await s.over(6.5, (q) => { s.late = q; });
+  await p.say('hero', p.by('All clean! Now we wait for the night.', `Everything is done, ${dog}. For the first time in my life I am waiting for the dark.`)); mentor.hide(); p.hud.air.set({ wind: 0.2, sea: 0.7 }); await s.over(9, (q) => { s.late = q; });
 }

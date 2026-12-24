@@ -222,7 +222,10 @@ export class IslandView {
     if (l === 3 && hash(i * 79) < 0.14) put(pick(5, ['rock1', 'rock3'] as ModelName[]), 35, 0.7, 0.45, STONE);
   }
   /** The light in the lighthouse, 0 (dark) to 1 (its full beams). */
-  setLight(k: number) { this.glow = Math.max(0, Math.min(1, k)); if (this.tower) shine(this.tower, this.glow, this.light0.u.night); this.kick(); }
+  setLight(k: number) { this.glow = Math.max(0, Math.min(1, k)); this.lampOn = null; this.lightTower(); this.kick(); }
+  /** By day the lamp sleeps, and the sun fills its battery. */
+  private lightTower() { const on = this.light0.k > 0.3; if (!this.tower || on === this.lampOn) return; this.lampOn = on; shine(this.tower, on ? this.glow : 0, this.light0.u.night); }
+  private lampOn: boolean | null = null;
   private glow = 0;
   /** S5: the dry season turns the grass and the leaves gold (0 rainy, 1 dry). */
   setSeason(dry: number) {
@@ -685,7 +688,7 @@ export class IslandView {
   setSky(k: number, fireAt?: { x: number; z: number }, grey = 0) {
     this.mood = { sky: [k, fireAt, grey], berth: this.mood.berth };
     if (fireAt) { const f = this.at(idx(fireAt.x, fireAt.z)); f.y += 0.4; this.light0.fireAt(f); } else if (k <= 0) this.light0.fireAt(null);
-    this.light0.set(k, grey); this.clouds.dusk(this.light0.k);
+    this.light0.set(k, grey); this.lightTower(); this.clouds.dusk(this.light0.k);
     this.rn.shadowMap.needsUpdate = true; this.kick();
   }
 
