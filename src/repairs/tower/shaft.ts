@@ -36,7 +36,7 @@ export class Shaft extends Outdoors {
   late = 0; readonly dirt: number[] = Array.from({ length: 7 }, () => 1); open = 1; gust = 0.5; ribbonOn = false; lanternOn = false;
   onMeet: () => void = () => {}; shower = false;
   private stairs: { storey: number; u: number; moving: number; down: boolean } | null = null; touching: Hands = 'none'; push = 0;
-  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, trunk: false }; private shownDirt = ''; private lastWay = 0; private front: THREE.Group; private seen = 1; private folded = false;
+  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, trunk: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
 
   constructor(look: Look) {
     super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
@@ -44,7 +44,7 @@ export class Shaft extends Outdoors {
     this.lamp = new BigLamp(new V(0, FLOORS[2] + 1.45, 0)); this.far = new FarGlow(new V(FAR.x, height(FAR.x, FAR.z) + 2.7, FAR.z)); s.add(this.lamp.obj, this.far.group);
     // light that falls through the windows, and through the crack
     this.rays = WINDOWS.map((w) => { const [x, z] = spot(w.deg, R + 0.1), b = beam(new V(x, w.y1 - 0.3, z), new V(x * 0.1 - 0.3, FLOORS[w.storey] + 0.1, 0.9), 0.36, 0.62, '#FFE6B8', 0.13); s.add(b); return b; });
-    const line = crack(); s.add(line); this.fill = crack(); (this.fill.material as THREE.MeshBasicMaterial).dispose(); this.fill.material = new THREE.MeshStandardMaterial({ color: '#D8CFBC', roughness: 1, side: THREE.DoubleSide }); this.fill.applyMatrix4(new THREE.Matrix4().makeTranslation(...((p) => [-p[0] * 0.012, 0, -p[1] * 0.012] as [number, number, number])(spot(CRACK, 1)))); this.fill.visible = false; s.add(this.fill);
+    this.line = crack(); s.add(this.line); this.fill = crack(); (this.fill.material as THREE.MeshBasicMaterial).dispose(); this.fill.material = new THREE.MeshStandardMaterial({ color: '#CFC3A8', roughness: 1, side: THREE.DoubleSide }); this.fill.applyMatrix4(new THREE.Matrix4().makeTranslation(...((p) => [-p[0] * 0.012, 0, -p[1] * 0.012] as [number, number, number])(spot(CRACK, 1)))); this.fill.visible = false; s.add(this.fill);
     { const [x, z] = spot(CRACK, R - 0.1); this.crackLight = beam(new V(x, FLOORS[1] + 1.9, z), new V(-0.2, FLOORS[1], 0.5), 0.05, 0.3, '#FFF1D0', 0.22); s.add(this.crackLight); }
     // an old sea chart hangs over the crack: only its lower end moves
     const cg = new THREE.PlaneGeometry(0.95, 1.5, 8, 14); cg.translate(0, -0.75, 0); cg.userData.own = true; this.coat = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ map: chart(), side: THREE.DoubleSide, roughness: 0.95 })); this.coat.applyMatrix4(wallAt(CRACK, R - 0.13, FLOORS[1] + 2.15)); this.coat.rotateY(Math.PI); this.coat.castShadow = true; s.add(this.coat);
@@ -93,7 +93,7 @@ export class Shaft extends Outdoors {
   get toCrack() { const [x, z] = spot(CRACK, R); return Math.hypot(this.hero.at.x - x, this.hero.at.z - z); }
   uncover() { const m = this.coat, y = m.position.y; void this.over(0.9, (k) => { m.position.y = y - k * k * 2.1; m.rotation.x += 0.012; if (k >= 1) m.visible = false; }); }
   /** So much of the crack is closed (0..1). */
-  close(k: number) { this.open = 1 - k; this.fill.visible = k > 0.01; this.fill.scale.y = Math.max(0.01, k); }
+  close(k: number) { this.open = 1 - k; this.fill.visible = k > 0.01; this.fill.scale.y = Math.max(0.01, k); this.line.visible = k < 1; }
 
   /* ---------- the lamp ---------- */
   mount() { this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
