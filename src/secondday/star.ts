@@ -29,7 +29,7 @@ export async function starNight(o: Outside): Promise<void> {
   async function turnOn() { for (let k = 0; k < 1; k += 0.03) { sweep.speed = TURNS * k; await o.wait(0.08); } sweep.speed = TURNS; }
 
   // from the bay, and from the house
-  await hud.dim(true, 400); sweep.inside = false; isle.hour(NIGHT); sky.bright = 1; void film.shot({ eye: [LIGHTHOUSE_AT.x + 74, 5, LIGHTHOUSE_AT.z + 34], look: [head.x + (narrow ? 0 : 12), head.y - 1, head.z - 4], s: 0 }); void film.shot({ eye: [LIGHTHOUSE_AT.x + 62, 7, LIGHTHOUSE_AT.z + 26], look: [head.x + (narrow ? 0 : 10), head.y, head.z - 4], s: 9 }); await hud.dim(false, 500); for (const n of [0, 2, 4, 5]) { await o.wait(1.2); hear.star(n); }
+  await hud.dim(true, 400); sweep.inside = false; isle.hour(NIGHT); sky.bright = 1; void film.shot({ eye: [LIGHTHOUSE_AT.x + 74, 5, LIGHTHOUSE_AT.z + 34], look: [head.x + (narrow ? 0 : 12), head.y - (narrow ? 4 : 8), head.z - 4], s: 0 }); void film.shot({ eye: [LIGHTHOUSE_AT.x + 62, 7, LIGHTHOUSE_AT.z + 26], look: [head.x + (narrow ? 0 : 10), head.y - (narrow ? 3 : 7), head.z - 4], s: 9 }); await hud.dim(false, 500); for (const n of [0, 2, 4, 5]) { await o.wait(1.2); hear.star(n); }
   await o.say('It turns! The big light turns!', 'It turns. Over the bay, over the house, over our poor boat. Eleven years of dark, and then one ring of wire.'); hud.mentor.hide();
 
   /* ---- the star that never moves ---- */
@@ -49,7 +49,7 @@ export async function starNight(o: Outside): Promise<void> {
   await o.say('It stays! All the others dance around it!', `It has not moved. Everything turns around it. And it stands ${LAT} degrees high, exactly as far as we are from the equator. That is the pole star. Under it is north, always.`); hud.mentor.hide();
 
   /* ---- under it ---- */
-  void fade((k) => { sky.lines = Math.min(sky.lines, 1 - k); sky.ahead = Math.min(sky.ahead, 1 - k); }); view.az = 13; view.alt = narrow ? 14 : 8; void film.shot({ eye, look: aimAt(view.az, view.alt), s: 2.6, zoom: narrow ? 0.95 : 1.25 }); sweep.power = 1; await o.wait(2.6); await o.say('Under it are the mountains.', 'Under it: the mountains, and the empty part of the map. "Always look", he wrote. So I look.'); hud.mentor.hide();
+  void fade((k) => { sky.lines = Math.min(sky.lines, 1 - k); sky.ahead = Math.min(sky.ahead, 1 - k); }); view.az = 13; view.alt = narrow ? 10 : 1; void film.shot({ eye, look: aimAt(view.az, view.alt), s: 2.6, zoom: narrow ? 0.95 : 1.25 }); sweep.power = 1; await o.wait(2.6); await o.say('Under it are the mountains.', 'Under it: the mountains, and the empty part of the map. "Always look", he wrote. So I look.'); hud.mentor.hide();
   const come = (s: number) => { sweep.angle = WAY - s * TURNS * Math.PI * 2; met = 0; }; sky.chosen = null; watch = 1; come(3); while (!met) await o.wait(0.05); hear.star(7); hear.star(4, 0.6); await o.wait(0.5); hear.bark(2); isle.pal.dog.joy(1); await o.wait(1);
   await o.say('There! Something shines!', `There! Between the two mountains! Did you see that, ${dog}? It only shines when the light passes over it.`); hud.mentor.hide(); watch = 2; come(2.4); while (!met) await o.wait(0.05); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await o.wait(0.3); } await o.wait(1.4);
   await o.say('Little stars! Like in our room!', 'Little stars. Hundreds of them, and I know them. They were on the ceiling of our room when I was six.'); await o.say('The star ball!', '"Just follow the big light." The star ball. It is out there.', '…'); hud.mentor.hide(); await o.wait(1.6);
