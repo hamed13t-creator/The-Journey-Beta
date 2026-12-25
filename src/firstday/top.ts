@@ -11,13 +11,14 @@ import { around, gap } from '../terrain/heading';
 import type { Outside } from './outside';
 import { CORE, out } from './places';
 
+const PEAK: Spot2 = { x: 31, z: -76 };
 const Y = TOWER.top;
 export async function onTop(o: Outside): Promise<void> {
   const { isle, hud, ctx, narrow } = o, hero = isle.hero, film = isle.film, data = await loadIsland(), door = CORE + ROOM.r, floor = o.at(0, Y, 0).y, stand = (x: number, z: number, to: Spot2) => { const p = out(x, z); isle.put(p.x, p.z, Math.atan2(p.x - to.x, p.z - to.z), floor + 0.1); hero.face(to.x, to.z); }, lampAt = out(0, CORE);
   isle.fence = null; hud.air.set({ wind: 0.35, sea: 0.45, birds: 0.3 }); stand(-0.5, CORE + 0.85, lampAt); isle.pal.free = false; { const d = out(0.7, CORE + 0.95); isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(lampAt.x, lampAt.z); }
 
   /* ---- click ---- */
-  void film.shot({ eye: o.point(narrow ? 0.15 : 0.35, Y + 1.8, door + (narrow ? 1.2 : 0.85)), look: o.point(0, Y + 1.2, CORE), s: 0 }); void hud.dim(false, 1200); await o.wait(1.8);
+  void film.shot({ eye: o.point(narrow ? -0.05 : 0.35, Y + 1.8, door + (narrow ? 1.2 : 0.85)), look: o.point(narrow ? -0.17 : 0, Y + 1.2, CORE), s: 0 }); void hud.dim(false, 1200); await o.wait(1.8);
   await o.say('The big light! It is as big as me.', 'So here it is, the big light. As big as me, and behind it the whole sea.'); hud.mentor.hide();
   await o.press('switch', '🔘', 'Switch it on', async (n) => { isle.pose = 'use'; await o.wait(0.25); hear.click(); hud.word(n < 3 ? 'click' : 'CLICK!', o.at(0.35, Y + 1.7, CORE + 0.4), { big: n > 2 }); await o.wait(0.7); isle.pose = null; if (n === 1) o.think(o.by('Nothing. Again!', 'Nothing. Once more.'), 1.6); if (n === 2) hear.whine(); return n >= 3; });
   await o.say('It does not work.', 'Click, and nothing. Not even a glow. Something in there is broken, or burnt out, or both.'); hud.mentor.hide();
@@ -31,9 +32,8 @@ export async function onTop(o: Outside): Promise<void> {
   isle.pose = 'use'; at(HOUSE_PLACE, 1.15, 1.6); await o.say('Now the map from the notebook!', 'The whole island. Now I need the last page of the notebook. The map.', o.by('Unfold it ▸', 'Unfold it ▸')); hud.mentor.hide();
   const chart = new Chart(hud.el, data, { easy: ctx.easy, way: bearing(me, HOUSE_PLACE), mentor: hud.mentor }), right = await chart.hold(); if (right) ctx.noticed('logic', true); hear.star(2); await o.wait(0.7);
   eye = [me.x, floor + 2.3, me.z];                                             // through the hero's own eyes
-  await chart.read((p) => { const far = Math.hypot(p.x - eye[0], p.z - eye[2]); at(p, Math.min(3.4, Math.max(1.3, far / 48)), 1.3); hud.setPins([{ id: `see-${p.id}`, icon: p.icon, label: p.name, x: p.x, y: Math.max(0, isle.ground.land(p.x, p.z)) + 5, z: p.z }]); });
-  hud.setPins([]); chart.end(); isle.pose = null; eye = behind;
-  await o.say('Up here in the north there is nothing on it.', 'Everything has a sign. Only behind the mountain the paper is empty. Not one line, not one word.'); hud.mentor.hide();
+  await chart.read((p) => { const far = Math.hypot(p.x - eye[0], p.z - eye[2]); at(p, Math.min(3.4, Math.max(1.3, far / 48)), 1.3); hud.setPins([{ id: `see-${p.id}`, icon: p.icon, label: p.name, x: p.x, y: Math.max(0, isle.ground.land(p.x, p.z)) + 5, z: p.z }]); }, () => { hud.setPins([]); at(PEAK, 1.25, 1.8); });
+  chart.end(); isle.pose = null; eye = behind; hud.mentor.hide();
 
   /* ---- clouds ---- */
   hud.air.set({ wind: 0.7, sea: 0.7, birds: 0 }); for (let k = 0; k < 1; k += 0.03) { isle.hour(LATE, DUSK, k); await o.wait(0.05); } isle.hour(DUSK); hear.thunder(); at(HOUSE_PLACE, 3.6, 2, true); await o.wait(2.2);

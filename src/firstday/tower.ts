@@ -14,7 +14,7 @@ type Open = (p: Play<Shaft>) => void;
 async function inside(ctx: PlayCtx, onOpen: Open) { const s = new Shaft(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); s.parts.visible = false; await p.hud.dim(true, 0); return { s, p }; }
 export async function toTheHole(ctx: PlayCtx, onOpen: Open): Promise<void> { const { p } = await inside(ctx, onOpen); await hole(p); p.end(); }
 export async function newStairs(ctx: PlayCtx, onOpen: Open): Promise<void> {
-  const { s, p } = await inside(ctx, onOpen), { mentor } = p.hud; s.shelve(); s.gust = 0.12; await stairs(p, new Gauge(p), true);
+  const { s, p } = await inside(ctx, onOpen), { mentor } = p.hud; s.shelve(); s.gust = 0.12; s.dirt.fill(0.3); await stairs(p, new Gauge(p), true);
 
   /* ---- on the landing: somebody left a book ---- */
   const [tx, tz] = at('trunk'), Y = FLOORS[1]; s.look(null); let read = false, up: () => void = () => {}; const go = new Promise<void>((r) => { up = r; }), [ux, uz] = spot(STAIR.from, STAIR.r);

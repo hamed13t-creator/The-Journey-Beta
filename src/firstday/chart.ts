@@ -4,7 +4,7 @@ import type { Mentor } from '../island/mentor';
 import { sfx } from '../island/sfx';
 import { hear } from '../stage/sound';
 import type { IslandData } from '../terrain/load';
-import { ENOUGH, PLACES, SHEET, centred, fits, off, onSheet, type Place } from './chartrules';
+import { ENOUGH, NORTH, PLACES, SHEET, centred, fits, off, onSheet, type Place } from './chartrules';
 import { drawSheet } from './sheet';
 
 export interface ChartOpts { easy: boolean; /** Where the hero looks (degrees from north). */ way: number; mentor: Mentor }
@@ -36,13 +36,17 @@ export class Chart {
       this.row.replaceChildren(spin(-STEP, '↺', 'left'), go, spin(STEP, '↻', 'right'));
     });
   }
-  /** The places on the map can be touched; `seen` looks over there. Resolves when the map is folded. */
-  read(seen: (p: Place) => void): Promise<void> {
-    const known = new Set<string>(), fold = h('button.mt-btn.go', { type: 'button', 'data-act': 'fold', hidden: true }, 'Fold the map ▸'); this.row.replaceChildren(fold); { const [x, y] = centred(this.turn); this.sheet.style.setProperty('--mx', `${x * 100}%`); this.sheet.style.setProperty('--my', `${y * 100}%`); } this.sheet.classList.add('near'); this.say(this.o.easy ? 'It fits! Little signs. What is there?' : 'It fits. What lies ahead on the paper lies ahead of me. And look, all these signs in two handwritings.');
+  private slide([x, y]: [number, number]) { this.sheet.style.setProperty('--mx', `${x * 100}%`); this.sheet.style.setProperty('--my', `${y * 100}%`); }
+  /** The places on the map can be touched; `seen` looks over there, and at last `north` looks where nothing is drawn. Resolves when the map is folded. */
+  read(seen: (p: Place) => void, north: () => void): Promise<void> {
+    const known = new Set<string>(), on = h('button.mt-btn.go', { type: 'button', 'data-act': 'north', hidden: true }, 'And in the north? ▸'); this.row.replaceChildren(on); this.slide(centred(this.turn)); this.sheet.classList.add('near'); this.say(this.o.easy ? 'It fits! Little signs. What is there?' : 'It fits. What lies ahead on the paper lies ahead of me. And look, all these signs in two handwritings.');
     this.pins = PLACES.map((p) => { const [a, b] = onSheet(p), pin = h('button.ch-pin', { type: 'button', 'data-place': p.id, 'aria-label': p.name, style: `left: ${(a * 100).toFixed(2)}%; top: ${(b * 100).toFixed(2)}%`, onclick: () => {
-      sfx.tap(); known.add(p.id); for (const q of this.pins) q.classList.toggle('on', q === pin); pin.classList.add('seen'); this.words.replaceChildren(h('b', `${p.icon} ${p.name}`), h(`em.${p.by}`, `“${p.note}”`), h('span', p.says[this.o.easy ? 0 : 1])); this.o.mentor.speak(`${p.note} ${p.says[this.o.easy ? 0 : 1]}`, 'hero'); seen(p); if (known.size >= ENOUGH) fold.hidden = false;
+      sfx.tap(); known.add(p.id); for (const q of this.pins) q.classList.toggle('on', q === pin); pin.classList.add('seen'); this.words.replaceChildren(h('b', `${p.icon} ${p.name}`), h(`em.${p.by}`, `“${p.note}”`), h('span', p.says[this.o.easy ? 0 : 1])); this.o.mentor.speak(`${p.note} ${p.says[this.o.easy ? 0 : 1]}`, 'hero'); seen(p); if (known.size >= ENOUGH) on.hidden = false;
     } }, p.icon); return pin; }); this.sheet.append(...this.pins);
-    return new Promise((done) => { fold.onclick = () => { sfx.tap(); done(); }; });
+    return new Promise((done) => { on.onclick = () => {
+      sfx.tap(); hear.paper(); for (const q of this.pins) q.classList.remove('on'); this.slide(centred(this.turn, NORTH)); north(); this.say(this.o.easy ? 'Here in the north there is nothing!' : 'Everything has a sign. Only behind the mountain the paper is empty. Not one line, not one word.');
+      this.row.replaceChildren(h('button.mt-btn.go', { type: 'button', 'data-act': 'fold', onclick: () => { sfx.tap(); done(); } }, 'Fold the map ▸'));
+    }; });
   }
   end() { this.free(); hear.paper(); this.el.classList.remove('on'); setTimeout(() => this.el.remove(), 450); }
 }

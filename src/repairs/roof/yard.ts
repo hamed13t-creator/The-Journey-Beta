@@ -19,7 +19,8 @@ const TILE = { w: 0.3, row: 0.32, long: 0.45 };
 export const LADDER = { x: 3.25, long: 3.5 }, UP = { x: 2.72, z: 2.25 };
 
 function plants(): Spot[] {
-  const out: Spot[] = []; for (let i = 0; i < 34; i++) { const a = -2.6 + (i / 34) * 5.2, r = 13 + chance(i * 3) * 12; out.push({ m: (['tree1', 'pine1', 'tree2', 'pine2', 'tree3'] as const)[i % 5], x: Math.sin(a) * r, y: 0, z: -Math.cos(a) * r - 2, ry: i, s: 1.8 + chance(i * 7) * 1.1 }); }
+  const out: Spot[] = []; for (let i = 0; i < 34; i++) { const a = -2.6 + (i / 34) * 5.2, r = 13 + chance(i * 3) * 12; const x = Math.sin(a) * r, z = -Math.cos(a) * r - 2; if (x > 5 && z > -1) continue;          // from there somebody watches the ladder
+    out.push({ m: (['tree1', 'pine1', 'tree2', 'pine2', 'tree3'] as const)[i % 5], x, y: 0, z, ry: i, s: 1.8 + chance(i * 7) * 1.1 }); }
   for (const [m, x, z, s] of [['bushf', -5.9, 3.2, 1.5], ['bush', 6.1, 2.6, 1.4], ['bush', 7.4, 5.2, 1.1], ['fern', 0.1, 4.75, 1.2], ['fern', 4.5, 4.8, 1.3], ['plant', -5.2, 4.8, 1.0], ['rock2', 5.9, 6.4, 0.7]] as const) out.push({ m, x, y: 0, z, ry: x, s });
   return [...out, ...tufts(420, { w: 10, d: 10 }, (x, z) => (Math.abs(x) < 5.4 && Math.abs(z) < 4.5) || (Math.abs(x + 3) < 1 && z > 4) || Math.hypot(x - 2.6, z - 5.6) < 1.1, 1.3)];
 }

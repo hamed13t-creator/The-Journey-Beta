@@ -1,7 +1,7 @@
 // @ts-expect-error the game has no types for Node; only this test reads files
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ENOUGH, HOUSE_PLACE, PLACES as SPOTS, bearing, centred, fits, off, onSheet, wrap } from '../src/firstday/chartrules';
+import { EMPTY, ENOUGH, HOUSE_PLACE, NORTH, PLACES as SPOTS, bearing, centred, fits, off, onSheet, wrap } from '../src/firstday/chartrules';
 import { PARTS, cleanDay, gained, nextPart } from '../src/firstday/day';
 import { HANDS_KG, PLACES, SLIDE, STONE, TIP, effort, lifted, tries } from '../src/firstday/lever';
 import { BENCH, EAVES, GATE, HOME, SILL, TODAY, TO_BENCH, TO_TOWER, WITH_BOARDS, out } from '../src/firstday/places';
@@ -24,6 +24,7 @@ describe('the map', () => {
   it('knows its directions', () => { const o = { x: 0, z: 0 }; expect([bearing(o, { x: 0, z: -1 }), bearing(o, { x: 1, z: 0 }), bearing(o, { x: 0, z: 1 }), bearing(o, { x: -1, z: 0 })].map(Math.round)).toEqual([0, 90, 180, 270]); expect(wrap(190)).toBe(-170); expect(wrap(-540)).toBe(-180); });
   it('shows more places than anybody has to touch, all on the sheet and none on top of another', () => { expect(SPOTS.length).toBeGreaterThan(ENOUGH * 2); for (const p of SPOTS) { for (const k of onSheet(p)) { expect(k).toBeGreaterThan(0.05); expect(k).toBeLessThan(0.95); } for (const q of SPOTS) if (q !== p) expect(gap(p, q)).toBeGreaterThan(33); } });
   it('has nothing to say about the north', () => { for (const p of SPOTS) expect(p.z).toBeGreaterThan(0); });
+  it('can bring any place to its middle, however it is turned', () => { for (const turn of [0, 37, 158, -90]) { const [x, y] = centred(turn, { x: 0, z: 5 }); expect(Math.abs(x)).toBeLessThan(1e-9); expect(Math.abs(y)).toBeLessThan(1e-9); } expect(centred(0, NORTH)[1]).toBeGreaterThan(0); expect(NORTH.z).toBeLessThan(EMPTY.from); });
   it('moves its signs into the middle', () => { const [x, y] = centred(0), xs = SPOTS.map((p) => onSheet(p)[0]), ys = SPOTS.map((p) => onSheet(p)[1]); expect((Math.min(...xs) + Math.max(...xs)) / 2 + x).toBeCloseTo(0.5); expect((Math.min(...ys) + Math.max(...ys)) / 2 + y).toBeCloseTo(0.5); });
 });
 describe('the first day', () => {

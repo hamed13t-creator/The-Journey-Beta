@@ -21,8 +21,11 @@ export const HOUSE_PLACE = { x: -32, z: 60 };
 export const ENOUGH = 3;
 /** Where a point lies on the sheet (0..1 from the left and from the top). */
 export const onSheet = (p: Spot2): [number, number] => [(p.x - SHEET.x0) / SHEET.w, (p.z - SHEET.z0) / SHEET.d];
-/** How far the sheet has to be moved (parts of its own width and height) so that all signs are around the middle, when it is turned. */
-export function centred(turn: number): [number, number] { const xs = PLACES.map((p) => p.x), zs = PLACES.map((p) => p.z), a = (turn * Math.PI) / 180, x = (Math.min(...xs) + Math.max(...xs)) / 2 - SHEET.x0 - SHEET.w / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2 - SHEET.z0 - SHEET.d / 2; return [-(x * Math.cos(a) - z * Math.sin(a)) / SHEET.w, -(x * Math.sin(a) + z * Math.cos(a)) / SHEET.d]; }
+/** Where the paper is empty: behind the mountain. */
+export const NORTH: Spot2 = { x: 25, z: -112 };
+const middle = (): Spot2 => { const xs = PLACES.map((p) => p.x), zs = PLACES.map((p) => p.z); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 }; };
+/** How far the turned sheet has to be moved (parts of its own width and height) so that `p` comes to the middle; without it, all signs are around the middle. */
+export function centred(turn: number, p: Spot2 = middle()): [number, number] { const a = (turn * Math.PI) / 180, x = p.x - SHEET.x0 - SHEET.w / 2, z = p.z - SHEET.z0 - SHEET.d / 2; return [-(x * Math.cos(a) - z * Math.sin(a)) / SHEET.w, -(x * Math.sin(a) + z * Math.cos(a)) / SHEET.d]; }
 /** Degrees from north, over the east. */
 export const bearing = (from: Spot2, to: Spot2) => ((Math.atan2(to.x - from.x, from.z - to.z) * 180) / Math.PI + 360) % 360;
 /** Between -180 and 180. */
