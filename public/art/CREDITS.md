@@ -4,3 +4,4 @@ Dog, donkey and ox: "Ultimate Animated Animals" by Quaternius, CC0 1.0. Hen, goa
 Walls, roofs, windows, furniture and tools of the old house and the tower, and their textures: "Medieval Village MegaKit" by Quaternius, CC0 1.0.
 Letterings: Bangers and Caveat, SIL Open Font License 1.1 (texts in public/fonts).
 Packed for phones with scripts/art/build-village.mjs, scripts/art/build-nature.mjs, scripts/art/build-adults.mjs and scripts/art/build-animals.mjs.
+The island (island-heights.bin, island-ground.webp, island-plants.json): its heights, the painted ground and the places of trees and rocks were made for this game.

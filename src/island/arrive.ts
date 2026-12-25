@@ -1,18 +1,17 @@
 /**
- * The way into the game: the favour, the crossing, the evening on the shore, and the first night in the old house.
+ * The way into the game: the favour, the crossing, the evening on which the boat lands, and the first night in the old house.
  * Each part is loaded when it begins; the island is closed while another scene is on the stage. It is saved after
  * every part (and inside the house after everything that was done), so the player always goes on where they stopped.
  */
 import { h } from '../game/dom';
 import type { CrossingCtx } from '../crossing';
 import type { Isle } from './isle';
-import { eveningOnTheShore } from './shore';
 import { reveal } from './explore';
 import { heroIs, type Mentor } from './mentor';
 import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
 import { whoAreYou } from './setup';
-import { DOOR, LIGHT, idx } from './world';
+import { DOOR, LIGHT, N, idx } from './world';
 import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
 import type { Story } from '../story/save';
@@ -47,7 +46,6 @@ export class Arrival {
       if (p.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile, grownUps: this.grownUps }); continue; }
       const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
       const menu = this.menu(); this.el.append(menu);
-      if (p.step === 'shore') { await this.dark(true, 0); this.island.open(); await eveningOnTheShore(g, (on, ms) => this.dark(on, ms), (s) => { this.scene = s; }); this.next('house'); menu.remove(); continue; }
       this.island.close(); this.black.classList.add('on');
       try { await this.play(p.step, base); } catch (e) { console.error(e); this.lost(); return new Promise(() => {}); }
       this.scene = null; menu.remove();
@@ -58,7 +56,8 @@ export class Arrival {
   private async play(step: Isle['profile']['step'], base: CrossingCtx): Promise<void> {
     const { g } = this;
     if (step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); return; }
-    if (step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => this.on(c)); this.next('shore'); return; }
+    if (step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => { this.on(c); void import('../landing').then((m) => m.warm(), () => { /* asked for again on arrival */ }); }); this.next('shore'); return; }
+    if (step === 'shore') { const { landing } = await import('../landing'); await landing({ ...base, age: g.age() }, (l) => this.on(l)); this.next('house'); return; }
     const { firstNight } = await import('../house');
     if (await firstNight({ ...base, age: g.age(), ...this.rooms() }, (h2) => this.on(h2)) === 'nail') { this.black.classList.add('on'); await this.memory(base); await this.inHouse(base, true); }
     this.wake();
@@ -100,7 +99,7 @@ export class Arrival {
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
   /** The hero steps out of the house: a dry bed, a warm stove and safe water, and an island to look at. */
   private wake() {
-    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), lit = reveal(g.quest.fog, DOOR.x, DOOR.z, 5);
+    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
     g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: 1, boiled: true, fireLit: true, fedDay: g.farm.day });
     g.setProfile({ ...p, start: startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
   }

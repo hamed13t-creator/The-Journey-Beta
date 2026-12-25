@@ -276,12 +276,8 @@ export class IslandView {
     if (on) { const w = FIND.windmill; this.millG = this.put(windmill(true), w.x, w.z); }
     this.setFinds();
   }
-  /** The hero opens the door of the old house: it swings open, with its creak. Resolves when it stands open. */
-  openHome(k = 1): Promise<void> { return new Promise((done) => { if (this.home) { this.home.open(done, k); this.kick(); } else done(); }); }
   /** The boat at the pier: 0 = it drifts away, 1 = it is tied up. */
   moor(k: number, now = false) { this.mood.berth = k; this.home?.moor(k, now); this.kick(); }
-  /** Lightning: for a moment the whole island stands in cold light. */
-  async lightning() { const { k, rainy } = this.light0; for (const [to, ms] of [[0.12, 70], [k, 60], [0.05, 130]]) { this.light0.set(to, 0.9); this.kick(); await new Promise((r) => setTimeout(r, ms)); } this.light0.set(k, rainy); this.clouds.dusk(k); this.kick(); }
   private beaconG: THREE.Object3D | null = null;
   /** A bouncing arrow over a tile ("go here"), or none. */
   setBeacon(at: { x: number; z: number } | null) {

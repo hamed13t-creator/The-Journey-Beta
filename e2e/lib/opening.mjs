@@ -27,14 +27,17 @@ export async function crossOver(T, crash = true) {
   }
   await T.p.keyboard.up('ArrowLeft'); await T.p.keyboard.up('ArrowRight'); await T.when(() => window.__island.profile().step !== 'sea'); return { seconds: n / 4 };
 }
-export async function shoreWalk(T) {
-  await T.until('[data-do=pull-the-rope]'); await T.step(1200); await T.shot('landed'); const calls = await T.game(() => window.__island.view().calls);
-  for (let k = 0; k < 3; k++) await T.press('[data-do=pull-the-rope]');
-  await T.step(3300); await T.shot('dark-tower'); await T.when(() => document.querySelector('.is-goal.on') && !window.__island.busy()); await T.step(1500); await T.shot('find-the-house');
-  const a = await T.game(() => window.__island.tileToScreen(12, 18)); await T.p.mouse.click(a.x, a.y);
-  await T.until('[data-do=push-the-door]'); await T.step(1200); await T.shot('door');
+/** From the pier to the door: most children tap the sign; `keys` walks there with the arrow keys, as on a computer. */
+export async function shoreWalk(T, { keys = false } = {}) {
+  await scene(T); await T.until('[data-do=pull-the-rope]'); await T.step(1200); await T.shot('landed'); const info = () => T.game(() => window.__island.scene().of.hud.stage.info().calls), calls = [await info()]; let pulls = 0;
+  for (; pulls < 14 && await T.has('[data-do=pull-the-rope]'); pulls++) { await T.click('[data-do=pull-the-rope]'); await T.step(900); }
+  await T.when(() => document.querySelector('.mt.on .mt-btn')); await T.shot('the-boat'); calls.push(await info()); await T.when(() => document.querySelector('.sc-goal.on')); await T.step(1800); await T.shot('find-the-house'); calls.push(await info());
+  if (!keys) await T.press('[data-do=the-door].sc-pin');
+  else for (let n = 0; n < 240 && await T.has('[data-do=the-door].sc-pin'); n++) { const a = await T.game(() => +(/-?\d+/.exec(document.querySelector('.sc-goal i').style.transform)?.[0] ?? 0)); for (const [k, on] of [['ArrowUp', Math.abs(a) < 60], ['ArrowLeft', a < -14], ['ArrowRight', a > 14]]) await T.p.keyboard[on ? 'down' : 'up'](k); await T.step(200); }
+  for (const k of ['ArrowUp', 'ArrowLeft', 'ArrowRight']) await T.p.keyboard.up(k);
+  await T.until('[data-do=push-the-door]'); await T.step(1200); await T.shot('door'); calls.push(await info());
   for (let k = 0; k < 3; k++) await T.press('[data-do=push-the-door]');
-  await T.when(() => window.__island.profile().step === 'house'); return { calls };
+  await T.when(() => window.__island.profile().step === 'house'); return { calls: Math.max(...calls), pulls };
 }
 export async function night(T, { leave = false } = {}) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), pin = '[data-do="pot:saucepan"].sc-pin';

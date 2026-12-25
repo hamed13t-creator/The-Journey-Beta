@@ -14,7 +14,7 @@ for (const [name, [age, size]] of Object.entries(RUNS)) {
     const plan = await crossOver(T); ok(await step() === 'shore', `${name}: the boat reached the port (steered for ${plan.seconds} s)`);
     // leaving and coming back goes on at the same place
     await T.reload(); ok(await step() === 'shore', `${name}: after closing the game the story goes on at the shore`);
-    const walk = await shoreWalk(T); ok(await step() === 'house', `${name}: through the stuck door into the house`); ok(walk.calls < 120, `${name}: the shore needs ${walk.calls} draw calls (under 120)`);
+    const walk = await shoreWalk(T, { keys: age === 13 }); ok(await step() === 'house', `${name}: through the stuck door into the house`); ok(walk.calls < 120, `${name}: the shore needs ${walk.calls} draw calls (under 120)`);
     const n = await night(T, { leave: age === 13 }); ok(n.night.beat === 'asleep', `${name}: a dry corner, warmth, safe water and food before sleep`); ok(n.calls < 120, `${name}: the house needs ${n.calls} draw calls (under 120)`);
     const m = await morning(T); ok(m.read && m.called && m.taken.length === 4, `${name}: the letter was read, and everything but the star ball was found`);
     const mem = await memory(T, { look: age !== 18 }); ok(mem.riddle === 'remembered' && mem.still > 20, `${name}: at six years old, light goes straight and the ball makes ${mem.still} stars of it`); ok(mem.calls < 120, `${name}: the children's room needs ${mem.calls} draw calls (under 120)`);

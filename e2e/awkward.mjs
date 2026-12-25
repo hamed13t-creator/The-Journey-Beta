@@ -30,11 +30,19 @@ const RUNS = {
     ok(await T.has('.mt.on [data-act=go]'), `${n}: a tap on a sign leaves the question where it is`); await T.click('.mt.on [data-act=more]'); await T.click('.mt.on [data-act=more]'); await T.click('.mt.on [data-act=go]');
     await T.when(() => /Mmm/.test(document.querySelector('.mt.on .mt-text')?.textContent ?? ''), 20000).catch(() => {}); ok(/Mmm!.*three cups/.test(await text(T)), `${n}: three cups of water for one cup of lentils is right ("${await text(T)}")`);
   }],
-  /** The picture is slow while the boat comes in: it gets lighter, and the scene goes on in the same view. */
+  /** The picture is slow while the boat comes in: it gets lighter, and the scene goes on. */
   slow: [profile(13, 'shore'), { 'journey.look': 'auto' }, async (T, n) => {
-    await T.when(() => window.__island.v3()); await T.game(() => { window.__view = window.__island.v3(); });
-    await shoreWalk(T); ok((await T.game(() => window.__island.profile().step)) === 'house', `${n}: the evening on the shore goes on to its end`);
-    ok(await T.game(() => window.__view.soft === true), `${n}: the same view went on, only lighter`);
+    await T.until('[data-do=pull-the-rope]'); const light = await T.game(() => window.__island.scene().of.hud.stage.info().light); await shoreWalk(T);
+    ok((await T.game(() => window.__island.profile().step)) === 'house', `${n}: the evening on the shore goes on to its end`); ok(light, `${n}: the picture got lighter by itself`);
+  }],
+  /** Nobody touches anything for minutes; then somebody walks into the sea and away into the dark. */
+  lostshore: [profile(8, 'shore'), {}, async (T, n) => {
+    const at = () => T.game(() => { const b = window.__island.scene().of.isle.body; return [b.x, b.z, b.y]; }); await T.until('[data-do=pull-the-rope]'); await T.step(60000); ok(await T.has('[data-do=pull-the-rope]'), `${n}: after a quiet minute the boat still waits on its rope`);
+    for (let k = 0; k < 14 && await T.has('[data-do=pull-the-rope]'); k++) { await T.click('[data-do=pull-the-rope]'); await T.step(900); } await T.when(() => document.querySelector('.sc-goal.on')); await T.step(24000);
+    ok(/arrow/.test(await T.text('.mt.on .mt-text')), `${n}: who stands still gets help ("${await T.text('.mt.on .mt-text')}")`); ok(await T.game(() => { const o = window.__island.scene().of.isle, d = o.pal.dog.at; return Math.hypot(d.x - o.body.x, d.z - o.body.z) > 3; }), `${n}: and the dog ran ahead to show the way`);
+    for (const [k, name, ms] of [['ArrowDown', 'the sea', 9000], ['ArrowUp', 'the hill', 9000], ['ArrowLeft', 'the west', 15000], ['ArrowRight', 'the east', 25000]]) { await T.p.keyboard.down(k); await T.step(ms); await T.p.keyboard.up(k); const [x, z, y] = await at(); ok(Math.hypot(x + 30, z - 83) < 41 && y > -1, `${n}: running into ${name} ends at ${x.toFixed(0)}, ${z.toFixed(0)}, height ${y.toFixed(1)}`); }
+for (const [x, z] of [[-95, 83], [30, 83]]) { await T.game((p) => { void window.__island.scene().of.isle.walk([p]); }, { x, z }); await T.step(16000); const a = await at(); ok(Math.hypot(a[0] + 30, a[1] - 83) < 40.5, `${n}: tonight the way to ${x}, ${z} ends in the dark at ${a[0].toFixed(0)}, ${a[1].toFixed(0)}`); }
+    for (let k = 0; k < 3 && !(await T.has('[data-do=push-the-door]')); k++) { await T.press('[data-act=goal]'); await T.step(16000); } await T.until('[data-do=push-the-door]'); ok(true, `${n}: a tap on the arrow leads to the door, also from there`);
   }],
   /** The network goes away before the next part was loaded. */
   lost: [profile(10, 'favour'), {}, async (T, n) => {

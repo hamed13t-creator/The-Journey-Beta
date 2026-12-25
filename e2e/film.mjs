@@ -46,7 +46,11 @@ const PLAY = {
     for (let n = 0; n < 400 && await T.has('.tiller'); n++) { const k = await T.game(() => { const s = window.__island.scene().of.state; return ((s.best - s.head + 540) % 360) - 180; }); await T.p.keyboard[k < -4 ? 'down' : 'up']('ArrowLeft'); await T.p.keyboard[k > 4 ? 'down' : 'up']('ArrowRight'); await T.step(dt * 3); }
     await T.p.keyboard.up('ArrowLeft'); await T.p.keyboard.up('ArrowRight'); await T.when(() => window.__island.profile().step !== 'sea');
   },
-  shore: async () => { await T.until('[data-do=pull-the-rope]'); await roll(1800); for (let k = 0; k < 3; k++) { await T.press('[data-do=pull-the-rope]'); await T.step(700); } await T.when(() => document.querySelector('.is-goal.on') && !window.__island.busy()); await T.step(1500); const a = await T.game(() => window.__island.tileToScreen(12, 18)); await M.click(a.x, a.y); await T.until('[data-do=push-the-door]'); await T.step(1800); for (let k = 0; k < 3; k++) { await T.press('[data-do=push-the-door]'); await T.step(700); } await T.when(() => window.__island.profile().step === 'house'); },
+  shore: async () => {
+    await roll(4200); await T.until('[data-do=pull-the-rope]'); await T.step(1600); await T.click('[data-do=pull-the-rope]'); await T.step(2600);                                              // the first pull goes against the wave
+    for (let k = 0; k < 9 && await T.has('[data-do=pull-the-rope]'); k++) { for (let i = 0; i < 40 && !(await T.has('[data-do=pull-the-rope].now')); i++) await T.step(dt); await T.click('[data-do=pull-the-rope]'); await T.step(1100); }
+    await T.when(() => document.querySelector('.sc-goal.on')); await T.step(2200); await T.press('[data-do=the-door].sc-pin'); await T.until('[data-do=push-the-door]'); await T.step(1400); for (let k = 0; k < 3; k++) { await T.press('[data-do=push-the-door]'); await T.step(700); } await T.step(1200);
+  },
   night: async () => {
     await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="pot:bucket"].sc-pin', 60000); await T.step(600); await go('pot:bucket'); await go('drip:fast'); await T.step(1500); cut();
     for (const [a, b] of [['stewpot', 'steady'], ['saucepan', 'slow']]) { await go(`pot:${a}`); await go(`drip:${b}`); } await T.until('[data-do=stove].sc-pin'); await roll(300); await go('stove');

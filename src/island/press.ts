@@ -5,7 +5,7 @@
  * the other one acts.
  */
 /** The signs and big buttons of a scene, the answers in the speech bubble, and the round buttons on the island. */
-const QUICK = '.sc-act, .sc-pin, .sc-put:not(.sc-hold), .sc-need, .sc-item, .mt-btns .mt-btn, .letter-btns .mt-btn, .comic-choice, .comic-go .mt-btn, .is-job, .is-home, .is-build, .cp-compass, .cp-call';
+const QUICK = '.sc-act, .sc-goal, .sc-pin, .sc-put:not(.sc-hold), .sc-need, .sc-item, .mt-btns .mt-btn, .letter-btns .mt-btn, .comic-choice, .comic-go .mt-btn, .is-job, .is-home, .is-build, .cp-compass, .cp-call';
 
 /** Listen on the whole page. Returns the way to stop. */
 export function quickButtons(root: Document = document): () => void {

@@ -5,13 +5,14 @@
 import * as THREE from 'three';
 import { h } from '../game/dom';
 import { Mentor } from '../island/mentor';
-import { Controls } from '../island/controls';
+import { Controls, type ControlEvents } from '../island/controls';
 import { sfx } from '../island/sfx';
 import { Stage } from './stage';
 import { Ambience } from './sound';
 
 export interface Pin { id: string; icon: string; label: string; x: number; y: number; z: number; next?: boolean }
-export interface HudEvents { steer(x: number, y: number): void; use(id: string): void; key?(): void }
+/** `eyes` = the player turns the camera (out on the island); without it the camera of a scene moves by itself. */
+export interface HudEvents { steer(x: number, y: number): void; use(id: string): void; key?(): void; jump?(): void; eyes?: Pick<ControlEvents, 'slide' | 'turn' | 'north' | 'zoom'> }
 
 export class Hud {
   readonly el: HTMLElement; readonly stage: Stage; readonly mentor = new Mentor(); readonly air = new Ambience();
@@ -22,8 +23,8 @@ export class Hud {
   constructor(host: HTMLElement, private ev: HudEvents, voice: boolean, easy: boolean) {
     this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) { sfx.tap(); this.ev.use(this.near.id); } } }) as HTMLButtonElement;
     const zero = () => { /* the camera of a scene moves by itself */ };
-    this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, call: zero });
-    this.el = h('div.scene', this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
+    this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (ev.jump) ev.jump(); else if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, ...ev.eyes, call: zero });
+    this.el = h('div.scene' + (ev.eyes ? '.open-air' : ''), this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
     this.mentor.voice = voice; this.mentor.easy = easy; this.stage = new Stage(this.el); this.stage.onFrame = () => this.frame();
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && this.near && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.ev.use(this.near.id); } };
     window.addEventListener('keydown', key); this.off = () => window.removeEventListener('keydown', key);
@@ -31,7 +32,9 @@ export class Hud {
   /** False while the hands work and the feet stay where they are. */
   canWalk = true;
   /** Give the player the pad, or take it away while something plays. */
-  play(on: boolean) { this.pad.show(on && this.canWalk, false); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
+  play(on: boolean) { this.pad.show(on && this.canWalk, on && !!this.ev.eyes); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
+  /** The camera has turned: the compass keeps pointing north. */
+  turned(yaw: number) { this.pad.turned(yaw); }
   setPins(list: Pin[]) {
     const keep = new Set(list.map((p) => p.id));
     for (const [id, p] of this.pins) if (!keep.has(id)) { p.el.remove(); this.pins.delete(id); }

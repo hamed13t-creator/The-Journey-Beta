@@ -28,6 +28,14 @@
 .sc-later { position: absolute; z-index: 9; left: 50%; top: 45%; transform: translate(-50%, -50%); font: 400 2rem 'Bangers', Impact, sans-serif; color: var(--cream); white-space: nowrap; }
 .scene .cp { bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 4; } .scene .cp-jump, .scene .cp-calls { display: none; }
 
+/* out on the island: the camera ring and the jump button are there, so the big button stands in the middle */
+.scene.open-air .cp-jump { display: grid; } .scene.open-air .cp.no-walk .cp-jump { display: none; }
+.scene.open-air .sc-act { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 80vw; bottom: calc(env(safe-area-inset-bottom) + 96px); } .scene.open-air .sc-act:active { transform: translate(-50%, 3px); } .sc-act:disabled { filter: saturate(.55) brightness(.9); }
+.sc-act.now { box-shadow: 0 5px 0 #0007, 0 0 0 9px #f2bd6d77; background: linear-gradient(#ffe4a8, #f7cd87); }
+.scene.open-air:not(.busy) .sc-act { bottom: calc(env(safe-area-inset-bottom) + 214px); } @media (min-width: 700px) { .scene.open-air .sc-act, .scene.open-air:not(.busy) .sc-act { bottom: calc(env(safe-area-inset-bottom) + 26px); } }
+.sc-goal { pointer-events: auto; cursor: pointer; font: inherit; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border: 2.5px solid var(--inky); border-radius: 26px; background: var(--cream); color: var(--inky); font-weight: 800; box-shadow: 0 3px 0 #0005; opacity: 0; translate: 0 -14px; transition: opacity .5s, translate .5s; } .sc-goal.on { opacity: 1; translate: 0 0; } .sc-goal:not(.on), .busy .sc-goal { pointer-events: none; } .sc-goal small { font-weight: 700; opacity: .7; font-variant-numeric: tabular-nums; }
+.sc-goal i { width: 34px; height: 34px; border-radius: 50%; background: var(--amber); display: grid; place-items: center; } .sc-goal i::before { content: ''; width: 14px; height: 18px; background: var(--inky); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); } .sc-goal.call i { animation: need .8s infinite; }
+
 [hidden] { display: none !important; }
 
 /* over the island: a dark cloth between two scenes, and the grown-ups' button */
@@ -35,7 +43,6 @@
 .is-black { position: absolute; inset: 0; background: #06090c; opacity: 0; transition: opacity 1s; } .is-black.on { opacity: 1; }
 .sc-menu { position: absolute; z-index: 25; left: 8px; top: calc(env(safe-area-inset-top) + 10px); opacity: .85; }
 .is-scenes:has(.comic) .sc-menu { left: auto; right: 14px; top: calc(env(safe-area-inset-top) + 16px); } .is-scenes:has(.letter) .sc-menu { display: none; }
-.sc-act.on-shore { z-index: 4; }
 
 /* the bubble */
 .is-screen .mt { z-index: 7; background: var(--cream); border: 3px solid var(--inky); border-radius: 20px; box-shadow: 0 6px 0 #0006; color: var(--inky); text-align: left; animation: bubble .22s ease-out; }

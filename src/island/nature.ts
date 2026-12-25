@@ -55,6 +55,9 @@ export class Nature {
     } catch { return null; }
   }
 
+  /** The hard part of a model (a rock, a trunk), for whoever has to walk on it. */
+  solid(name: ModelName): THREE.BufferGeometry | undefined { return this.geo.get(name)?.solid; }
+
   private material(name: ModelName, leaf: boolean): THREE.Material {
     const grass = name === 'grass1' || name === 'grass2', paint = PAINT[name], key = leaf || grass ? name + leaf : 'solid' + (WIND[name] ?? 1);
     let m = this.mats.get(key); if (m) return m;

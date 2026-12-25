@@ -1,0 +1,9 @@
+/** Places on the island that a scene needs by name (x east, z south, in metres; the middle of the map is 0, 0). */
+export interface Spot2 { x: number; z: number }
+/** The old house (its middle), and where somebody stands in front of its door. */
+export const HOUSE_AT = { x: -32, z: 60 }, DOOR_AT = { x: -35.6, z: 64.05 }, DOORSTEP = { x: -35.55, z: 65.35 };
+/** The pier begins on the beach at `z` and goes south into the bay; `y` is how high its boards are, `end` is its last board. */
+export const PIER = { x: -26, z: 98, y: 0.95, wide: 2.1, end: 109 };
+export const LIGHTHOUSE_AT = { x: -93.5, z: 148 };
+/** The way from the pier up to the door, for a hero who walks by himself after a tap. */
+export const HOME_WAY: Spot2[] = [{ x: -26, z: 98 }, { x: -26, z: 94 }, { x: -28, z: 80 }, { x: -32.5, z: 69 }, DOORSTEP];
