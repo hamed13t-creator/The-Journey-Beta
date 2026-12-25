@@ -16,7 +16,7 @@ import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
 import { afterPart, type Story } from '../story/save';
 import type { RepairId } from '../story/repairs';
-import { repaired, showRepaired } from './repaired';
+import { afterFirstDay, repaired, showRepaired } from './repaired';
 import type { Ambience } from '../stage/sound';
 
 /** What runs on the stage now: it can be silenced, and closed early. */
@@ -97,12 +97,12 @@ export class Arrival {
     finally { this.scene = null; menu.remove(); this.island.open(); void this.dark(false, 900); }
     if (night) await showRepaired(g, id, night);
   }
-  private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
+  private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { p.hud.mentor.voice = this.g.profile.voice; this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
   /** The morning after the first day: a dry bed, a warm stove and safe water, and an island to look at. */
   private wake() {
     const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
-    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: 1, boiled: true, fireLit: true, fedDay: g.farm.day });
+    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: g.quest.shelter || 1, boiled: true, fireLit: true, fedDay: g.farm.day }); afterFirstDay(g);
     g.setProfile({ ...p, start: p.start ?? startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
   }
 }

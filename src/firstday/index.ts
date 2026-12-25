@@ -30,7 +30,7 @@ export async function firstDay(ctx: DayCtx, onOpen: OnOpen): Promise<void> {
     },
     hole: () => toTheHole(ctx, onOpen),
     boards: async () => {
-      const o = await goOut(ctx, onOpen, DAY, true); leave(o); o.carry('step'); void o.hud.dim(false, 900); o.think(o.by('To the workshop! There is wood.', 'Boards, a saw, a bench: all of that is in the workshop behind the house.'), 3.6);
+      const o = await goOut(ctx, onOpen, DAY, true); leave(o); o.stay = ['Not that way. The workshop!', 'That way can wait. First I need boards.']; o.carry('step'); void o.hud.dim(false, 900); o.think(o.by('To the workshop! There is wood.', 'Boards, a saw, a bench: all of that is in the workshop behind the house.'), 3.6);
       await o.reach({ id: 'the-workshop', icon: '🪚', text: 'Go to the workshop', sign: 'To the workshop', at: [BENCH.x, o.isle.ground.land(BENCH.x, BENCH.z) + 3.4, BENCH.z - 3], way: TO_BENCH, block: HOUSE_WALLS, reach: 1.6, hint: o.by('The workshop is near our house!', 'The open shed with the wooden roof, on the other side of the house.') }); await shut(o); await playWorkshop(ctx, onOpen);
     },
     stairs: async () => {
@@ -39,7 +39,7 @@ export async function firstDay(ctx: DayCtx, onOpen: OnOpen): Promise<void> {
     },
     top: async () => { const o = await goOut(ctx, onOpen, LATE, true); await onTop(o); o.end(); },
     roof: async () => {
-      const o = await goOut(ctx, onOpen, DUSK, true); leave(o); o.hud.air.set({ wind: 0.7, sea: 0.6 }); void o.hud.dim(false, 900); o.think(o.by('Run, before the rain!', `Run, ${ctx.dog}! I can smell the rain already.`), 3); let wet = 0; const tick = o.onTick; o.onTick = (dt) => { tick(dt); wet += dt; if (wet > 14) { o.isle.raining = Math.min(0.35, (wet - 14) / 40); } };
+      const o = await goOut(ctx, onOpen, DUSK, true); leave(o); o.stay = ['Not that way. Home!', 'Not now. Home, before the rain comes.']; o.hud.air.set({ wind: 0.7, sea: 0.6 }); void o.hud.dim(false, 900); o.think(o.by('Run, before the rain!', `Run, ${ctx.dog}! I can smell the rain already.`), 3); let wet = 0; const tick = o.onTick; o.onTick = (dt) => { tick(dt); wet += dt; if (wet > 14) { o.isle.raining = Math.min(0.35, (wet - 14) / 40); } };
       await o.reach({ id: 'the-roof', icon: '🏠', text: 'Home, before it rains', sign: 'To the ladder at the house', at: [EAVES.x, o.isle.ground.land(EAVES.x, EAVES.z) + 5.4, EAVES.z - 2], way: HOME, block: HOUSE_WALLS, reach: 1.8, hint: o.by('Home, with the arrow!', 'Down the hill, the way I came this morning.') }); await shut(o); await playRoof(ctx, onOpen, true);
     },
     night: () => secondNight(ctx, onOpen),

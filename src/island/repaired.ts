@@ -16,15 +16,21 @@ function put(g: Isle, kind: Kind, x: number, z: number): void {
   if (!there) g.setItems([...g.items, { id: newId(kind, g.items), kind, x: at.x, z: at.z, r: 0 }]);
   const { w, d } = turnedSize(kind, 0), lit = reveal(g.quest.fog, at.x + (w >> 1), at.z + (d >> 1), 4); g.setQuest({ ...g.quest, fog: lit.fog });
 }
-/** Save it, and change the things of the island that belong to it. */
-export function repaired(g: Isle, id: RepairId): DayReport {
-  g.setStory({ done: finish(g.story.done, id) }); g.note(`${repair(id).name}: repaired`);
+/** The things of the island that belong to a repair. */
+function traces(g: Isle, id: RepairId): void {
+  g.note(`${repair(id).name}: repaired`);
   if (id === 'well') { const { x, z } = FIND.oldwell; if (!g.items.some((q) => q.kind === 'well')) g.setItems([...g.items.filter((q) => q.x !== x || q.z !== z), { id: 'oldwell', kind: 'well', x, z, r: 0 }]); g.setQuest({ ...g.quest, finds: g.quest.finds.includes('oldwell') ? g.quest.finds : [...g.quest.finds, 'oldwell'], waterDone: true, boiled: true }); g.learn('boil'); g.learn('wells'); }
   if (id === 'field') { put(g, 'field', 7, 17); put(g, 'pen', 8, 13); g.setQuest({ ...g.quest, crop: 'beans', food: Math.max(2, g.quest.food) }); g.learn('crops'); }
   if (id === 'workshop') put(g, 'shed', 17, 17);
-  // every repair is a day's work: the night comes with its rain, and there is supper and breakfast
+}
+/** The night comes with its rain, and there is supper and breakfast. */
+function sleep(g: Isle): DayReport {
   const { farm, report } = endDay(g.terrain, g.items, g.farm, g.age()); g.setFarm(farm); g.setQuest({ ...g.quest, fedDay: farm.day }); g.build.forget(); return report;
 }
+/** Save it, and change the island. Every repair is a day's work. */
+export function repaired(g: Isle, id: RepairId): DayReport { g.setStory({ done: finish(g.story.done, id) }); traces(g, id); return sleep(g); }
+/** What the first day has left on the island: a workshop in order, a tight roof, and one night. */
+export function afterFirstDay(g: Isle): void { traces(g, 'workshop'); traces(g, 'roof'); sleep(g); }
 /** The picture is back on the island: the next page of the notebook. */
 export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Promise<void> {
   const thing = g.items.find((q) => q.kind === ({ field: 'field', workshop: 'shed' } as Partial<Record<RepairId, Kind>>)[id]), [x, z] = thing ? [thing.x + 1, thing.z + turnedSize(thing.kind, thing.r, thing).d] : PLACE[id];

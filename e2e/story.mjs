@@ -24,7 +24,7 @@ for (const [name, [age, size]] of Object.entries(RUNS)) {
     const calls = await firstDay(T, { keys: age === 13, ok, name }); ok(calls < 120, `${name}: the first day needs ${calls} draw calls (under 120)`); await T.when(() => window.__island.profile().step === 'free' && window.__island.view(), 90000);
     const start = await T.game(() => window.__island.profile().start); ok(!!start, `${name}: the starting level was found quietly (${start?.stage})`);
     await T.step(1500); await T.shot('free'); const v = await T.game(() => window.__island.view()); ok(v.calls < 120, `${name}: the island needs ${v.calls} draw calls (under 120)`);
-    const h = await visit(T); ok(h.windowGone && h.at === 18 * 40 + 12, `${name}: back into the house by day, and out again at the door`);
+    ok((await T.game(() => window.__island.items())).some((i) => i.kind === 'shed'), `${name}: the workshop stands on the island`); const h = await visit(T); ok(h.windowGone && h.at === 18 * 40 + 12, `${name}: back into the house by day, and out again at the door`);
     ok(/well/.test(await T.text('.is-job')), `${name}: the next work is the well`); ok(!(await T.game(() => window.__island.busy())), `${name}: the island is free to play`);
     console.log(`     ${name}: ${(await at() / 60).toFixed(1)} minutes of play since the last start, ${T.said.length} spoken lines, robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }

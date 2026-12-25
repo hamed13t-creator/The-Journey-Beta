@@ -15,9 +15,10 @@ import { Barrier, armful } from './things';
 export type OnOpen = (p: { hud: Roam['hud']; end(): void }) => void;
 export class Outside extends Roam {
   readonly barrier = new Barrier(); readonly narrow = innerWidth < innerHeight * 0.8; private arms: THREE.Group | null = null; private seen = new Set<string>();
+  /** What the hero says at the edge of the open land. */ stay: [string, string] = ['Not that way. The tower!', 'That way can wait. Today is for the tower.'];
   constructor(ctx: RoamCtx, isle: OpenIsland, hour: Hour, open: boolean) {
     super(ctx, isle); const boat = new Berth(isle.sea.uLow); boat.lie(); isle.scene.add(boat.group); isle.hour(hour); isle.buildings.light.group.add(this.barrier.group); if (open) { this.barrier.away(); isle.buildings.open(1, true); }
-    isle.fence = TODAY; isle.onFence = () => this.think(this.by('Not that way. The tower!', 'That way can wait. Today is for the tower.')); this.onTick = () => { boat.update(0, this.hud.stage.time); };
+    isle.fence = TODAY; isle.onFence = () => this.think(this.by(...this.stay)); this.onTick = () => { boat.update(0, this.hud.stage.time); };
   }
   /** A place in the plan of the lighthouse, on the island. */
   at(x: number, y: number, z: number): THREE.Vector3 { return new THREE.Vector3(x, y, z).applyMatrix4(this.isle.buildings.lightAt); }
