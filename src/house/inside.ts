@@ -8,11 +8,11 @@ import type { Look } from '../island/people';
 import { Place } from '../stage/place';
 import { beam, lightPatch } from '../stage/light';
 import { wind } from '../island/gear';
-import { ease, easeTurn, freeScene } from '../stage/stage';
+import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 import { buildRooms } from './rooms';
 import { buildOutside } from './outside';
-import { Carpet, GRIP, bowlModel, fillPot, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, potModel, tieModel, windowLeaf, type PotModel } from './props';
+import { Carpet, GRIP, bowlModel, fillPot, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, potModel, rollModel, tieModel, windowLeaf, type PotModel } from './props';
 import { THINGS, thing, type Hold } from './gale';
 import { Lamp } from './lamp';
 import { Drips, Flames, Puffs, rainAround } from './weather';
@@ -28,7 +28,7 @@ export const NAIL = { x: 2.7, y: 2.4, z: -2.1 };
 
 export class Inside extends Place {
   readonly pots = {} as Record<PotId, PotModel>;
-  readonly kettle = kettleModel(); readonly mattress = mattressModel(); readonly carpet = new Carpet(); readonly hatch = hatchModel();
+  readonly kettle = kettleModel(); readonly mattress = mattressModel(); private roll = rollModel(); readonly carpet = new Carpet(); readonly hatch = hatchModel();
   /** What may hold the window, the rope when it does, and the supper on the table. */
   readonly things = {} as Record<Hold, THREE.Group>; private readonly tie = tieModel(); private readonly supper = new THREE.Group();
   readonly drips = new Drips(); readonly flames = new Flames(0.62, 0.5); readonly steam = new Puffs(40, '#E6ECEE', 0.5); readonly smoke = new Puffs(50, '#6F6A66', 0.9);
@@ -41,7 +41,7 @@ export class Inside extends Place {
   private hemi = new THREE.HemisphereLight('#8FA6C8', '#3E3226', 1); private sky = new THREE.DirectionalLight('#9FB8DE', 1);
   private fireLight = new THREE.PointLight('#FF9A4A', 0, 7, 1.6); private lamp: Lamp; private patch = lightPatch('#FF8A3A', 2.6, 2.2, 0);
   private out = buildOutside(); private rain = rainAround(HALF); private leaves: THREE.Group[] = []; private inStove: THREE.Object3D[] = []; private morningOnly = new THREE.Group(); private puddles = new THREE.Group();
-  private hands: THREE.Object3D | null = null; private dragging = false;
+  private hands: THREE.Object3D | null = null;
   private flash = 0; private gust = 0; private windowAt = 0; private loose = 1; private pushed: number | null = null; private lid = 0; private lidTo = 0; private wasOpen = false; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private water: Partial<Record<PotId, number>> = {};
 
   constructor(look: Look, readonly small: boolean = false) {
@@ -97,7 +97,7 @@ export class Inside extends Place {
   private potHome(id: PotId) { const p = pot(id), y = id === 'saucepan' ? 0.76 : 0; this.pots[id].obj.position.set(p.x, y, p.z); this.pots[id].obj.rotation.y = 0.6; }
   /** Put a pot under a drip, or back where it was found. */
   setPot(id: PotId, d: DripId | null) {
-    const o = this.pots[id].obj; this.scene.attach(o); o.rotation.set(0, 0.4, 0); if (this.hands === o) this.hands = null;
+    const o = this.pots[id].obj; this.scene.attach(o); o.rotation.set(0, 0.4, 0); if (this.hands === o) this.carry(null);
     if (d) { const q = drip(d); o.position.set(q.x, 0.005, q.z); } else this.potHome(id);
     this.floors();
   }
@@ -114,14 +114,17 @@ export class Inside extends Place {
     const g = new THREE.ShapeGeometry(sh); g.userData.own = true; const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#4E5F66', roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.6, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, 0.014, q.z); this.puddles.add(m);
   }
   bedAt(at: { x: number; z: number; turned: boolean } | null) {
-    this.dragging = false; this.solid = solids(); const m = this.mattress;
+    if (this.hands === this.roll) this.carry(null); this.roll.visible = false; this.solid = solids(); const m = this.mattress; m.visible = true;
     if (!at) { const b = FURNITURE.bedA; m.position.set(b.x, 0.3, b.z); m.rotation.set(0, 0, 0); return; }
     m.position.set(at.x, 0.005, at.z); m.rotation.set(0, at.turned ? Math.PI / 2 : 0, 0);
   }
-  drag() { this.dragging = true; this.solid = solids(); }
+  /** Down on the mattress that lies here on the floor. */
+  sitDown(x: number, z: number) { this.hero.put(x, z + 0.1, 0.75, -0.27); this.hero.hold('sit'); }
+  /** Rolled up, the mattress goes in both arms. */
+  rollUp() { this.mattress.visible = false; this.roll.visible = true; this.solid = solids(); this.carry(this.roll, [0, 0.1, 0.15]); }
   setStove(f: Fuel[]) { for (const o of this.inStove) this.scene.remove(o); this.inStove = f.map((x, i) => { const m = fuelModel(x); m.position.set(STOVE_DOOR.x - 0.2 + (x === 'grass' ? 0.06 : 0), 0.21 + i * 0.015, STOVE_DOOR.z); this.scene.add(m); return m; }); }
   /** Take something in both hands, or put it away. */
-  carry(o: THREE.Object3D | null) { this.hands = o; if (!o) { this.hero.hold(null); return; } this.hero.obj.add(o); o.position.set(0, 0.78, 0.34); o.rotation.set(0, 0, 0); this.hero.hold('carry'); }
+  carry(o: THREE.Object3D | null, off: [number, number, number] = [0, -0.17, 0.1]) { this.hands = o; this.hero.bear(o, off); this.hero.hold(o && 'carry'); }
   kettleTo(where: 'stove' | 'hands') { if (where === 'hands') this.carry(this.kettle); else { this.scene.attach(this.kettle); this.kettle.position.copy(PLATE); this.kettle.rotation.set(0, 0, 0); if (this.hands === this.kettle) this.carry(null); } }
   get kettleSpout() { return PLATE.clone().add(new V(0.2, 0.25, 0)); }
 
@@ -132,13 +135,11 @@ export class Inside extends Place {
 
   /* ------------------------------------------------------------------ walking */
   protected solidRects() { return this.solid; }
-  protected loaded() { return !!this.hands || this.dragging; }
-  protected speed(push: number) { return this.dragging ? 0.9 : super.speed(push); }
+  protected loaded() { return !!this.hands; }
+  protected speed(push: number) { return this.hands === this.roll ? 0.9 : super.speed(push); }
   solidNow(): Rect[] { return [...this.solid, CARPET]; }
 
   protected live(dt: number, t: number) {
-    const h = this.hero;
-    if (this.dragging) { const a = h.obj.rotation.y + Math.PI, m = this.mattress, tx = h.at.x + Math.sin(a) * 1.12, tz = h.at.z + Math.cos(a) * 1.12; m.position.set(ease(m.position.x, tx, 9, dt), ease(m.position.y, 0.12, 6, dt), ease(m.position.z, tz, 9, dt)); m.rotation.order = 'YXZ'; m.rotation.y = easeTurn(m.rotation.y, a + Math.PI, 7, dt); m.rotation.x = ease(m.rotation.x, 0.24, 6, dt); } else if (this.mattress.rotation.x) this.mattress.rotation.x = 0;
     // weather and light
     this.drips.update(dt); this.rain.material.uniforms.uT.value = t; this.out.drift(t); this.steam.update(dt); this.smoke.update(dt); this.flames.update(t);
     this.windowAt = ease(this.windowAt, this.pushed !== null ? this.pushed + this.gust * 0.035 * Math.sin(t * 23) * (this.tie.visible ? 1 : 0.4) : this.loose * (0.12 + this.gust * (0.75 + 0.5 * Math.sin(t * 1.9) + 0.2 * Math.sin(t * 5.3))), this.pushed !== null ? 7 : this.loose ? 2.2 : 14, dt); this.tie.position.z = PANE.z + 0.11 + this.windowAt * 0.5; this.leaves[0].rotation.y = -this.windowAt * 0.9; this.leaves[1].rotation.y = this.windowAt * 1.25;

@@ -32,7 +32,7 @@ export class Hud {
   /** False while the hands work and the feet stay where they are. */
   canWalk = true;
   /** Give the player the pad, or take it away while something plays. */
-  play(on: boolean) { this.pad.show(on && this.canWalk, on && !!this.ev.eyes); this.el.classList.toggle('busy', !on); if (!on) { this.near = null; this.act.hidden = true; } }
+  play(on: boolean) { this.pad.show(on && this.canWalk, on && !!this.ev.eyes); this.el.classList.toggle('busy', !on); this.el.classList.toggle('still', on && !this.canWalk); if (!on) { this.near = null; this.act.hidden = true; } }
   /** The camera has turned: the compass keeps pointing north. */
   turned(yaw: number) { this.pad.turned(yaw); }
   setPins(list: Pin[]) {
@@ -57,7 +57,9 @@ export class Hud {
   private v = new THREE.Vector3();
   private frame() {
     const put = (el: HTMLElement, x: number, y: number, z: number) => { const p = this.stage.project(this.v.set(x, y, z)); el.style.visibility = p ? '' : 'hidden'; if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; };
-    for (const { pin, el } of this.pins.values()) { put(el, pin.x, pin.y, pin.z); el.classList.toggle('near', this.near?.id === pin.id); }
+    // while the hero stands still and the player has to choose, every sign stays in reach, also when its thing lies outside the picture
+    const choosing = this.el.matches('.choosing, .still'), taken: { x: number; y: number }[] = [];
+    for (const { pin, el } of this.pins.values()) { const e = choosing ? this.stage.within(this.v.set(pin.x, pin.y, pin.z), [34, 74, 34, 44]) : null; el.classList.toggle('edge', !!e?.edge); if (e) { while (e.edge && taken.some((q) => Math.hypot(q.x - e.x, q.y - e.y) < 52)) e.y += e.y > innerHeight / 2 ? -54 : 54; taken.push(e); el.style.visibility = ''; el.style.transform = `translate(${e.x.toFixed(1)}px, ${e.y.toFixed(1)}px)`; } else put(el, pin.x, pin.y, pin.z); el.classList.toggle('near', this.near?.id === pin.id); }
     const now = performance.now(); for (const w of this.words.slice()) { if (now > w.until) { w.el.remove(); this.words.splice(this.words.indexOf(w), 1); } else { put(w.el, w.at.x, w.at.y, w.at.z); const r = w.el.getBoundingClientRect(), over = Math.min(0, innerWidth - 6 - r.right) || Math.max(0, 6 - r.left); if (over) w.el.style.transform = `translate(${over.toFixed(1)}px) ${w.el.style.transform}`; } }
   }
   destroy() { if (this.stopped) return; this.stopped = true; this.off(); this.pad.destroy(); this.mentor.hide(); this.air.destroy(); this.stage.destroy(); this.el.remove(); }

@@ -28,7 +28,7 @@ import { seaAround, stream } from './water';
 import { Wild } from './wild';
 import { Wreck } from './wreck';
 
-export interface Built { /** The bridge over the stream stands. */ bridge?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
+export interface Built { /** The bridge over the stream stands. */ bridge?: boolean; /** The roof of the house is tight again. */ dry?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
 const HEAD = 1.45, TICK = 1 / 60;
 /** North of this line one sees what stands behind the mountains. */
 const BEHIND = -70;
@@ -55,7 +55,7 @@ export class OpenIsland implements Set3D {
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { bridge: !!built.bridge, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { bridge: !!built.bridge, dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); this.light();
   }

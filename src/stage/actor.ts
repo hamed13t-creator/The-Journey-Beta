@@ -61,6 +61,13 @@ export class Actor {
   stop() { this.path = []; const a = this.arrive; this.arrive = null; a?.(); }
   /** Where the hand is that a person holds out (their left one). */
   hand(out: THREE.Vector3): THREE.Vector3 { const b = this.adult?.bone.hand_l; return b ? b.getWorldPosition(out) : out.copy(this.at).setY(this.at.y + 1.2); }
+  private load: { o: THREE.Object3D; off: [number, number, number] } | null = null; private l = new THREE.Vector3(); private r = new THREE.Vector3();
+  /** Hold a thing in both hands: it goes where they go. `off` = from the middle between the hands to its foot (null = empty hands). */
+  bear(o: THREE.Object3D | null, off: [number, number, number] = [0, 0, 0.08]) { this.load = o && { o, off }; if (this.adult) this.adult.holding = !!o; if (o) { this.obj.add(o); o.rotation.set(0, 0, 0); this.grasp(); } }
+  private grasp() {
+    if (!this.load) return; const { o, off } = this.load, b = this.adult?.bone; if (b) { this.obj.updateWorldMatrix(true, true); this.obj.worldToLocal(b.hand_l.getWorldPosition(this.l)).add(this.obj.worldToLocal(b.hand_r.getWorldPosition(this.r))).multiplyScalar(0.5); } else this.l.set(0, 0.9, 0.3);
+    o.position.set(this.l.x + off[0], this.l.y + off[1], this.l.z + off[2]);
+  }
   /** Hold a movement until the next order (null = stand). */
   hold(m: Move | null) { this.held = m; }
   /** Play a movement for some seconds, then stand again. */
@@ -72,7 +79,7 @@ export class Actor {
 
   update(dt: number, time: number) {
     this.now = time;
-    let speed = this.drive;
+    let speed = this.drive; if (this.adult) this.adult.holding = !!this.load && (!this.held || this.held === 'carry');
     if (this.path.length) {
       const to = this.path[0], dx = to.x - this.at.x, dz = to.z - this.at.z, d = Math.hypot(dx, dz), last = this.path.length === 1;
       this.gone = Math.min(this.pace, this.gone + dt * this.pace * 4);                       // starts softly
@@ -86,9 +93,9 @@ export class Actor {
     this.obj.rotation.y = easeTurn(this.obj.rotation.y, this.heading, speed ? 10 : 6, dt);
     const hop = time < this.hopUntil ? Math.abs(Math.sin(time * 9)) * 0.09 : 0;
     if (this.adult) {
-      if (speed > 0.05 && (!this.held || this.held === 'carry' || this.held === 'push')) this.adult.go(speed / this.scale, time, this.held ?? 'walk');
+      if (speed > 0.05 && (!this.held || this.held === 'carry' || this.held === 'push')) this.adult.go(speed / this.scale, time, this.load ? 'walk' : this.held ?? 'walk');
       else this.adult.play(this.held && this.held !== 'carry' && this.held !== 'push' ? this.held : 'idle', time);
-      this.adult.pose(time);
+      this.adult.pose(time); this.grasp();
     } else if (this.beast) {
       if (speed > 0.05) this.beast.go(speed, time); else this.beast.play(this.rest, time);
       this.beast.pose(time); this.beast.root.position.y = hop;

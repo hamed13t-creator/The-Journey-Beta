@@ -82,6 +82,12 @@ export class Stage {
     return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight };
   }
 
+  /** Where a thing is seen, or, when it is outside the picture, the place on its edge that is nearest to it. `room` = left free there (left, top, right, bottom). */
+  within(p: THREE.Vector3, room: [number, number, number, number]): { x: number; y: number; edge: boolean } | null {
+    if (!this.set) return null; const w = this.host.clientWidth, h = this.host.clientHeight, q = p.clone().applyMatrix4(this.set.camera.matrixWorldInverse), behind = q.z > -0.05, v = p.clone().project(this.set.camera);
+    const x = behind ? (q.x < 0 ? 0 : w) : ((v.x + 1) / 2) * w, y = behind ? h / 2 : ((1 - v.y) / 2) * h, X = Math.min(w - room[2], Math.max(room[0], x)), Y = Math.min(h - room[3], Math.max(room[1], y)); return { x: X, y: Y, edge: X !== x || Y !== y };
+  }
+
   private fit() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
     this.rn.setPixelRatio(Math.min(devicePixelRatio || 1, SHARP[this.softer])); this.rn.setSize(w, h, false);

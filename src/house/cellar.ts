@@ -76,9 +76,9 @@ export class Cellar extends Place {
   }
   shakeDoor() { this.shaking = 0.7; }
   /** Take a thing of the shelf in both hands, or put it away. */
-  carry(o: THREE.Object3D | null) { if (this.hands && !o) this.hands.visible = false; this.hands = o; if (!o) { this.hero.hold(null); return; } this.hero.obj.add(o); o.position.set(0, 0.86, 0.34); o.rotation.set(0, 0, 0); this.hero.hold('carry'); }
+  carry(o: THREE.Object3D | null) { if (this.hands && !o) this.hands.visible = false; this.hands = o; this.hero.bear(o, [0, -0.1, 0.06]); this.hero.hold(o && 'carry'); }
   /** Stand what is carried on the floor, and take it up again. */
-  putDown(x: number, z: number) { const o = this.hands; if (!o) return null; this.hands = null; this.hero.hold(null); this.scene.attach(o); o.position.set(x, 0, z); o.rotation.set(0, 0.4, 0); return o; }
+  putDown(x: number, z: number) { const o = this.hands; if (!o) return null; this.hands = null; this.hero.bear(null); this.hero.hold(null); this.scene.attach(o); o.position.set(x, 0, z); o.rotation.set(0, 0.4, 0); return o; }
   protected solidRects() { return cellarSolids(); }
   protected loaded() { return !!this.hands; }
   protected live(dt: number, t: number) {

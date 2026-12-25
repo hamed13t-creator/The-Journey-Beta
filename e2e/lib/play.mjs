@@ -44,7 +44,18 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
     },
     /** Let time pass until this can be pressed; lines with one button are answered on the way. */
     until: async (q, max = 60000) => { for (let t = 0; t < max; t += 250) { if (await T.has(q)) return; await T.next(); await T.step(250); } throw new Error(`waited ${max / 1000} s for ${q}; the bubble says: ${await T.text('.mt.on')}`); },
-    press: async (q, max) => { await T.until(q, max); await T.click(q); },
+    /** What a finger would hit at the middle of this thing: 'ok', outside the picture, or under something else. While the player has to choose, no sign may lie at the edge either. */
+    reach: (q) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return 'gone'; const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, t = document.elementFromPoint(x, y); return getComputedStyle(e).visibility === 'hidden' || !t ? `outside the picture (${Math.round(x)}, ${Math.round(y)})` : e !== t && !e.contains(t) ? `under .${t.className || t.tagName}` : e.classList.contains('edge') ? 'at the edge' : 'ok'; }, q),
+    /** Press it as a player does. Where the hero cannot walk to a sign, it has to be in the picture: three seconds are enough for every camera. */
+    press: async (q, max) => {
+      await T.until(q, max);
+      if (await p.evaluate((s) => !!document.querySelector(s)?.closest('.scene.choosing, .scene.still'), q)) { let r = await T.reach(q); for (let i = 0; i < 12 && r !== 'ok' && r !== 'gone'; i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok') { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be pressed: ${r}`); } }
+      else if (/sc-pin/.test(q) && (await T.reach(q)) !== 'ok') {                                        // outside the picture, but the hero can walk: go there, and the big button has to offer it
+        const id = await p.evaluate((s) => { const o = window.__island.scene().of, id = document.querySelector(s)?.dataset.do, d = o.now?.find?.((x) => x.id === id); if (!d) return null; void o.here.walk(...(d.stand ?? [d.x, d.z])); return id; }, q);
+        if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 40 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok' && !(await there())) { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be reached: ${r}`); } }
+      }
+      await T.click(q);
+    },
     /** Let time pass until something is true in the game. */
     when: async (f, max = 60000, a) => { for (let t = 0; t < max; t += 250) { if (await p.evaluate(f, a)) return; await T.next(); await T.step(250); } throw new Error(`waited ${max / 1000} s for ${f}`); },
     reload: async () => { await p.reload(); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 }); await gone(); },
