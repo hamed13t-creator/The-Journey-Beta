@@ -18,8 +18,8 @@ async function bulb(T) {
 }
 async function wires(T) {
   await pin(T, 'radio'); await T.step(3000); await T.shot('grandpa'); const n = await calls(T); await T.until('[data-do=run].sc-pin', 120000); await T.step(600); await T.shot('run'); await pin(T, 'run'); await T.step(1400); await T.shot('around-the-lamp'); await pin(T, 'stand'); await T.step(2600); await T.shot('in-the-way');
-  await pin(T, 'box'); await T.step(600); await pin(T, 'main'); await pin(T, 'box'); await T.step(3400); await T.shot('loose-wires'); await T.until('[data-act=keep]', 90000); await T.step(1200); await T.shot('a-paper'); await T.click('[data-act=keep]');
-  await T.until('[data-act=close-page]', 90000); await T.step(700); await T.shot('the-page'); await T.click('[data-act=close-page]'); await layRing(T); return n;
+  await pin(T, 'box'); await T.step(600); await pin(T, 'main'); await pin(T, 'box'); await T.step(3400); await T.shot('loose-wires'); await T.until('[data-act=keep]', 90000); await T.step(4600); await T.shot('a-paper'); await T.click('[data-act=keep]');
+  await T.until('[data-act=close-page]', 90000); await T.step(2200); await T.shot('the-page'); await T.click('[data-act=close-page]'); await layRing(T); return n;
 }
 async function star(T) {
   await T.until('.sc-act[data-do=light]', 90000); await T.shot('the-evening'); let n = await calls(T); await T.click('.sc-act[data-do=light]'); await T.step(2200); await T.shot('light'); await T.when(() => document.querySelector('.mt.on')?.textContent.includes('turn'), 60000); await T.step(900); await T.shot('over-the-bay'); n = Math.max(n, await calls(T));
