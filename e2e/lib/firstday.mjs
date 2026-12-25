@@ -3,9 +3,9 @@ import { scene } from './opening.mjs';
 import { hold, roof, stairs, workshop } from './repairs.mjs';
 
 export const PARTS = ['way', 'hole', 'boards', 'stairs', 'top', 'roof', 'night'];
-const day = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1')).day), kept = (T, n) => T.when((k) => JSON.parse(localStorage.getItem('journey.story.v1')).day >= k, 120000, n), pin = (T, id) => T.press(`[data-do="${id}"].sc-pin`, 120000), push = (T, id) => T.press(`.sc-act[data-do="${id}"]`, 120000), calls = (T) => T.game(() => window.__island.scene().of.hud.stage.info().calls), easy = (T) => T.game(() => window.__island.scene().of.ctx.easy);
+export const day = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1')).day), kept = (T, n) => T.when((k) => JSON.parse(localStorage.getItem('journey.story.v1')).day >= k, 120000, n), pin = (T, id) => T.press(`[data-do="${id}"].sc-pin`, 120000), push = (T, id) => T.press(`.sc-act[data-do="${id}"]`, 120000), calls = (T) => T.game(() => window.__island.scene().of.hud.stage.info().calls), easy = (T) => T.game(() => window.__island.scene().of.ctx.easy);
 /** Tap the sign (it walks there), or go with the arrow keys as on a computer. */
-async function walk(T, id, keys, name) {
+export async function walk(T, id, keys, name) {
   await T.until(`[data-do="${id}"].sc-pin`, 120000); await T.step(1800); await T.shot(name); const n = await calls(T); if (!keys) { await pin(T, id); await T.step(7000); await T.shot(`${name}-on-the-way`); await T.when((q) => !document.querySelector(`[data-do="${q}"].sc-pin`), 120000, id); return n; }
   const key = async (k, on) => T.p.keyboard[on ? 'down' : 'up'](k); for (let i = 0; i < 700 && await T.has(`[data-do="${id}"].sc-pin`); i++) { const a = await T.game(() => +(/-?\d+/.exec(document.querySelector('.sc-goal i').style.transform)?.[0] ?? 0)); await key('ArrowUp', Math.abs(a) < 60); await key('ArrowLeft', a < -8); await key('ArrowRight', a > 8); if (i % 12 === 11) { await T.p.keyboard.press('Space'); } await T.step(150); if (i === 60) await T.shot(`${name}-on-the-way`); }
   for (const k of ['ArrowUp', 'ArrowLeft', 'ArrowRight']) await T.p.keyboard.up(k); return n;

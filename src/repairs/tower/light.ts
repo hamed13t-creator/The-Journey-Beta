@@ -3,7 +3,7 @@ import { h } from '../../game/dom';
 import { sfx } from '../../island/sfx';
 import { hear } from '../../stage/sound';
 import type { TowerPlay } from './climb';
-import { GLASS_ROOM, SWITCH } from './lamp';
+import { GLASS_ROOM, SWITCH } from './handwork';
 import { FLOORS } from './plan';
 import { FAR_WAY } from './shaft';
 import { TURNS } from './beams';

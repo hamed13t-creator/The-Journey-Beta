@@ -13,9 +13,10 @@ const DOOR: [number, number] = spot(300, 1.45), FOOT = spot(STAIR.from, STAIR.r)
 /** The three bottles on the trunk: how much air each one has. */
 const AIR = [0.5, 0.28, 1], SONG = ['huuuu', 'hiiii', 'HOOOOO'];
 
-export async function visitTower(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): Promise<void> {
+/** `fresh` = the lamp burns with the bulb of the second day. */
+export async function visitTower(ctx: PlayCtx, onOpen: (p: RepairPlay) => void, fresh = false): Promise<void> {
   const s = new Shaft(ctx.look), p: TowerPlay = new Play(ctx, s, 'wood'), { mentor } = p.hud; onOpen(p); await p.hud.dim(true, 0);
-  s.finished(); s.watched = true; s.stand(0, 300, 1.45, 2.4); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
+  s.finished(fresh); s.watched = true; s.stand(0, 300, 1.45, 2.4); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
   let leave: () => void = () => {}, blown = 0, night = false; const over = new Promise<void>((r) => { leave = r; });
   const sign = (id: string, icon: string, label: string, [x, z]: [number, number], y = 1, next = false): Doable => ({ id, icon, label, x, y: FLOORS[s.level] + y, z, stand: [x, z], next }), down = () => sign('down', '⬇️', 'Go down', HEAD), up = () => sign('up', '⬆️', s.level ? 'Climb to the lamp' : 'Climb the stairs', FOOT, 1, true);
   p.list = () => {

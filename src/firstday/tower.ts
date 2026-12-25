@@ -10,8 +10,9 @@ import { Shaft } from '../repairs/tower/shaft';
 import { hole, stairs } from '../repairs/tower/stairs';
 import { openBook } from './book';
 
-type Open = (p: Play<Shaft>) => void;
-async function inside(ctx: PlayCtx, onOpen: Open) { const s = new Shaft(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); s.parts.visible = false; await p.hud.dim(true, 0); return { s, p }; }
+export type Open = (p: Play<Shaft>) => void;
+/** The tower, dark at first, with everything that the story has not brought yet out of sight. */
+export async function inside(ctx: PlayCtx, onOpen: Open) { const s = new Shaft(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); s.parts.visible = false; await p.hud.dim(true, 0); return { s, p }; }
 export async function toTheHole(ctx: PlayCtx, onOpen: Open): Promise<void> { const { p } = await inside(ctx, onOpen); await hole(p); p.end(); }
 export async function newStairs(ctx: PlayCtx, onOpen: Open): Promise<void> {
   const { s, p } = await inside(ctx, onOpen), { mentor } = p.hud; s.shelve(); s.gust = 0.12; s.dirt.fill(0.3); await stairs(p, new Gauge(p), true);

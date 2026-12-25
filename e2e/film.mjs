@@ -5,6 +5,7 @@ import { serve, player } from './lib/play.mjs';
 import { AFTER, NEXT, STORY as MORNING, seed } from './lib/seeds.mjs';
 import { memory } from './lib/opening.mjs';
 import { PARTS, firstDay } from './lib/firstday.mjs';
+import { PARTS as SECOND, secondDay } from './lib/secondday.mjs';
 import * as R from './lib/repairs.mjs';
 
 const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
@@ -13,6 +14,7 @@ const pots = { saucepan: 'fast', stewpot: 'steady', bucket: 'slow' }, met = { po
 const STORY = { night: null, hatch: { night: { ...met, bed: null, window: 'tied', below: 'carpet', eaten: false, lentils: false, beat: 'needs' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' } };
 ['well', 'field', 'port'].forEach((id, i, all) => { STORY[id] = { ...NEXT, done: [...NEXT.done, ...all.slice(0, i)] }; });
 PARTS.forEach((id, day) => { STEP[`day-${id}`] = 'day'; STORY[`day-${id}`] = { ...MORNING, riddle: day ? 'understood' : 'remembered', day, done: day > 5 ? NEXT.done : day > 2 ? ['workshop'] : [], tower: day > 3 ? 1 : 0 }; });
+SECOND.forEach((id, k) => { STEP[`second-${id}`] = 'day'; STORY[`second-${id}`] = { ...NEXT, day: 7 + k, done: k ? [...NEXT.done, 'well'] : NEXT.done }; });
 const TOWER = ['howl', 'lamp', 'light'];                 // the tower is long: one film for each of its parts
 TOWER.forEach((id, k) => { STORY[id] = { ...MORNING, riddle: 'understood', done: AFTER.done.slice(0, 5), tower: k + 1 }; });
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -64,6 +66,7 @@ const PLAY = {
     for (let q = 0; q < more; q++) { await T.click('.mt.on [data-act=more]'); await T.step(250); } await T.click('.mt.on [data-act=go]'); await go('mattress'); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(7000); await T.press('.sc-put'); await go('sleep'); await T.step(5000); },
   memory: async () => { await T.until('[data-do=nail].sc-pin', 60000); await roll(600); await memory(T); await T.step(1500); },
   ...Object.fromEntries(PARTS.map((id, k) => [`day-${id}`, async () => { await T.until('.scene .stage3d'); await roll(200); await firstDay(T, { from: k, to: k + 1 }); await T.step(id === 'roof' ? 0 : 1200); }])),
+  ...Object.fromEntries(SECOND.map((id, k) => [`second-${id}`, async () => { await T.until('.scene .stage3d'); await roll(200); await secondDay(T, { from: k, to: k + 1 }); await T.step(id === 'star' ? 3000 : 0); }])),
   ...Object.fromEntries(Object.entries({ well: 'well', field: 'field', port: 'pier' }).map(([id, label]) => [id, async () => { await hello(); await R.start(T, label); await roll(100); await R[id](T); await R.finished(T, id); await T.step(1500); }])),
   ...Object.fromEntries(TOWER.map((id, k) => [id, async () => { await hello(); await R.start(T, 'tower'); await roll(100); await R.tower(T, k + 1, k + 2); if (id === 'light') { await R.finished(T, 'tower'); await T.step(2500); } }])),
   morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="look:ball"].sc-pin', 90000); await T.step(600); await go('look:recipes'); await go('look:ball'); await T.step(3000); cut(); for (const b of ['plants', 'engine']) await go(`look:${b}`); await roll(100); await go('look:photos'); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); const two = '.mt.on .mt-btns .mt-btn + .mt-btn'; await T.until(two, 60000); await T.step(2200); await T.game(() => document.querySelector('.mt.on .mt-btns .mt-btn').click()); await T.until('[data-do=nail].sc-pin', 90000); await T.step(2500); },

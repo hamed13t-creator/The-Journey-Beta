@@ -2,9 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EMPTY, ENOUGH, HOUSE_PLACE, NORTH, PLACES as SPOTS, bearing, centred, fits, off, onSheet, wrap } from '../src/firstday/chartrules';
-import { PARTS, cleanDay, gained, nextPart } from '../src/firstday/day';
+import { FIRST, PARTS, SECOND, cleanDay, gained, nextPart, nextSecond } from '../src/firstday/day';
 import { HANDS_KG, PLACES, SLIDE, STONE, TIP, effort, lifted, tries } from '../src/firstday/lever';
 import { BENCH, EAVES, GATE, HOME, SILL, TODAY, TO_BENCH, TO_TOWER, WITH_BOARDS, out } from '../src/firstday/places';
+import { nextRepair } from '../src/story/repairs';
 import { afterPart, cleanStory, newStory } from '../src/story/save';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
@@ -28,9 +29,9 @@ describe('the map', () => {
   it('moves its signs into the middle', () => { const [x, y] = centred(0), xs = SPOTS.map((p) => onSheet(p)[0]), ys = SPOTS.map((p) => onSheet(p)[1]); expect((Math.min(...xs) + Math.max(...xs)) / 2 + x).toBeCloseTo(0.5); expect((Math.min(...ys) + Math.max(...ys)) / 2 + y).toBeCloseTo(0.5); });
 });
 describe('the first day', () => {
-  it('goes from part to part and ends', () => { const seen = []; for (let d = 0, p = nextPart(d); p; p = nextPart(++d)) seen.push(p); expect(seen).toEqual([...PARTS]); });
+  it('goes from part to part and ends', () => { const seen = []; for (let d = 0, p = nextPart(d); p; p = nextPart(++d)) seen.push(p); expect(seen).toEqual([...FIRST]); const more = []; for (let d = FIRST.length, p = nextSecond(d); p; p = nextSecond(++d)) more.push(p); expect(more).toEqual([...SECOND]); expect([nextPart(FIRST.length), nextSecond(0), nextSecond(PARTS.length)]).toEqual([null, null, null]); });
   it('mends a damaged save', () => { expect([-3, 2.7, 99, 'x', null, NaN].map(cleanDay)).toEqual([0, 2, PARTS.length, 0, 0, 0]); });
-  it('leaves boards, stairs and a roof behind, each in its time', () => { let s = { ...newStory(), riddle: 'remembered' as const } as ReturnType<typeof newStory>; for (let d = 1; d <= PARTS.length; d++) { s = afterPart(s, d); const g = gained(d); expect(s.riddle).toBe('understood'); expect(s.done.includes('workshop')).toBe(g.workshop); expect(s.done.includes('roof')).toBe(g.roof); expect(s.tower).toBe(g.tower); } expect(s.done).toEqual(['roof', 'workshop']); });
+  it('leaves boards, stairs and a roof behind, each in its time', () => { let s = { ...newStory(), riddle: 'remembered' as const } as ReturnType<typeof newStory>; for (let d = 1; d <= PARTS.length; d++) { s = afterPart(s, d); const g = gained(d); expect(s.riddle).toBe('understood'); expect(s.done.includes('workshop')).toBe(g.workshop); expect(s.done.includes('roof')).toBe(g.roof); expect(s.tower).toBe(g.tower); expect(s.done.includes('well')).toBe(g.well); expect(s.done.includes('tower')).toBe(g.light); } expect(nextRepair(s.done)?.id).toBe('field'); });
   it('is still there after the game was closed', () => { const morning = { woke: true, looked: ['recipes', 'plants', 'engine', 'photos', 'ball'], read: true, called: true }, s = afterPart({ ...cleanStory({ morning }), riddle: 'remembered' }, 4); expect(cleanStory(JSON.parse(JSON.stringify(s)))).toEqual(s); });
 });
 describe('the ways of the first day', () => {

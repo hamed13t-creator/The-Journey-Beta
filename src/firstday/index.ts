@@ -10,7 +10,7 @@ import { DAY, DUSK, LATE, MORNING } from '../terrain/mood';
 import { HOUSE_WALLS, type Spot2 } from '../terrain/places';
 import { loadVillage } from '../stage/village';
 import { hear } from '../stage/sound';
-import { nextPart, type Part } from './day';
+import { nextPart, type FirstPart } from './day';
 import { forceTheDoor } from './door';
 import { secondNight } from './evening';
 import { goOut, outOfTheDoor, type OnOpen, type Outside } from './outside';
@@ -23,7 +23,7 @@ const COVE: Spot2 = { x: -74, z: 112 }, SHORE: Spot2 = { x: -46, z: 78 };
 
 export async function firstDay(ctx: DayCtx, onOpen: OnOpen): Promise<void> {
   await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]);
-  const PLAY: Record<Part, () => Promise<void>> = {
+  const PLAY: Record<FirstPart, () => Promise<void>> = {
     way: async () => {
       const o = await goOut(ctx, onOpen, MORNING, false); await outOfTheDoor(o); o.passing('boat', SHORE, 12, 'Our boat! Poor boat.', 'Down there she lies. First the light, then I mend you. I promise.'); o.passing('cove', COVE, 9, 'Splash! What was that?', 'Something big and dark slid into the water down there. A dog? A dog that swims under water?');
       await o.toTower(TO_TOWER, 'Follow the big light', o.by('To the tower, with the arrow!', 'It stands on its hill, where everybody can see it. I only have to walk.')); if (!o.closed) await forceTheDoor(o); o.end();

@@ -29,8 +29,8 @@ function sleep(g: Isle): DayReport {
 }
 /** Save it, and change the island. Every repair is a day's work. */
 export function repaired(g: Isle, id: RepairId): DayReport { g.setStory({ done: finish(g.story.done, id) }); traces(g, id); return sleep(g); }
-/** What the first day has left on the island: a workshop in order, a tight roof, and one night. */
-export function afterFirstDay(g: Isle): void { traces(g, 'workshop'); traces(g, 'roof'); sleep(g); }
+/** What the first two days have left on the island: a workshop in order, a tight roof, clear water, a light, and two nights. */
+export function afterTheDays(g: Isle): void { for (const id of ['workshop', 'roof', 'well'] as const) traces(g, id); const seen = reveal(g.quest.fog, FIND.oldwell.x, FIND.oldwell.z, 4); g.setQuest({ ...g.quest, fog: seen.fog }); g.note('The big light turns again'); const lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); sleep(g); sleep(g); }
 /** The picture is back on the island: the next page of the notebook. */
 export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Promise<void> {
   const thing = g.items.find((q) => q.kind === ({ field: 'field', workshop: 'shed' } as Partial<Record<RepairId, Kind>>)[id]), [x, z] = thing ? [thing.x + 1, thing.z + turnedSize(thing.kind, thing.r, thing).d] : PLACE[id];
@@ -38,7 +38,7 @@ export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Pro
   if (night.cracked.length) g.say('🪵 Crack! A tank was too heavy for its stand. Tap it to build a stronger one.'); else if (night.seasonTurned) g.say('☀️ The dry season has begun. No rain for a while.');
 }
 /** The first night with the light, seen from the island itself; then the morning, and a call from home. */
-async function lightOverTheIsland(g: Isle): Promise<void> {
+export async function lightOverTheIsland(g: Isle): Promise<void> {
   const v = g.view!, wide = innerWidth > innerHeight, lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); const page = g.pages.parentElement!; page.classList.add('is-clear'); v.setSky(1); v.setLight(1); v.gaze(9, wide ? 2.2 : 1.9, true); v.flyTo(LIGHT.x, LIGHT.z + 1, wide ? 15 : 12, 0); hear.star(4); await wait(4600); g.photo('light', 'The big light turns again'); await wait(1900);
   for (const k of [0.6, 0.3, 0]) { v.setSky(k); await wait(420); } page.classList.remove('is-clear'); v.gaze(null); v.flyTo(LIGHT.x, LIGHT.z + 1.5, 10, 1600); await wait(1500);
   await g.mentor.say('mira', g.easy() ? 'We saw it, dear! Your light! Grandpa is so happy.' : 'Oki called us in the night. "There is a light on your island," he said, "where there was none for eleven years." Grandpa has not said a word since then. He is standing at the window.', ['▸']);

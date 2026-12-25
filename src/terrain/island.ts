@@ -37,7 +37,7 @@ export class OpenIsland implements Set3D {
   fence: { x: number; z: number; r: number } | null = null;
   /** While this is set, the scene itself places the hero (in a boat, in a leap onto the pier). */ carried: ((dt: number, time: number) => void) | null = null;
   private surface: Surface; private green: Green; private wild: Wild; private sky: THREE.Mesh; private sun = new THREE.DirectionalLight('#fff', 1); private hemi = new THREE.HemisphereLight(); private rain: ReturnType<typeof rainAround> | null = null;
-  private air = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 } }; readonly sea = { uLow: this.air.low, uSun: { value: new THREE.Vector3() }, uDark: { value: 0 }, uWild: { value: 0 } };
+  private air = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 }, clouds: { value: 1 } }; readonly sea = { uLow: this.air.low, uSun: { value: new THREE.Vector3() }, uDark: { value: 0 }, uWild: { value: 0 } };
   private hours: [Hour, Hour, number] = [DAY, DAY, 0]; private flash = 0; private from = new THREE.Vector3(); private wantRain = 0;
   private want = { x: 0, y: 0 }; private way: { list: Spot2[]; best: number; since: number; done: (there: boolean) => void } | null = null; private foot = 0; private dy = 0; private refused: Stop = null; private refusedFor = 0; private leapt = false; private fenced = 0;
 
@@ -57,12 +57,12 @@ export class OpenIsland implements Set3D {
 
   /* ---- the hour and the weather ---- */
   /** The light goes from one hour (k = 0) to another one (k = 1). */
-  hour(a: Hour, b = a, k = 0) { this.hours = [a, b, k]; this.wild.calm = a.wild < 0.5; wind.gust.value = 0.2 + 0.7 * (a.wild + (b.wild - a.wild) * k); this.light(); }
+  hour(a: Hour, b = a, k = 0) { this.hours = [a, b, k]; this.wild.calm = a.wild < 0.5 && a.night < 0.9; wind.gust.value = 0.2 + 0.7 * (a.wild + (b.wild - a.wild) * k); this.light(); }
   /** How hard it rains (0..1). */
   set raining(k: number) { this.wantRain = k; if (k && !this.rain) { this.rain = rainAround({ w: 0, d: 0 }, quality.light ? 450 : 900); this.rain.material.uniforms.uK.value = 0; this.scene.add(this.rain); } }
   lightning() { this.flash = 1; }
   private light() {
-    const a = between(...this.hours, this.flash), S = this.scene, f = S.fog as THREE.Fog; this.air.top.value.copy(a.top); this.air.low.value.copy(a.low); this.air.glow.value.copy(a.glow); this.air.night.value = a.night; this.sea.uDark.value = a.dark; this.sea.uWild.value = a.wild; this.sea.uSun.value.copy(a.from); this.from.copy(a.from);
+    const a = between(...this.hours, this.flash), S = this.scene, f = S.fog as THREE.Fog; this.air.top.value.copy(a.top); this.air.low.value.copy(a.low); this.air.glow.value.copy(a.glow); this.air.night.value = a.night; this.air.clouds.value = a.clouds; this.sea.uDark.value = a.dark; this.sea.uWild.value = a.wild; this.sea.uSun.value.copy(a.from); this.from.copy(a.from);
     (S.background as THREE.Color).copy(a.low); f.color.copy(a.low); [f.near, f.far] = a.fog; this.sun.color.copy(a.sun); this.sun.intensity = a.sunK; this.hemi.color.copy(a.sky); this.hemi.groundColor.copy(a.ground); this.hemi.intensity = a.hemiK;
   }
 
