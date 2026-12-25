@@ -1,6 +1,6 @@
 /** The little sailing boat of the family: five metres, one mast, a cream sail, a lantern at the stern. The bow points to +z. */
 import * as THREE from 'three';
-import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, part } from '../island/kit';
+import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, join, part } from '../island/kit';
 
 const LONG = 5, WIDE = 1.75;
 /** The hull in sections from stern (0) to bow (1): half its width, the height of its edge, the depth of its keel. */
@@ -61,13 +61,15 @@ export class Sailboat {
   furl(): this {
     for (const o of this.sails) o.removeFromParent();
     const roll = add(CYL(0.1, 0.13, 2.5, 9), M('#E4D6B4'), 0, 0.1, -1.35, this.boom); roll.rotation.x = Math.PI / 2; for (const z of [-0.5, -1.2, -1.9]) add(TOR(0.125, 0.014, 5, 12), M('#8A6A3A'), 0, 0.1, z, this.boom);
-    return this;
+    bake(this.boom); return this;
   }
   /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in the hull (side: 1 or -1). */
   hurt(k: number, side = 1) {
     this.mast.rotation.set(k * 0.35, 0, -side * k * k * 1.86); this.mast.position.set(side * k * 0.12, BREAK - k * 0.25, 0.8);
     if (k > 0 && !this.holes) this.obj.add((this.holes = breach(side))); if (this.holes) this.holes.visible = k > 0;
   }
+  /** For a boat that only lies there: all its wooden parts become one piece, which is much less to draw. Nothing of it moves alone after this. */
+  settle(): this { join(this.obj); return this; }
   /** Wind in the sails: side = which way the sail is blown (-1..1). */
   blow(t: number, side: number) {
     this.boom.rotation.y = -side * 0.5; const puff = (a: THREE.BufferAttribute, f: Float32Array, deep: number) => { for (let i = 0; i < a.count; i++) { const u = f[i * 4 + 3]; a.setX(i, f[i * 4] + side * deep * u + Math.sin(t * 5 + f[i * 4 + 1] * 2.2 + f[i * 4 + 2]) * 0.014); } a.needsUpdate = true; };

@@ -39,7 +39,7 @@ export class Homestead {
     this.door.add(partOf('door', '#C9A67E')); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1);
     const p = pier(done.includes('port')), bx = t.boat % N, bz = (t.boat / N) | 0; p.name = 'pier'; p.position.set(bx + 0.5 - N / 2, 0, bz + 0.1 - N / 2);
     this.berth = new THREE.Vector3(p.position.x + 0.98, SEA_Y + 0.05, p.position.z + 3.05);
-    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25); this.boat.hurt(1);          // the storm of the first evening broke it
+    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25); this.boat.hurt(1); this.boat.settle();          // the storm of the first evening broke it
     this.group.add(house, p, this.boat.obj); this.tick(0, 0);
   }
   /** 0 = the boat drifts away from the pier, 1 = it is tied up. */
