@@ -31,6 +31,13 @@ const chart = async () => { await T.until('.c-chart svg'); const b = await T.gam
 
 const hello = async () => { await T.when(() => document.querySelector('.mt.on .mt-btn') || !window.__island.busy()); await T.next(); };
 const PLAY = {
+  hero: async () => {
+    const pick = async (q, ms = 900) => { await T.click(q); await T.step(ms); };
+    await T.until('[data-act=next]'); await roll(1200); await T.p.fill('[aria-label=Nickname]', 'Sky'); await T.step(500); await pick('[data-band="9-14"]', 500); await pick('[data-body=f]', 700); await T.click('[data-act=next]'); await T.until('.av-view canvas'); await T.step(1800);
+    for (const id of ['summer', 'sailor', 'explorer']) await pick(`[data-outfit=${id}]`, 1300);
+    await pick('[data-group=hair]', 1000); await pick('[data-shape=pony]', 1300); await pick('[data-group=scarf]', 800); await pick('[data-shape=none]', 1100); await pick('[data-shape=scarf]', 900);
+    await pick('[data-group=bottom]', 800); await pick('[data-colour="#4F6B45"]', 1000); await pick('[data-shape=skirt]', 1300); await pick('[data-act=dice]', 1300); await pick('[data-act=dice]', 1600);
+  },
   favour: async () => { await T.until('.comic .comic-box.on'); await roll(1700); for (let i = 0; i < 14 && await T.has('.comic'); i++) { if (await T.has('[data-act=yes]')) { await T.step(900); await T.click('[data-act=yes]'); } else if (await T.has('.comic [data-act=next]')) await T.click('.comic [data-act=next]'); await T.step(2100); if (!(await T.has('.comic-go .mt-btn')) && !(await T.has('[data-act=yes]'))) break; } },
   chart: async () => { const at = await chart(); await roll(1500); await drag(at(2, 0.6), at(3.6, 3.5)); await T.step(1700); await T.click('[data-act=again]'); await T.step(500); await drag(at(2, 0.6), at(2.1, 4.8), at(4.9, 7.9)); await T.step(3400); await T.click('[data-act=sail]'); await T.step(8000); },
   sea: async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HERO0, LOOKS, normLook } from '../src/island/people';
-import { COLOURS, fits, GROUPS, nameOf, OUTFITS, shapes, surprise, wear, wears } from '../src/island/wear';
+import { choose, COLOURS, fits, GROUPS, nameOf, OUTFITS, shapes, surprise, wear, wears } from '../src/island/wear';
 
 const girl = normLook({ ...HERO0, body: 'f' }), boy = normLook({ ...HERO0, body: 'm' });
 describe('what the hero can wear', () => {
@@ -21,5 +21,10 @@ describe('what the hero can wear', () => {
     expect(wear(normLook({ ...girl, hat: 'hijab' }), OUTFITS[1]).hat).toBe('hijab');
   });
   it('a boy who was a girl a moment ago wears no skirt', () => { const l = fits(normLook({ ...girl, top: 'dress', bottom: 'skirt', hat: 'hijab', body: 'm' })); expect([l.top, l.bottom, l.hat]).toEqual(['tunic', 'pants', 'none']); });
+  it('every choice is seen: trousers chosen with a dress on bring a shirt with them', () => {
+    const d = normLook({ ...girl, top: 'dress' }), a = normLook({ ...girl, top: 'abaya' });
+    expect(choose(d, 'bottom', 'shorts')).toMatchObject({ top: 'tee', bottom: 'shorts' }); expect(choose(a, 'bc', '#4F6B45')).toMatchObject({ top: 'tunic', bc: '#4F6B45' });
+    expect(choose(d, 'shoes', '#2A2A2A')).toMatchObject({ top: 'dress', shoes: '#2A2A2A' }); expect(choose(girl, 'top', 'dress').top).toBe('dress');
+  });
   it('the lucky dip always gives something that can be worn', () => { let k = 0; const r = () => (k = (k * 16807 + 7) % 2147483647) / 2147483647; for (let i = 0; i < 200; i++) { const l = surprise(i % 2 ? girl : boy, r); expect(fits(l)).toEqual(l); expect(l.body).toBe(i % 2 ? 'f' : 'm'); } });
 });

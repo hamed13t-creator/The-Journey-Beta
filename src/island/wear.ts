@@ -21,7 +21,7 @@ export const GROUPS: Group[] = [
 const CLOTH = ['#245F6B', '#4F7FA0', '#2F3E55', '#4F6B45', '#8C9A5B', '#D9A441', '#B5653A', '#8C4238', '#5B4B72', '#A8748A', '#E6DCC4', '#6B6257'];
 export const COLOURS: Record<string, string[]> = {
   skin: LOOKS.skin, hc: ['#2A1A14', '#4A2C20', '#7C4A21', '#A9622F', '#C9964A', '#E2C58A', '#8F8C86', '#9C4A4A'], tc: CLOTH, xc: ['#C4553A', ...CLOTH.filter((c) => c !== '#8C4238' && c !== '#6B6257')], hatc: CLOTH,
-  bc: ['#6B5236', '#8A7A55', '#334155', '#2F3E55', '#3F6275', '#4F6B45', '#6B6257', '#3B3632', '#7A4A34', '#B9A57C', '#5B4B72', '#8C4238'], shoes: ['#7C4A21', '#A9713F', '#4A3426', '#2A2A2A', '#5C6B73', '#8C4238', '#4F6B45', '#D9CBA8'],
+  bc: ['#6B5236', '#8A7A55', '#E6DCC4', '#2F3E55', '#3F6275', '#4F6B45', '#6B6257', '#3B3632', '#7A4A34', '#B9A57C', '#5B4B72', '#8C4238'], shoes: ['#7C4A21', '#A9713F', '#4A3426', '#2A2A2A', '#5C6B73', '#8C4238', '#4F6B45', '#D9CBA8'],
 };
 const SHAPES: Record<string, (body: string) => string[]> = {
   hair: () => LOOKS.hair, glasses: () => LOOKS.glasses, neck: () => ['scarf', 'none'], extra: () => ['backpack', 'none'],
@@ -49,6 +49,8 @@ export function fits(l: Look): Look {
   const out = { ...l }; for (const k of ['top', 'bottom', 'hat']) if (!shapes(k, l.body).includes(l[k])) out[k] = k === 'top' ? 'tunic' : k === 'bottom' ? 'pants' : 'none';
   return normLook(out);
 }
+/** One thing chosen. A dress leaves no room for trousers: who takes trousers or a skirt gets a shirt to go with them. */
+export const choose = (l: Look, key: string, value: string): Look => normLook({ ...l, ...((key === 'bottom' || key === 'bc') && (l.top === 'dress' || l.top === 'abaya') ? { top: l.top === 'dress' ? 'tee' : 'tunic' } : {}), [key]: value } as Look);
 export const wear = (l: Look, o: Outfit): Look => fits({ ...l, ...o.wear, ...(l.body === 'f' && l.hat === 'hijab' ? { hat: 'hijab' } : {}), ...(l.body === 'f' ? o.f : {}) } as Look);
 export const wears = (l: Look, o: Outfit): boolean => { const w = wear(l, o); return Object.keys(LOOKS).every((k) => w[k] === l[k]); };
 

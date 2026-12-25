@@ -5,7 +5,7 @@ import { loadBeasts } from './beasts';
 import { Mirror } from './mirror';
 import { loadPeople, type Look } from './people';
 import { sfx } from './sfx';
-import { COLOURS, fits, GROUPS, nameOf, OUTFITS, shapes, surprise, wear, wears } from './wear';
+import { choose, COLOURS, fits, GROUPS, nameOf, OUTFITS, shapes, surprise, wear, wears } from './wear';
 
 export interface MakerText { title: string; done: string; back: string }
 /** Resolves with the new look, or null when the player went back. */
@@ -21,8 +21,8 @@ export async function avatarPage(root: HTMLElement, first: Look, text: MakerText
     const keep = opts.scrollTop; for (const b of tabs.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.group === group.id));
     const { shape, colour } = group, some = !shape || look[shape] !== 'none', rows: HTMLElement[] = [];
     if (group.id === 'outfit') rows.push(h('div.ob-chips', ...OUTFITS.map((o) => chip(o.name, wears(look, o), () => change(wear(look, o), true), { 'data-outfit': o.id }, h('span', o.icon), o.name))));
-    if (shape) rows.push(h('div.ob-chips', ...shapes(shape, look.body).map((v) => chip(nameOf(v), look[shape] === v, () => change({ ...look, [shape]: v }), { 'data-shape': v }, nameOf(v)))));
-    if (colour && some) rows.push(h('div.ob-chips.av-colours', { role: 'group', 'aria-label': 'Colour' }, ...COLOURS[colour].map((c, i) => { const b = chip(`Colour ${i + 1}`, look[colour] === c, () => change({ ...look, [colour]: c }), { 'data-colour': c }); b.classList.add('sw'); b.style.background = c; return b; })));
+    if (shape) rows.push(h('div.ob-chips', ...shapes(shape, look.body).map((v) => chip(nameOf(v), look[shape] === v, () => change(choose(look, shape, v)), { 'data-shape': v }, nameOf(v)))));
+    if (colour && some) rows.push(h('div.ob-chips.av-colours', { role: 'group', 'aria-label': 'Colour' }, ...COLOURS[colour].map((c, i) => { const b = chip(`Colour ${i + 1}`, look[colour] === c, () => change(choose(look, colour, c)), { 'data-colour': c }); b.classList.add('sw'); b.style.background = c; return b; })));
     opts.replaceChildren(...rows); opts.scrollTop = keep;
   }
   for (const g of GROUPS) tabs.append(h('button.av-tab', { type: 'button', role: 'tab', 'data-group': g.id, onclick: (e: Event) => { const was = seen().hat; group = g; sfx.tap(); mirror?.closer(!!g.face); if (seen().hat !== was) mirror?.dress(seen()); show(); opts.scrollTop = 0; (e.currentTarget as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } }, h('span', g.icon), g.name));

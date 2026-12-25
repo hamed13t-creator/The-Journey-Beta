@@ -116,7 +116,7 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
     }
   };
   // clothes: the packed body wears the same head as everyone; the ranger coat brings its own clothes only
-  const pieces: Parameters<typeof assemble>[0] = [{ from: packed(hero ? (L.top === 'ranger' ? 'hero' : 'shirt') + sex : L.top === 'ranger' ? 'kid_ranger' : 'kid')!, colour }];
+  const pieces: Parameters<typeof assemble>[0] = [{ from: packed(hero ? (L.top === 'ranger' ? 'hero' : 'shirt') + sex : L.top === 'ranger' ? 'kid_ranger' : 'kid')!, colour, tuck: hero && L.top !== 'ranger' ? (c, y) => (c === 6 && y > bones[0][1] - .06 ? .022 : 0) : undefined }];
   if (hero) pieces.push({ from: packed('head' + sex)!, colour });
   // the loose hair was packed for a child's head, which is a little bigger
   const onto: Fit | undefined = hero ? { from: packed('kid')!.bones[5], to: bones[5], k: 0.985 } : undefined;

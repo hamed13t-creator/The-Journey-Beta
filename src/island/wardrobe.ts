@@ -6,7 +6,7 @@ import { packed, type Packed } from './adults';
  * choice of the avatar maker costs one draw call. The areas of a child's clothes are listed in scripts/art/build-adults.mjs.
  */
 type Colours = (kind: number) => string | null;
-interface Piece { from: Packed; colour: Colours; keep?: (y: number) => boolean; fit?: Fit }
+interface Piece { from: Packed; colour: Colours; keep?: (y: number) => boolean; fit?: Fit; /** How far a point goes inwards: trousers under the hem of a shirt. */ tuck?: (kind: number, y: number) => number }
 /** Moves a loose piece from the head it was packed for (`from`, `k` times its size) onto another head. */
 export interface Fit { from: number[]; to: number[]; k: number }
 /** Something built in code (a hat, curls, a skirt), already in the space of the body, with the bones that carry it. */
@@ -17,7 +17,7 @@ const FAMILY = [0, 1, 2, 3, 4, 5, 6, 7, 2, 0, 6, 2, 2, 2, 0, 0];
 
 export function assemble(pieces: Piece[], extras: Extra[], bones: string[]): THREE.BufferGeometry {
   const P: number[] = [], N: number[] = [], C: number[] = [], J: number[] = [], W: number[] = [], I: number[] = [], c = new THREE.Color();
-  for (const { from: o, colour, keep, fit } of pieces) {
+  for (const { from: o, colour, keep, fit, tuck } of pieces) {
     const at = P.length / 3, n = o.col.length / 4, lum: number[] = [], cnt: number[] = [], L = (i: number) => (o.col[i] * 0.3 + o.col[i + 1] * 0.59 + o.col[i + 2] * 0.11) / 255, paint = new Map<number, THREE.Color | null>();
     for (let i = 0; i < n; i++) { const f = FAMILY[o.col[i * 4 + 3]]; lum[f] = (lum[f] ?? 0) + L(i * 4); cnt[f] = (cnt[f] ?? 0) + 1; }
     const a = o.geo.attributes, idx = o.geo.getIndex()!;
@@ -26,7 +26,7 @@ export function assemble(pieces: Piece[], extras: Extra[], bones: string[]): THR
       const t = paint.get(k);
       if (t) { const m = Math.pow(L(i * 4) / (lum[f] / cnt[f] || 1), k === 1 ? 1.1 : f === 6 || f === 7 || f === 0 ? 0.7 : 1.3); c.copy(t).multiplyScalar(Math.min(1.45, Math.max(0.3, m))); }
       else { c.setRGB(o.col[i * 4] / 255, o.col[i * 4 + 1] / 255, o.col[i * 4 + 2] / 255, THREE.SRGBColorSpace); if (f === 0 || f === 6 || f === 7) c.multiplyScalar(2.2); }
-      C.push(c.r, c.g, c.b); for (let m = 0; m < 3; m++) { const x = a.position.getComponent(i, m); P.push(fit ? fit.to[m] + (x - fit.from[m]) * fit.k : x); } N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i));
+      C.push(c.r, c.g, c.b); for (let m = 0; m < 3; m++) { const x = a.position.getComponent(i, m) - a.normal.getComponent(i, m) * (tuck?.(k, a.position.getY(i)) ?? 0); P.push(fit ? fit.to[m] + (x - fit.from[m]) * fit.k : x); } N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i));
       for (let m = 0; m < 4; m++) { J.push(a.skinIndex.getComponent(i, m)); W.push(a.skinWeight.getComponent(i, m)); }
     }
     for (let t = 0; t < idx.count; t += 3) { const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)]; if (!keep || v.every((x) => keep(P[(at + x) * 3 + 1]))) I.push(at + v[0], at + v[1], at + v[2]); }
