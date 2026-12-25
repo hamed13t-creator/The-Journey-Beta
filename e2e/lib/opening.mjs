@@ -41,22 +41,25 @@ export async function shoreWalk(T, { keys = false } = {}) {
 }
 export async function night(T, { leave = false } = {}) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000), pin = '[data-do="pot:saucepan"].sc-pin';
-  await scene(T); await T.until(pin, 90000); await T.step(900); await T.shot('house-at-night'); const calls = await T.game(() => window.__island.scene().of.hud.stage.info().calls);
+  await scene(T); await T.until('[data-do=window].sc-pin', 120000); await T.step(600); await T.shot('window-open'); await go('window');
+  for (const [i, id] of ['stool', 'broom', 'rope'].entries()) { await T.until('[data-do="hold:rope"].sc-pin', 60000); if (!(await T.has(`[data-do="hold:${id}"].sc-pin`))) continue; if (!i) await T.shot('what-holds-it'); await go(`hold:${id}`); await go(`try:${id}`); await T.step(2400); await T.shot(`window-${id}`); }      // the stool slides, the broom falls, the rope holds
+  await T.until(pin, 90000); await T.step(900); await T.shot('house-at-night'); const info = () => T.game(() => window.__island.scene().of.hud.stage.info().calls); let calls = await info();
   for (const [a, b] of [['saucepan', 'fast'], ['stewpot', 'steady'], ['bucket', 'slow']]) { await go(`pot:${a}`); await go(`drip:${b}`); }
   await T.until('[data-do=stove].sc-pin');
   if (leave) { await T.reload(); await scene(T); await T.until('[data-do=stove].sc-pin', 90000); }                     // the pots are still where they were put
   await go('stove'); for (const set of [['log'], ['grass'], ['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) await T.click(`[data-fuel=${f}]`); await T.click('[data-act=match]'); if (set.includes('wetlog')) { await T.step(2000); await T.shot('smoke'); } }
-  await go('mattress'); await T.press('.sc-put', 60000); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.left); await T.shot('not-here'); await go('mattress'); await T.until('.sc-put', 60000); await T.step(300);                // too cold here: it lies there, and is taken again
-  await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); await T.shot('dry-corner');
   await go('kettle'); await T.until('[data-do^="fill"].sc-pin'); await T.click('[data-do^="fill"].sc-pin'); await go('kettle:back'); await go('boil');
   await T.press('[data-act=off]'); await T.step(18500); await T.click('[data-act=off]'); await go('drink');                 // too early the first time, then a full minute of rolling water
-  await go('pantry'); for (const f of ['jar', 'lentils']) { await T.press(`[data-food=${f}]`, 30000); await T.step(500); }
+  await go('carpet'); await T.step(1500); await go('hatch'); await T.until('[data-do=door].sc-pin', 90000); await T.shot('store'); calls = Math.max(calls, await info()); if (await T.has('[data-do=up].sc-pin')) throw new Error('up without food');
+  await go('food:jar'); await T.step(1500); await T.shot('round-lid'); await go('door'); await T.step(3000); await T.shot('locked-door'); await go('food:potatoes'); await go('food:lentils'); await go('up'); await go('cook');
   for (const more of [1, 8, 3, 3]) {                                                                                 // too little water, too much, then right
     await T.when(() => document.querySelector('.mt.on [data-act=more]') || JSON.parse(localStorage.getItem('journey.story.v1')).night.eaten); if (!(await T.has('.mt.on [data-act=more]'))) break;
     for (let q = 0; q < more; q++) await T.game(() => document.querySelector('.mt.on [data-act=more]').click()); await T.click('.mt.on [data-act=go]'); await T.step(400);
   }
-  await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat !== 'needs'); await T.step(5000); await T.shot('the-tower-howls');
-  await go('carpet'); await T.step(1500); await go('hatch'); await T.step(1700); await T.shot('hatch'); await go('sleep');
+  await T.step(1500); await T.shot('at-the-table');
+  await go('mattress'); await T.press('.sc-put', 60000); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.left); await T.shot('not-here'); await go('mattress'); await T.until('.sc-put', 60000); await T.step(300);                // too cold here: it lies there, and is taken again
+  await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); await T.shot('dry-corner');
+  await go('sleep');
   await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat === 'asleep'); return { night: (await story(T)).night, calls };
 }
 export async function morning(T) {

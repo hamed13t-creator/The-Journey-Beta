@@ -33,7 +33,7 @@ export async function playMorning(p: HousePlay): Promise<Exit> {
   /* ---- the rooms in the morning ---- */
   p.begin();
   const n = p.ctx.night, bed = n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null;
-  s.setHour('morning'); s.rollCarpet(true, true); s.bedAt(bed); s.setStove([]); p.words = false;
+  s.setHour('morning'); s.tieWindow(true, true); s.rollCarpet(true, true); s.bedAt(bed); s.setStove([]); p.words = false;
   for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d);
   s.morningWater(n.pots); for (const b of m.taken) s.books[b].visible = false;
   if (bed) { s.hero.put(...s.nearFree(bed.x + 0.8, bed.z + 0.2), Math.PI / 2); s.dog.put(bed.x + 1.2, bed.z + 0.8, Math.PI); }

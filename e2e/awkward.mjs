@@ -25,8 +25,8 @@ const RUNS = {
     ok(most > 0.4, `${n}: the arrows move the hero away from the bed (${most.toFixed(1)} m)`);
   }],
   /** A child of 9 who does not read alone gets the easy words, so three cups are right. */
-  supper: [profile(9, 'house', { readsAlone: 'no' }), night({ eaten: false, lentils: false }), async (T, n) => {
-    await T.press('[data-do=pantry].sc-pin', 60000); await T.press('[data-food=lentils]', 30000); await T.until('.mt.on [data-act=more]', 30000); await T.game(() => document.querySelector('[data-need=water]').click()); await T.step(3000);
+  supper: [profile(9, 'house', { readsAlone: 'no' }), night({ window: 'tied', below: 'open', door: true, eaten: false, bed: null }), async (T, n) => {
+    await T.press('[data-do=cook].sc-pin', 60000); await T.until('.mt.on [data-act=more]', 30000); await T.game(() => document.querySelector('[data-need=food]').click()); await T.step(3000);
     ok(await T.has('.mt.on [data-act=go]'), `${n}: a tap on a sign leaves the question where it is`); await T.click('.mt.on [data-act=more]'); await T.click('.mt.on [data-act=more]'); await T.click('.mt.on [data-act=go]');
     await T.when(() => /Mmm/.test(document.querySelector('.mt.on .mt-text')?.textContent ?? ''), 20000).catch(() => {}); ok(/Mmm!.*three cups/.test(await text(T)), `${n}: three cups of water for one cup of lentils is right ("${await text(T)}")`);
   }],
@@ -64,7 +64,19 @@ for (const [x, z] of [[-95, 83], [30, 83]]) { await T.game((p) => { void window.
     await touch('touchStart', ...at); await T.step(60); ok(!(await T.has('.sc-put')), `${n}: the button answers while the finger is still down`); await T.step(900); await touch('touchEnd'); await T.step(6000);
     let s = await carried(); ok(s.left && !s.bed, `${n}: in the cold room the mattress lies on the floor, out of the hands`); await T.until('[data-do=mattress].sc-pin', 60000);
     await T.reload(); await T.until('[data-do=mattress].sc-pin', 60000); s = await carried(); ok(!!s.left && await T.game((l) => { const m = window.__island.scene().of.inside.mattress.position; return Math.hypot(m.x - l[0], m.z - l[1]) < 0.3; }, s.left), `${n}: it is still there after closing the game`);
-    await T.press('[data-do=mattress].sc-pin', 60000); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); ok(!!(await carried()).bed, `${n}: and it can be taken again to the stove`); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat !== 'needs', 60000); ok(true, `${n}: with the bed as the last of the four needs the evening goes on`);
+    await T.press('[data-do=mattress].sc-pin', 60000); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); ok(!!(await carried()).bed, `${n}: and it can be taken again to the stove`); await T.until('[data-do=sleep].sc-pin', 60000); ok(true, `${n}: with the bed as the last thing the hero can sleep`);
+  }],
+  /** The game is closed with the rope in the hands, and again down in the store with the food but before the door was seen. */
+  store: [profile(10, 'house'), night({ window: 'stuck', pots: {}, bed: null, fire: false, kettle: 'empty', drunk: false, eaten: false, lentils: false }), async (T, n) => {
+    const state = () => saved(T, 'journey.story.v1').then((s) => s.night), go = (id) => T.press(`[data-do="${id}"].sc-pin`, 60000);
+    await go('hold:rope'); await T.until('[data-do="try:rope"].sc-pin', 60000); await T.reload(); await T.until('[data-do="hold:rope"].sc-pin', 60000); ok((await state()).window === 'stuck', `${n}: the rope hangs on its nail again, and the window still waits`); await go('hold:rope'); await go('try:rope'); await T.until('[data-do="pot:bucket"].sc-pin', 60000); ok((await state()).window === 'tied', `${n}: and now it holds`);
+  }],
+  below: [profile(10, 'house'), night({ window: 'tied', below: 'open', door: false, bed: null, eaten: false, lentils: false }), async (T, n) => {
+    const state = () => saved(T, 'journey.story.v1').then((s) => s.night), go = (id) => T.press(`[data-do="${id}"].sc-pin`, 60000);
+    await go('hatch'); await go('food:lentils'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.lentils, 30000); await T.until('[data-do=door].sc-pin', 30000); ok(!(await T.has('[data-do=up].sc-pin')) && await T.has('[data-do=door].sc-pin'), `${n}: with the food in the hands there is still the door to see`);
+    await T.reload(); await T.until('[data-do=hatch].sc-pin', 60000); ok(!(await T.has('[data-do=cook].sc-pin')) && (await state()).lentils, `${n}: closed in the store, the game opens in the kitchen, and the way down is still there`);
+    await go('hatch'); await T.until('[data-do=door].sc-pin', 60000); ok(!(await T.has('[data-do="food:jar"].sc-pin')), `${n}: nobody has to look for food twice`); await T.step(30000); await go('door'); await go('up'); await T.until('[data-do=cook].sc-pin', 60000); ok((await state()).door, `${n}: after the door the supper can be cooked`);
+    const a = await hero(T); await T.p.keyboard.down('ArrowRight'); await T.step(700); await T.p.keyboard.up('ArrowRight'); const b = await hero(T); ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.3, `${n}: and the arrows move the hero in the kitchen again`);
   }],
   /** Other clothes in the middle of the game. */
   clothes: [profile(13, 'free', { look: { body: 'm', top: 'ranger', tc: '#245F6B', extra: 'backpack' } }), { 'journey.story.v1': AFTER }, async (T, n) => {

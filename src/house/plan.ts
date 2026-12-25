@@ -46,6 +46,10 @@ export type Piece = keyof typeof FURNITURE;
 /** The carpet in the kitchen, and what lies under it. */
 export const CARPET: Rect = { x: -2.35, z: 2.05, w: 2.3, d: 1.55 };
 export const HATCH: Rect = { x: -2.35, z: 2.21, w: 1.08, d: 1.08 };
+/** The middle of the kitchen window. */
+export const PANE = { x: -1.15, z: -HOUSE.d / 2 + 0.1 };
+/** Beside it, so that it can be seen past the hero. */
+export const BY_PANE: [number, number] = [PANE.x - 0.62, PANE.z + 0.62];
 /** Where the hero comes in, and which way is into the room (radians, 0 = south). */
 export const DOORSTEP = { x: -3.08, z: 3.35, heading: Math.PI };
 

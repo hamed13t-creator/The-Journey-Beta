@@ -1,0 +1,19 @@
+/** The lantern on the belt of the hero, so that both hands are free, and its warm light in the room. */
+import * as THREE from 'three';
+import type { Actor } from '../stage/actor';
+import { glow } from '../stage/light';
+import { lanternModel } from './props';
+
+export class Lamp {
+  private readonly body = lanternModel(); private readonly light: THREE.PointLight; private readonly halo = glow('#FFC27A', 0.55, 0.55);
+  constructor(scene: THREE.Scene, private hero: Actor, private power = 6.5, reach = 7) {
+    this.light = new THREE.PointLight('#FFC27A', power, reach, 1.4); scene.add(this.light, this.halo);
+    const hip = hero.adult?.bone.pelvis; if (hip) { hip.add(this.body); this.body.scale.setScalar(1 / hero.scale); this.body.position.set(0.27, -0.28, 0.06); } else { hero.obj.add(this.body); this.body.position.set(0.22, 0.55, 0.08); }
+  }
+  set on(v: boolean) { this.light.visible = this.halo.visible = this.body.visible = v; }
+  /** After the hero has moved. */
+  follow(t: number) {
+    const at = this.hero.at; this.hero.obj.updateMatrixWorld(); this.halo.position.setFromMatrixPosition(this.body.matrixWorld).y += 0.09;
+    this.light.position.set(at.x + 0.5, at.y + 1.95, at.z + 0.55); this.light.intensity = this.power * (0.95 + 0.05 * Math.sin(t * 7.1));
+  }
+}

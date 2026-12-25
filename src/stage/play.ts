@@ -29,31 +29,38 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   put: { label: string; go: () => Promise<void> } | null = null;
   /** Quiet seconds before the dog, a thought and the radio (or whoever stands next to the hero) help. */
   helpAfter = [13, 26, 44];
+  /** Where the hero is now: in the set of this play, or for a while somewhere else (down in the store). */
+  private here: Place;
   private busy = true; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; private lastT = 0; protected closed = false; private part = 0;
 
   constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
-    heroIs(ctx.name, ctx.look);
-    this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.set.steer(x, y); }, use: (id) => void this.use(id) }, ctx.voice, ctx.easy);
+    heroIs(ctx.name, ctx.look); this.here = set;
+    this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.here.steer(x, y); }, use: (id) => void this.use(id) }, ctx.voice, ctx.easy);
     this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => { sfx.tap(); void this.run(async () => { await this.put?.go(); }); } }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
-    set.onStep = () => hear.step(ground);
-    set.onTap = (at) => { this.touched(); if (this.busy) return; const hit = this.now.find((d) => Math.hypot(d.x - at.x, d.z - at.z) < 0.55); if (hit) void this.use(hit.id); else void this.set.walk(at.x, at.z); };
-    this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
+    this.settle(set, ground); this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
     this.hud.play(false);
   }
+  private settle(place: Place, ground: 'wood' | 'sand') {
+    place.onStep = () => hear.step(ground);
+    place.onTap = (at) => { this.touched(); if (this.busy) return; const hit = this.now.find((d) => Math.hypot(d.x - at.x, d.z - at.z) < 0.55); if (hit) void this.use(hit.id); else void this.here.walk(at.x, at.z); };
+  }
+  /** Go on in another place while this one waits. Call `back` afterwards: it frees that place. */
+  enter(place: Place, ground: 'wood' | 'sand' = 'wood') { this.settle(place, ground); this.here = place; this.hud.stage.show(place, true); }
+  back() { const other = this.here; if (other === this.set) return; this.here = this.set; this.hud.stage.show(this.set, true); other.dispose(); }
   get easy() { return this.ctx.easy; }
 
   /* ---- the loop ---- */
-  protected touched() { this.quiet = 0; if (this.helped) { this.helped = 0; this.hud.call(false); this.set.dogFree(); } }
+  protected touched() { this.quiet = 0; if (this.helped) { this.helped = 0; this.hud.call(false); this.here.dogFree(); } }
   private tick() {
     const t = performance.now() / 1000, dt = Math.min(0.2, t - this.lastT); this.lastT = t; if (this.busy) return;
-    const p = this.set.hero.at; let best: Doable | null = null, bd = 1.15;
+    const p = this.here.hero.at; let best: Doable | null = null, bd = 1.15;
     for (const d of this.now) { const [x, z] = d.stand ?? [d.x, d.z], k = Math.hypot(x - p.x, z - p.z) - (d.next ? 0.15 : 0); if (k < bd) { bd = k; best = d; } }
     this.hud.setNear(best);
     this.quiet += dt; if (this.helped < this.helpAfter.length && this.quiet > this.helpAfter[this.helped]) { this.helped++; this.assist(this.helped); }
   }
   private assist(n: number) {
     const w = this.help(); if (!w) return; this.hud.call(true);
-    if (n === 1) { if (this.set.withDog) void this.set.dogTo(w.x, w.z, true).then(() => { if (this.helped) { hear.bark(2); this.hud.word('Woof!', this.over(this.set.dog.at, 0.8)); this.set.dog.joy(); } }); }
+    if (n === 1) { if (this.here.withDog) void this.here.dogTo(w.x, w.z, true).then(() => { if (this.helped) { hear.bark(2); this.hud.word('Woof!', this.over(this.here.dog.at, 0.8)); this.here.dog.joy(); } }); }
     else if (n === 2) void this.hud.mentor.note('hero', w.think); else void this.hud.mentor.note('mira', w.radio);
   }
   over(p: THREE.Vector3, y: number) { return new THREE.Vector3(p.x, p.y + y, p.z); }
@@ -61,19 +68,19 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   /** Show what can be done now. */
   refresh() { this.now = this.closed ? [] : this.list(); this.hud.setPins(this.busy ? [] : this.now); this.putBtn.hidden = this.busy || !this.put; if (this.put) this.putBtn.textContent = this.put.label; }
   /** The player may act (true), or something plays (false). */
-  free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.set.steer(0, 0); this.hud.play(on); this.refresh(); }
+  free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.here.steer(0, 0); this.hud.play(on); this.refresh(); }
   /** The next part of the story begins with the player's hands off; whatever still ran in the part before gives nothing back. */
-  begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.set.dogFree(); this.free(false); }
+  begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.here.dogFree(); this.free(false); }
   /** Do something with the player's hands off, then give the controls back. */
-  async run(f: () => Promise<void>) { if (this.busy) return; const part = this.part; this.touched(); this.free(false); try { await f(); } finally { if (!this.closed && part === this.part) { this.hud.mentor.close(); this.set.dogFree(); this.free(true); } } }
+  async run(f: () => Promise<void>) { if (this.busy) return; const part = this.part; this.touched(); this.free(false); try { await f(); } finally { if (!this.closed && part === this.part) { this.hud.mentor.close(); this.here.dogFree(); this.free(true); } } }
   private async use(id: string) {
     const d = this.now.find((q) => q.id === id); if (!d || this.busy) return;
     await this.run(async () => { await this.goTo(d); await this.act(id); });
   }
   private async goTo(d: Doable) {
-    const p = this.set.hero.at, [x, z] = d.stand ?? [d.x, d.z], dx = p.x - x, dz = p.z - z, len = Math.hypot(dx, dz);
-    if (d.stand ? len > 0.3 : len > 0.62) { const k = d.stand ? 0 : 0.42 / len; await Promise.race([this.set.walk(x + dx * k, z + dz * k), this.wait(9)]); }
-    this.set.hero.face(d.x, d.z); await this.wait(0.25);
+    const p = this.here.hero.at, [x, z] = d.stand ?? [d.x, d.z], dx = p.x - x, dz = p.z - z, len = Math.hypot(dx, dz);
+    if (d.stand ? len > 0.3 : len > 0.62) { const k = d.stand ? 0 : 0.42 / len; await Promise.race([this.here.walk(x + dx * k, z + dz * k), this.wait(9)]); }
+    this.here.hero.face(d.x, d.z); await this.wait(0.25);
   }
 
   /* ---- words ---- */
@@ -86,6 +93,6 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   wait(s: number) { return this.hud.stage.wait(s); }
   /** Seconds since the scene opened; it stands still when the scene does. */
   get clock() { return this.hud.stage.time; }
-  end() { if (this.closed) return; this.closed = true; this.busy = true; this.hud.destroy(); }
+  end() { if (this.closed) return; this.closed = true; this.busy = true; if (this.here !== this.set) this.set.dispose(); this.hud.destroy(); }
   get over12() { return this.ctx.age >= 12; }
 }

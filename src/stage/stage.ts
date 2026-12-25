@@ -65,8 +65,9 @@ export class Stage {
     document.addEventListener('visibilitychange', this.seen);
   }
 
-  show(set: Set3D | null) {
-    this.set?.dispose(); this.set = set; this.canvas.hidden = !set;
+  /** `keep`: the scene before is not over, and comes back. */
+  show(set: Set3D | null, keep = false) {
+    if (!keep) this.set?.dispose(); this.set = set; this.canvas.hidden = !set;
     if (set) { this.fit(); this.last = 0; this.wake(); }
   }
   get current() { return this.set; }

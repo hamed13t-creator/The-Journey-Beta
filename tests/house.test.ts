@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CARPET, DOORSTEP, FURNITURE, HOUSE, ROOMS, WALLS, roomAt, solids } from '../src/house/plan';
 import { clear, free, lay, nearFree, route, slide } from '../src/stage/walk';
 import { DRIPS, POTS, allCaught, byMorning, drip, holdsAllNight, hoursToFill, litres, pot, say } from '../src/house/leaks';
-import { bedAt, cleanNight, LENTILS, light, met, newNight, nextTask, openDrip, POUR, soup, WATER_PER_CUP } from '../src/house/night';
+import { CELLAR, DOOR, FOODS, FOOT, STORE, cellarSolids } from '../src/house/cellarplan';
+import { GALE, GLASS, THINGS, TRY, leaning } from '../src/house/gale';
+import { bedAt, cleanNight, LENTILS, light, met, NEEDS, newNight, nextTask, openDrip, POUR, soup, WATER_PER_CUP } from '../src/house/night';
 
 const solid = solids(), half = { w: HOUSE.w / 2, d: HOUSE.d / 2 }, isFree = (x: number, z: number) => free(x, z, solid);
 
@@ -43,7 +45,7 @@ describe('the leaking roof', () => {
   });
 });
 
-describe('the four needs', () => {
+describe('the evening in the rules', () => {
   it('lights only what a real match can light', () => {
     expect(light([])).toBe('nothing'); expect(light(['log'])).toBe('nothing'); expect(light(['grass'])).toBe('flash'); expect(light(['grass', 'log'])).toBe('flash');
     expect(light(['sticks', 'grass'])).toBe('short'); expect(light(['wetlog', 'grass', 'sticks'])).toBe('smoke'); expect(light(['log', 'sticks', 'grass'])).toBe('burns');
@@ -55,16 +57,43 @@ describe('the four needs', () => {
     for (const s of ['helper', 'builder', 'engineer', 'planner'] as const) { const need = LENTILS[s] * WATER_PER_CUP; expect(need % POUR[s]).toBe(0); expect(soup(s, need)).toBe('good'); expect(soup(s, need * 1.5)).toBe('thin'); expect(soup(s, need * 0.7)).toBe('thick'); expect(soup(s, 0)).toBe('dry'); }
   });
   it('leads from one need to the next', () => {
-    const n = newNight(); expect(nextTask(n)).toBe('pots'); expect(openDrip(n)).toBe('steady');
-    n.pots = { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }; expect(nextTask(n)).toBe('fire'); n.fire = true; expect(nextTask(n)).toBe('mattress');
-    n.bed = [-3, 0.6]; expect(met(n)).toEqual({ dry: true, warm: true, water: false, food: false }); expect(nextTask(n)).toBe('fill'); n.kettle = 'safe'; expect(nextTask(n)).toBe('drink'); n.drunk = true; expect(nextTask(n)).toBe('cook'); n.eaten = true; expect(nextTask(n)).toBe(null);
+    const n = newNight(); expect(nextTask(n)).toBe('window'); n.window = 'stuck'; expect(nextTask(n)).toBe('window'); n.window = 'tied'; expect(nextTask(n)).toBe('pots'); expect(openDrip(n)).toBe('steady');
+    n.pots = { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }; expect(nextTask(n)).toBe('fire'); n.fire = true; expect(nextTask(n)).toBe('fill'); expect(met(n)).toEqual({ window: true, drops: true, warm: true, food: false, bed: false });
+    n.kettle = 'rain'; expect(nextTask(n)).toBe('boil'); n.kettle = 'safe'; expect(nextTask(n)).toBe('drink'); n.drunk = true; expect(nextTask(n)).toBe('store'); expect(met(n).food).toBe(false); n.lentils = true; expect(nextTask(n), 'the door was not seen').toBe('store'); n.door = true; expect(nextTask(n)).toBe('cook'); n.eaten = true; expect(nextTask(n)).toBe('mattress'); n.bed = [-3, 0.6]; expect(nextTask(n)).toBe(null);
   });
   it('mends a damaged save', () => {
     expect(cleanNight(null)).toEqual(newNight());
-    expect(cleanNight({ left: [2.6, 1] }).left).toEqual([2.6, 1]); expect(cleanNight({ left: [2.6, 1], bed: [-3, 0.6] }).left).toBeNull(); expect(nextTask({ ...newNight(), pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, fire: true, left: [2.6, 1] })).toBe('mattress');
-    expect(cleanNight({ pots: { saucepan: 'slow', bucket: 'slow', stewpot: 'x' }, bed: ['a', 1], kettle: 'rolling', beat: 'hatch' })).toEqual({ ...newNight(), pots: { saucepan: 'slow' }, kettle: 'rain' });
-    const full = { ...newNight(), pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, bed: [-3, 0.6], fire: true, kettle: 'safe', drunk: true, eaten: true, beat: 'carpet' }; expect(cleanNight(full).beat).toBe('carpet'); expect(cleanNight({ ...full, beat: 'nonsense' }).beat).toBe('howl');
+    expect(cleanNight({ left: [2.6, 1] }).left).toEqual([2.6, 1]); expect(cleanNight({ left: [2.6, 1], bed: [-3, 0.6] }).left).toBeNull(); expect(nextTask({ ...newNight(), window: 'tied', pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, fire: true, drunk: true, eaten: true, left: [2.6, 1] })).toBe('mattress');
+    expect(cleanNight({ pots: { saucepan: 'slow', bucket: 'slow', stewpot: 'x' }, bed: ['a', 1], kettle: 'rolling', beat: 'hatch' })).toEqual({ ...newNight(), window: 'tied', pots: { saucepan: 'slow' }, kettle: 'rain' });
+    const full = { ...newNight(), window: 'tied', pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, bed: [-3, 0.6], fire: true, kettle: 'safe', drunk: true, eaten: true, beat: 'asleep' }; expect(cleanNight(full).beat).toBe('asleep'); expect(cleanNight({ ...full, beat: 'nonsense' }).beat).toBe('needs'); expect(cleanNight({ ...full, bed: null }).beat).toBe('needs');
   });
+  it('goes on with a night that was saved before there was a window and a store', () => {
+    const old = { pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, bed: [-3, 0.6], fire: true, kettle: 'safe', drunk: true };
+    expect(nextTask(cleanNight(old))).toBe('store'); expect(nextTask(cleanNight({ ...old, eaten: true, beat: 'hatch' }))).toBe(null); expect(cleanNight({ ...old, eaten: true, beat: 'asleep' })).toMatchObject({ beat: 'asleep', window: 'tied', below: 'open', door: true });
+  });
+  it('keeps the window, the way down and the tin, and takes the tin only from an open store', () => {
+    expect(cleanNight({ window: 'stuck', beat: 'needs' }).window).toBe('stuck'); expect(cleanNight({ window: 'loose', fire: true }).window).toBe('loose'); expect(cleanNight({ window: 7 }).window).toBe('loose');
+    expect(cleanNight({ window: 'tied', below: 'open', lentils: true })).toMatchObject({ below: 'open', lentils: true, door: false }); expect(cleanNight({ window: 'tied', below: 'carpet', lentils: true, door: true })).toMatchObject({ below: 'carpet', lentils: false, door: false });
+  });
+});
+
+describe('the kitchen window in the storm', () => {
+  it('is held by one thing only, and the youngest can find it too', () => { expect(THINGS.filter((t) => TRY[t.id] === 'holds').map((t) => t.id)).toEqual(['rope']); expect(THINGS.filter((t) => !t.older).map((t) => t.id)).toEqual(['stool', 'rope']); });
+  it('has things that can be reached', () => { for (const t of THINGS) { const way = route([DOORSTEP.x, DOORSTEP.z], [t.x, t.z], solid, half)!; expect(way, t.id).toBeTruthy(); expect(Math.hypot(way.at(-1)![0] - t.x, way.at(-1)![1] - t.z), t.id).toBeLessThan(0.8); } });
+  it('feels a real storm: about 30 kilograms at 15 metres a second, four times as much when it blows twice as fast', () => { expect(leaning(GALE, GLASS)).toBeCloseTo(30.1, 1); expect(leaning(2 * GALE, GLASS) / leaning(GALE, GLASS)).toBeCloseTo(4); });
+});
+
+describe('the store under the floor', () => {
+  const walls = cellarSolids(), room = { w: CELLAR.w / 2, d: CELLAR.d / 2 };
+  it('lets the hero walk from the steps to the door and to all the food', () => {
+    expect(free(FOOT.x, FOOT.z, walls)).toBe(true);
+    for (const to of [[DOOR.x - 0.1, DOOR.z + 0.62], ...FOODS.map((f) => f.stand)] as [number, number][]) { const way = route([FOOT.x, FOOT.z], to, walls, room)!; expect(way, String(to)).toBeTruthy(); expect(Math.hypot(way.at(-1)![0] - to[0], way.at(-1)![1] - to[1]), String(to)).toBeLessThan(0.3); }
+  });
+  it('has one thing that is still good', () => { expect(FOODS.filter((f) => f.good).map((f) => f.id)).toEqual(['lentils']); });
+  it('keeps the door free', () => { for (const [n, r] of Object.entries(STORE)) expect(Math.abs(r.x - DOOR.x) >= (r.w + DOOR.w) / 2 || r.z - DOOR.z > 1.2, n).toBe(true); });
+});
+describe('the evening', () => {
+  it('has the same order at the top of the screen as in the rules', () => { expect(NEEDS.map((q) => q.id)).toEqual(['window', 'drops', 'warm', 'food', 'bed']); });
 });
 
 describe('waking up', () => {

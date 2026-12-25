@@ -1,28 +1,11 @@
-/** Supper on the first night: which old food is still good, and how much water the lentils drink. */
+/** Supper on the first night: how much water the lentils drink. */
 import { h } from '../game/dom';
 import { dial } from '../island/act';
-import { sfx } from '../island/sfx';
 import { hear } from '../stage/sound';
 import type { HousePlay } from './houseplay';
-import { FURNITURE } from './plan';
-import { LENTILS, POUR, soup, WATER_PER_CUP, type Food } from './night';
+import { LENTILS, POUR, soup, WATER_PER_CUP } from './night';
 
-const SHELF = { x: FURNITURE.shelf.x + 0.2, y: 1.0, z: FURNITURE.shelf.z, dist: 3.4, yaw: 0.35, pitch: 0.32 };
-const FOODS: { id: Food; icon: string; name: string }[] = [{ id: 'jar', icon: '🫙', name: 'Beans, the lid is round like a ball' }, { id: 'bread', icon: '🍞', name: 'Bread, green and furry' }, { id: 'lentils', icon: '🥫', name: 'Lentils, dry, the tin is shut tight' }];
 const cups = (n: number) => `${n === 0.5 ? 'half a' : String(n).replace(/\.5$/, '½')} ${n <= 1 ? 'cup' : 'cups'}`;
-
-/** Find something safe to eat. */
-export async function chooseFood(p: HousePlay): Promise<void> {
-  const s = p.inside; s.look(SHELF, 2.2); const out = new Set<Food>(); let first = true;
-  for (;;) {
-    const f = await new Promise<Food>((done) => { void p.hud.mentor.say('hero', p.by('What can we still eat?', out.size ? 'Not that one. What else?' : 'This food waited here for years. What can we still eat?'), [], h('div.mt-extra.col', h('div.sc-fuel.foods', ...FOODS.map((q) => h('button.sc-item', { type: 'button', 'data-food': q.id, disabled: out.has(q.id), onclick: () => done(q.id) }, h('span', q.icon), q.name))))); });
-    p.hud.mentor.hide();
-    if (f === 'lentils') { p.ctx.noticed('logic', first); sfx.right(); await p.say('hero', p.by('Dry and shut. Good!', 'Dry, dark and sealed without air: lentils can wait ten years and more.')); break; }
-    first = false; out.add(f); sfx.hmm(); await s.dogTo(s.hero.at.x + 0.5, s.hero.at.z + 0.25, true, [s.hero.at.x, s.hero.at.z]); hear.whine();
-    await p.say('hero', f === 'jar' ? p.by('The lid is round. Something grew inside! Away with it.', 'A lid that bulges means that something is alive in there and makes gas. We never taste it. Away.') : p.by('Green fur! Yuck. Away with it.', 'The green fur is mould, and its threads go deeper than we can see. Away.'));
-  }
-  s.look(null); p.hud.mentor.hide();
-}
 
 /** Cook it: pour the water, see what the lentils do with it. Returns the cups of water that were used. */
 export async function cook(p: HousePlay): Promise<number> {

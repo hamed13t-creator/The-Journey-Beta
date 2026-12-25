@@ -9,7 +9,7 @@ import * as R from './lib/repairs.mjs';
 const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
 const STEP = { hero: 'profile', favour: 'favour', chart: 'sea', sea: 'sea', shore: 'shore', night: 'house', hatch: 'house', morning: 'house', memory: 'house', riddle: 'free', well: 'free', roof: 'free', field: 'free', workshop: 'free', port: 'free', stairs: 'free', howl: 'free', lamp: 'free', light: 'free' };
 const pots = { saucepan: 'fast', stewpot: 'steady', bucket: 'slow' }, met = { pots, bed: [-3.1, 0.4], fire: true, kettle: 'safe', drunk: true, eaten: true };
-const STORY = { night: null, hatch: { night: { ...met, bed: [-2.9, -0.6], beat: 'howl' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' }, riddle: MORNING };
+const STORY = { night: null, hatch: { night: { ...met, window: 'tied', below: 'carpet', eaten: false, lentils: false, beat: 'needs' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' }, riddle: MORNING };
 AFTER.done.slice(0, 5).forEach((id, i, all) => { STORY[id] = { ...MORNING, riddle: 'understood', done: all.slice(0, i) }; });
 const TOWER = ['stairs', 'howl', 'lamp', 'light'];                 // the tower is long: one film for each of its parts
 TOWER.forEach((id, tower) => { STORY[id] = { ...MORNING, riddle: 'understood', done: AFTER.done.slice(0, 5), tower }; });
@@ -52,11 +52,13 @@ const PLAY = {
     await T.when(() => document.querySelector('.sc-goal.on')); await T.step(2200); await T.press('[data-do=the-door].sc-pin'); await T.until('[data-do=push-the-door]'); await T.step(1400); for (let k = 0; k < 3; k++) { await T.press('[data-do=push-the-door]'); await T.step(700); } await T.step(1200);
   },
   night: async () => {
-    await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="pot:bucket"].sc-pin', 60000); await T.step(600); await go('pot:bucket'); await go('drip:fast'); await T.step(1500); cut();
+    await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do=window].sc-pin', 120000); await T.step(900); await go('window'); await T.until('[data-do="hold:rope"].sc-pin', 60000); for (const id of ['stool', 'broom', 'rope']) if (await T.has(`[data-do="hold:${id}"].sc-pin`)) { await T.step(500); await go(`hold:${id}`); await go(`try:${id}`); await T.step(2500); if (id !== 'rope') await T.until('[data-do="hold:rope"].sc-pin', 60000); }
+    await T.until('[data-do="pot:bucket"].sc-pin', 60000); await T.step(600); await go('pot:bucket'); await go('drip:fast'); await T.step(1500); cut();
     for (const [a, b] of [['stewpot', 'steady'], ['saucepan', 'slow']]) { await go(`pot:${a}`); await go(`drip:${b}`); } await T.until('[data-do=stove].sc-pin'); await roll(300); await go('stove');
     for (const set of [['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) { await T.click(`[data-fuel=${f}]`); await T.step(300); } await T.click('[data-act=match]'); await T.step(4200); }
   },
-  hatch: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do=carpet].sc-pin', 60000); await T.step(700); await go('carpet'); await T.step(1500); await go('hatch'); await T.step(1500); await go('sleep'); await T.step(5000); },
+  hatch: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do=carpet].sc-pin', 60000); await T.step(700); await go('carpet'); await T.step(1500); await go('hatch'); await T.until('[data-do=door].sc-pin', 90000); await T.step(900); await go('food:jar'); await T.step(500); await go('door'); await T.step(1500); await go('food:lentils'); await go('up'); await T.step(800); await go('cook');
+    await T.until('.mt.on [data-act=more]', 60000); const more = age <= 8 ? 2 : age <= 14 ? 5 : 8; for (let q = 0; q < more; q++) { await T.click('.mt.on [data-act=more]'); await T.step(250); } await T.click('.mt.on [data-act=go]'); await go('mattress'); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(7000); await T.press('.sc-put'); await go('sleep'); await T.step(5000); },
   memory: async () => { await T.until('[data-do=nail].sc-pin', 60000); await roll(600); await memory(T); await T.step(1500); },
   riddle: async () => { await hello(); await roll(300); await riddle(T, 3); await T.step(2500); },
   ...Object.fromEntries(Object.entries({ well: 'well', roof: 'roof', field: 'field', workshop: 'workshop', port: 'pier' }).map(([id, label]) => [id, async () => { await hello(); await R.start(T, label); await roll(100); await R[id](T); await R.finished(T, id); await T.step(1500); }])),
