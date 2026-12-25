@@ -7,6 +7,7 @@ import { memory } from './lib/opening.mjs';
 import { PARTS, firstDay } from './lib/firstday.mjs';
 import { PARTS as SECOND, secondDay } from './lib/secondday.mjs';
 import { PARTS as THIRD, thirdDay } from './lib/thirdday.mjs';
+import * as F from './lib/freedays.mjs';
 import * as R from './lib/repairs.mjs';
 
 const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
@@ -17,6 +18,9 @@ const STORY = { night: null, hatch: { night: { ...met, bed: null, window: 'tied'
 PARTS.forEach((id, day) => { STEP[`day-${id}`] = 'day'; STORY[`day-${id}`] = { ...MORNING, riddle: day ? 'understood' : 'remembered', day, done: day > 5 ? NEXT.done : day > 2 ? ['workshop'] : [], tower: day > 3 ? 1 : 0 }; });
 SECOND.forEach((id, k) => { STEP[`second-${id}`] = 'day'; STORY[`second-${id}`] = { ...NEXT, day: 7 + k, done: k ? [...NEXT.done, 'well'] : NEXT.done }; });
 THIRD.forEach((id, k) => { STEP[`third-${id}`] = 'day'; STORY[`third-${id}`] = { ...NEXT, day: 11 + k, done: [...NEXT.done, 'well'] }; });
+const grow = (crop, n, grown, wet = 0.12) => ({ crop, n, grown, food: 0.8, wet, watered: false }), met2 = ['free', 'called', 'seeds', 'sown', 'stream', 'bridge', 'fished'];
+const FREE = { 'free-fish': {}, 'free-bridge': { day: 3, wish: 2, seen: met2.slice(0, 4) }, 'free-garden': { day: 8, wish: 3, bridge: true, berries: true, seen: met2, rows: [grow('tomato', 5, 5), grow('strawberry', 7, 4), grow('lettuce', 16, 2), grow(null, 0, 0)] }, 'free-seal': { day: 9, wish: 4, bridge: true, berries: true, nets: [0, 1, 2], seen: [...met2, 'hens'] } };
+Object.keys(FREE).forEach((id) => { STEP[id] = 'free'; STORY[id] = { ...NEXT, day: 16 }; });
 const TOWER = ['howl', 'lamp', 'light'];                 // the tower is long: one film for each of its parts
 TOWER.forEach((id, k) => { STORY[id] = { ...MORNING, riddle: 'understood', done: AFTER.done.slice(0, 5), tower: k + 1 }; });
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
@@ -27,7 +31,7 @@ const film = {
   /** A ring where the finger goes down. */
   tap: async (T, q) => { await T.game((s) => { const r = document.querySelector(s).getBoundingClientRect(), d = document.createElement('div'); d.className = 'film-tap'; d.style.cssText = `position:fixed;z-index:99;pointer-events:none;left:${r.x + r.width / 2 - 26}px;top:${r.y + r.height / 2 - 26}px;width:52px;height:52px;border-radius:50%;border:5px solid #fff;box-shadow:0 0 0 2px #0008;opacity:.9`; document.body.append(d); }, q); await T.step(dt * 2); await T.game(() => document.querySelectorAll('.film-tap').forEach((x) => x.remove())); },
 };
-const S = await serve(Number(process.env.PORT) || 4200 + Object.keys(STEP).indexOf(part)), T = await player(S.browser, S.url, { size: [w, h], film, tag: `film-${part}`, seed: { ...seed(+age, STEP[part]), ...(STORY[part] ? { 'journey.story.v1': { v: 1, ...STORY[part] } } : {}) } });
+const S = await serve(Number(process.env.PORT) || 4200 + Object.keys(STEP).indexOf(part)), T = await player(S.browser, S.url, { size: [w, h], film, tag: `film-${part}`, seed: { ...seed(+age, STEP[part]), ...(STORY[part] ? { 'journey.story.v1': { v: 1, ...STORY[part] } } : {}), ...(FREE[part] ? { 'journey.free.v1': { v: 1, ...FREE[part] } } : {}) } });
 await T.game(() => { window.__blind = false; });
 /** The signs are shown for a moment before one is pressed, so that a viewer sees what the player sees. */
 const roll = async (ms) => { film.on = true; await T.game(() => { window.__blind = false; }); await T.step(ms); }, cut = () => { film.on = false; }, go = async (id) => { const q = `[data-do="${id}"].sc-pin`; await T.until(q, 90000); if (film.on) await T.step(900); await T.press(q, 90000); }, M = T.p.mouse;
@@ -70,6 +74,10 @@ const PLAY = {
   ...Object.fromEntries(PARTS.map((id, k) => [`day-${id}`, async () => { await T.until('.scene .stage3d'); await roll(200); await firstDay(T, { from: k, to: k + 1 }); await T.step(id === 'roof' ? 0 : 1200); }])),
   ...Object.fromEntries(SECOND.map((id, k) => [`second-${id}`, async () => { await T.until('.scene .stage3d'); await roll(200); await secondDay(T, { from: k, to: k + 1 }); await T.step(id === 'star' ? 3000 : 0); }])),
   ...Object.fromEntries(THIRD.map((id, k) => [`third-${id}`, async () => { await T.until('.scene .stage3d'); await roll(200); await thirdDay(T, { from: k, to: k + 1 }); }])),
+  'free-fish': async () => { await F.out(T); await roll(3500); await F.fishing(T, [{}, {}]); await F.evening(T); await T.step(2500); },
+  'free-bridge': async () => { await F.out(T); cut(); await F.near(T, 34, 50); await roll(300); await F.bridge(T); await T.step(2500); },
+  'free-garden': async () => { await F.out(T); await roll(5500); cut(); await F.near(T, 8, 60); await roll(400); await F.care(T, 0); await F.sow(T, 3, 'radish', 48); await F.near(T, 14, 60); await T.step(1500); },
+  'free-seal': async () => { await F.out(T); cut(); await F.near(T, -14, 88); await roll(300); await F.nets(T); await T.step(2500); },
   ...Object.fromEntries(Object.entries({ well: 'well', field: 'field', port: 'pier' }).map(([id, label]) => [id, async () => { await hello(); await R.start(T, label); await roll(100); await R[id](T); await R.finished(T, id); await T.step(1500); }])),
   ...Object.fromEntries(TOWER.map((id, k) => [id, async () => { await hello(); await R.start(T, 'tower'); await roll(100); await R.tower(T, k + 1, k + 2); if (id === 'light') { await R.finished(T, 'tower'); await T.step(2500); } }])),
   morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="look:ball"].sc-pin', 90000); await T.step(600); await go('look:recipes'); await go('look:ball'); await T.step(3000); cut(); for (const b of ['plants', 'engine']) await go(`look:${b}`); await roll(100); await go('look:photos'); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); const two = '.mt.on .mt-btns .mt-btn + .mt-btn'; await T.until(two, 60000); await T.step(2200); await T.game(() => document.querySelector('.mt.on .mt-btns .mt-btn').click()); await T.until('[data-do=nail].sc-pin', 90000); await T.step(2500); },

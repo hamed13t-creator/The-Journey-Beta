@@ -75,5 +75,5 @@ export function grownUpQuestion(r = Math.random): { text: string; answer: number
 }
 
 /** Everything the game ever saved on this device: only a grown-up deletes it, in the parent area. The older names belong to the first betas, which are never touched otherwise. */
-export const KEYS_TO_DELETE = [KEY, 'journey.story.v1', 'journey.island.v3', 'journey.look', 'journey.farm.v3', 'journey.island.log.v3', 'journey.quest.v2', 'journey.album.v2', 'journey.feelings.v2', 'journey.mybook.v2',
+export const KEYS_TO_DELETE = [KEY, 'journey.story.v1', 'journey.free.v1', 'journey.island.v3', 'journey.look', 'journey.farm.v3', 'journey.island.log.v3', 'journey.quest.v2', 'journey.album.v2', 'journey.feelings.v2', 'journey.mybook.v2',
   'journey.profile.v1', 'journey.profile.v2', 'journey.island.v1', 'journey.island.v2', 'journey.farm.v1', 'journey.farm.v2', 'journey.island.log', 'journey.island.log.v2', 'journey.quest.v1', 'journey.album.v1', 'journey.feelings.v1', 'journey.mybook.v1'];

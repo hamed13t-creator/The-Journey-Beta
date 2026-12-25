@@ -21,7 +21,7 @@ const HELP = [10, 21], TURN = Math.PI / 180;
 const WHY: Partial<Record<NonNullable<Stop>, [string, string]>> = { steep: ['Too steep!', 'Too steep. There must be another way up.'], high: ['Jump!', 'Too high for a step. I have to jump.'], edge: ['Careful!', 'That is a long way down.'], deep: ['Too deep!', 'The water gets deep here.'] };
 
 export class Roam {
-  readonly hud: Hud; private goal: { g: Goal; el: HTMLElement; arrow: HTMLElement; far: HTMLElement; done: () => void } | null = null; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private last = 0; private away = false; private busy = true; private act: HTMLButtonElement; private offs: (() => void)[] = []; closed = false;
+  readonly hud: Hud; private goal: { g: Goal; el: HTMLElement; arrow: HTMLElement; far: HTMLElement; done: () => void } | null = null; private held: [number, number] = [0, 0]; protected quiet = 0; private helped = 0; private last = 0; private away = false; protected busy = true; private act: HTMLButtonElement; private offs: (() => void)[] = []; closed = false;
   /** Called with every picture (seconds since the last one). */ onTick: (dt: number) => void = () => {};
 
   constructor(readonly ctx: RoamCtx, readonly isle: OpenIsland) {
@@ -39,6 +39,8 @@ export class Roam {
   say(short: string, full: string, button = '▸') { return this.hud.mentor.say('hero', this.by(short, full), [button]); }
   think(text: string, seconds?: number) { void this.hud.mentor.note('hero', text, seconds); }
   wait(s: number) { return this.hud.stage.wait(s); }
+  /** Seconds since the scene opened. */
+  get clock() { return this.hud.stage.time; }
 
   /** One big button; `each` answers every push and says when it was enough. `now` tells when a push is worth the most. */
   press(id: string, icon: string, label: string, each: (n: number) => Promise<boolean>, now?: () => boolean): Promise<void> {
@@ -52,7 +54,7 @@ export class Roam {
     const el = this.hud.el; this.hud.setPins(list); el.classList.add('choosing'); let quiet = 0, helped = false; const was = this.onTick; this.onTick = (dt) => { was(dt); if ((quiet += dt) > 8 && !helped) { helped = true; this.hud.call(true); this.think(hint); } };
     const id = await new Promise<string>((done) => { this.pick = done; }); this.pick = null; this.onTick = was; el.classList.remove('choosing'); this.hud.call(false); this.hud.setPins([]); this.hud.mentor.close(); return id;
   }
-  private pick: ((id: string) => void) | null = null;
+  protected pick: ((id: string) => void) | null = null;
 
   /** The player is free to walk until the hero stands at the goal. */
   reach(g: Goal): Promise<void> {
@@ -66,7 +68,7 @@ export class Roam {
   /** Hands off, or back on. */
   free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.isle.steer(0, 0); this.hud.play(on); }
 
-  private touched() { this.quiet = 0; if (this.helped) { this.helped = 0; this.isle.pal.come(); this.hud.call(false); this.goal?.el.classList.remove('call'); } }
+  protected touched() { this.quiet = 0; if (this.helped) { this.helped = 0; this.isle.pal.come(); this.hud.call(false); this.goal?.el.classList.remove('call'); } }
   private tick() {
     const t = this.hud.stage.time, dt = Math.min(0.1, t - this.last), f = this.isle.follow; this.last = t; this.onTick(dt); if (this.glow) this.act.classList.toggle('now', !this.act.disabled && this.glow()); if (this.busy) return;
     const [sx, sy] = this.held; if (sx || sy) f.drag(-sx * dt * 0.42, -sy * dt * 0.42); this.hud.turned(f.yaw);

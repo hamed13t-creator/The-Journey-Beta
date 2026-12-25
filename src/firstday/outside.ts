@@ -1,4 +1,5 @@
 /** Out on the island on the first day: from the house to the tower, down to the workshop for boards, up again, and home before the rain. */
+import { gained } from './day';
 import * as THREE from 'three';
 import { loadBeasts } from '../island/beasts';
 import { loadPeople } from '../island/people';
@@ -34,8 +35,8 @@ export class Outside extends Roam {
   async toTower(way: Spot2[], text: string, hint: string) { const [x, y, z] = this.point(0, 4.2, FRONT); await this.reach({ id: 'the-tower', icon: '🗼', text, sign: 'To the door of the tower', at: [x, y, z], way, block: HOUSE_WALLS, reach: 1.7, hint }); }
   async enter() { this.hud.mentor.hide(); void this.isle.walk([SILL]); const e = this.point(this.narrow ? 0.9 : 1.6, 3.1, FRONT + (this.narrow ? 5 : 4.6)); void this.isle.film.shot({ eye: e, look: this.point(0, 2.3, FRONT), s: 1.3 }); await this.wait(1.1); hear.creak(0.7); await this.hud.dim(true, 800); }
 }
-export async function goOut(ctx: RoamCtx, onOpen: OnOpen, hour: Hour, open: boolean): Promise<Outside> {
-  const [data] = await Promise.all([loadIsland(), loadPeople(), loadBeasts(), loadVillage()]); const o = new Outside(ctx, new OpenIsland(data, ctx.look), hour, open); onOpen(o); await o.hud.dim(true, 0); return o;
+export async function goOut(ctx: RoamCtx & { day?: number }, onOpen: OnOpen, hour: Hour, open: boolean): Promise<Outside> {
+  const [data] = await Promise.all([loadIsland(), loadPeople(), loadBeasts(), loadVillage()]); const o = new Outside(ctx, new OpenIsland(data, ctx.look, { dry: gained(ctx.day ?? 0).roof }), hour, open); onOpen(o); await o.hud.dim(true, 0); return o;
 }
 /** The first look out of the door: where is the big light? */
 export async function outOfTheDoor(o: Outside): Promise<void> {
