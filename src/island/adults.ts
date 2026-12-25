@@ -38,12 +38,12 @@ const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85
 export class Adult {
   readonly root = new THREE.Group();
   readonly bone: Record<string, THREE.Bone> = {};
-  private list: THREE.Bone[]; private rest: number[][];
+  private list: THREE.Bone[]; private rest: number[][]; private arms = new Set<THREE.Bone>();
   private now: Move = 'idle'; private was: Move = 'idle'; private t0 = 0; private last = 0; private speed = 0; private at: Partial<Record<Move, number>> = {}; private a = new THREE.Quaternion(); private b = new THREE.Quaternion();
   /** `name` gives the skeleton, `geo` the dressed body (wardrobe.ts). */
   constructor(name: string, geo: THREE.BufferGeometry) {
     const o = PEOPLE.get(name)!, h = head!; this.rest = o.bones;
-    this.list = o.bones.map((p, i) => { const b = new THREE.Bone(), q = h.par[i] < 0 ? [0, 0, 0] : o.bones[h.par[i]]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.bone[h.bones[i]] = b; return b; });
+    this.list = o.bones.map((p, i) => { const b = new THREE.Bone(), q = h.par[i] < 0 ? [0, 0, 0] : o.bones[h.par[i]]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); this.bone[h.bones[i]] = b; if (/^(clavicle|upperarm|lowerarm|hand)/.test(h.bones[i])) this.arms.add(b); return b; });
     this.list.forEach((b, i) => { if (h.par[i] >= 0) this.list[h.par[i]].add(b); });
     const m = new THREE.SkinnedMesh(geo, MAT); m.frustumCulled = false; 
     m.add(this.list[0]); m.bind(new THREE.Skeleton(this.list, o.bones.map((p) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]))), new THREE.Matrix4());
@@ -53,6 +53,8 @@ export class Adult {
   play(m: Move, t: number) { if (m === this.now) return; this.was = this.now; this.now = m; this.t0 = t; this.speed = 0; if (!CLIPS.get(m)!.v) this.at[m] = 0; }
   /** Walk, or run when that is too fast for walking (body units per second), with feet that stay on the ground. */
   go(speed: number, t: number, how: 'walk' | 'carry' | 'push' = 'walk') { const w = CLIPS.get('walk')!.v * this.rest[0][1]; this.play(how === 'walk' && speed > w * (this.now === 'run' ? 1.7 : 2) ? 'run' : how, t); this.speed = speed; }
+  /** Both hands hold something in front of the body, whatever the legs do. */
+  holding = false; private grip = 0;
   /** Put the body where it is at time `t` (seconds). */
   pose(t: number) {
     const dt = Math.max(0, Math.min(0.1, t - this.last)); this.last = t;
@@ -60,7 +62,8 @@ export class Adult {
     const at = (m: Move) => { const c = CLIPS.get(m)!, rate = c.v && this.speed ? Math.min(2.2, Math.max(0.5, this.speed / (c.v * this.rest[0][1]))) : 1, s = (this.at[m] = ((this.at[m] ?? 0) + dt * rate) % c.d), u = (s / c.d) * (c.f - 1), i = Math.min(c.f - 2, Math.floor(u)); return { c, i, r: u - i }; };
     const A = at(this.now), B = k < 1 ? at(this.was) : null, n = this.list.length;
     const read = (s: typeof A, j: number, out: THREE.Quaternion) => { const q = s.c.q, x = (s.i * n + j) * 4, y = x + n * 4; out.set(q[x], q[x + 1], q[x + 2], q[x + 3]); q2.set(q[y], q[y + 1], q[y + 2], q[y + 3]); return out.normalize().slerp(q2.normalize(), s.r); };
-    this.list.forEach((b, j) => { read(A, j, this.a); if (B) this.a.slerp(read(B, j, this.b), 1 - k); b.quaternion.copy(this.a); });
+    this.grip = Math.min(1, Math.max(0, this.grip + (this.holding ? dt : -dt) / 0.2)); const held = { c: CLIPS.get('push')!, i: 0, r: 0 }, ARMS = this.arms;
+    this.list.forEach((b, j) => { read(A, j, this.a); if (B) this.a.slerp(read(B, j, this.b), 1 - k); if (this.grip && ARMS.has(b)) this.a.slerp(read(held, j, this.b), this.grip); b.quaternion.copy(this.a); });
     const y = this.rest[0], p = (s: typeof A, m: number) => s.c.p[s.i * 3 + m] * (1 - s.r) + s.c.p[s.i * 3 + 3 + m] * s.r;
     this.list[0].position.set(...([0, 1, 2].map((m) => y[m] + (p(A, m) * k + (B ? p(B, m) * (1 - k) : 0)) * y[1]) as [number, number, number]));
   }

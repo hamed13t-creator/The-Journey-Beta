@@ -38,6 +38,13 @@ export function mattressModel(): THREE.Group {
   const b = add(RB(0.95, 0.1, 1.0, 0.045), M('#A35A44'), 0, 0.17, 0.33, g); b.castShadow = true; add(RB(0.955, 0.102, 0.13, 0.04), M('#D9B777'), 0, 0.171, -0.06, g);
   return bake(g) as THREE.Group;
 }
+/** The same mattress, rolled up around its blanket: so one person can carry it. */
+export function rollModel(): THREE.Group {
+  const g = grp(), R = 0.2, c = add(CYL(R, R, 0.9, 26), M('#D8CCB2'), 0, 0, 0, g); c.rotation.z = Math.PI / 2; c.castShadow = true;
+  for (let i = -3; i <= 3; i++) add(CYL(R + 0.003, R + 0.003, 0.035, 26), M('#8FA5A6'), i * 0.125, 0, 0, g).rotation.z = Math.PI / 2;
+  for (const s of [-1, 1]) { for (const [r, col] of [[0.155, '#A35A44'], [0.115, '#D8CCB2'], [0.07, '#A35A44']] as const) add(CYL(r, r, 0.006 + (0.155 - r) * 0.06, 22), M(col), s * 0.452, 0, 0, g).rotation.z = Math.PI / 2; add(TOR(R + 0.006, 0.012, 6, 26), M('#C9B283'), s * 0.25, 0, 0, g).rotation.y = Math.PI / 2; }
+  return bake(g) as THREE.Group;
+}
 export function fuelModel(f: Fuel): THREE.Group {
   const g = grp();
   if (f === 'grass') for (let i = 0; i < 16; i++) { const s = add(CYL(0.003, 0.005, 0.26, 4), M(i % 2 ? '#C9A95E' : '#B3914B'), Math.sin(i * 2.4) * 0.05, 0.03 + (i % 4) * 0.008, Math.cos(i * 1.7) * 0.05, g); s.rotation.set(Math.PI / 2, 0, i * 0.9); }

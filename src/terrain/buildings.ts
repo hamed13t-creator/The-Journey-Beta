@@ -18,8 +18,8 @@ export class Buildings {
   private door = partOf('door', '#C9A67E'); private ajar = 0; private flag: THREE.Mesh; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
-  constructor(private g: Ground, levels: number[], o: { bridge: boolean; lit: boolean }) {
-    const m = new Mason(); this.house(levels[0]); this.workshop(m, levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m); if (o.bridge) this.bridge(m);
+  constructor(private g: Ground, levels: number[], o: { bridge: boolean; dry: boolean; lit: boolean }) {
+    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(m, levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m); if (o.bridge) this.bridge(m);
     m.frame(null); this.group.add(m.build()); this.flag = this.summit(); this.light.shine(o.lit); this.lit = o.lit;
     this.group.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) k.material = this.bleach(k.name, k.material as THREE.Material); });
   }
@@ -38,8 +38,8 @@ export class Buildings {
     const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(time * 5 + p.getX(i) * 4) * 0.12 * p.getX(i)); p.needsUpdate = true;
   }
 
-  private house(y: number) {
-    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); h.add(oldHouse(), this.door); this.group.add(h);
+  private house(y: number, dry: boolean) {
+    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
     this.solid(x, z, 10.3, 8.3, y - 2, y + 4); this.solid(x - 1.6, z + 4.45, 1.3, 0.7, y - 1, y + 0.5);
   }
   private workshop(m: Mason, y: number) {

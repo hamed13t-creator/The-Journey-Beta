@@ -42,7 +42,7 @@ export class OldRoom extends Place {
   private readonly solid: Rect[] = [...(['bedA', 'bedB', 'chest'] as const).map((k) => FURNITURE[k]), { x: STOOL.x, z: STOOL.z, w: 0.36, d: 0.36 }, ...walls()];
 
   constructor(look: Look) {
-    super(normLook({ ...look, body: 'kid', top: 'tee', tc: '#E3DCC8', bottom: 'pants', bc: '#7FA0A8', extra: 'none', hat: look.hat === 'hijab' ? 'hijab' : 'none', glasses: look.glasses }), { half: { w: 5, d: 4 }, yaw: 0.34, pitch: 0.6, dist: 6.3, y: 0.7, x: [2.1, 3.1], z: [-2.3, -1.4], noDog: true }, TALL.hero);
+    super(normLook({ ...look, body: 'kid', top: 'tee', tc: '#E3DCC8', bottom: 'pants', bc: '#7FA0A8', extra: 'none', hat: look.hat === 'hijab' ? 'hijab' : 'none', glasses: 'none' }), { half: { w: 5, d: 4 }, yaw: 0.34, pitch: 0.6, dist: 6.3, y: 0.7, x: [2.1, 3.1], z: [-2.3, -1.4], noDog: true }, TALL.hero);
     const s = this.scene, stool = new THREE.Group(), oak = new THREE.MeshStandardMaterial({ color: '#7A5B3C', roughness: 0.9 });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.04, 16), oak); top.position.y = STOOL.high - 0.02; stool.add(top); for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, STOOL.high, 6), oak), a = i * 2.09; l.position.set(Math.cos(a) * 0.11, STOOL.high / 2, Math.sin(a) * 0.11); stool.add(l); }
     stool.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.userData.own = true; m.castShadow = true; } }); stool.position.set(STOOL.x, 0, STOOL.z);

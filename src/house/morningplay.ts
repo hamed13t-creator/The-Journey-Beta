@@ -97,8 +97,8 @@ export async function playMorning(p: HousePlay): Promise<void> {
 
   /* ---- waking up ---- */
   if (!m.woke) {
-    s.hero.hold('sit'); s.look({ x: s.hero.at.x, y: 0.5, z: s.hero.at.z, dist: 4.4 }); s.cut(); void p.hud.dim(false, 2200); await p.wait(2.4); hear.bark(); s.dog.joy(); await p.wait(0.6);
-    await p.say('hero', p.by('Good morning! The rain is gone.', `Morning, ${dog}. The rain has stopped, and the sun comes through the same holes.`)); p.hud.mentor.hide(); s.hero.hold(null);
+    if (bed) s.sitDown(bed.x, bed.z); else s.hero.hold('sit'); s.look({ x: s.hero.at.x, y: 0.5, z: s.hero.at.z, dist: 4.4 }); s.cut(); void p.hud.dim(false, 2200); await p.wait(2.4); hear.bark(); s.dog.joy(); await p.wait(0.6);
+    await p.say('hero', p.by('Good morning! The rain is gone.', `Morning, ${dog}. The rain has stopped, and the sun comes through the same holes.`)); p.hud.mentor.hide(); if (bed) s.hero.put(...s.nearFree(bed.x + 0.8, bed.z + 0.2), Math.PI / 2); s.hero.hold(null);
     const over1 = (Object.entries(n.pots) as [PotId, DripId][]).map(([a, d]) => ({ a, d, ...byMorning(pot(a), drip(d)) })).filter((w) => w.over > 0), dry = holdsAllNight(n.pots); p.ctx.noticed('number', dry);
     const w = over1[0] ?? { d: 'fast' as DripId, a: (Object.entries(n.pots) as [PotId, DripId][]).find(([, d]) => d === 'fast')?.[0] ?? 'bucket', water: 2.88, over: 0 }, q = drip(w.d); s.look({ x: q.x, y: 0.3, z: q.z, dist: 3.8 }, 1.8); await p.wait(1.6);
     if (dry) await p.say('hero', p.by('No pot ran over. Dry floor!', `Nothing ran over. The quick drip gave ${amount(w.water)} in one night. Only the big bucket could hold that.`));

@@ -49,7 +49,7 @@ export async function playNight(p: HousePlay): Promise<void> {
   p.act = async (id) => {
     const [what, which] = id.split(':');
     if (what === 'window') { await closeWindow(p); n.window = 'stuck'; save(); }
-    else if (what === 'hold') { const m = s.things[which as Hold]; s.hero.hold('pick'); await p.wait(0.5); s.carry(m); if (which === 'broom') m.position.set(0.22, 0.12, 0.3); else if (which === 'stool') m.position.y = 0.62; hear.drag(); n.hand = which as Hold; }
+    else if (what === 'hold') { const m = s.things[which as Hold]; s.hero.hold('pick'); await p.wait(0.5); s.carry(m, which === 'broom' ? [0.14, -0.86, 0.02] : which === 'stool' ? [0, -0.4, 0.1] : [0, 0.02, 0.05]); hear.drag(); n.hand = which as Hold; }
     else if (what === 'try') { n.hand = null; if (await tryIt(p, which as Hold, !n.tried.length)) { n.window = 'tied'; weather(); changed(); await itRains(); } else n.tried.push(which as Hold); }
     else if (what === 'pot') await takePot(which as PotId);
     else if (what === 'drip') await putPot(which as DripId);
@@ -82,16 +82,16 @@ export async function playNight(p: HousePlay): Promise<void> {
   function cold() { if (!n.fire) { hear.whine(); void p.think(p.by(`${dog} is cold. We need a fire!`, `${dog} is shaking. So am I. A fire, before anything else.`)); } }
 
   /* ---- the mattress ---- */
-  async function takeMattress() { s.hero.hold('pick'); await p.wait(0.5); s.drag(); hear.drag(); n.hand = 'mattress'; n.left = null; save(); p.put = { label: '🛏️ Put it down here', go: putMattress }; void p.think(p.by('Where is it dry and warm?', 'Heavy! Now a place that is dry, and close to the stove.')); }
+  async function takeMattress() { s.hero.hold('pick'); await p.wait(0.5); s.rollUp(); hear.drag(); n.hand = 'mattress'; n.left = null; save(); p.put = { label: '🛏️ Put it down here', go: putMattress }; void p.think(p.by('Where is it dry and warm?', 'Heavy! Now a place that is dry, and close to the stove.')); }
   async function putMattress() {
     const at = floorFor(s.hero.at.x, s.hero.at.z); p.put = null; n.hand = null; s.hero.hold(null);
     if (!at) { s.bedAt(null); hear.thud(); save(); await p.say('hero', 'It does not fit here. I put it back on the bed.'); p.hud.mentor.hide(); return; }
     const bad = bedAt(at.x, at.z, roomAt(at.x, at.z), () => true);
     if (bad) {                                                     // it lies there now, and the hero feels why it cannot stay
-      s.bedAt(at); hear.thud(); n.left = [at.x, at.z]; save(); if (bad === 'wet') p.ctx.noticed('logic', false); await s.walk(at.x, at.z); s.hero.hold('sit'); await p.wait(0.7);
+      s.bedAt(at); hear.thud(); n.left = [at.x, at.z]; save(); if (bad === 'wet') p.ctx.noticed('logic', false); await s.walk(at.x, at.z); s.sitDown(at.x, at.z); await p.wait(0.7);
       if (bad === 'wet') { hear.drop('wood'); p.hud.word('PLOC', p.over(s.hero.at, 1.75), { cold: true }); await p.say('hero', p.by('A drop on my nose! Not here.', 'I lie down, and a drop lands on my nose. Not here.')); }
       else { hear.whine(); await p.say('hero', n.fire ? p.by('Brrr! Too far from the fire.', 'I can see my own breath here. Closer to the stove.') : p.by('Brrr! Cold here. Near the stove is better.', 'It is cold here. The only warm place will be near the stove.')); }
-      s.hero.hold(null); p.hud.mentor.hide(); return;
+      s.hero.put(...s.nearFree(at.x + 0.8, at.z + 0.2), Math.PI / 2); s.hero.hold(null); p.hud.mentor.hide(); return;
     }
     s.bedAt(at); hear.thud(); n.bed = [at.x, at.z]; p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();
     await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); await p.say('hero', p.by(`${dog} was first!`, `${dog} is already on it. So it is a good place.`)); p.hud.mentor.hide();
@@ -127,13 +127,13 @@ export async function playNight(p: HousePlay): Promise<void> {
   }
   /** On the bench, at the table where the family always ate. */
   async function eat() {
-    const b = FURNITURE.bench, back = s.nearFree(b.x + 0.2, b.z + 0.5); await s.walk(...back, [b.x, b.z]); s.serve(true); hear.drop('tin', 0.4); s.hero.put(b.x, b.z, Math.PI, 0.4); s.hero.hold('sit'); s.look({ x: b.x + 0.2, y: 0.85, z: b.z - 0.2, dist: 4.3, yaw: 0.8, pitch: 0.36, tall: { x: b.x - 0.25, y: 0.75 } }, 2);
+    const b = FURNITURE.bench, back = s.nearFree(b.x + 0.2, b.z + 0.5); await s.walk(...back, [b.x, b.z]); s.serve(true); hear.drop('tin', 0.4); s.hero.put(b.x, b.z - 0.28, Math.PI); s.hero.hold('sit'); s.look({ x: b.x + 0.2, y: 0.85, z: b.z - 0.2, dist: 4.3, yaw: 0.8, pitch: 0.36, tall: { x: b.x - 0.25, y: 0.75 } }, 2);
     void s.dogTo(FURNITURE.table.x - 1.15, FURNITURE.table.z + 1.1, true, [FURNITURE.table.x - 1.15, FURNITURE.table.z + 0.6]).then(() => s.dog.dogRest('eat')); await p.wait(3); n.eaten = true; changed();
     await p.say('hero', p.by('Our first supper!', 'In four years of school nobody told me that one bowl of soup can feel like a victory.')); await p.say('hero', p.by('I am so tired. Where is it dry and warm?', 'Now my eyes are closing. The beds stand in the cold rooms, under the drops. I need another place.')); p.hud.mentor.hide(); s.serve(false); s.hero.hold(null); s.hero.put(...back, Math.PI); s.look(null);
   }
 
   async function sleep() {
-    const [x, z] = n.bed!; s.hero.hold('sit'); s.look({ x: x + 0.3, y: 0.4, z, dist: 4.2, pitch: 0.7 }, 0.9); void s.dogTo(x + 0.75, z + 0.5, false, [x, z]); p.hud.air.set({ rain: 0.5, wind: 0.2, fire: 0.6 }); await p.wait(1.6);
+    const [x, z] = n.bed!; s.sitDown(x, z); s.look({ x: x + 0.3, y: 0.4, z, dist: 4.2, pitch: 0.7 }, 0.9); void s.dogTo(x + 0.75, z + 0.5, false, [x, z]); p.hud.air.set({ rain: 0.5, wind: 0.2, fire: 0.6 }); await p.wait(1.6);
     await p.say('hero', p.by(`Good night, ${dog}.`, `The perfect course. The perfect plan. And here we are, wet, late, and in the right place. Good night, ${dog}.`), ['🌙']); p.hud.mentor.hide(); n.beat = 'asleep'; save(); await p.hud.dim(true, 2200);
   }
 

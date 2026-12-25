@@ -17,7 +17,7 @@ import { BATTERY, DAY_WH, box, tryBulb, type Bulb } from './bulbs';
 const Y = FLOORS[2];
 export const DIRTY = 0.8;
 /** The whole glass room and the panel outside it, so that everything there is to do can be seen at once. */
-const ROOMY = { ...GLASS_ROOM, x: 0.45, tall: { dist: 8.4, x: 0.55, y: Y + 0.9 } };
+const ROOMY = { ...GLASS_ROOM, x: 0.45, tall: { dist: 9.6, x: 0.75, y: Y + 0.9 } };
 /** The lamp room as somebody finds it who comes up again; `done` = the windows shine and the new bulb is in. */
 export async function lampRoom(ctx: PlayCtx, onOpen: Open, done: boolean): Promise<{ s: Shaft; p: TowerPlay }> {
   const q = await inside(ctx, onOpen), { s, p } = q; s.secondDay(); s.dirt.fill(done ? 0 : DIRTY); s.soiled = done ? 0 : 0.95; if (done) s.lamp.screwIn(); s.stand(2, TOP + 8, STAIR.r, -0.6); p.hud.air.set({ wind: 0.3, sea: 0.5, birds: 0.35 }); s.look(GLASS_ROOM, 1.3); s.cut(); return q;
