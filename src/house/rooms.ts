@@ -160,7 +160,7 @@ function grandparents(m: Mason) {
   bed(m, FURNITURE.bigbed, '#8C5F4A', 2);
   const w = FURNITURE.wardrobe; m.frame(at(w)); m.block('wood', 0, 0.08, 0, w.w, 1.0, w.d, DARK); m.block('wood', 0, 1.08, 0, w.w + 0.08, 0.06, w.d + 0.06); for (const x of [-0.27, 0.27]) { m.block('wood', x, 0.16, w.d / 2, 0.48, 0.84, 0.03); m.shape(BALL, '#A98A4A', spot(x * 0.22, 0.58, w.d / 2 + 0.03, 0.022)); }
   const d = FURNITURE.desk; m.frame(at(d)); m.block('wood', 0, 0.68, 0, d.w, 0.06, d.d); for (const x of [-1, 1]) m.block('wood', x * (d.w / 2 - 0.2), 0, 0, 0.36, 0.68, d.d - 0.08, DARK);
-  m.box('plaster', -0.62, 0.745, -0.22, -0.18, 0.75, 0.12, { tint: '#E6DAB9' }); m.shape(TUBE, '#5A4A3A', spot(0.6, 0.8, 0.12, 0.04, 0.11, 0.04)); m.shape(TUBE, '#A98A4A', spot(0.08, 0.77, 0.12, 0.07, 0.03, 0.07)); books(m, 0.2, 0.74, 0.2, 0.32, 21, 0.2);
+  m.shape(TUBE, '#5A4A3A', spot(0.6, 0.8, 0.12, 0.04, 0.11, 0.04)); m.shape(TUBE, '#A98A4A', spot(0.08, 0.77, 0.12, 0.07, 0.03, 0.07)); books(m, 0.2, 0.74, 0.2, 0.32, 21, 0.2);
   m.frame(null);
 }
 /** What the empty years left: cobwebs of light wood dust, fallen tiles, leaves, broken plaster. */
