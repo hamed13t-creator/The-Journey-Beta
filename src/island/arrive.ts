@@ -43,7 +43,7 @@ export class Arrival {
     const { g } = this;
     for (;;) {
       const p = g.profile, look = normLook(p.look ?? HERO0); heroIs(g.name(), look);
-      if (p.step === 'free') { if (g.story.riddle === 'understood' && !northWaits(g.story.day)) return; this.next(g.story.riddle === 'open' ? 'house' : 'day'); continue; }        // a save from before the first day was built
+      if (p.step === 'free') { if (g.story.riddle === 'understood' && !northWaits(g.story.day)) return; if (litTheLamp(g.story.day)) g.setStory({ out: true }); this.next(g.story.riddle === 'open' ? 'house' : 'day'); continue; }        // a save from before the first day was built
       if (p.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile, grownUps: this.grownUps }); continue; }
       const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
       const menu = this.menu(); this.el.append(menu);
@@ -105,8 +105,8 @@ export class Arrival {
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
   /** The morning after the first three days: a dry bed, clear water, a light that turned all night, and an island to look at. */
   private wake() {
-    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, was = g.quest.waterDone && g.items.some((q) => q.kind === 'shed') /* was out here before the third day was built */, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
-    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: g.quest.shelter || 1, boiled: true, fireLit: true, fedDay: g.farm.day }); if (!was) afterTheDays(g);
+    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
+    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: g.quest.shelter || 1, boiled: true, fireLit: true, fedDay: g.farm.day }); if (!g.story.out) afterTheDays(g);
     g.setProfile({ ...p, start: p.start ?? startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
   }
 }

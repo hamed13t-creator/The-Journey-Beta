@@ -22,7 +22,7 @@ export async function thirdNight(ctx: HouseCtx, onOpen: (p: HousePlay) => void):
     await p.say('hero', p.by('And what is behind the door?', 'Then tell me one thing. What is behind the door?')); await p.say('tamo', p.by('Krrr! Bad line! Krrrr!', 'What did you say? Krrr... the line is... krrrrr... so bad tonight... krrr!')); hear.laugh(); await p.wait(0.4); await p.say('mira', p.by('Tamo, that is you! Good night, dear!', 'Tamo, you are doing that with your mouth. ... Good night, dear. We are so proud of you that he cannot even make a proper krrr.')); hear.hiss(); p.hud.word('krrr', p.over(s.hero.at, 1.7)); await p.wait(0.6);
     s.hero.hold(null); s.dog.joy(1); hear.bark(); await p.say('hero', p.by(`They have a secret, ${ctx.dog}. We will find it!`, `They will not tell us, ${ctx.dog}. Good. Then we will find that out too.`)); mentor.hide(); over();
   };
-  p.free(true); await called; await lastPage(p); p.end();
+  p.free(true); await called; p.begin(); await lastPage(p); p.end();
 }
 async function lastPage(p: HousePlay): Promise<void> {
   const pic = h('canvas') as HTMLCanvasElement; pic.width = pic.height = 240; drawSign(pic.getContext('2d')!, 120, 120, 104, '#f2bd6d'); sfx.badge(); hear.star(7); const rows = LOG.filter(([easy]) => easy || !p.easy);

@@ -34,6 +34,7 @@ import { DOOR, LIGHT, N, footprint, idx, inside, isHome, loadItems, makeTerrain,
 import { Stage } from '../stage/stage';
 import { loadStory, saveStory } from '../story/save';
 import { chooseLook, nextLook, tooSlow } from './quality';
+import { boatSwims } from '../firstday/day';
 
 export function islandGame(root: HTMLElement): () => void {
   clear(root);
@@ -120,7 +121,7 @@ export function islandGame(root: HTMLElement): () => void {
       tapTile, dragGhost: (x, z) => g.build.move(x, z), tapItem: (id) => g.build.select(id),
       mayDrive: g.walk.free, open: (i) => g.walk.open(i), entered: (i) => g.walk.entered(i), parked: () => g.walk.parked(), stuck: (i) => { if (terrain.river[i]) say(DEEP); },
       slow: () => { if (!tooSlow()) return; if (g.busy || g.profile.step !== 'free') { g.view?.soften(); return; } makeView(); say('Switched to the light look so the island moves smoothly.'); },
-    }, chooseLook(), g.story.done);
+    }, chooseLook(), g.story.done, boatSwims(g.story.day));
     v.onTurn = (yaw) => g.walk.pad.turned(yaw);
     v.ghostAt = (x, z) => { const k = g.build.ghost; return !!k && footprint(k.kind, k.x, k.z, k.r, k).some(([a, b]) => a === x && b === z); };
     v.setFog(g.quest.fog); v.setFinds(); v.setGhost(g.build.ghost); if (g.quest.mill) v.setMill(true);

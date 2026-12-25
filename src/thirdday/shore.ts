@@ -30,9 +30,10 @@ export class Slipway {
   at(x: number, y: number, z: number): THREE.Vector3 { this.boat.obj.updateMatrixWorld(); return this.boat.obj.localToWorld(new THREE.Vector3(x, y, z)); }
   get bow() { return this.at(0, 0.95, 2.35); } get stern() { return this.at(0, 0.5, -2.6); }
   private get dry() { return Math.min(1, Math.max(0, (LANE.floats - this.z) / (LANE.floats - LANE.stuck))); }
+  /** Tight, with a mast: from now on she floats upright. */ whole = false;
   private place() {
-    const o = this.boat.obj, k = this.dry, on = this.logs[0].userData.under ? R * 2 : 0, x = LANE.x - (1 - k) * 2, front = this.g.land(x, this.z - 1.9), back = this.g.land(x, this.z + 1.9), y = (front + back) / 2 + KEEL + on, up = Math.atan((front - back) / 3.8);
-    o.position.set(x, Math.max(-0.14, y), this.z); o.rotation.set(-up * k, Math.PI + 0.05 * (1 - k), -0.3 * (1 - k), 'YXZ');
+    const o = this.boat.obj, k = this.whole ? 1 : this.dry, on = this.logs[0].userData.under ? R * 2 : 0, x = LANE.x - (1 - k) * 2, front = this.g.land(x, this.z - 1.9), back = this.g.land(x, this.z + 1.9), y = (front + back) / 2 + KEEL + on, up = Math.atan((front - back) / 3.8);
+    o.position.set(x, Math.max(this.whole ? 0.03 : -0.14, y), this.z); o.rotation.set(-up * this.dry, Math.PI + 0.05 * (1 - k), -0.3 * (1 - k), 'YXZ');
   }
   /** Pulled by a rope from here (or let go). */
   rope(hand: (() => THREE.Vector3) | null) { this.pull = hand; if (!hand) this.lead.hide(); }

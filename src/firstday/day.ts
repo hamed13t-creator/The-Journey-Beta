@@ -12,6 +12,8 @@ export const nextSecond = (day: number): SecondPart | null => SECOND[cleanDay(da
 export const nextThird = (day: number): ThirdPart | null => THIRD[cleanDay(day) - LIT] ?? null;
 /** Did somebody light the lamp with their own bulb and their own wires? */
 export const litTheLamp = (day: number) => day >= LIT;
+/** Is the boat repaired? */
+export const boatSwims = (day: number) => day > LIT;
 /** Somebody who was let out onto the island before the third day was built: it waits for them. */
 export const northWaits = (day: number) => day >= LIT && day < PARTS.length;
 /** What the island has got once so many parts are finished: the first steps of the tower, boards from the workshop, a tight roof, water, and the light. */

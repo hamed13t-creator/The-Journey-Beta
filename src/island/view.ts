@@ -104,7 +104,7 @@ export class IslandView {
   frames = 0;
   private dead = false;
 
-  constructor(private host: HTMLElement, private layer: HTMLElement, private t: Terrain, private ev: ViewEvents, light: boolean, done: RepairId[] = []) {
+  constructor(private host: HTMLElement, private layer: HTMLElement, private t: Terrain, private ev: ViewEvents, light: boolean, done: RepairId[] = [], swims = false) {
     look.light = light;
     this.rn = new THREE.WebGLRenderer({ antialias: !light, powerPreference: 'low-power' });
     this.rn.outputColorSpace = THREE.SRGBColorSpace;
@@ -121,7 +121,7 @@ export class IslandView {
     this.scene.add(this.itemsG, this.decorG, this.ghostG);
     this.land = new Land(t);
     this.buildGround();
-    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t, done); this.home.moor(this.mood.berth, true); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
+    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t, done, swims); this.home.moor(this.mood.berth, true); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
     void loadPeople().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
     void loadBeasts().then((ok) => {                           // swap the simple animals for the real ones
       if (!ok || this.dead) return;
