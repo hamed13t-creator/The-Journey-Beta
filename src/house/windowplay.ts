@@ -6,7 +6,7 @@ import { GALE, GLASS, TRY, leaning, type Hold } from './gale';
 import type { HousePlay } from './houseplay';
 import { BY_PANE, PANE } from './plan';
 
-const V = THREE.Vector3, CLOSE = { x: PANE.x, y: 1.15, z: PANE.z + 0.3, dist: 4.1, yaw: 0.42, pitch: 0.2 }, AT = BY_PANE;
+const V = THREE.Vector3, CLOSE = { x: PANE.x, y: 1.15, z: PANE.z + 0.3, dist: 4.1, yaw: 0.42, pitch: 0.2, tall: { x: PANE.x - 0.27, dist: 4.5 } }, AT = BY_PANE;
 
 export async function comeIn(p: HousePlay): Promise<void> {
   const s = p.inside; s.hero.put(-3.08, 3.6, Math.PI); s.dog.put(-2.75, 3.72, Math.PI); s.look({ x: 0, y: 0.4, z: 0, dist: 14.5 }); s.cut(); await p.hud.dim(true, 10); void p.hud.dim(false, 1600); hear.creak(1.4); await p.wait(1.2);
@@ -15,7 +15,7 @@ export async function comeIn(p: HousePlay): Promise<void> {
 }
 /** The wind throws the window open, and behind it the old tower howls. */
 export async function arrive(p: HousePlay): Promise<void> {
-  const s = p.inside; p.words = false; s.blow(1); s.look({ x: -1.15, y: 1.5, z: -4.6, dist: 3.3, yaw: 0.1, pitch: -0.19 }, 1.5); await p.wait(0.7); hear.thud(); p.hud.word('BANG!', new V(PANE.x, 1.6, PANE.z), { big: true }); gust(p); await p.wait(1.3); hear.thunder(); s.lightning(); await p.wait(1.6);
+  const s = p.inside; p.words = false; s.blow(1); s.look({ x: -1.15, y: 1.5, z: -4.6, dist: 3.3, yaw: 0.1, pitch: -0.19, tall: { dist: 2.32 } }, 1.5); await p.wait(0.7); hear.thud(); p.hud.word('BANG!', new V(PANE.x, 1.6, PANE.z), { big: true }); gust(p); await p.wait(1.3); hear.thunder(); s.lightning(); await p.wait(1.6);
   hear.howl(); s.lightning(); p.hud.word('WHOOOOOO', new V(-1.2, 1.8, -4.2), { big: true, cold: true, ms: 3600 }); await p.wait(1.6); hear.bark(3); void s.dogTo(s.hero.at.x + 0.35, s.hero.at.z + 0.45, true); await p.wait(2.4);
   await p.say('hero', p.by('What was that?', 'What was that? It came from over there. From the old tower.')); hear.howl(0.6); s.lightning(); await p.wait(1.2);
   await p.say('hero', p.by('A sound is made by something. We will find out.', 'My cousin would be back in the boat by now. But every sound is made by something. We will find out what. Not tonight.')); p.hud.mentor.hide(); s.look(null); p.words = true; s.blow(0.6);
