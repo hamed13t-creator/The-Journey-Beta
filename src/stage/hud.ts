@@ -20,7 +20,7 @@ export class Hud {
   private words: { el: HTMLElement; at: THREE.Vector3; until: number }[] = [];
 
   constructor(host: HTMLElement, private ev: HudEvents, voice: boolean, easy: boolean) {
-    this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) this.ev.use(this.near.id); } }) as HTMLButtonElement;
+    this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) { sfx.tap(); this.ev.use(this.near.id); } } }) as HTMLButtonElement;
     const zero = () => { /* the camera of a scene moves by itself */ };
     this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, call: zero });
     this.el = h('div.scene', this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);

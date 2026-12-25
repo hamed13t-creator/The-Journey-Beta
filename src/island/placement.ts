@@ -16,6 +16,9 @@ export type Stage = 'helper' | 'builder' | 'engineer' | 'planner';
 export const STAGE_NAME: Record<Stage, string> = { helper: 'Helper', builder: 'Builder', engineer: 'Engineer', planner: 'Planner' };
 const STAGES: Stage[] = ['helper', 'builder', 'engineer', 'planner'];
 export const stageForAge = (age: number): Stage => (age <= 7 ? 'helper' : age <= 10 ? 'builder' : age <= 14 ? 'engineer' : 'planner');
+/** The four groups the player chooses from. `age` is the age the game reckons with until it knows the player better. */
+export interface Band { id: string; name: string; age: number }
+export const BANDS: Band[] = [{ id: '5-8', name: '5 to 8', age: 7 }, { id: '9-14', name: '9 to 14', age: 10 }, { id: '15-18', name: '15 to 18', age: 16 }, { id: '18+', name: 'Over 18', age: 20 }];
 /** The level a child of this age is expected to reach (1 to 5). */
 export const expectedLevel = (age: number): number => (age <= 6 ? 1 : age <= 8 ? 2 : age <= 10 ? 3 : age <= 13 ? 4 : 5);
 /** The usual age in a school year (Grade 1 = 6), or null when the parent did not say. */
@@ -32,7 +35,7 @@ export interface TaskRun { task: TaskId; level: number; asked: number; best: num
 
 const TASK_OF: Record<Skill, TaskId> = { reading: 'labels', number: 'crates', logic: 'path', memory: 'route' };
 export type Runs = Partial<Record<TaskId, TaskRun>>;
-export interface Who { age?: number; grade?: string }
+export interface Who { age?: number; grade?: string; band?: string }
 export const startTask = (task: TaskId, who: Who): TaskRun => ({ task, level: startLevel(who.age ?? 8, who.grade), asked: 0, best: 0, answers: [] });
 /** The level to use for the next moment of this skill. */
 export const levelNow = (runs: Runs, skill: Skill, who: Who): number => runs[TASK_OF[skill]]?.level ?? startLevel(who.age ?? 8, who.grade);
@@ -43,17 +46,22 @@ export function notice(runs: Runs, skill: Skill, ok: boolean, who: Who, ms = 0):
   return { ...runs, [task]: { ...r, answers: [...r.answers, { level: r.level, ok, ms }], asked: r.asked + 1, best: ok ? Math.max(r.best, r.level) : r.best, level: Math.min(5, Math.max(1, r.level + (ok ? 1 : -1))) } };
 }
 
+/** Everything noticed so far in number sense and logic was above the level of the age. */
+const doingWell = (runs: Runs, who: Who): boolean => { const r = [runs.crates, runs.path].filter((x) => !!x); return r.length > 0 && r.every((x) => x!.level > expectedLevel(who.age ?? 8)); };
+/** The stage before the start is settled. From 9 to 14 is a wide group: it begins gently, and grows as soon as the player shows that they can do more. */
+export const stageSoFar = (runs: Runs, who: Who): Stage => (who.band === '9-14' && doingWell(runs, who) ? 'engineer' : stageForAge(who.age ?? 8));
+
 export interface StartPoint { stage: Stage; levels: Record<Skill, number>; strengths: Skill[]; grow: Skill; at: string }
 
 /**
  * Starting point from what was noticed: the age's stage, one stage lower if number sense and logic were both well below
  * the age. A skill nobody saw yet counts as the level expected from the age and the school year.
  */
-export function startPoint(age: number, runs: Runs, grade?: string, now = new Date()): StartPoint {
+export function startPoint(age: number, runs: Runs, grade?: string, now = new Date(), band?: string): StartPoint {
   const levels = { reading: 0, number: 0, logic: 0, memory: 0 } as Record<Skill, number>;
   for (const t of Object.keys(TASK_SKILL) as TaskId[]) levels[TASK_SKILL[t]] = runs[t] ? runs[t]!.best || runs[t]!.level : startLevel(age, grade);
   const exp = expectedLevel(age);
-  let stage = stageForAge(age);
+  let stage = stageSoFar(runs, { age, band });
   if ((levels.number + levels.logic) / 2 <= exp - 2 && stage !== 'helper') stage = STAGES[STAGES.indexOf(stage) - 1];
   const order = (Object.keys(levels) as Skill[]).sort((a, b) => levels[b] - levels[a] || a.localeCompare(b));
   return { stage, levels, strengths: order.slice(0, 2), grow: order[order.length - 1], at: now.toISOString() };

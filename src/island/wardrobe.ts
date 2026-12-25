@@ -54,7 +54,8 @@ export function assemble(pieces: Piece[], extras: Extra[], bones: string[]): THR
 /** The size and place of a packed head and its eyes, so that hats and glasses made for one head fit all. */
 export interface HeadFit { centre: THREE.Vector3; size: THREE.Vector3; eye: THREE.Vector3 }
 const FITS = new Map<string, HeadFit>();
-export function headFit(name: string): HeadFit {
+export function headFit(who: string): HeadFit {
+  const name = who.replace('hero_', 'head_');                   // a hero's clothes and head are packed apart
   let f = FITS.get(name); if (f) return f;
   const o = packed(name)!, box = new THREE.Box3(), eye = new THREE.Vector3(), v = new THREE.Vector3(), a = o.geo.attributes; let n = 0;
   for (let i = 0; i < a.position.count; i++) {

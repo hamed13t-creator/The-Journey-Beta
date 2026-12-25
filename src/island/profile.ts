@@ -7,21 +7,21 @@ import type { Pet } from './animals';
 import type { StartPoint, TaskId, TaskRun } from './placement';
 
 /** Setting up, the way to the island, and then the open island. */
-export type Step = 'parent' | 'profile' | 'favour' | 'sea' | 'shore' | 'house' | 'free';
-export const STEPS: Step[] = ['parent', 'profile', 'favour', 'sea', 'shore', 'house', 'free'];
-export const INTERESTS: [string, string][] = [['animals', '🐾'], ['machines', '⚙️'], ['plants', '🌱'], ['space', '🚀'], ['building', '🧱'], ['art', '🎨']];
+export type Step = 'profile' | 'favour' | 'sea' | 'shore' | 'house' | 'free';
+export const STEPS: Step[] = ['profile', 'favour', 'sea', 'shore', 'house', 'free'];
 
 export interface Profile {
   v: 1;
   step: Step;
-  consentAt?: string;
+  /** The group the player chose (placement.ts BANDS), and the age the game reckons with. */
+  band?: string;
   age?: number;
   grade?: string;
   readsAlone?: 'yes' | 'no' | 'unsure';
+  /** Minutes a day, set in the parent area; 0 = no limit. */
   limitMin: number;
   nickname?: string;
   look?: Look;
-  interests: string[];
   /** The dog that comes along; the player gives the name. */
   pet?: { kind: Pet; name: string };
   voice: boolean;
@@ -33,7 +33,7 @@ export interface Profile {
 }
 
 const KEY = 'journey.profile.v3';
-export const blank = (): Profile => ({ v: 1, step: 'parent', limitMin: 20, interests: [], voice: true, sound: true, runs: {}, sessions: 0, today: { date: '', ms: 0, extraMin: 0 } });
+export const blank = (): Profile => ({ v: 1, step: 'profile', limitMin: 0, voice: true, sound: true, runs: {}, sessions: 0, today: { date: '', ms: 0, extraMin: 0 } });
 
 export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profile {
   try {
@@ -41,7 +41,7 @@ export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profil
     if (!p || p.v !== 1) return blank();
     const b = blank();
     const pet = p.pet && p.pet.kind === 'dog' && typeof p.pet.name === 'string' ? p.pet : undefined;
-    return { ...b, ...p, pet, step: STEPS.includes(p.step as Step) ? (p.step as Step) : 'parent', today: { ...b.today, ...p.today }, runs: p.runs ?? {}, interests: Array.isArray(p.interests) ? p.interests : [] };
+    return { ...b, ...p, pet, step: STEPS.includes(p.step as Step) ? (p.step as Step) : 'profile', today: { ...b.today, ...p.today }, runs: p.runs ?? {} };
   } catch { return blank(); }
 }
 export function saveProfile(p: Profile, st: Pick<Storage, 'setItem'> = localStorage): void {

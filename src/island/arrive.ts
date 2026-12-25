@@ -11,7 +11,7 @@ import { reveal } from './explore';
 import { heroIs, type Mentor } from './mentor';
 import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
-import { heroSetup, parentSetup } from './setup';
+import { whoAreYou } from './setup';
 import { DOOR, LIGHT, idx } from './world';
 import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
@@ -40,12 +40,11 @@ export class Arrival {
 
   /** Play whatever comes before the open island. */
   async run(): Promise<void> {
-    const { g } = this, setup = { root: g.pages, profile: () => g.profile, save: g.setProfile };
+    const { g } = this;
     for (;;) {
       const p = g.profile, look = normLook(p.look ?? HERO0); heroIs(g.name(), look);
       if (p.step === 'free') return;
-      if (p.step === 'parent') { await parentSetup(setup); continue; }
-      if (p.step === 'profile') { await heroSetup(setup); continue; }
+      if (p.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile, grownUps: this.grownUps }); continue; }
       const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
       const menu = this.menu(); this.el.append(menu);
       if (p.step === 'shore') { await this.dark(true, 0); this.island.open(); await eveningOnTheShore(g, (on, ms) => this.dark(on, ms), (s) => { this.scene = s; }); this.next('house'); menu.remove(); continue; }
@@ -103,6 +102,6 @@ export class Arrival {
   private wake() {
     const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), lit = reveal(g.quest.fog, DOOR.x, DOOR.z, 5);
     g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: 1, boiled: true, fireLit: true, fedDay: g.farm.day });
-    g.setProfile({ ...p, start: startPoint(p.age ?? 8, p.runs, p.grade), step: 'free' });
+    g.setProfile({ ...p, start: startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
   }
 }

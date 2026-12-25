@@ -24,7 +24,9 @@ const TALL = { hero: 1.15, cousin: 1.24, mira: 1.62 };
 /** Dark, but on a phone in daylight one must still see who is there. */
 const DARK = 4.3;
 const HERO_BED = { x: FURNITURE.bedB.x + 0.8, z: FURNITURE.bedB.z + 0.9 };
-export const COUSIN_BED = { x: FURNITURE.bedA.x - 0.32, z: FURNITURE.bedA.z + 0.35 }, DOOR = { x: R.x - R.w / 2 + 0.35, z: -1 }, WINDOW = { x: 2.9, y: 1.5, z: -4 };
+/** The cousin sits on top of the blanket, near the edge. */
+export const COUSIN_BED = { x: FURNITURE.bedA.x - 0.32, z: FURNITURE.bedA.z + 0.35, y: 0.44 };
+export const DOOR = { x: R.x - R.w / 2 + 0.35, z: -1 }, WINDOW = { x: 2.9, y: 1.5, z: -4 };
 /** What the player's finger does: nothing, turn the lamp, or give the ball a push. */
 export type Touching = 'none' | 'lamp' | 'ball';
 
@@ -40,7 +42,7 @@ export class OldRoom extends Place {
   private readonly solid: Rect[] = [...(['bedA', 'bedB', 'chest'] as const).map((k) => FURNITURE[k]), { x: STOOL.x, z: STOOL.z, w: 0.36, d: 0.36 }, ...walls()];
 
   constructor(look: Look) {
-    super(normLook({ ...look, body: 'kid', top: 'tee', tc: '#E3DCC8', bottom: 'pants', bc: '#7FA0A8', extra: 'none', glasses: look.glasses }), { half: { w: 5, d: 4 }, yaw: 0.34, pitch: 0.6, dist: 6.3, y: 0.7, x: [2.1, 3.1], z: [-2.3, -1.4], noDog: true }, TALL.hero);
+    super(normLook({ ...look, body: 'kid', top: 'tee', tc: '#E3DCC8', bottom: 'pants', bc: '#7FA0A8', extra: 'none', hat: look.hat === 'hijab' ? 'hijab' : 'none', glasses: look.glasses }), { half: { w: 5, d: 4 }, yaw: 0.34, pitch: 0.6, dist: 6.3, y: 0.7, x: [2.1, 3.1], z: [-2.3, -1.4], noDog: true }, TALL.hero);
     const s = this.scene, stool = new THREE.Group(), oak = new THREE.MeshStandardMaterial({ color: '#7A5B3C', roughness: 0.9 });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.04, 16), oak); top.position.y = STOOL.high - 0.02; stool.add(top); for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, STOOL.high, 6), oak), a = i * 2.09; l.position.set(Math.cos(a) * 0.11, STOOL.high / 2, Math.sin(a) * 0.11); stool.add(l); }
     stool.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.userData.own = true; m.castShadow = true; } }); stool.position.set(STOOL.x, 0, STOOL.z);
@@ -49,7 +51,7 @@ export class OldRoom extends Place {
     s.background = new THREE.Color('#0B1119'); s.fog = new THREE.Fog('#0B1119', 14, 44); this.out.show(0.2, false);
     this.moon.position.set(3.4, 6, -9); this.moon.castShadow = false; this.warm.castShadow = !quality.light; this.warm.shadow.mapSize.set(512, 512); this.warm.shadow.bias = -0.004;
     this.lamp.scale.setScalar(1.7); this.lamp.visible = false; this.mira.obj.visible = false; this.mira.put(DOOR.x - 0.9, DOOR.z, Math.PI / 2);
-    this.hero.put(HERO_BED.x, HERO_BED.z, 0.6); this.cousin.put(COUSIN_BED.x, COUSIN_BED.z, -Math.PI / 2); this.cousin.hold('sit'); this.cut();
+    this.hero.put(HERO_BED.x, HERO_BED.z, 0.6); this.cousin.put(COUSIN_BED.x, COUSIN_BED.z, -Math.PI / 2, COUSIN_BED.y); this.cousin.hold('sit'); this.cut();
   }
   get lampAt(): V3 { return [STOOL.x, STOOL.high + 0.15, STOOL.z]; }
   /** How well the lamp must point: a wide help for the youngest. */

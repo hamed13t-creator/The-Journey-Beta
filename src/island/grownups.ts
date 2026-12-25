@@ -6,7 +6,7 @@ import { seenShare, type Quest } from './explore';
 import type { Farm } from './farm';
 import { CARDS } from './journal';
 import { readLog, summary } from './log';
-import { SKILL_NAME, STAGE_NAME, type Skill } from './placement';
+import { BANDS, SKILL_NAME, STAGE_NAME, type Skill } from './placement';
 import { FAMILY_NAME, type Family } from './problems';
 import { grownUpQuestion, KEYS_TO_DELETE, localDate, minutesLeft, type Profile } from './profile';
 import { FEELS, loadFeelings, type Photo } from './rhythm';
@@ -48,9 +48,11 @@ export function parentArea(c: GrownupsCtx): void {
     const p = c.profile(), farm = c.farm(), quest = c.quest(), album = c.album(), st = p.start, left = Math.max(0, Math.round(minutesLeft(p)));
     const mins = h('select.ob-input', { 'aria-label': 'Daily play time' }, ...[10, 15, 20, 30, 45, 60, 0].map((m) => h('option', { value: m, selected: m === p.limitMin }, m ? `${m} minutes a day` : 'No limit'))) as HTMLSelectElement;
     mins.addEventListener('change', () => c.save({ ...c.profile(), limitMin: Number(mins.value) }));
+    const reads = h('select.ob-input', { 'aria-label': 'Reads alone' }, ...([['unsure', 'Not sure'], ['yes', 'Yes'], ['no', 'Not yet: short words and pictures']] as const).map(([v, t]) => h('option', { value: v, selected: v === (p.readsAlone ?? 'unsure') }, t))) as HTMLSelectElement;
+    reads.addEventListener('change', () => c.save({ ...c.profile(), readsAlone: reads.value as Profile['readsAlone'] }));
     const page = h('div.ob-page', h('div.ob-card',
       h('div.row.between', h('h1', 'Parent area'), h('button.ob-btn', { type: 'button', onclick: () => page.remove() }, 'Close')),
-      h('p', `${p.nickname ?? 'Your child'}, age ${p.age ?? '?'}. Played today: ${Math.round(p.today.ms / 60000)} min${p.limitMin ? `, ${left} min left` : ''}.`),
+      h('p', `${p.nickname ?? 'Your child'}, age ${BANDS.find((b) => b.id === p.band)?.name ?? p.age ?? '?'}. Played today: ${Math.round(p.today.ms / 60000)} min${p.limitMin ? `, ${left} min left` : ''}.`),
       st ? h('div.ob-report',
         h('h2', `Starting level: ${STAGE_NAME[st.stage]}`),
         h('p', `Strengths: ${st.strengths.map((k) => SKILL_NAME[k]).join(' and ')}. Area to grow: ${SKILL_NAME[st.grow]}.`),
@@ -66,9 +68,11 @@ export function parentArea(c: GrownupsCtx): void {
       h('p.small.muted', 'Repairs teach the safety order (close the valve first, power off first). Children under 12 are always told that this is work for adults in real life.'),
       ...practice(), ...feelings(),
       album.length ? h('button.ob-btn', { type: 'button', onclick: () => albumPage(c.pages, album, () => {}) }, `📷 Island album (${album.length} photos)`) : null,
-      h('label.ob-field', 'Play time ', mins),
+      h('label.ob-field', 'Play time ', mins), h('label.ob-field', 'Reads on their own ', reads),
       h('label.ob-check', toggle(p.voice, (v) => { c.save({ ...c.profile(), voice: v }); c.switched(); }), ' People speak aloud (the phone\'s own voice)'),
       h('label.ob-check', toggle(p.sound, (v) => { c.save({ ...c.profile(), sound: v }); c.switched(); }), ' Sound effects'),
+      h('h2', 'Privacy'),
+      h('ul.ob-list', h('li', 'Everything stays on this device. No account, no real name, no ads, no tracking.'), h('li', 'The name and the age group are never sent anywhere.'), h('li', 'People speak with the phone\'s own voice. No AI service is used in this version.'), h('li', 'This is a test version. Please tell the team what your child liked and did not like.')),
       h('button.ob-btn', { type: 'button', onclick: downloadLog }, '⬇ Download the answers and feelings (JSON)'),
       h('p', h('a', { href: './classic.html' }, 'Open the first beta (Island Workshop)')),
       deleteButton()));

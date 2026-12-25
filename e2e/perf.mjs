@@ -26,7 +26,7 @@ await page.addInitScript(([q, story]) => {
   localStorage.setItem('journey.story.v1', JSON.stringify(story));
   localStorage.setItem('journey.quest.v2', JSON.stringify(q));
   Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
-  localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+  localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: 9, limitMin: 0, nickname: 'Tester', voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
 }, [DONE, AFTER]);
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -69,7 +69,7 @@ const SCENES = [['sea', 'sea', sail], ['house', 'house', none], ['memory', 'hous
 for (const [name, step, begin, story] of SCENES) {
   if (only && !only.split(',').includes(name)) continue;
   const c = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' }), p = await c.newPage();
-  await p.addInitScript(([st, story]) => { if (story) localStorage.setItem('journey.story.v1', JSON.stringify(story)); Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }); localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: st, consentAt: '2026-12-08T00:00:00Z', age: 13, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } })); }, [step, story]);
+  await p.addInitScript(([st, story]) => { if (story) localStorage.setItem('journey.story.v1', JSON.stringify(story)); Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }); localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: st, age: 13, limitMin: 0, nickname: 'Tester', voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } })); }, [step, story]);
   await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 6 }); await p.goto(url); await begin(p);
   await p.waitForFunction(() => window.__island?.scene()?.of?.hud?.stage.info().frames > 3, null, { timeout: 40000 });
   const t = await p.evaluate(() => new Promise((done) => { const out = []; let last = performance.now(); const f = (n) => { out.push(n - last); last = n; if (out.length < 45) requestAnimationFrame(f); else done(out.slice(5).sort((a, b) => a - b)); }; requestAnimationFrame(f); }));

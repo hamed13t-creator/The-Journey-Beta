@@ -1,14 +1,13 @@
 // How a player gets through the opening, scene by scene. Used by the play-throughs and for the films.
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const story = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}'));
 export const scene = (T) => T.until('.scene .stage3d', 60000).then(() => T.step(100));
 
+/** Who are you, and the avatar maker: the youngest keep the travel clothes, the others choose. */
 export async function setUp(T, age) {
-  await T.until('.ob-card input[type=number]'); await T.shot('first-screen');
-  const m = (await T.text('.ob-card')).match(/is (\w+) times (\w+)/), type = (q, v) => T.game(([s, x]) => { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, [q, v]);
-  await type('.ob-card input[type=number]', String(WORDS.indexOf(m[1]) * WORDS.indexOf(m[2]))); await T.click('.ob-card .ob-btn.go');
-  await T.click(`[data-age="${age}"]`); await T.click('#ob-agree'); await T.shot('grown-ups'); await T.click('.ob-card > .ob-btn.go');
-  await T.until('[aria-label=Nickname]'); await type('[aria-label=Nickname]', age % 2 ? 'Zed' : 'Sky'); await T.click('[data-interest=animals]'); await T.click('[data-part=tc]'); await T.step(400); await T.shot('hero'); await T.click('.ob-card > .ob-btn.go');
+  const type = (q, v) => T.game(([s, x]) => { const e = document.querySelector(s); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, [q, v]), band = age <= 8 ? '5-8' : age <= 14 ? '9-14' : age <= 18 ? '15-18' : '18+';
+  await T.until('[data-act=next]'); await T.shot('first-screen'); await T.click('[data-act=next]'); if (!(await T.text('.ob-msg')).includes('Still missing')) throw new Error('an empty page was accepted');
+  await type('[aria-label=Nickname]', age % 2 ? 'Zed' : 'Sky'); await T.click(`[data-band="${band}"]`); await T.click(`[data-body=${age % 2 ? 'm' : 'f'}]`); await T.shot('who-are-you'); await T.click('[data-act=next]');
+  await T.until('.av-view canvas'); await T.step(600); if (age > 8) { await T.click('[data-outfit=summer]'); await T.click('[data-group=bottom]'); await T.click('[data-colour="#4F6B45"]'); await T.click('[data-group=scarf]'); await T.click(`[data-shape=${age > 14 ? 'none' : 'scarf'}]`); } await T.step(700); await T.shot('hero'); await T.click('[data-act=done]');
 }
 export async function sayYes(T) {
   await T.until('.comic .comic-box.on');
@@ -44,7 +43,7 @@ export async function night(T, { leave = false } = {}) {
   await T.until('[data-do=stove].sc-pin');
   if (leave) { await T.reload(); await scene(T); await T.until('[data-do=stove].sc-pin', 90000); }                     // the pots are still where they were put
   await go('stove'); for (const set of [['log'], ['grass'], ['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']]) { await T.until('[data-fuel=grass]', 60000); for (const f of set) await T.click(`[data-fuel=${f}]`); await T.click('[data-act=match]'); if (set.includes('wetlog')) { await T.step(2000); await T.shot('smoke'); } }
-  await go('mattress'); await T.press('.sc-put', 60000); await T.until('.sc-put', 60000); await T.step(300);                // the first place is under a drip or in the way: drag it on
+  await go('mattress'); await T.press('.sc-put', 60000); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.left); await T.shot('not-here'); await go('mattress'); await T.until('.sc-put', 60000); await T.step(300);                // too cold here: it lies there, and is taken again
   await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); await T.shot('dry-corner');
   await go('kettle'); await T.until('[data-do^="fill"].sc-pin'); await T.click('[data-do^="fill"].sc-pin'); await go('kettle:back'); await go('boil');
   await T.press('[data-act=off]'); await T.step(18500); await T.click('[data-act=off]'); await go('drink');                 // too early the first time, then a full minute of rolling water

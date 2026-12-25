@@ -13,7 +13,7 @@ import { sfx } from './sfx';
 import { NEED_INFO, needOf } from './tools';
 
 /** What the buttons do that belong to other parts of the screen. */
-export interface TopActs { zoom(k: number): void; whole(): void; voice(): void; map(): void; bag(): void; journal(): void; album(): void; parents(): void; look(): void; hasAlbum(): boolean }
+export interface TopActs { zoom(k: number): void; whole(): void; voice(): void; map(): void; bag(): void; journal(): void; clothes(): void; album(): void; parents(): void; look(): void; hasAlbum(): boolean }
 /** A phone: little room, so things are folded until they are asked for. */
 export const small = matchMedia('(max-height: 500px), (max-width: 600px)');
 const chip = (text: string, label: string, act: () => void) => h('button.is-chip', { type: 'button', 'aria-label': label, onclick: act }, text) as HTMLButtonElement;
@@ -29,7 +29,7 @@ export class TopBar {
     this.voice = chip('', 'Voice on or off', acts.voice); this.album = chip('📷', 'Photo album', acts.album); this.look = chip('', 'Look of the island', acts.look);
     this.book = chip('📖', 'The notebook', () => { if (!g.busy) void notebook(g); });
     this.menu = chip('☰', 'More', () => this.fold(!this.tools.classList.contains('open'))); this.menu.classList.add('is-menu');
-    const more = h('div.is-more', chip('＋', 'Zoom in', () => acts.zoom(0.8)), chip('－', 'Zoom out', () => acts.zoom(1.25)), chip('⌂', 'Whole island', acts.whole), chip('📔', 'Field Journal', acts.journal), this.album, this.voice, chip('👪', 'Parents', acts.parents), this.look);
+    const more = h('div.is-more', chip('＋', 'Zoom in', () => acts.zoom(0.8)), chip('－', 'Zoom out', () => acts.zoom(1.25)), chip('⌂', 'Whole island', acts.whole), chip('📔', 'Field Journal', acts.journal), chip('👕', 'My clothes', acts.clothes), this.album, this.voice, chip('👪', 'Parents', acts.parents), this.look);
     this.tools = h('div.is-tools', g.build.undoBtn, chip('🗺️', 'Map', acts.map), this.book, chip('🎒', 'My bag', acts.bag), this.menu, more);
     more.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !/^Zoom/.test(b.getAttribute('aria-label')!)) this.fold(false); });
     this.away = (e) => { if (!this.tools.contains(e.target as Node)) this.fold(false); }; document.addEventListener('pointerdown', this.away); small.addEventListener('change', g.refresh);

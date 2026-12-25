@@ -26,10 +26,12 @@ export type Beat = 'needs' | 'howl' | 'carpet' | 'hatch' | 'bed' | 'asleep';
 
 export interface Night {
   pots: Placed; hand: Hand; bed: [number, number] | null;
+  /** Where the mattress was put down although it is no good place to sleep: it waits there. */
+  left: [number, number] | null;
   stove: Fuel[]; fire: boolean; kettle: Kettle; drunk: boolean; lentils: boolean; cups: number; eaten: boolean;
   beat: Beat;
 }
-export const newNight = (): Night => ({ pots: {}, hand: null, bed: null, stove: [], fire: false, kettle: 'empty', drunk: false, lentils: false, cups: 0, eaten: false, beat: 'needs' });
+export const newNight = (): Night => ({ pots: {}, hand: null, bed: null, left: null, stove: [], fire: false, kettle: 'empty', drunk: false, lentils: false, cups: 0, eaten: false, beat: 'needs' });
 
 export const met = (n: Night): Record<Need, boolean> => ({ dry: allCaught(n.pots) && !!n.bed, warm: n.fire, water: n.drunk, food: n.eaten });
 export const allMet = (n: Night) => Object.values(met(n)).every(Boolean);
@@ -86,7 +88,8 @@ export function cleanNight(raw: unknown): Night {
   const n = newNight(), o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const pots = (o.pots ?? {}) as Record<string, unknown>;
   for (const p of ['saucepan', 'stewpot', 'bucket'] as PotId[]) if (DRIPS.some((d) => d.id === pots[p]) && !Object.values(n.pots).includes(pots[p] as DripId)) n.pots[p] = pots[p] as DripId;
-  if (Array.isArray(o.bed) && o.bed.length === 2 && o.bed.every((v) => typeof v === 'number' && Number.isFinite(v))) n.bed = [o.bed[0], o.bed[1]];
+  const spot = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((q) => typeof q === 'number' && Number.isFinite(q)) ? [v[0], v[1]] : null);
+  n.bed = spot(o.bed); n.left = n.bed ? null : spot(o.left);
   n.fire = o.fire === true; if (n.fire) n.stove = ['grass', 'sticks', 'log'];
   if (o.kettle === 'safe' || o.drunk === true) n.kettle = 'safe'; else if (typeof o.kettle === 'string' && o.kettle !== 'empty') n.kettle = 'rain';
   n.drunk = o.drunk === true; n.eaten = o.eaten === true; n.lentils = n.eaten;

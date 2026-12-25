@@ -8,6 +8,7 @@ import '../stage/stage.css';
 import { Arrival } from './arrive';
 import { openMap } from './boardpage';
 import { Builder } from './builder';
+import { avatarPage } from './avatarpage';
 import { albumPage } from './campfire';
 import { didYouKnow, learned, nightfall } from './evening';
 import { FINDS, loadQuest, newQuest, openQuest, saveQuest } from './explore';
@@ -18,10 +19,12 @@ import type { Isle } from './isle';
 import { Jobs } from './jobs';
 import { CARD, dueCards, journalPage, journalQuiz, learn } from './journal';
 import { libraryPage } from './library';
-import { Mentor, wait } from './mentor';
-import { isEasy, notice, stageForAge } from './placement';
+import { heroIs, Mentor, wait } from './mentor';
+import { HERO0, normLook } from './people';
+import { isEasy, notice, stageSoFar } from './placement';
 import { addPlay, loadProfile, localDate, minutesLeft, saveProfile } from './profile';
 import { CARD_NOTE, addPhoto, changes, loadAlbum, noteDid, saveAlbum, storySoFar, timeState } from './rhythm';
+import { quickButtons } from './press';
 import { hush, sound } from './sfx';
 import { bagPage } from './sites';
 import { TopBar } from './topbar';
@@ -50,7 +53,7 @@ export function islandGame(root: HTMLElement): () => void {
       const ch = changes(g.quest, q); let t = q.today; for (const n of ch.notes) t = noteDid(t, g.farm.day, n);        // what was done today, for the evening
       g.quest = t ? { ...q, today: t } : q; saveQuest(g.quest); top?.refresh(); for (const p of ch.photos) takePhoto(p.id, p.caption);
     },
-    stage: () => g.profile.start?.stage ?? stageForAge(g.age()), easy: () => isEasy(g.profile), age: () => g.profile.age ?? 8, name: () => g.profile.nickname ?? 'explorer', dog: () => g.profile.pet?.name ?? 'Pip',
+    stage: () => g.profile.start?.stage ?? stageSoFar(g.profile.runs, g.profile), easy: () => isEasy(g.profile), age: () => g.profile.age ?? 8, name: () => g.profile.nickname ?? 'explorer', dog: () => g.profile.pet?.name ?? 'Pip',
     noticed: (skill, ok, ms) => g.setProfile({ ...g.profile, runs: notice(g.profile.runs, skill, ok, g.profile, ms) }),
     say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
@@ -82,7 +85,7 @@ export function islandGame(root: HTMLElement): () => void {
   top = new TopBar(g, {
     zoom: (k) => g.view?.zoomBy(k), whole: () => g.view?.overview(), map: () => showMap(), bag: () => { if (!g.busy) bagPage(g.jobs.sites); }, look: () => cycleLook(), parents: () => parentArea(grown),
     voice: () => { const on = !(g.profile.voice || g.profile.sound); g.setProfile({ ...g.profile, voice: on, sound: on }); switched(); }, hasAlbum: () => album.length > 0, album: () => albumPage(pages, album, () => {}),
-    journal: () => { if (!g.busy) pages.append(journalPage(g.farm, () => {}, () => pages.append(libraryPage(g.farm.trails, mentor, () => {}, learned(g))))); },
+    clothes: () => { if (!g.busy) void changeClothes(); }, journal: () => { if (!g.busy) pages.append(journalPage(g.farm, () => {}, () => pages.append(libraryPage(g.farm.trails, mentor, () => {}, learned(g))))); },
   });
   root.append(h('div.is-screen', top.el, stage, toast, mentor.el, g.build.bar, g.build.tray, arrival.el, pages));
   function switched() { top?.switched(); if (!g.profile.voice) mentor.hush(); arrival.switched(); }
@@ -102,8 +105,16 @@ export function islandGame(root: HTMLElement): () => void {
   }
   const showMap = () => { if (!g.busy) void openMap({ pages, terrain, voice: () => g.profile.voice, stage: g.stage(), quest: () => g.quest, setQuest: g.setQuest, farm: () => g.farm, saveFarm: g.setFarm, learn: g.learn }, g.profile.step === 'free'); };
 
+  /** Other clothes, on any day. The island is put away meanwhile: two pictures at once are too much for a phone. */
+  async function changeClothes() {
+    const called = (['pet', 'donkey'] as const).filter((w) => g.view?.called(w)); g.view?.destroy(); g.view = null;
+    const look = await avatarPage(pages, normLook(g.profile.look ?? HERO0), { title: 'What do I wear today?', done: 'Put it on ▸', back: '◂ Back' });
+    if (look) { g.setProfile({ ...g.profile, look }); heroIs(g.name(), look); }
+    const v = makeView(); for (const w of called) v.call(w, true);
+  }
+
   /* ---------- the 3D view ---------- */
-  function makeView() {
+  function makeView(): IslandView {
     const old = g.view, cam = old?.camState(), called = (['pet', 'donkey'] as const).filter((w) => old?.called(w)); old?.destroy();
     const v = g.view = new IslandView(stage, layer, terrain, {
       tapTile, dragGhost: (x, z) => g.build.move(x, z), tapItem: (id) => g.build.select(id),
@@ -116,7 +127,7 @@ export function islandGame(root: HTMLElement): () => void {
     v.setLight(g.story.done.includes('tower') ? 1 : 0); g.refresh(); g.walk.show();
     if (old && cam) { v.setCam(cam); v.setSky(...old.mood.sky); v.moor(old.mood.berth, true); } else { v.overview(); v.flyTo(g.quest.at % N, Math.floor(g.quest.at / N) - 1.3, 11, 0); }                     // come home; ⌂ shows the whole island
     for (const w of called) v.call(w, true);
-    top?.switched();
+    top?.switched(); return v;
   }
   function cycleLook() { const name = nextLook(); makeView(); say(`Look: ${name}`); }
   function tapTile(x: number, z: number) {
@@ -129,7 +140,7 @@ export function islandGame(root: HTMLElement): () => void {
   }
 
   /* ---------- the way in, and today's play time ---------- */
-  g.setProfile(g.profile);
+  const usual = quickButtons(); g.setProfile(g.profile);
   void (async () => {
     if (g.profile.step === 'free') makeView(); else g.refresh();
     await arrival.run(); mentor.hide(); g.refresh();
@@ -145,9 +156,9 @@ export function islandGame(root: HTMLElement): () => void {
   let last = performance.now(), warned = false;
   const tick = window.setInterval(() => {
     if (!document.hidden) g.jobs.quiet(15);
-    const now = performance.now(); if (!document.hidden && g.profile.consentAt) g.setProfile(addPlay(g.profile, now - last)); last = now;
+    const now = performance.now(); if (!document.hidden && g.profile.step !== 'profile') g.setProfile(addPlay(g.profile, now - last)); last = now;
     const left = minutesLeft(g.profile), limit = g.profile.limitMin;
-    if (limit > 0 && g.profile.step !== 'parent' && left <= 0) rest();
+    if (limit > 0 && g.profile.step !== 'profile' && left <= 0) rest();
     else if (g.profile.step === 'free' && timeState(limit, left) === 'soon' && !warned) { warned = true; say('🌅 The sun is getting low: a few minutes left today. Finish this job, then end the day at the fire.'); }
   }, 15000);
   /** The play time is over: everything stands still until a grown-up gives more. */
@@ -162,5 +173,5 @@ export function islandGame(root: HTMLElement): () => void {
     items: () => structuredClone(g.items), farm: () => structuredClone(g.farm), busy: () => g.busy, profile: () => structuredClone(g.profile), ghost: () => g.build.ghost && { ...g.build.ghost }, view: () => g.view?.info(), cam: () => g.view?.camState(),
     v3: () => g.view, scene: () => arrival.scene, steer: (x: number, y: number) => g.view?.steer(x, y), snap: () => g.view?.snapshot() ?? '', tileToScreen: (x: number, z: number) => g.view?.tileToScreen(x, z), terrain: () => ({ h: terrain.h.slice(), river: terrain.river.slice(), boat: terrain.boat, spring: terrain.spring }),
   };
-  return () => { clearInterval(tick); top?.destroy(); g.walk.destroy(); mentor.hush(); arrival.end(); g.view?.destroy(); };
+  return () => { clearInterval(tick); usual(); top?.destroy(); g.walk.destroy(); mentor.hush(); arrival.end(); g.view?.destroy(); };
 }
