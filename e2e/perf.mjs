@@ -5,7 +5,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { AFTER, STORY } from './lib/seeds.mjs';
+import { AFTER, NEXT, STORY } from './lib/seeds.mjs';
 
 const DIST = process.env.DIST ?? 'dist', PORT = Number(process.env.PORT) || 4179, url = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '-d', DIST, '-b', '127.0.0.1'], { stdio: 'ignore' });
@@ -64,8 +64,8 @@ await ctx.close();
 }
 
 // the scenes on the same slow phone: the sea, the old house at night, the children's room, and the repairs
-const REPAIRS = ['well', 'roof', 'field', 'workshop', 'port', 'tower'], none = async () => {};
-const SCENES = [['sea', 'sea', sail], ['shore', 'shore', none], ['house', 'house', none], ['memory', 'house', none, { ...STORY, riddle: 'open' }], ...REPAIRS.map((r, i) => [r, 'free', repair, { ...STORY, riddle: 'understood', done: REPAIRS.slice(0, i) }])];
+const REPAIRS = ['well', 'field', 'port', 'tower'], DAY = ['day-way', 'day-hole', 'day-boards', 'day-stairs', 'day-top', 'day-roof', 'day-night'], none = async () => {};
+const SCENES = [['sea', 'sea', sail], ['shore', 'shore', none], ['house', 'house', none], ['memory', 'house', none, { ...STORY, riddle: 'open' }], ...REPAIRS.map((r, i) => [r, 'free', repair, { ...NEXT, done: [...NEXT.done, ...REPAIRS.slice(0, i)] }]), ...DAY.map((r, day) => [r, 'day', none, { ...STORY, riddle: day ? 'understood' : 'remembered', day, done: day > 5 ? NEXT.done : day > 2 ? ['workshop'] : [], tower: day > 3 ? 1 : 0 }])];
 for (const [name, step, begin, story] of SCENES) {
   if (only && !only.split(',').includes(name)) continue;
   const c = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' }), p = await c.newPage();

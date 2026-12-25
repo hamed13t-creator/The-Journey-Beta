@@ -91,6 +91,15 @@ export class Shaft extends Outdoors {
   posts(list: number[]) { this.clearSteps(); const m = new Mason(), y0 = onStairs(GOOD, 0).y; list.forEach((cm, i) => { const deg = STAIR.from + (GOOD + 1 + i) * STAIR.turn, y = y0 + cm / 100; fresh(m, i, y, deg); post(m, deg, y0, y); }); ledge(m, y0); this.trial.add(m.build()); }
   clearSteps() { for (const o of [...this.trial.children]) { o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); o.removeFromParent(); } }
 
+  /** The step after the last good one is rotten: it lies there until a foot tries it, and then it falls down to the floor. */
+  private rot: THREE.Mesh | null = null; get rotten() { const p = this.rot!.position; return { x: p.x, z: p.z }; }
+  weaken() { const deg = STAIR.from + (GOOD + 1) * STAIR.turn, g = new THREE.BoxGeometry(0.3, 0.045, STAIR.wide + 0.1); g.userData.own = true; this.rot = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#7A5D40', roughness: 1 })); this.rot.castShadow = true; this.rot.applyMatrix4(wallAt(deg, STAIR.r + 0.08, onStairs(GOOD + 1, 0).y - 0.022)); this.scene.add(this.rot); }
+  async crumble() { const m = this.rot!, from = m.position.clone(), [x, z] = spot(228, 1.0), to = new V(x, 0.04, z); await this.over(0.75, (k) => { m.position.lerpVectors(from, to, k); m.position.y = from.y + (to.y - from.y) * k * k; m.rotation.x += 0.09; m.rotation.z += 0.05; }); m.rotation.set(0, 0.6, 0); }
+  pick() { this.rot!.visible = false; }
+  /** The notebook lies on the old trunk, between the bottles. */
+  readonly book = notebook();
+  shelve() { const [x, z] = at('trunk'); this.book.position.set(x + 0.13, FLOORS[1] + 0.5, z + 0.04); this.book.rotation.y = 0.5; this.scene.add(this.book); }
+
   /* ---------- the wall that howls ---------- */
   /** How close the hero is to the crack (metres). */
   get toCrack() { const [x, z] = spot(CRACK, R); return Math.hypot(this.hero.at.x - x, this.hero.at.z - z); }
@@ -160,6 +169,10 @@ function chart(): THREE.Texture {
   g.fillStyle = '#B79F6B'; g.strokeStyle = '#5E4B2E'; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2, r = 44 + Math.sin(a * 3) * 9 + Math.sin(a * 5 + 1) * 6; g[i ? 'lineTo' : 'moveTo'](95 + Math.cos(a) * r, 140 + Math.sin(a) * r * 1.25); } g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#6B5738'; g.font = '11px serif'; for (let i = 0; i < 22; i++) { const x = chance(i) * 180, y = chance(i * 3) * 290; if (Math.hypot(x - 95, y - 140) > 66) g.fillText(String(4 + Math.floor(chance(i * 7) * 60)), x, y); } g.strokeStyle = '#7C2F24'; g.beginPath(); g.arc(150, 258, 18, 0, 7); g.moveTo(150, 234); g.lineTo(150, 282); g.moveTo(126, 258); g.lineTo(174, 258); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** A thick book with a red ribbon and a folded sheet that looks out of it. */
+function notebook(): THREE.Group {
+  const g = grp(); add(BOX(0.2, 0.012, 0.27), M('#5E3A28'), 0, 0.006, 0, g); add(BOX(0.185, 0.035, 0.255), M('#EADDBD'), 0.004, 0.03, 0, g); add(BOX(0.2, 0.012, 0.27), M('#6B4330'), 0, 0.053, 0, g); add(BOX(0.05, 0.006, 0.2), M('#F4EAD0'), 0.11, 0.034, 0.02, g); add(BOX(0.012, 0.004, 0.32), M('#C4553A'), -0.04, 0.061, 0.02, g); bake(g); return g;
 }
 /** An old bottle of green glass; `water` = how full it is. */
 function bottle(r: number, tall: number, water: number): THREE.Group {

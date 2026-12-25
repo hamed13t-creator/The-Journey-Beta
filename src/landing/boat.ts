@@ -27,6 +27,8 @@ export class Berth {
   hold(hand: THREE.Vector3 | null) { this.end = hand; this.rope.visible = true; }
   /** The great wave rolls in now. */
   strike() { this.since = 0; }
+  /** The day after: it lies where the wave left it. */
+  lie() { this.since = 99; this.coming = this.loose = this.away = this.far = 0; this.rough = 0.3; this.hold(null); this.update(0, 0); }
   /** What the sea does with the boat now (rules.ts swell). */
   get wave() { return swell(this.now); }
 

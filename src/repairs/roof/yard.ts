@@ -8,7 +8,7 @@ import type { Spot } from '../../island/nature';
 import type { Look } from '../../island/people';
 import { lighthouse } from '../../island/tower3d';
 import { Mason } from '../../stage/mason';
-import { AFTERNOON, Outdoors, RAINY, chance, meadow, tufts } from '../../stage/outdoors';
+import { AFTERNOON, type Dusk, Outdoors, RAINY, chance, meadow, tufts } from '../../stage/outdoors';
 import { ease } from '../../stage/stage';
 import { partOf } from '../../stage/village';
 import { EAVE, type Laid } from './rules';
@@ -32,7 +32,7 @@ export class RoofYard extends Outdoors {
   private tile = tileShape();
 
   constructor(look: Look, readonly rows: number, readonly cols: number) {
-    super(look, { half: { w: 9, d: 9 }, yaw: 0.35, pitch: 0.36, dist: 9.4, y: 1.7, x: [-2.5, 3.4], z: [4.2, 6.5], fov: [32, 46] }, { hour: AFTERNOON, paint: meadow((x, z) => (Math.abs(x + 3.05) < 0.8 && z > 4 ? 0.8 : 0) + Math.max(0, 0.9 - Math.hypot(x - 2.6, z - 5.4) * 0.45)), plants: plants() });
+    super(look, { half: { w: 9, d: 9 }, yaw: 0.35, pitch: 0.36, dist: 9.4, y: 1.7, x: [-2.5, 3.4], z: [4.2, 6.5], fov: [32, 46] }, { hour: AFTERNOON, height: hills, paint: meadow((x, z) => (Math.abs(x + 3.05) < 0.8 && z > 4 ? 0.8 : 0) + Math.max(0, 0.9 - Math.hypot(x - 2.6, z - 5.4) * 0.45)), plants: plants() });
     const s = this.scene, w = (cols * TILE.w) / 2, d = (rows * TILE.row) / 2 * Math.cos(SLOPE); this.solid.push({ x: 0, z: 0, w: 10.4, d: 8.7 });
     this.house = oldHouse(HOLES.filter((h) => h !== 'slow'), (p) => p.z > 0 && Math.abs(p.x - HOLE.x) < w - 0.02 && Math.abs(p.z - HOLE.z) < d - 0.02); s.add(this.house); const door = partOf('door', '#C9A67E'); door.position.set(-3.58, 0, 4.02); door.scale.set(0.95, 1, 1); s.add(door);
     for (const [x, w] of [[-1.05, 1.2], [1.75, 1.4]]) { const g = new THREE.PlaneGeometry(w, 1.15); g.userData.own = true; const l = new THREE.Mesh(g, this.lamp); l.position.set(x, 1.5, 3.76); s.add(l); }          // the lamp in the kitchen, in the evening
@@ -84,7 +84,9 @@ export class RoofYard extends Outdoors {
   }
   /** Water from the ridge: in the columns of `bad` it runs in at that row, everywhere else it runs over the tiles and off. */
   pour(bad: { row: number; col: number }[]) { this.flow = Array.from({ length: 84 }, (_, i) => { const col = i % this.cols, b = bad.filter((q) => q.col === col).sort((a, c) => a.row - c.row)[0]; return { t: -chance(i * 3) * 1.5, col, stop: b ? b.row + 0.5 : Infinity, wob: chance(i * 5) - 0.5 }; }); }
-  storm(k: number) { this.wet = k; this.rain.visible = k > 0; this.rain.material.uniforms.uK.value = 0.55; this.dusk(RAINY, k); this.lamp.opacity = k * 0.9; }
+  /** An evening under heavy clouds, before the first drop. */
+  late(k: number) { this.wet = k; this.dusk(SUNDOWN, 1); this.sun.color.set('#FFB47C'); this.lamp.opacity = k * 0.8; }
+  storm(k: number) { this.wet = k; this.sun.color.set('#C9D3DC'); this.rain.visible = k > 0; this.rain.material.uniforms.uK.value = 0.55; this.dusk(RAINY, k); this.lamp.opacity = k * 0.9; }
 
   protected live(dt: number, t: number) {
     super.live(dt, t); if (this.pushX) this.move(-this.pushX * dt * 0.9); this.rain.material.uniforms.uT.value = t;
@@ -93,6 +95,10 @@ export class RoofYard extends Outdoors {
     const target = 3.5 - this.wet * 2.1; this.sun.intensity = ease(this.sun.intensity, target, 1.5, dt);
   }
 }
+/** The last hour of light, with the clouds already over the mountain. */
+const SUNDOWN: Dusk = { top: '#3C4F68', low: '#C99A78', glow: '#A8552C', night: 0.5, hemi: ['#CDC0C4', 0.92] };
+/** Behind the garden the land goes up to the mountain, and down to the sea in front. */
+const hills = (x: number, z: number) => { const back = Math.min(1, Math.max(0, (Math.hypot(x, Math.min(z, 0) * 1.1) - 17) / 26)); return z > 14 ? 0 : back * back * (3 - 2 * back) * (9 + 5 * Math.sin(x * 0.11 + 1.3) + 3 * Math.sin(x * 0.29 - z * 0.17)) * Math.min(1, (14 - z) / 16); };
 /** A roof tile: a shallow arch of clay, a little wider at its lower end. */
 function tileShape(): THREE.BufferGeometry {
   const arc = 1.5, r = TILE.w / (2 * Math.sin(arc / 2)), g = new THREE.CylinderGeometry(r, r, TILE.long, 7, 1, true, -arc / 2, arc), inner = new THREE.CylinderGeometry(r - 0.02, r - 0.02, TILE.long, 7, 1, true, -arc / 2, arc);

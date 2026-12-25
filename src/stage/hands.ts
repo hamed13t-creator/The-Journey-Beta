@@ -1,6 +1,6 @@
 /** What two hands need on a phone: a button to hold, a choice of things to take, and a small sign that shows how far the work is. */
 import { h } from '../game/dom';
-import type { Who } from '../island/mentor';
+import type { Mentor, Who } from '../island/mentor';
 import type { Place } from './place';
 import type { Play, PlayCtx } from './play';
 
@@ -20,7 +20,7 @@ export async function holdUntil(p: Any, icon: string, label: string, name: strin
   const b = holdButton(p, icon, label, name); let t = p.clock; try { for (;;) { await p.wait(1 / 60); const dt = p.clock - t; t = p.clock; if (step(b.held() ? dt : 0)) return; } } finally { b.end(); }
 }
 /** Take one of several things. */
-export function choose<T extends string>(p: Any, who: Who, text: string, items: { id: T; icon: string; name: string; off?: boolean }[]): Promise<T> {
+export function choose<T extends string>(p: { hud: { mentor: Mentor } }, who: Who, text: string, items: { id: T; icon: string; name: string; off?: boolean }[]): Promise<T> {
   return new Promise((done) => {
     void p.hud.mentor.say(who, text, [], h('div.mt-extra.col', h('div.sc-fuel' + (items.length === 3 ? '.foods' : items.length === 2 ? '.two' : ''), ...items.map((q) => h('button.sc-item', { type: 'button', 'data-take': q.id, disabled: !!q.off, onclick: () => { p.hud.mentor.hide(); done(q.id); } }, h('span', q.icon), q.name)))));
   });

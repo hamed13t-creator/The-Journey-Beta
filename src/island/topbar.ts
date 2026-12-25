@@ -43,7 +43,7 @@ export class TopBar {
   refresh() {
     const { g } = this, { farm, quest } = g, free = g.profile.step === 'free'; this.el.hidden = !free; if (!free) return;
     this.sub.textContent = `Day ${farm.day} · ${seasonOf(farm.day) === 'rainy' ? '🌧️ rainy' : '☀️ dry'} season${farm.drought ? ' · drought' : ''}`;
-    this.title.setAttribute('aria-expanded', String(this.open)); this.title.setAttribute('aria-label', `Day ${farm.day}: ${this.open ? 'hide' : 'show'} the plan of today`); this.board.hidden = this.plan.hidden = !this.open; this.book.hidden = g.story.riddle !== 'understood';
+    this.title.setAttribute('aria-expanded', String(this.open)); this.title.setAttribute('aria-label', `Day ${farm.day}: ${this.open ? 'hide' : 'show'} the plan of today`); this.board.hidden = this.plan.hidden = !this.open;
     const goals = g.walk.board(), need = needOf(quest.fedDay ?? 0, quest.house?.day ?? 0, farm.day), info = NEED_INFO[need];
     this.board.replaceChildren(...goals.map((b) => h('button.is-goalchip', { type: 'button', 'data-goal': b.goal, 'data-state': b.state, 'aria-label': `${GOAL_INFO[b.goal].name}: ${b.next}`, onclick: () => g.pages.append(boardPage(goals, seenShare(g.terrain, quest.fog), this.acts.map)) }, h('span', GOAL_INFO[b.goal].emoji), h('i', { 'aria-hidden': 'true' }))),
       h('button.is-goalchip.need', { type: 'button', 'data-need': need, 'aria-label': info.text, onclick: () => g.say(info.text) }, h('span', info.emoji)));

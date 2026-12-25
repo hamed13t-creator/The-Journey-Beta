@@ -7,6 +7,10 @@ export interface Hour {
   sky: string; ground: string; hemiK: number; fog: [number, number]; /** 0 = small waves, 1 = a storm. */ wild: number;
 }
 export const DAY: Hour = { top: '#4F8DB8', low: '#CBDDE1', glow: '#5C4A2C', night: 0, dark: 0, sun: '#FFE3B4', sunK: 3.3, from: [0.62, 0.55, 0.5], sky: '#D8E8F4', ground: '#8E8460', hemiK: 1.55, fog: [130, 900], wild: 0 };
+/** The first hours after the storm, the end of a long afternoon, and an evening that brings rain. */
+export const MORNING: Hour = { ...DAY, top: '#5A97BF', low: '#D9DFD6', glow: '#7A5A30', sun: '#FFDDA6', sunK: 3.1, from: [0.85, 0.36, 0.2], fog: [90, 760] };
+export const LATE: Hour = { ...DAY, top: '#4E7FA8', low: '#E2D2B4', glow: '#8A5A2C', sun: '#FFCB86', sunK: 3.2, from: [-0.72, 0.36, 0.42], sky: '#E6DFD6', hemiK: 1.45, fog: [110, 820] };
+export const DUSK: Hour = { top: '#3C4F68', low: '#C99A78', glow: '#A8552C', night: 0.55, dark: 0.3, sun: '#FFA566', sunK: 1.9, from: [-0.8, 0.2, 0.3], sky: '#C2B8C4', ground: '#7C6F5E', hemiK: 1.4, fog: [60, 520], wild: 0.45 };
 /** The last light of a day on which a storm comes in from the sea. */
 export const STORM: Hour = { top: '#27333F', low: '#5C6C76', glow: '#1B1410', night: 0.95, dark: 0.6, sun: '#9FB8CC', sunK: 1.15, from: [-0.42, 0.4, 0.6], sky: '#AFC2D0', ground: '#7C7A6C', hemiK: 1.65, fog: [22, 300], wild: 1 };
 

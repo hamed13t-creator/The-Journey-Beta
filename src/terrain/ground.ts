@@ -21,11 +21,13 @@ const NONE: never[] = [];
 const local = (o: { x: number; z: number; turn: number }, x: number, z: number): [number, number] => { const c = Math.cos(o.turn), s = Math.sin(o.turn), a = x - o.x, b = z - o.z; return [a * c - b * s, a * s + b * c]; };
 
 export class Ground {
-  private rocks = new Buckets<Rock>(); private decks = new Buckets<Deck>(); private walls = new Buckets<Wall>(); private posts = new Buckets<Post>();
+  private rocks = new Buckets<Rock>(); private decks = new Buckets<Deck>(); private walls = new Buckets<Wall>(); private houses: Wall[] = []; private posts = new Buckets<Post>();
   constructor(readonly w: number, readonly d: number, readonly x0: number, readonly z0: number, readonly h: Float32Array) {}
   addRock(r: Rock) { this.rocks.put(r.x, r.z, r.shape.r * r.s, r); }
   addDeck(d: Deck) { this.decks.put(d.x, d.z, Math.hypot(d.w, d.d) / 2, d); }
-  addWall(w: Wall) { this.walls.put(w.x, w.z, Math.hypot(w.w, w.d) / 2 + 0.5, w); }
+  addWall(w: Wall) { this.walls.put(w.x, w.z, Math.hypot(w.w, w.d) / 2 + 0.5, w); if (Math.min(w.w, w.d) > 2.5) this.houses.push(w); }
+  /** Is this point inside a building (or nearer than a hand to its walls)? */
+  indoors(x: number, y: number, z: number): boolean { return this.houses.some((o) => { if (y > o.y1 + 0.3 || y < o.y) return false; const [a, b] = local(o, x, z); return Math.abs(a) < o.w / 2 + 0.3 && Math.abs(b) < o.d / 2 + 0.3; }); }
   addPost(p: Post) { this.posts.put(p.x, p.z, p.r + 0.5, p); }
 
   /** Height of the bare ground (below 0: under the sea). */

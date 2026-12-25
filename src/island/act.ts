@@ -14,6 +14,8 @@ export interface DialOpts {
   unit?: string;
   /** No digits: the pile is the number (ages 5 to 7 and children who do not read alone). */
   pictures?: boolean;
+  /** A length is not a pile of things: the scene itself shows it. */
+  bare?: boolean;
   /** A short live line under the pile ("Dusty looks happy"). It must not give the answer away to older explorers. */
   live?: (n: number) => string;
   go: string;
@@ -47,7 +49,7 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
     const more = h('button.dl-btn', { type: 'button', 'data-act': 'more', 'aria-label': 'One more' }, '+');
     held(less, -st); held(more, st);
     const go = h('button.mt-btn.go.big', { type: 'button', 'data-act': 'go', onclick: () => done(n) }, o.go);
-    m.say(who, text, [], h('div.mt-extra.col.dl', o.look ?? null, pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
+    m.say(who, text, [], h('div.mt-extra.col.dl', o.look ?? null, o.bare ? null : pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
     set(n, true);
   });
 }

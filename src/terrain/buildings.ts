@@ -30,7 +30,10 @@ export class Buildings {
 
   /** 0 = the door of the house is shut, 1 = wide open; it moves on stiff hinges. */
   push(k: number) { this.want = -1.45 * k; } private want = 0;
+  /** The same for the door of the lighthouse. */
+  open(k: number, now = false) { this.gate = -1.75 * k; if (now) this.light.leaf.rotation.y = this.gate; } private gate = 0;
   tick(dt: number, time: number) {
+    const leaf = this.light.leaf.rotation; leaf.y = ease(leaf.y, this.gate, 4, dt);
     if (this.lit) { this.spin += dt; this.light.lamp.rotation.y = this.spin; } this.ajar = ease(this.ajar, this.want, 5, dt); this.door.rotation.y = this.ajar;
     const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(time * 5 + p.getX(i) * 4) * 0.12 * p.getX(i)); p.needsUpdate = true;
   }

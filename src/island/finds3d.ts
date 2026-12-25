@@ -158,10 +158,3 @@ export function steppingStones(): THREE.Group {
   return g;
 }
 
-/** A bouncing "go here" arrow. */
-export function beacon(): THREE.Group {
-  const g = grp();
-  const m = new THREE.MeshBasicMaterial({ color: '#FFD23F' });
-  add(CONE(0.16, 0.32, 4), m, 0, 0, 0, g).rotation.x = Math.PI;
-  return g;
-}

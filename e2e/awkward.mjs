@@ -2,7 +2,8 @@
 // deletes everything. Nothing may get stuck. Run after `BASE=/ npm run build`: node e2e/awkward.mjs   (ONLY=wake,supper PORT=4195)
 import { serve, player, ok, failures } from './lib/play.mjs';
 import { shoreWalk } from './lib/opening.mjs';
-import { AFTER, profile } from './lib/seeds.mjs';
+import { door, evening } from './lib/firstday.mjs';
+import { AFTER, NEXT, STORY, profile } from './lib/seeds.mjs';
 
 const POTS = { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, BED = [-3.1, 0.4], MORNING = { woke: false, looked: [], read: false, called: false };
 const night = (more) => ({ 'journey.story.v1': { v: 1, night: { beat: 'needs', pots: POTS, bed: BED, fire: true, stove: ['log'], kettle: 'safe', drunk: true, eaten: true, lentils: true, ...more }, morning: MORNING } });
@@ -84,6 +85,35 @@ for (const [x, z] of [[-95, 83], [30, 83]]) { await T.game((p) => { void window.
     await go('look:ball'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).morning.looked.length === 5, 30000); await T.reload(); await T.until('[data-do=letter].sc-pin', 60000); ok(!(await T.has('[data-do^=look].sc-pin')), `${n}: after closing the game nothing is searched twice, and the dog still waits at the bed`);
     await go('letter'); await T.until('[data-act=fold]', 60000); await T.step(3000); await T.click('[data-act=fold]'); await T.until(two, 60000); ok((await state()).read && !(await state()).called, `${n}: the letter was read, and the call has begun`);
     await T.reload(); await T.until(two, 90000); await T.click(two); await T.until('[data-do=nail].sc-pin', 90000); ok((await state()).called && await T.has('[data-do=out].sc-pin'), `${n}: closed in the middle of the call, the radio calls again, and then every way is open`);
+  }],
+  /** The first day: stands still, wanders off, falls into the sea, and closes the game after the hard work at the door. */
+  quietday: [profile(8, 'day'), { 'journey.story.v1': STORY }, async (T, n) => {
+    const at = () => T.game(() => { const b = window.__island.scene().of.isle.body; return [b.x, b.z, b.y]; }), day = async () => (await saved(T, 'journey.story.v1')).day ?? 0; await T.until('[data-do=the-tower].sc-pin', 60000); await T.step(24000);
+    ok(/arrow|only have to walk/.test(await T.text('.mt.on .mt-text')), `${n}: who stands still gets help ("${await T.text('.mt.on .mt-text')}")`); ok(await T.game(() => { const o = window.__island.scene().of.isle, d = o.pal.dog.at; return Math.hypot(d.x - o.body.x, d.z - o.body.z) > 3; }), `${n}: and the dog ran ahead`);
+    for (const [x, z, name] of [[0, 60, 'the field'], [-32, 0, 'the mountain'], [-32, 60, 'the wall of the house'], [-50, 100, 'the sea']]) { await T.game((p) => { void window.__island.scene().of.isle.walk([p]); }, { x, z }); await T.step(15000); const a = await at(), c = await T.game(() => { const p = window.__island.scene().of.isle.camera.position; return [p.x, p.z]; }); ok(Math.hypot(a[0] + 58, a[1] - 96) < 83 && a[2] > -1 && !(Math.abs(c[0] + 32) < 5.1 && Math.abs(c[1] - 60) < 4.1), `${n}: going to ${name} ends at ${a[0].toFixed(0)}, ${a[1].toFixed(0)}, height ${a[2].toFixed(1)}, and the camera stays out of the house`); }
+    for (let k = 0; k < 4 && !(await T.has('[data-do=pull-the-door]')); k++) { if (await T.has('[data-act=goal]')) await T.press('[data-act=goal]'); await T.step(16000); } await T.until('[data-do=pull-the-door]'); ok(true, `${n}: a tap on the arrow leads to the tower, also from there`);
+    await T.click('[data-do=pull-the-door]'); await T.step(1500); await T.reload(); await T.until('[data-do=the-tower].sc-pin', 60000); ok(await day() === 0, `${n}: closed before the door was open, the day begins again at the house`); await T.press('[data-do=the-tower].sc-pin'); await door(T); await T.until('[data-do=stairs].sc-pin', 60000); ok(await day() === 1, `${n}: the open door is saved`);
+    await T.reload(); await T.until('[data-do=stairs].sc-pin', 60000); ok(true, `${n}: and who comes back stands in the tower`);
+  }],
+  /** With both arms full: jumps, falls into the water, and still brings the boards up. */
+  porter: [profile(13, 'day'), { 'journey.story.v1': { ...STORY, riddle: 'understood', day: 3, done: ['workshop'] } }, async (T, n) => {
+    const arms = () => T.game(() => window.__island.scene().of.isle.pose); await T.until('[data-do=the-tower].sc-pin', 60000); ok(await arms() === 'carry', `${n}: the boards are in both arms`); for (let k = 0; k < 3; k++) { await T.p.keyboard.press('Space'); await T.step(900); } ok(await arms() === 'carry', `${n}: also after a jump`);
+    await T.game(() => { void window.__island.scene().of.isle.walk([{ x: -40, z: 92 }]); }); await T.step(20000); ok(await arms() === 'carry', `${n}: and after a bath`); await T.shot('wet-boards'); await T.press('[data-do=the-tower].sc-pin'); await T.until('[data-do=boards].sc-pin', 120000); ok(true, `${n}: they arrive in the tower`);
+  }],
+  /** The map with a finger and with the arrow keys; closed in the middle, it is unfolded again. */
+  chart: [profile(13, 'day'), { 'journey.story.v1': { ...STORY, riddle: 'understood', day: 4, done: ['workshop'], tower: 1 } }, async (T, n) => {
+    const turn = () => T.game(() => parseFloat(document.querySelector('.ch-sheet').style.getPropertyValue('--turn'))), up = async () => { for (let i = 0; i < 3; i++) await T.press('.sc-act[data-do=switch]', 60000); await T.press('[data-do=the-railing].sc-pin', 60000); await T.until('.chart.on [data-act=fits]', 90000); await T.step(900); };
+    await up(); const a = await turn(), b = await T.game(() => { const r = document.querySelector('.ch-sheet').parentElement.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, Math.min(r.width, r.height) * 0.3]; }); await T.p.mouse.move(b[0] + b[2], b[1]); await T.p.mouse.down(); await T.p.mouse.move(b[0], b[1] + b[2], { steps: 8 }); await T.p.mouse.up(); const c = await turn(); ok(Math.abs(((c - a - 90 + 540) % 360) - 180) < 8, `${n}: a quarter turn of the finger is a quarter turn of the paper (${a.toFixed(0)} to ${c.toFixed(0)})`);
+    await T.reload(); await up(); for (let i = 0; i < 80 && Math.abs((((await turn()) + 34 + 540) % 360) - 180) > 6; i++) await T.p.keyboard.press('ArrowRight'); await T.click('[data-act=fits]'); await T.until('.ch-pin', 30000); ok(true, `${n}: the arrow keys turn it until it fits, also after closing the game`); ok(!(await T.has('.chart [data-act=fold]:not([hidden])')), `${n}: it stays open until some places were looked at`);
+    const over = await T.game(() => { const r = [...document.querySelectorAll('.ch-pin')].map((e) => e.getBoundingClientRect()); let least = 999; r.forEach((p, i) => r.slice(i + 1).forEach((q) => { least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y) - p.width); })); return least; }); ok(over > -6, `${n}: every sign on the map can be touched (${over.toFixed(0)} px between the nearest two)`);
+    for (const id of ['well', 'salt', 'wood']) { await T.click(`[data-place=${id}]`); await T.step(1500); } await T.click('.chart [data-act=fold]'); await T.until('[data-take=roof]', 60000); ok(!(await T.has('.chart.on')), `${n}: folded, and the clouds come`);
+  }],
+  /** Closed in the rain after the roof: the roof stays done. A save from before this day was built also finds its way. */
+  secondnight: [profile(9, 'day'), { 'journey.story.v1': { ...NEXT, day: 6, done: ['roof', 'workshop'] } }, async (T, n) => {
+    await T.until('[data-do=radio].sc-pin', 60000); await T.press('[data-do=radio].sc-pin'); await T.step(1500); await T.reload(); await T.until('[data-do=radio].sc-pin', 60000); ok(true, `${n}: closed in the middle of the call, the radio waits again, and nobody climbs on the roof twice`); await evening(T); await T.when(() => window.__island.profile().step === 'free' && window.__island.view(), 60000); ok((await saved(T, 'journey.story.v1')).day === 7, `${n}: the first day is over`);
+  }],
+  oldsave: [profile(10, 'free'), { 'journey.story.v1': { ...STORY, day: undefined, hints: 2 } }, async (T, n) => {
+    await T.until('[data-do=the-tower].sc-pin', 90000); ok((await T.game(() => window.__island.profile().step)) === 'day', `${n}: who was looking for the light on the old island now walks to it`);
   }],
   /** Other clothes in the middle of the game. */
   clothes: [profile(13, 'free', { look: { body: 'm', top: 'ranger', tc: '#245F6B', extra: 'backpack' } }), { 'journey.story.v1': AFTER }, async (T, n) => {

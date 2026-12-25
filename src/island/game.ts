@@ -55,7 +55,7 @@ export function islandGame(root: HTMLElement): () => void {
     },
     stage: () => g.profile.start?.stage ?? stageSoFar(g.profile.runs, g.profile), easy: () => isEasy(g.profile), age: () => g.profile.age ?? 8, name: () => g.profile.nickname ?? 'explorer', dog: () => g.profile.pet?.name ?? 'Pip',
     noticed: (skill, ok, ms) => g.setProfile({ ...g.profile, runs: notice(g.profile.runs, skill, ok, g.profile, ms) }),
-    say, goal: (text, at) => { goalLine.textContent = text ?? ''; goalLine.classList.toggle('on', !!text); g.view?.setBeacon(at ?? null); },
+    say,
     learn: (id) => { const r = learn(g.farm, id, localDate()); if (!r.isNew) return; g.setFarm(r.farm); g.note(`${CARD_NOTE}: ${CARD[id].title}`); say(`📔 New Field Journal card: ${CARD[id].title}`); },
     note: (text) => { g.quest = { ...g.quest, today: noteDid(g.quest.today, g.farm.day, text) }; saveQuest(g.quest); },
     photo: (id, caption) => takePhoto(id, caption), enter: (place) => arrival.visit(place), repair: (id) => arrival.repair(id),
@@ -66,14 +66,14 @@ export function islandGame(root: HTMLElement): () => void {
     refresh: () => {
       const free = g.profile.step === 'free', state = { terrain, items: g.items, farm: g.farm, quest: g.quest }, season = seasonOf(g.farm.day);
       g.view?.setItems(g.items, modelOpts(state)); g.view?.setBadges(free ? badges(state, g.build.laying) : {}); if (free) g.view?.setSeason(season === 'dry' ? 1 : 0);
-      if (free) { rain.classList.toggle('on', rainsOn(g.farm.day)); g.goal(g.jobs.pending()); }
+      if (free) { rain.classList.toggle('on', rainsOn(g.farm.day)); }
       top?.refresh(); g.build.render();
     },
   };
 
   /* ---------- the screen ---------- */
   const layer = h('div.is-anchors'), stage = h('div.is-stage', layer), toast = h('div.is-toast', { role: 'status', 'aria-live': 'polite' }), rain = h('div.is-rain', { 'aria-hidden': 'true' });
-  const goalLine = h('div.is-goal', { role: 'status' }); let top: TopBar | null = null;
+  let top: TopBar | null = null;
   g.build = new Builder(g); g.walk = new Walker(g);
   g.jobs = new Jobs(g, {
     storm: (on) => { rain.classList.toggle('storm', on); rain.classList.toggle('on', on || rainsOn(g.farm.day)); g.view?.setSky(on ? 0.45 : 0, undefined, on ? 0.7 : 0); },
@@ -81,7 +81,7 @@ export function islandGame(root: HTMLElement): () => void {
   });
   const arrival = new Arrival(g, { open: () => { makeView(); g.refresh(); }, close: () => { g.view?.destroy(); g.view = null; } }, () => parentArea(grown));
   const grown: GrownupsCtx = { pages, terrain, profile: () => g.profile, save: g.setProfile, quest: () => g.quest, farm: () => g.farm, album: () => album, switched };
-  stage.append(rain, g.jobs.button, g.build.box, g.walk.door, goalLine, g.walk.pad.el);
+  stage.append(rain, g.jobs.button, g.build.box, g.walk.door, g.walk.pad.el);
   top = new TopBar(g, {
     zoom: (k) => g.view?.zoomBy(k), whole: () => g.view?.overview(), map: () => showMap(), bag: () => { if (!g.busy) bagPage(g.jobs.sites); }, look: () => cycleLook(), parents: () => parentArea(grown),
     voice: () => { const on = !(g.profile.voice || g.profile.sound); g.setProfile({ ...g.profile, voice: on, sound: on }); switched(); }, hasAlbum: () => album.length > 0, album: () => albumPage(pages, album, () => {}),
@@ -155,7 +155,6 @@ export function islandGame(root: HTMLElement): () => void {
 
   let last = performance.now(), warned = false;
   const tick = window.setInterval(() => {
-    if (!document.hidden) g.jobs.quiet(15);
     const now = performance.now(); if (!document.hidden && g.profile.step !== 'profile') g.setProfile(addPlay(g.profile, now - last)); last = now;
     const left = minutesLeft(g.profile), limit = g.profile.limitMin;
     if (limit > 0 && g.profile.step !== 'profile' && left <= 0) rest();

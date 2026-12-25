@@ -14,7 +14,7 @@ import { whoAreYou } from './setup';
 import { DOOR, LIGHT, N, idx } from './world';
 import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
-import type { Story } from '../story/save';
+import { afterPart, type Story } from '../story/save';
 import type { RepairId } from '../story/repairs';
 import { repaired, showRepaired } from './repaired';
 import type { Ambience } from '../stage/sound';
@@ -42,7 +42,7 @@ export class Arrival {
     const { g } = this;
     for (;;) {
       const p = g.profile, look = normLook(p.look ?? HERO0); heroIs(g.name(), look);
-      if (p.step === 'free') return;
+      if (p.step === 'free') { if (g.story.riddle === 'understood') return; this.next(g.story.riddle === 'open' ? 'house' : 'day'); continue; }        // a save from before the first day was built
       if (p.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile, grownUps: this.grownUps }); continue; }
       const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
       const menu = this.menu(); this.el.append(menu);
@@ -58,9 +58,11 @@ export class Arrival {
     if (step === 'favour') { const { favour } = await import('../favour'); await favour(base, (f) => { this.scene = f; }); this.next('sea'); return; }
     if (step === 'sea') { const { crossing } = await import('../crossing'); await crossing(base, (c) => { this.on(c); void import('../landing').then((m) => m.warm(), () => { /* asked for again on arrival */ }); }); this.next('shore'); return; }
     if (step === 'shore') { const { landing } = await import('../landing'); await landing({ ...base, age: g.age() }, (l) => this.on(l)); this.next('house'); return; }
-    const { firstNight } = await import('../house');
-    if (await firstNight({ ...base, age: g.age(), ...this.rooms() }, (h2) => this.on(h2)) === 'nail') { this.black.classList.add('on'); await this.memory(base); await this.inHouse(base, true); }
-    this.wake();
+    if (step === 'house') {
+      if (g.story.riddle === 'open') { const { firstNight } = await import('../house'); await firstNight({ ...base, age: g.age(), ...this.rooms() }, (h2) => this.on(h2)); this.black.classList.add('on'); await this.memory(base); }
+      await this.inHouse(base, true); this.next('day'); return;
+    }
+    const { firstDay } = await import('../firstday'); await firstDay({ ...base, age: g.age(), ...this.rooms(), day: g.story.day, saveDay: (n) => g.setStory(afterPart(g.story, n)) }, (o) => this.on(o)); this.wake();
   }
   /** What the rooms of the old house need to know, and what they save. */
   private rooms() { const { g } = this; return { night: g.story.night, morning: g.story.morning, saveNight: (night: Story['night']) => g.setStory({ night }), saveMorning: (morning: Story['morning']) => g.setStory({ morning }) }; }
@@ -97,10 +99,10 @@ export class Arrival {
   }
   private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
-  /** The hero steps out of the house: a dry bed, a warm stove and safe water, and an island to look at. */
+  /** The morning after the first day: a dry bed, a warm stove and safe water, and an island to look at. */
   private wake() {
     const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
     g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: 1, boiled: true, fireLit: true, fedDay: g.farm.day });
-    g.setProfile({ ...p, start: startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
+    g.setProfile({ ...p, start: p.start ?? startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
   }
 }

@@ -26,7 +26,7 @@ import { buildAnimal, buildBeast, buildDonkey, type Animal, type Pet } from './a
 import type { Adult, Move } from './adults';
 import { loadVillage } from '../stage/village';
 import { hasBeast, loadBeasts, type Beast } from './beasts';
-import { findModel, steppingStones, seaCave, windmill, beacon } from './finds3d';
+import { findModel, steppingStones, seaCave, windmill } from './finds3d';
 import { toWorld, step, tileAt, nearTurn, jumpHeight, JUMP, STROLL, RUN } from './steer';
 import { CAVE, FINDS, FORD, FIND, clearTiles, type FindId } from './explore';
 
@@ -278,17 +278,6 @@ export class IslandView {
   }
   /** The boat at the pier: 0 = it drifts away, 1 = it is tied up. */
   moor(k: number, now = false) { this.mood.berth = k; this.home?.moor(k, now); this.kick(); }
-  private beaconG: THREE.Object3D | null = null;
-  /** A bouncing arrow over a tile ("go here"), or none. */
-  setBeacon(at: { x: number; z: number } | null) {
-    if (this.beaconG) { this.scene.remove(this.beaconG); this.beaconG = null; }
-    if (at) {
-      const b = beacon(), c = tileCenter(at.x, at.z), l = inside(at.x, at.z) ? this.t.h[idx(at.x, at.z)] as Level : 1;
-      b.position.set(c.x, TOP[l] + 1.1, c.z); b.userData.y = TOP[l] + 1.1;
-      this.beaconG = b; this.scene.add(b);
-    }
-    this.kick();
-  }
 
   /* ---------- placed things ---------- */
   private opts: Record<string, ModelOpts> = {};
@@ -918,7 +907,6 @@ export class IslandView {
       if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, now, T); }
     }
     if (this.clouds.tick(now)) this.need = Math.max(this.need, 2);
-    if (this.beaconG && (idle || this.need > 0)) { this.beaconG.position.y = this.beaconG.userData.y + Math.abs(Math.sin(T * 3)) * 0.25; this.beaconG.rotation.y = T; this.need = Math.max(this.need, 1); }
     this.placeCam();
     this.rn.render(this.scene, this.cam);
     this.placeAnchors();

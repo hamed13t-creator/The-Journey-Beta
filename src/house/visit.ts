@@ -28,7 +28,7 @@ export async function visitHouse(ctx: VisitCtx, onOpen: (p: HousePlay) => void):
 
   let leave: (e: Exit) => void = () => {}; const over = new Promise<Exit>((r) => { leave = r; });
   p.list = () => {
-    const out: Doable[] = [{ id: 'out', icon: '🚪', label: 'Go outside', x: DOORSTEP.x, y: 1.1, z: DOORSTEP.z + 0.5, stand: [DOORSTEP.x, DOORSTEP.z] }];
+    const out: Doable[] = [{ id: 'out', icon: '🚪', label: 'Go outside', x: DOORSTEP.x, y: 1.1, z: DOORSTEP.z + 0.5, stand: [DOORSTEP.x, DOORSTEP.z], next: ctx.riddle === 'remembered' }];
     if (m.read) out.push({ id: 'letter', icon: '✉️', label: 'Read the letter again', x: paper.position.x, y: 1.0, z: paper.position.z, stand: [TABLE.x + 0.25, TABLE.z - 0.8] });
     out.push({ id: 'hatch', icon: '🪜', label: 'Go down to the store', x: HATCH.x + 0.3, y: 0.35, z: HATCH.z, stand: [HATCH.x + 0.85, HATCH.z] }, { id: 'nail', icon: '✨', label: ctx.riddle === 'open' ? 'Touch the empty nail' : 'Remember that night', x: NAIL.x, y: 1.2, z: NAIL.z, stand: [NAIL.x, NAIL.z + 0.5], next: ctx.riddle === 'open' });
     if (ctx.riddle !== 'open') out.push({ id: 'photo', icon: '🖼️', label: 'Look at the old photo', x: TABLE.x - 0.45, y: 1.0, z: TABLE.z, stand: [TABLE.x - 0.4, TABLE.z - 0.8] });

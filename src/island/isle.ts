@@ -31,8 +31,6 @@ export interface Isle {
   noticed(skill: Skill, ok: boolean, ms?: number): void;
   /** A short message at the top. */
   say(text: string): void;
-  /** The line that says what to do now, and an arrow over a place. */
-  goal(text: string | null, at?: { x: number; z: number } | null): void;
   /** A new card for the Field Journal. */
   learn(id: string): void;
   /** A picture of this moment for the album. */

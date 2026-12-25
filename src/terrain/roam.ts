@@ -15,13 +15,13 @@ import type { OpenIsland } from './island';
 import type { Spot2 } from './places';
 
 export interface RoamCtx extends CrossingCtx { age: number }
-export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; /** A building that may stand between the hero and the goal. */ block?: Box; reach: number; /** What the hero thinks when the player stands still for long. */ hint: string }
+export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; /** A building that may stand between the hero and the goal. */ block?: Box; /** A crooked way: what is left of it from any place. */ from?: (at: Spot2) => Spot2[]; reach: number; /** What the hero thinks when the player stands still for long. */ hint: string }
 
 const HELP = [10, 21], TURN = Math.PI / 180;
 const WHY: Partial<Record<NonNullable<Stop>, [string, string]>> = { steep: ['Too steep!', 'Too steep. There must be another way up.'], high: ['Jump!', 'Too high for a step. I have to jump.'], edge: ['Careful!', 'That is a long way down.'], deep: ['Too deep!', 'The water gets deep here.'] };
 
 export class Roam {
-  readonly hud: Hud; private goal: { g: Goal; el: HTMLElement; arrow: HTMLElement; far: HTMLElement; done: () => void } | null = null; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private last = 0; private away = false; private busy = true; private act: HTMLButtonElement; private offs: (() => void)[] = []; protected closed = false;
+  readonly hud: Hud; private goal: { g: Goal; el: HTMLElement; arrow: HTMLElement; far: HTMLElement; done: () => void } | null = null; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private last = 0; private away = false; private busy = true; private act: HTMLButtonElement; private offs: (() => void)[] = []; closed = false;
   /** Called with every picture (seconds since the last one). */ onTick: (dt: number) => void = () => {};
 
   constructor(readonly ctx: RoamCtx, readonly isle: OpenIsland) {
@@ -54,7 +54,7 @@ export class Roam {
     return new Promise((done) => { this.goal = { g, el, arrow, far, done }; });
   }
   /** What is left of the way from here, around the building. */
-  private rest(g: Goal): Spot2[] { const at = this.isle.body, w = onward(g.way, at); return g.block ? [...around(at, w[0], g.block), ...w] : w; }
+  private rest(g: Goal): Spot2[] { const at = this.isle.body; if (g.from) return g.from(at); const w = onward(g.way, at); return g.block ? [...around(at, w[0], g.block), ...w] : w; }
   private toGoal() { const o = this.goal; if (!o || this.busy) return; this.touched(); void this.isle.walk(this.rest(o.g)); }
   /** Hands off, or back on. */
   free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.isle.steer(0, 0); this.hud.play(on); }

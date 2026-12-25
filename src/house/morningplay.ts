@@ -23,9 +23,9 @@ const LINE: Record<BookId, [string, string]> = {
 /** How the player leaves the rooms: through the door, or into a memory that hangs on an empty nail. */
 export type Exit = 'out' | 'nail';
 
-export async function playMorning(p: HousePlay): Promise<Exit> {
+export async function playMorning(p: HousePlay): Promise<void> {
   const s = p.inside, dog = p.ctx.dog; let m: Morning = structuredClone(p.ctx.morning); const save = () => p.ctx.saveMorning(structuredClone(m));
-  let done: (e: Exit) => void = () => {}; const over = new Promise<Exit>((r) => { done = r; });
+  let done: () => void = () => {}; const over = new Promise<void>((r) => { done = r; });
 
   /* ---- the rooms in the morning ---- */
   p.begin();
@@ -51,8 +51,8 @@ export async function playMorning(p: HousePlay): Promise<Exit> {
   p.help = () => { const d = p.list().find((q) => q.next) ?? p.list()[0]; return d ? { x: d.stand?.[0] ?? d.x, z: d.stand?.[1] ?? d.z, think: d.id === 'nail' ? 'When I was six... What hung here, over our beds?' : d.id === 'letter' ? `${dog} does not leave my old bed.` : 'Five things are on the list. I walk through every room.', radio: d.id === 'letter' ? 'Listen to your dog, dear.' : 'We cannot tell you where everything is. It was such a long time ago!' } : null; };
   p.act = async (id) => {
     const [what, which] = id.split(':');
-    if (id === 'out') { hear.creak(1.2); await p.hud.dim(true, 900); done('out'); }
-    else if (id === 'nail') { await reachUp(p); done('nail'); }
+    if (id === 'out') await p.say('hero', p.by('Not yet! First the nail.', 'Not yet. Under that nail I almost remembered something.'));
+    else if (id === 'nail') { await reachUp(p); done(); }
     else if (id === 'letter') { await read(); await radio(); }
     else if (what === 'look') { if (which === 'ball') await nail(); else await place(which as BookId); if (allLooked(m)) await nothing(); }
   };
