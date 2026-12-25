@@ -1,7 +1,7 @@
 // The awkward player: waits for minutes, taps signs in the middle of a question, taps the open sea, loses the network,
 // deletes everything. Nothing may get stuck. Run after `BASE=/ npm run build`: node e2e/awkward.mjs   (ONLY=wake,supper PORT=4195)
 import { serve, player, ok, failures } from './lib/play.mjs';
-import { shoreWalk, visit } from './lib/opening.mjs';
+import { shoreWalk } from './lib/opening.mjs';
 import { door, evening } from './lib/firstday.mjs';
 import { AFTER, NEXT, STORY, profile } from './lib/seeds.mjs';
 
@@ -136,14 +136,9 @@ for (const [x, z] of [[-95, 83], [30, 83]]) { await T.game((p) => { void window.
     const toPaper = async () => { for (let i = 0; i < 5; i++) await T.press('.sc-act[data-do=dig]', 90000); await T.until('.rb.on [data-act=rub]', 60000); await T.step(500); }; await toPaper(); for (let i = 0; i < 3; i++) await T.click('.rb [data-act=rub]'); await T.reload(); await toPaper(); let k = 0; while (!(await T.has('.rb [data-act=see]')) && k < 20) { await T.click('.rb [data-act=rub]'); k++; } ok(k > 4 && k < 20, `${n}: ${k} pushes on the button draw it too`);
     await T.click('.rb [data-act=see]'); await T.step(900); const fits = await T.game(() => [...document.querySelectorAll('.rb-sheet, .rb-words, .rb button')].every((e) => { const r = e.getBoundingClientRect(); return r.top > -6 && r.bottom < innerHeight + 6 && r.left > -6 && r.right < innerWidth + 6; })); ok(fits, `${n}: both pictures, the words and the button are on the screen`); await T.click('.rb [data-act=fold]'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).day === 15, 120000); await T.reload(); await T.until('[data-do=radio].sc-pin', 90000); ok(true, `${n}: closed after the way home, the radio waits`);
   }],
-  /** Somebody who already lived on the open island before the third day was built: the north first, and then the free days. */
+  /** Somebody who already lived on the open island before the third day was built: the north first, and then everything is where it was. */
   northwaits: [profile(11, 'free'), { 'journey.story.v1': { ...AFTER, day: 11 } }, async (T, n) => {
-    await T.until('.sc-act[data-do=pull-the-rope]', 90000); ok(true, `${n}: the broken boat comes first`); await T.game(() => { const s = JSON.parse(localStorage.getItem('journey.story.v1')); localStorage.setItem('journey.story.v1', JSON.stringify({ ...s, day: 15 })); }); await T.reload(); await T.press('[data-do=radio].sc-pin', 90000); await T.press('.th-end [data-act=end]', 120000);
-    await T.until('.wander:not(.busy) .sc-goal.on', 120000); ok((await saved(T, 'journey.story.v1')).day === 16, `${n}: and then the island belongs to the player`); await T.reload(); await T.until('.wander:not(.busy) .sc-goal.on', 90000); ok((await T.game(() => window.__island.profile().step)) === 'free', `${n}: also the next time`);
-  }],
-  /** The older open island of somebody who finished an older story: it stays as it is, and its house has rooms. */
-  olderisland: [profile(10, 'free'), { 'journey.story.v1': AFTER }, async (T, n) => {
-    await T.when(() => window.__island.view()); await T.step(800); for (let i = 0; i < 12; i++) { await T.next(); await T.step(250); } const h = await visit(T); ok(h.windowGone && h.at === 18 * 40 + 12, `${n}: into the house by day, and out again at the door`); ok(!(await T.game(() => window.__island.busy())), `${n}: the island is free to play`);
+    await T.until('.sc-act[data-do=pull-the-rope]', 90000); ok(true, `${n}: the broken boat comes first`); const farmDay = () => T.game(() => JSON.stringify(window.__island.farm?.().day ?? null)), before = await farmDay(); await T.game(() => { const s = JSON.parse(localStorage.getItem('journey.story.v1')); localStorage.setItem('journey.story.v1', JSON.stringify({ ...s, day: 15 })); }); await T.reload(); await T.press('[data-do=radio].sc-pin', 90000); await T.press('.th-end [data-act=end]', 120000); await T.when(() => window.__island.profile().step === 'free' && window.__island.view() && !window.__island.busy(), 120000); ok((await saved(T, 'journey.story.v1')).day === 16, `${n}: and then the island is open`); ok(await farmDay() === before, `${n}: no day of the farm was lost`); await T.reload(); await T.when(() => window.__island.view() && !window.__island.busy(), 90000); ok((await T.game(() => window.__island.profile().step)) === 'free', `${n}: also the next time`);
   }],
   oldsave: [profile(10, 'free'), { 'journey.story.v1': { ...STORY, day: undefined, hints: 2 } }, async (T, n) => {
     await T.until('[data-do=the-tower].sc-pin', 90000); ok((await T.game(() => window.__island.profile().step)) === 'day', `${n}: who was looking for the light on the old island now walks to it`);

@@ -6,34 +6,24 @@ import { hear } from '../stage/sound';
 import type { Ground } from './ground';
 
 /** Where gulls fly in circles: x, z, how wide, how high. */
-const RINGS = [[-70, 150, 26, 36], [-10, 118, 34, 15], [-118, 60, 28, 18], [40, -70, 40, 76]], GOATS: Home[] = [[-26, -38], [-38, -24], [-14, -52]], SEEN = 160;
+const RINGS = [[-70, 150, 26, 36], [-10, 118, 34, 15], [-118, 60, 28, 18], [40, -70, 40, 76]], GOATS = [[-26, -38], [-38, -24], [-14, -52]], SEEN = 160;
 
-/** Animals that graze: each one stays around its own place, walks a little, eats a little, and calls when somebody is near. */
-export class Herd {
-  readonly group = new THREE.Group(); private all: { a: Actor; home: Home; until: number }[];
-  constructor(private g: Ground, kind: 'goat' | 'hen', tall: number, homes: readonly Home[], private how: { wide: number; seen: number; rest: number; call(loud: number): void }) { this.all = homes.map((home) => { const [x, z] = home, a = Actor.animal(kind, tall); a.put(x, z, x, g.land(x, z)); this.group.add(a.obj); return { a, home, until: 0 }; }); }
-  update(dt: number, time: number, x: number, z: number) {
-    const { g, how } = this;
-    for (const b of this.all) {
-      const o = b.a.at, near = Math.hypot(o.x - x, o.z - z); b.a.obj.visible = near < how.seen; if (near > how.seen) continue; o.y = g.top(o.x, o.z, o.y + 1);
-      if (!b.a.walking && time > b.until) {
-        const k = Math.random() * 6.28, gx = b.home[0] + Math.cos(k) * how.wide, gz = b.home[1] + Math.sin(k) * how.wide; b.until = time + how.rest * (1 + Math.random() * 1.8);
-        if (Math.hypot(...g.rise(gx, gz)) < 0.7 && !g.shut(gx, gz, o.y, 0.6) && g.rock(gx, gz) < g.land(gx, gz)) void b.a.go([[gx, gz]]).then(() => b.a.dogRest(Math.random() < 0.7 ? 'eat' : 'idle')); if (near < 25 && Math.random() < 0.3) how.call(1 - near / 25);
-      }
-      b.a.update(dt, time);
-    }
-  }
-}
-type Home = readonly [number, number];
 export class Wild {
-  readonly group = new THREE.Group(); private birds = gulls(); private goats: Herd;
-  constructor(g: Ground) { this.goats = new Herd(g, 'goat', 0.95, GOATS, { wide: 5, seen: SEEN, rest: 5, call: (loud) => hear.bleat(false, 0.5 * loud) }); this.group.add(this.birds, this.goats.group); }
+  readonly group = new THREE.Group(); private birds = gulls(); private goats: { a: Actor; home: number[]; until: number }[] = [];
+  constructor(private g: Ground) { this.group.add(this.birds); for (const [x, z] of GOATS) { const a = Actor.animal('goat', 0.95); a.put(x, z, x, g.land(x, z)); this.group.add(a.obj); this.goats.push({ a, home: [x, z], until: 0 }); } }
   /** In a storm nobody flies. */
   set calm(on: boolean) { this.birds.visible = on; }
   update(dt: number, time: number, x: number, z: number) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), g = this.g;
     if (this.birds.visible) { for (let i = 0; i < this.birds.count; i++) { const [cx, cz, r, h] = RINGS[i % 4], a = time * (0.14 + (i % 5) * 0.014) + i * 1.7; m.compose(new THREE.Vector3(cx + Math.cos(a) * (r + i), h + i * 0.7 + Math.sin(time * 0.3 + i) * 1.6, cz + Math.sin(a) * (r + i)), q.setFromAxisAngle(Y, -a), one); this.birds.setMatrixAt(i, m); } this.birds.instanceMatrix.needsUpdate = true; }
-    this.goats.update(dt, time, x, z);
+    for (const b of this.goats) {
+      const o = b.a.at, near = Math.hypot(o.x - x, o.z - z); b.a.obj.visible = near < SEEN; if (near > SEEN) continue; o.y = g.top(o.x, o.z, o.y + 1);
+      if (!b.a.walking && time > b.until) {
+        const k = Math.random() * 6.28, gx = b.home[0] + Math.cos(k) * 5, gz = b.home[1] + Math.sin(k) * 5; b.until = time + 5 + Math.random() * 9;
+        if (Math.hypot(...g.rise(gx, gz)) < 0.7 && !g.shut(gx, gz, o.y, 0.6) && g.rock(gx, gz) < g.land(gx, gz)) void b.a.go([[gx, gz]]).then(() => b.a.dogRest(Math.random() < 0.7 ? 'eat' : 'idle')); if (near < 25 && Math.random() < 0.3) hear.bleat(false, 0.5 * (1 - near / 25));
+      }
+      b.a.update(dt, time);
+    }
   }
 }
 /** All gulls in one draw call; the graphics chip beats their wings. */

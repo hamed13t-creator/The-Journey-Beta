@@ -22,14 +22,13 @@ import { Green } from './green';
 import { Ground, rockShape, type RockShape } from './ground';
 import type { IslandData } from './load';
 import { DAY, between, type Hour } from './mood';
-import type { No } from './path';
 import type { Spot2 } from './places';
 import { Surface, groundMaterial } from './surface';
 import { seaAround, stream } from './water';
 import { Wild } from './wild';
 import { Wreck } from './wreck';
 
-export interface Built { /** The roof of the house is tight again. */ dry?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
+export interface Built { /** The bridge over the stream stands. */ bridge?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
 const HEAD = 1.45, TICK = 1 / 60;
 /** North of this line one sees what stands behind the mountains. */
 const BEHIND = -70;
@@ -40,7 +39,7 @@ export class OpenIsland implements Set3D {
   /** What stands on the side of the island behind the mountains. */ readonly columns: Columns; readonly wreck: Wreck;
   /** The player tried for a moment, and it does not go on: why. */ onStop: (s: Stop) => void = () => {};
   onLand: (metres: number) => void = () => {}; onSplash: () => void = () => {}; /** Somebody touched the ground here. */ onTap: (at: Spot2) => void = () => {}; /** The hero came to the edge of the part of the island that is open now. */ onFence: () => void = () => {};
-  fence: { x: number; z: number; r: number } | null = null; /** Places that are closed today, of any shape. */ not: No | null = null;
+  fence: { x: number; z: number; r: number } | null = null;
   /** While this is set, the scene itself places the hero (in a boat, in a leap onto the pier). */ carried: ((dt: number, time: number) => void) | null = null; /** So fast goes what carries them (metres in a second); the camera follows it. */ ride = 0;
   private surface: Surface; private green: Green; private wild: Wild; private sky: THREE.Mesh; private sun = new THREE.DirectionalLight('#fff', 1); private hemi = new THREE.HemisphereLight(); private rain: ReturnType<typeof rainAround> | null = null;
   private air = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 }, clouds: { value: 1 } }; readonly sea = { uLow: this.air.low, uSun: { value: new THREE.Vector3() }, uDark: { value: 0 }, uWild: { value: 0 } };
@@ -56,7 +55,7 @@ export class OpenIsland implements Set3D {
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { bridge: !!built.bridge, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); this.light();
   }
@@ -110,7 +109,7 @@ export class OpenIsland implements Set3D {
   private stride(dt: number, time: number) {
     const b = this.body, H = this.hero, s = Math.sin(this.follow.yaw), c = Math.cos(this.follow.yaw), calm = this.follow.room ? 0.62 : this.pose === 'carry' ? 0.8 : 1, was = b.y, up = b.grounded; let wx = (this.want.x * c - this.want.y * s) * calm, wz = (-this.want.x * s - this.want.y * c) * calm; if (this.way) { [wx, wz] = this.pull(dt); if (this.pose === 'carry') { wx *= 0.94; wz *= 0.94; } }
     const x0 = b.x, z0 = b.z; const n = Math.max(1, Math.ceil(dt / TICK - 0.05)); let fell = 0; for (let i = 0; i < n; i++) { b.update(dt / n, wx, wz); fell = Math.max(fell, b.fell); } b.speed = dt > 0 ? Math.hypot(b.x - x0, b.z - z0) / dt : 0; this.fenced -= dt;
-    if (this.fence || this.not) { const q = this.fence, r = q ? Math.hypot(b.x - q.x, b.z - q.z) : 0; if ((q && r > q.r && r > Math.hypot(x0 - q.x, z0 - q.z)) || (this.not?.(b.x, b.z) && !this.not(x0, z0))) { b.x = x0; b.z = z0; b.y = Math.max(b.y, this.ground.top(x0, z0, b.y)); b.speed = 0; this.halt(false); if (this.fenced < 0) { this.fenced = 6; this.onFence(); } } }
+    if (this.fence) { const q = this.fence, r = Math.hypot(b.x - q.x, b.z - q.z); if (r > q.r && r > Math.hypot(x0 - q.x, z0 - q.z)) { b.x = x0; b.z = z0; b.y = Math.max(b.y, this.ground.top(x0, z0, b.y)); b.speed = 0; this.halt(false); if (this.fenced < 0) { this.fenced = 6; this.onFence(); } } }
     if (up && b.grounded) this.dy += was - b.y; this.dy *= Math.exp(-(b.grounded ? 13 : 33) * dt);                                                // a step up or down is soft for the eye
     const push = Math.hypot(wx, wz); H.at.set(b.x, b.y + this.dy, b.z); if (push > 0.05) H.heading = Math.atan2(wx, wz); H.drive = b.grounded ? b.speed : 0; if (this.pose) { if (push > 0.05 && this.pose !== 'carry') this.pose = null; } H.hold(b.grounded ? this.pose : 'jump'); H.update(dt, time);
     if (this.leapt) { this.leapt = false; hear.step('sand'); } if (!up && b.grounded) { hear.step('sand'); if (fell > 0.9) hear.thud(); this.onLand(fell); }

@@ -16,7 +16,5 @@ export const litTheLamp = (day: number) => day >= LIT;
 export const boatSwims = (day: number) => day > LIT;
 /** Somebody who was let out onto the island before the third day was built: it waits for them. */
 export const northWaits = (day: number) => day >= LIT && day < PARTS.length;
-/** The story of these days is told: from now on the island belongs to the player. */
-export const storyOver = (day: number) => day >= PARTS.length;
 /** What the island has got once so many parts are finished: the first steps of the tower, boards from the workshop, a tight roof, water, and the light. */
 export const gained = (day: number) => ({ found: day >= 1, workshop: day >= 3, tower: day >= 4 ? 1 : 0, roof: day >= 6, well: day >= 8, light: litTheLamp(day) });

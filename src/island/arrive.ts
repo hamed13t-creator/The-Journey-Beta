@@ -6,17 +6,18 @@
 import { h } from '../game/dom';
 import type { CrossingCtx } from '../crossing';
 import type { Isle } from './isle';
+import { reveal } from './explore';
 import { heroIs, type Mentor } from './mentor';
 import { HERO0, normLook } from './people';
 import { startPoint } from './placement';
 import { whoAreYou } from './setup';
-import { DOOR, LIGHT, idx } from './world';
+import { DOOR, LIGHT, N, idx } from './world';
 import { rainsOn, type DayReport } from './farm';
 import { hear } from '../stage/sound';
-import { litTheLamp, nextPart, nextSecond, northWaits, storyOver } from '../firstday/day';
+import { litTheLamp, nextPart, nextSecond, northWaits } from '../firstday/day';
 import { afterPart, type Story } from '../story/save';
 import type { RepairId } from '../story/repairs';
-import { repaired, showRepaired } from './repaired';
+import { afterTheDays, lightOverTheIsland, repaired, showRepaired } from './repaired';
 import type { Ambience } from '../stage/sound';
 
 /** What runs on the stage now: it can be silenced, and closed early. */
@@ -37,18 +38,19 @@ export class Arrival {
   private dark(on: boolean, ms = 900): Promise<void> { this.black.style.transitionDuration = `${ms}ms`; void this.black.offsetWidth; this.black.classList.toggle('on', on); return new Promise((r) => setTimeout(r, ms + 30)); }
   private menu() { return h('button.is-chip.sc-menu', { type: 'button', 'aria-label': 'Parents and sound', onclick: this.grownUps }, '👪'); }
 
-  /** Play the story, and after it the free days. Only somebody who finished an older story goes on to the older open island. */
+  /** Play whatever comes before the open island. */
   async run(): Promise<void> {
     const { g } = this;
     for (;;) {
       const p = g.profile, look = normLook(p.look ?? HERO0); heroIs(g.name(), look);
-      if (p.step === 'free' && !storyOver(g.story.day)) { if (g.story.riddle === 'understood' && !northWaits(g.story.day)) return; this.next(g.story.riddle === 'open' ? 'house' : 'day'); continue; }        // a save from before the first day was built
+      if (p.step === 'free') { if (g.story.riddle === 'understood' && !northWaits(g.story.day)) return; if (litTheLamp(g.story.day)) g.setStory({ out: true }); this.next(g.story.riddle === 'open' ? 'house' : 'day'); continue; }        // a save from before the first day was built
       if (p.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile, grownUps: this.grownUps }); continue; }
       const base = { host: this.el, look, name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed };
       const menu = this.menu(); this.el.append(menu);
       this.island.close(); this.black.classList.add('on');
       try { await this.play(p.step, base); } catch (e) { console.error(e); this.lost(); return new Promise(() => {}); }
       this.scene = null; menu.remove();
+      if (g.profile.step === 'free') { this.island.open(); void this.dark(false, 1600); await g.run(() => lightOverTheIsland(g)); }
     }
   }
   /** One part of the story on the stage. Its code comes over the network the first time. */
@@ -61,11 +63,10 @@ export class Arrival {
       if (g.story.riddle === 'open') { const { firstNight } = await import('../house'); await firstNight({ ...base, age: g.age(), ...this.rooms() }, (h2) => this.on(h2)); this.black.classList.add('on'); await this.memory(base); }
       await this.inHouse(base, true); this.next('day'); return;
     }
-    if (step === 'free') { const { freeDays } = await import('../freedays'); await freeDays(() => ({ ...base, voice: g.profile.voice, easy: g.easy(), stage: g.stage(), age: g.age(), ...this.rooms() }), (o) => this.on(o)); }
     const days = () => ({ ...base, age: g.age(), ...this.rooms(), day: g.story.day, saveDay: (n: number) => g.setStory(afterPart(g.story, n)) });
     if (nextPart(g.story.day)) { const { firstDay } = await import('../firstday'); await firstDay(days(), (o) => this.on(o)); this.black.classList.add('on'); }
     if (nextSecond(g.story.day)) { const { secondDay } = await import('../secondday'); await secondDay(days(), (o) => this.on(o)); this.black.classList.add('on'); }
-    const { thirdDay } = await import('../thirdday'); await thirdDay(days(), (o) => this.on(o)); this.black.classList.add('on'); const p = g.profile; g.setProfile({ ...p, start: p.start ?? startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band) }); this.next('free');
+    const { thirdDay } = await import('../thirdday'); await thirdDay(days(), (o) => this.on(o)); this.wake();
   }
   /** What the rooms of the old house need to know, and what they save. */
   private rooms() { const { g } = this; return { night: g.story.night, morning: g.story.morning, saveNight: (night: Story['night']) => g.setStory({ night }), saveMorning: (morning: Story['morning']) => g.setStory({ morning }) }; }
@@ -102,4 +103,10 @@ export class Arrival {
   }
   private on(p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) { p.hud.mentor.voice = this.g.profile.voice; this.scene = { mentor: p.hud.mentor, air: p.hud.air, end: () => p.end(), of: p }; }
   private next(step: Isle['profile']['step']) { this.scene = null; this.g.setProfile({ ...this.g.profile, step }); }
+  /** The morning after the first three days: a dry bed, clear water, a light that turned all night, and an island to look at. */
+  private wake() {
+    const { g } = this, p = g.profile, at = idx(DOOR.x, DOOR.z), pier = g.terrain.boat, shore = reveal(g.quest.fog, pier % N, (pier / N) | 0, 5.4), lit = reveal(reveal(shore.fog, LIGHT.x, LIGHT.z, 3.4).fog, DOOR.x, DOOR.z, 5);     // what was seen on the evening before
+    g.setQuest({ ...g.quest, at, fog: lit.fog, shelter: g.quest.shelter || 1, boiled: true, fireLit: true, fedDay: g.farm.day }); if (!g.story.out) afterTheDays(g);
+    g.setProfile({ ...p, start: p.start ?? startPoint(p.age ?? 8, p.runs, p.grade, new Date(), p.band), step: 'free' });
+  }
 }
