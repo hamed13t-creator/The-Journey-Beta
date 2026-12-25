@@ -6,6 +6,7 @@ import { h } from '../game/dom';
 import { petJob, sunHat, morning as campMorning, type CampCtx } from './camp';
 import { FIND, findPath, reveal } from './explore';
 import { distances, overloaded, seasonOf, type DayReport } from './farm';
+import { HERO0, normLook } from './people';
 import { nextCall, runCall } from './fixits';
 import { aboutPlan, drawOnLand, goInside, type DrawCtx, type RoomCtx } from './housedraw';
 import { gatherScene, stormTest, type HutCtx } from './hutwork';
@@ -191,7 +192,7 @@ export class Jobs {
       const { w, d } = turnedSize('pen', pen.r, pen); g.view?.flyTo(pen.x + w / 2, pen.z + d / 2, 8);
       await petJob(this.camping, [idx(pen.x - 1, pen.z + d), idx(pen.x - 1, pen.z - 1), idx(pen.x + w, pen.z - 1), idx(pen.x + w, pen.z + d), idx(pen.x - 1, pen.z + d)]);
     }
-    if ((r.seasonTurned || seasonOf(g.farm.day) === 'dry') && !g.quest.clothes?.includes('sunhat')) { await sunHat(this.camping); g.walk.show(); }
+    if ((r.seasonTurned || seasonOf(g.farm.day) === 'dry') && !g.quest.clothes?.includes('sunhat')) { await sunHat(this.camping); const L = normLook(g.profile.look ?? HERO0); if (L.hat === 'none') g.setProfile({ ...g.profile, look: { ...L, hat: 'straw', hatc: '#D9A441' } }); g.walk.show(); }      // put on once; from then on the player decides
   }
   /** A short question inside a scene; its level moves with the answers. */
   private async ask(p: Problem): Promise<boolean> {

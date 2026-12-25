@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notice, levelNow, startLevel, startPoint, stageForAge, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
+import { BANDS, notice, levelNow, startLevel, startPoint, stageForAge, stageSoFar, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
 import { blank, loadProfile, saveProfile, cleanNickname, addPlay, minutesLeft, grownUpQuestion, localDate } from '../src/island/profile';
 import { makeTerrain, shelterSpot, whyNot, N } from '../src/island/world';
 
@@ -22,6 +22,21 @@ describe('levels are noticed from what the child does', () => {
     expect(isEasy({ ...blank(), age: 6 })).toBe(true);
     expect(isEasy({ ...blank(), age: 9, readsAlone: 'yes' })).toBe(false);
     expect(isEasy({ ...blank(), age: 9, readsAlone: 'no' })).toBe(true);
+  });
+});
+
+describe('age groups', () => {
+  const stage = (id: string, runs: Runs = {}) => { const b = BANDS.find((x) => x.id === id)!; return stageSoFar(runs, { age: b.age, band: b.id }); };
+  it('begin gently, and only the youngest get the easy words', () => {
+    expect(BANDS.map((b) => stage(b.id))).toEqual(['helper', 'builder', 'planner', 'planner']);
+    expect(BANDS.map((b) => isEasy({ age: b.age }))).toEqual([true, false, false, false]);
+  });
+  it('from 9 to 14 grow as soon as the player shows more, and come back when it was too much', () => {
+    const who = { age: 10, band: '9-14' }; let r = notice({}, 'logic', true, who); expect(stage('9-14', r)).toBe('engineer');
+    r = notice(r, 'number', false, who); expect(stage('9-14', r)).toBe('builder');
+    r = notice(notice(r, 'number', true, who), 'number', true, who); expect(startPoint(10, r, undefined, new Date(), '9-14').stage).toBe('engineer');
+    expect(startPoint(10, r).stage).toBe('builder');                          // an older save with an exact age stays as it is
+    expect(stage('5-8', notice({}, 'logic', true, { age: 7 }))).toBe('helper');
   });
 });
 
@@ -56,7 +71,10 @@ describe('profile', () => {
     saveProfile({ ...blank(), nickname: 'Kiki', age: 7, step: 'house' }, st);
     expect(loadProfile(st)).toMatchObject({ nickname: 'Kiki', age: 7, step: 'house' });
     mem.set('journey.profile.v3', '{"v":1,"step":"hacked"}');
-    expect(loadProfile(st).step).toBe('parent');
+    expect(loadProfile(st).step).toBe('profile');
+    mem.set('journey.profile.v3', '{"v":1,"step":"parent","limitMin":30}');               // saved by an earlier version before the first page was finished
+    expect(loadProfile(st)).toMatchObject({ step: 'profile', limitMin: 0 });
+    mem.set('journey.profile.v3', '{"v":1,"step":"free","limitMin":30}'); expect(loadProfile(st)).toMatchObject({ step: 'free', limitMin: 30 });
     mem.set('journey.profile.v3', 'nope');
     expect(loadProfile(st)).toEqual(blank());
   });

@@ -17,7 +17,8 @@ export const packed = (name: string) => PEOPLE.get(name);
 export const boneNames = () => head?.bones ?? [];
 /** Load the people once. Until then (or if it fails) the simple people stand in for them. */
 export function loadAdults(): Promise<boolean> {
-  return (loading ??= fetch(import.meta.env.BASE_URL + 'art/adults.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no adults')))).then((buf) => {
+  // the file has a new name whenever its pieces change: an old copy that a phone kept for offline play would not fit this code
+  return (loading ??= fetch(import.meta.env.BASE_URL + 'art/people.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no adults')))).then((buf) => {
     const n = new DataView(buf).getUint32(0, true), base = (4 + n + 3) & ~3, h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as Head;
     for (const [k, c] of Object.entries(h.clips)) CLIPS.set(k as Move, { v: c.v, f: c.f, d: c.d, q: new Int16Array(buf, base + c.q, c.f * h.bones.length * 4), p: new Float32Array(buf, base + c.p, c.f * 3) });
     for (const o of h.people) {

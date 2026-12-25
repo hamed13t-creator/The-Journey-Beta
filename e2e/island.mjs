@@ -38,7 +38,7 @@ async function run(name, viewport) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => {
-    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: 9, limitMin: 0, nickname: 'Tester', voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   });
   await known(page);
   await page.goto(url);
@@ -155,7 +155,7 @@ async function farmRun(name, viewport, age) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((a) => {
-    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: a, limitMin: 0, nickname: 'Tester', voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   }, age);
   await known(page);
   await page.goto(url);
@@ -267,7 +267,7 @@ async function m4Run(name, viewport, age) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((a) => {
-    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: a, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: a, limitMin: 0, nickname: 'Tester', voice: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   }, age);
   await known(page);
   await page.goto(url);
@@ -380,7 +380,7 @@ async function offlineRun(name) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
-    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: [], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
+    if (!localStorage.getItem('journey.profile.v3')) localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: 9, limitMin: 0, nickname: 'Tester', voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 } }));
   });
   await known(page);
   await page.goto(url);
@@ -418,7 +418,7 @@ async function padRun(name, viewport) {
     if (localStorage.getItem('journey.quest.v2')) return;
     localStorage.setItem('journey.story.v1', story);
     localStorage.setItem('journey.look', 'light');
-    localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', consentAt: '2026-12-08T00:00:00Z', age: 9, limitMin: 0, nickname: 'Tester', interests: ['animals'], voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 }, pet: { kind: 'dog', name: 'Bo' } }));
+    localStorage.setItem('journey.profile.v3', JSON.stringify({ v: 1, step: 'free', age: 9, limitMin: 0, nickname: 'Tester', voice: false, sound: false, runs: {}, sessions: 1, today: { date: '', ms: 0, extraMin: 0 }, pet: { kind: 'dog', name: 'Bo' } }));
     localStorage.setItem('journey.island.v3', JSON.stringify({ v: 1, items: [{ id: 'hut1', kind: 'hut', x: 6, z: 17, r: 0, w: 3, d: 3 }] }));
     localStorage.setItem('journey.quest.v2', JSON.stringify({ v: 1, fog: '1'.repeat(1600), finds: ['woods', 'stream', 'spring', 'figs', 'soil', 'fishing'], at: 19 * 40 + 11, shelter: 2, fireLit: true, boiled: true, tools: 2, food: 2, mapAsked: 9, donkey: true, fedDay: 1, sniffDay: 1,
       house: { w: 3, d: 3, pitch: 45, layers: 2, logs: 120, thatch: 40, leaked: true, fixed: true, tested: true, day: 1, id: 'hut1' } }));

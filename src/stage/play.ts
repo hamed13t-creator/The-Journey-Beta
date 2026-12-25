@@ -8,6 +8,7 @@ import { h } from '../game/dom';
 import type { Look } from '../island/people';
 import type { Skill, Stage as AgeStage } from '../island/placement';
 import { heroIs, type Who } from '../island/mentor';
+import { sfx } from '../island/sfx';
 import { Hud } from './hud';
 import { hear } from './sound';
 import type { Place } from './place';
@@ -33,7 +34,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
     heroIs(ctx.name, ctx.look);
     this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.set.steer(x, y); }, use: (id) => void this.use(id) }, ctx.voice, ctx.easy);
-    this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => void this.run(async () => { await this.put?.go(); }) }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
+    this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => { sfx.tap(); void this.run(async () => { await this.put?.go(); }); } }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
     set.onStep = () => hear.step(ground);
     set.onTap = (at) => { this.touched(); if (this.busy) return; const hit = this.now.find((d) => Math.hypot(d.x - at.x, d.z - at.z) < 0.55); if (hit) void this.use(hit.id); else void this.set.walk(at.x, at.z); };
     this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };

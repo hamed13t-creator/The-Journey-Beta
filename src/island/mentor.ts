@@ -27,16 +27,13 @@ export class Mentor {
 
   speak(text: string, who: Who = 'tamo') {
     if (!this.voice || !('speechSynthesis' in window)) return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}️]/gu, '').replace(/×/g, ' times '));
-      u.lang = 'en-US'; u.rate = 0.92; u.pitch = WHO[who].pitch;
-      speechSynthesis.speak(u);
-    } catch { /* no voice on this phone */ }
+    const u = new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}️]/gu, '').replace(/×/g, ' times '));
+    u.lang = 'en-US'; u.rate = 0.92; u.pitch = WHO[who].pitch;
+    voiceNext(u);
   }
   /** Big words for children who do not read alone yet. */
   set easy(on: boolean) { this.el.classList.toggle('easy', on); }
-  hush() { if ('speechSynthesis' in window) try { speechSynthesis.cancel(); } catch { /* ignore */ } }
+  hush() { if ('speechSynthesis' in window) voiceNext(null); }
 
   /** Show a line. Buttons default to one "Next". extra = content shown under the text (pictures, choices). */
   say(who: Who, text: string, buttons: string[] = ['Next ▸'], extra?: HTMLElement, opts: { quiet?: boolean } = {}): Promise<number> {
@@ -55,7 +52,7 @@ export class Mentor {
     return new Promise((done) => {
       if (!buttons.length) { done(-1); return; }
       const bar = h('div.mt-btns');
-      buttons.forEach((b, i) => bar.append(h('button.mt-btn' + (i === buttons.length - 1 ? '.go' : ''), { type: 'button', onclick: () => { done(i); setTimeout(() => { if (n === this.notes) this.hide(); }, 60); } }, b)));
+      buttons.forEach((b, i) => bar.append(h('button.mt-btn' + (i === buttons.length - 1 ? '.go' : ''), { type: 'button', onclick: () => { sfx.tap(); done(i); setTimeout(() => { if (n === this.notes) this.hide(); }, 60); } }, b)));
       this.el.append(bar);
     });
   }
@@ -68,6 +65,13 @@ export class Mentor {
   /** Put a line away that was answered; a note stays until it was read. */
   close() { if (!this.el.classList.contains('note')) this.hide(); }
   hide() { this.notes++; this.el.classList.remove('on', 'note'); clear(this.el); this.hush(); }
+}
+
+/** On an iPhone the voice engine holds the whole page for a moment when it starts or stops. So the picture answers the finger first, and the voice follows. */
+let nextVoice = 0;
+function voiceNext(u: SpeechSynthesisUtterance | null) {
+  clearTimeout(nextVoice);
+  nextVoice = window.setTimeout(() => { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); if (u) speechSynthesis.speak(u); } catch { /* no voice on this phone */ } }, 40);
 }
 
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

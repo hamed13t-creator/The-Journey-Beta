@@ -30,10 +30,17 @@ export async function playNight(p: HousePlay): Promise<void> {
   for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) { s.setPot(id, d); p.level[d] = 0.12; }
   if (n.fire) { s.setStove(n.stove); s.flames.power = 1; }
   if (n.bed) { const at = place(n.bed[0], n.bed[1]); if (at) s.bedAt(at); else n.bed = null; }
+  if (n.left) { const at = place(n.left[0], n.left[1]); if (at) s.bedAt(at); else n.left = null; }
   if (['hatch', 'bed', 'asleep'].includes(n.beat)) s.rollCarpet(true, true);
   if (n.beat === 'howl') n.beat = 'needs';                          // the howl plays again: it is a moment, not a place
 
   function place(x: number, z: number) { return lay(x, z, MATTRESS.w, MATTRESS.d, s.solidNow().concat([{ x: 0, z: HOUSE.d / 2, w: HOUSE.w, d: 0.3 }])); }
+  /** The mattress can always be put down: where the hero stands, or on the nearest floor of this room that is big enough. */
+  function floorFor(x: number, z: number) {
+    const room = roomAt(x, z);
+    for (let r = 0; r <= 4; r += 0.4) for (let i = 0, k = r ? 12 : 1; i < k; i++) { const a = (i / k) * Math.PI * 2, at = place(x + Math.cos(a) * r, z + Math.sin(a) * r); if (at && roomAt(at.x, at.z) === room) return at; }
+    return null;
+  }
 
   p.list = () => doings(n); p.help = () => nudge(n, dog);
   p.act = async (id) => {
@@ -50,7 +57,7 @@ export async function playNight(p: HousePlay): Promise<void> {
     else if (what === 'carpet') await carpet();
     else if (what === 'hatch') await hatch();
     else if (what === 'sleep') { await sleep(); done(); return; }
-    if (n.beat === 'needs' && Object.values(met(n)).every(Boolean)) await howl();
+    await evening();
   };
 
   /* ---- pots ---- */
@@ -69,14 +76,19 @@ export async function playNight(p: HousePlay): Promise<void> {
   }
 
   /* ---- the mattress ---- */
-  async function takeMattress() { s.hero.hold('pick'); await p.wait(0.5); s.drag(); hear.drag(); n.hand = 'mattress'; save(); p.put = { label: '🛏️ Put it down here', go: putMattress }; void p.think(p.by('Where is it dry and warm?', 'Heavy! Now a place that is dry, and close to the stove.')); }
+  async function takeMattress() { s.hero.hold('pick'); await p.wait(0.5); s.drag(); hear.drag(); n.hand = 'mattress'; n.left = null; save(); p.put = { label: '🛏️ Put it down here', go: putMattress }; void p.think(p.by('Where is it dry and warm?', 'Heavy! Now a place that is dry, and close to the stove.')); }
   async function putMattress() {
-    const x = s.hero.at.x, z = s.hero.at.z, at = place(x, z), bad = at ? bedAt(at.x, at.z, roomAt(at.x, at.z), () => true) : 'narrow';
-    if (bad === 'wet') { hear.drop('wood'); p.hud.word('PLOC', p.over(s.hero.at, 1.75), { cold: true }); p.ctx.noticed('logic', false); await p.say('hero', p.by('A drop on my nose! Not here.', 'I lie down, and a drop lands on my nose. Not here.')); p.hud.mentor.hide(); return; }
-    if (bad === 'cold') { hear.whine(); await p.say('hero', n.fire ? p.by('Brrr! Too far from the fire.', 'I can see my own breath here. Closer to the stove.') : p.by('Brrr! Cold here. Near the stove is better.', 'It is cold here. The only warm place will be near the stove.')); p.hud.mentor.hide(); return; }
-    if (bad || !at) { sfx.hmm(); await p.say('hero', 'It does not fit here.'); p.hud.mentor.hide(); return; }
-    s.bedAt(at); hear.thud(); n.hand = null; n.bed = [at.x, at.z]; p.put = null; s.hero.hold(null); p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();
-    await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); await p.say('hero', p.by(`${dog} was first!`, `${dog} is already on it. So it is a good place.`)); p.hud.mentor.hide();
+    const at = floorFor(s.hero.at.x, s.hero.at.z); p.put = null; n.hand = null; s.hero.hold(null);
+    if (!at) { s.bedAt(null); hear.thud(); save(); await p.say('hero', 'It does not fit here. I put it back on the bed.'); p.hud.mentor.hide(); return; }
+    const bad = bedAt(at.x, at.z, roomAt(at.x, at.z), () => true);
+    if (bad) {                                                     // it lies there now, and the hero feels why it cannot stay
+      s.bedAt(at); hear.thud(); n.left = [at.x, at.z]; save(); if (bad === 'wet') p.ctx.noticed('logic', false); await s.walk(at.x, at.z); s.hero.hold('sit'); await p.wait(0.7);
+      if (bad === 'wet') { hear.drop('wood'); p.hud.word('PLOC', p.over(s.hero.at, 1.75), { cold: true }); await p.say('hero', p.by('A drop on my nose! Not here.', 'I lie down, and a drop lands on my nose. Not here.')); }
+      else { hear.whine(); await p.say('hero', n.fire ? p.by('Brrr! Too far from the fire.', 'I can see my own breath here. Closer to the stove.') : p.by('Brrr! Cold here. Near the stove is better.', 'It is cold here. The only warm place will be near the stove.')); }
+      s.hero.hold(null); p.hud.mentor.hide(); return;
+    }
+    s.bedAt(at); hear.thud(); n.bed = [at.x, at.z]; p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();
+    await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); await p.say('hero', p.by(`${dog} was first!`, `${dog} is already on it. So it is a good place.`)); p.hud.mentor.hide(); await evening();
   }
 
   /* ---- water and food ---- */
@@ -91,6 +103,8 @@ export async function playNight(p: HousePlay): Promise<void> {
   }
 
   /* ---- after supper ---- */
+  /** The four needs can be met in any order; after the last one the tower howls. */
+  async function evening() { if (n.beat === 'needs' && Object.values(met(n)).every(Boolean)) await howl(); }
   async function howl() {
     n.beat = 'howl'; save(); await p.wait(0.8); await p.say('hero', p.by('Dry. Warm. Not hungry. We did it!', 'Dry, warm, and a full stomach. A few hours ago I only knew the word "survive" from books.')); p.hud.mentor.hide();
     p.words = false; p.hud.air.set({ rain: 0.35, wind: 1, fire: 0.5 }); s.blow(1); await p.wait(1.4); hear.thunder(); s.lightning(); s.look({ x: -1.15, y: 1.5, z: -4.6, dist: 3.3, yaw: 0.1, pitch: -0.19 }, 1.3); await p.wait(2.2);

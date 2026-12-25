@@ -61,6 +61,7 @@ describe('the four needs', () => {
   });
   it('mends a damaged save', () => {
     expect(cleanNight(null)).toEqual(newNight());
+    expect(cleanNight({ left: [2.6, 1] }).left).toEqual([2.6, 1]); expect(cleanNight({ left: [2.6, 1], bed: [-3, 0.6] }).left).toBeNull(); expect(nextTask({ ...newNight(), pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, fire: true, left: [2.6, 1] })).toBe('mattress');
     expect(cleanNight({ pots: { saucepan: 'slow', bucket: 'slow', stewpot: 'x' }, bed: ['a', 1], kettle: 'rolling', beat: 'hatch' })).toEqual({ ...newNight(), pots: { saucepan: 'slow' }, kettle: 'rain' });
     const full = { ...newNight(), pots: { saucepan: 'slow', stewpot: 'steady', bucket: 'fast' }, bed: [-3, 0.6], fire: true, kettle: 'safe', drunk: true, eaten: true, beat: 'carpet' }; expect(cleanNight(full).beat).toBe('carpet'); expect(cleanNight({ ...full, beat: 'nonsense' }).beat).toBe('howl');
   });

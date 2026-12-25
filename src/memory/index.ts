@@ -41,7 +41,7 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   p.free(true); await bySide; clearInterval(crying); p.begin();
 
   /* ---- two small children, and Grandma ---- */
-  s.look({ x: COUSIN_BED.x - 0.4, y: 0.7, z: COUSIN_BED.z, dist: 3.1, yaw: 0.25, pitch: 0.28 }, 1.7); s.hero.face(COUSIN_BED.x, COUSIN_BED.z); await p.wait(1); await p.say('cousin', p.by('I want to go home.', 'I want to go home. It will come in here!'), ['Hold my hand ▸']); mentor.hide();
+  s.look({ x: COUSIN_BED.x - 0.4, y: 0.7, z: COUSIN_BED.z, dist: 3.1, yaw: 0.25, pitch: 0.28, low: 0.4 }, 1.7); s.hero.face(COUSIN_BED.x, COUSIN_BED.z); await p.wait(1); await p.say('cousin', p.by('I want to go home.', 'I want to go home. It will come in here!'), ['Hold my hand ▸']); mentor.hide();
   s.hero.hold('use'); await p.wait(0.5); await howl(1.15); await p.wait(0.8); hear.creak(1.2); s.miraCarries(); s.mira.hold('carry'); s.look({ x: DOOR.x + 0.9, y: 0.95, z: DOOR.z - 0.3, dist: 4.2, yaw: 0.7, pitch: 0.25 }, 1.8);
   void s.mira.go([[DOOR.x + 0.5, DOOR.z]]).then(() => s.mira.hold('carry')); s.hero.hold(null); s.hero.face(DOOR.x, DOOR.z); s.cousin.face(DOOR.x, DOOR.z); await p.wait(1.5);
   await p.say('mira', p.by('Shh, my little ones. It is only the wind.', 'Shh, my little ones. That is only the wind. And the dark is only a place where no light has been yet.')); mentor.hide();
@@ -62,7 +62,7 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   void p.think(p.by('Push the ball! Slide left or right.', 'They stand still. What if I give the ball a push? Slide to the left or right.')); s.hands('ball'); p.help = () => ({ x: 0, z: 0, think: 'It needs a push.', radio: 'Give it a little push, dear.' }); p.free(true);
   let sleep: () => void = () => {}; const night = new Promise<void>((r) => { sleep = r; }); let on = true;
   void (async () => { let from = s.ball.angle; while (on) { await p.wait(0.05); ring(); turns += Math.abs(s.ball.angle - from) / (Math.PI * 2); from = s.ball.angle; } })();
-  await until(() => turns > 0.9); told = turns; s.cousin.hold(null); s.cousin.put(COUSIN_BED.x - 0.25, COUSIN_BED.z + 0.2, -Math.PI / 2); hear.howl(0.35); await until(() => turns > told + 0.5);
+  await until(() => turns > 0.9); told = turns; s.cousin.hold(null); s.cousin.put(COUSIN_BED.x - 0.48, COUSIN_BED.z + 0.2, -Math.PI / 2); hear.howl(0.35); await until(() => turns > told + 0.5);
   hear.laugh(); void mentor.note('cousin', 'Again! Faster!'); await until(() => Math.abs(s.ball.speed) > 0.22 || turns > told + 3); hear.laugh(); await p.wait(2.6); told = turns; await until(() => turns > told + 0.5);
   s.hero.put(2.75, -0.95, 2.6); s.cousin.put(3.35, -1.5, -2.2); s.hero.hold('dance'); s.cousin.hold('dance'); s.look({ x: 2.7, y: 1.15, z: -1.9, dist: 5.4, yaw: 0.3, pitch: 0.2, tall: { x: 3.2 } }, 1.2);
   p.put = { label: '🌙 Good night ▸', go: async () => sleep() }; p.refresh(); await night; on = false; s.hands('none'); p.begin();

@@ -33,7 +33,7 @@ export function doings(n: Night): Doing[] {
     }
     for (const p of POTS) { const placed = !!n.pots[p.id]; out.push({ id: `pot:${p.id}`, icon: '🪣', label: placed ? `Move the ${p.name}` : `Take the ${p.name}`, ...where(n, p.id), next: !placed && is('pots') }); }
     if (!n.fire) out.push({ id: 'stove', icon: '🔥', label: 'Make a fire', x: TOP.x + 0.4, y: 1.0, z: TOP.z, stand: BY_STOVE, next: is('fire') });
-    if (!n.bed) out.push({ id: 'mattress', icon: '🛏️', label: 'Take the mattress', x: FURNITURE.bedA.x, y: 0.85, z: FURNITURE.bedA.z, stand: BY_BED, next: is('mattress') });
+    if (!n.bed) out.push({ id: 'mattress', icon: '🛏️', label: 'Take the mattress', ...(n.left ? { x: n.left[0], y: 0.5, z: n.left[1] } : { x: FURNITURE.bedA.x, y: 0.85, z: FURNITURE.bedA.z, stand: BY_BED }), next: is('mattress') });
     if (n.kettle === 'empty') { if (Object.keys(n.pots).length) out.push({ id: 'kettle', icon: '🫖', label: 'Take the kettle', x: TOP.x, y: 1.35, z: TOP.z - 0.1, stand: BY_STOVE, next: is('fill') }); }
     else if (n.fire && n.kettle !== 'safe') out.push({ id: 'boil', icon: '♨️', label: 'Boil the water', x: TOP.x, y: 1.4, z: TOP.z - 0.1, stand: BY_STOVE, next: is('boil') });
     else if (n.kettle === 'safe' && !n.drunk) out.push({ id: 'drink', icon: '🥛', label: 'Drink, and share it', x: TOP.x, y: 1.4, z: TOP.z - 0.1, stand: BY_STOVE, next: is('drink') });
