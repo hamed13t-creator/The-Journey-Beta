@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Mason, type Paint } from '../stage/mason';
 import type { Rect } from '../stage/walk';
-import { FURNITURE, HATCH, HOUSE, ROOMS, WALLS, type Wall } from './plan';
+import { FURNITURE, HATCH, HOUSE, PLACES, ROOMS, WALLS, type Wall } from './plan';
 
 const DARK: Paint = { grain: 'dark' }, FLOOR = '#E6DCC4';
 /** Small numbers that look random but are the same in every house. */
@@ -165,6 +165,14 @@ function grandparents(m: Mason) {
 }
 /** What the empty years left: cobwebs of light wood dust, fallen tiles, leaves, broken plaster. */
 function aged(m: Mason) {
+  // four things are gone from their places: a clean shape in the grey dust, and what lay beside it
+  for (const q of Object.values(PLACES)) {
+    m.frame(new THREE.Matrix4().makeRotationY(q.turn).setPosition(q.x, q.y, q.z));
+    m.block('plaster', 0, 0, 0, q.w + 0.17, 0.003, q.d + 0.13, { tint: '#B9AE9A' }); m.block('wood', 0, 0.003, 0, q.w, 0.002, q.d, { tint: '#8A6340' });
+  }
+  const [r, pl, e, ph] = [PLACES.recipes, PLACES.plants, PLACES.engine, PLACES.photos]; m.frame(null);
+  m.shape(TUBE, '#8A4B2A', spot(r.x + 0.16, r.y + 0.012, r.z + 0.05, 0.012, 0.11, 0.012, 0.5, 1.57)); m.shape(BALL, '#8E9A5A', spot(pl.x - 0.15, pl.y + 0.008, pl.z + 0.06, 0.05, 0.004, 0.022, 0.8));
+  m.shape(TUBE, '#C9A03A', spot(e.x + 0.18, e.y + 0.01, e.z - 0.04, 0.009, 0.17, 0.009, 0.3, 1.57)); m.shape(BALL, '#3F7FA6', spot(ph.x + 0.18, ph.y + 0.02, ph.z + 0.08, 0.018)); m.shape(BALL, '#B5523E', spot(ph.x + 0.15, ph.y + 0.006, ph.z - 0.02, 0.018, 0.005, 0.018));
   for (let i = 0; i < 46; i++) { const x = (chance(i * 3) - 0.5) * 9.2, z = (chance(i * 5 + 1) - 0.5) * 7.4; m.shape(BALL, ['#7A5A34', '#5F5A33', '#8A6A3E'][i % 3], spot(x, 0.012, z, 0.035 + chance(i) * 0.03, 0.005, 0.02, chance(i * 9) * 6)); }
   for (const [x, z] of [[-2.35, -2.8], [3.45, -1.6], [1.5, 2.45]]) for (let i = 0; i < 3; i++) m.box('tiles', x + chance(x * i + 1) * 0.5, 0.005, z + chance(z * i + 2) * 0.4, x + chance(x * i + 1) * 0.5 + 0.13, 0.04, z + chance(z * i + 2) * 0.4 + 0.1);
 }

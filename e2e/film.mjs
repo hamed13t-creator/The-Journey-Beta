@@ -9,7 +9,7 @@ import * as R from './lib/repairs.mjs';
 const [part, age, size, out] = process.argv.slice(2), FPS = 12, dt = 1000 / FPS, [w, h] = size.split('x').map(Number);
 const STEP = { hero: 'profile', favour: 'favour', chart: 'sea', sea: 'sea', shore: 'shore', night: 'house', hatch: 'house', morning: 'house', memory: 'house', riddle: 'free', well: 'free', roof: 'free', field: 'free', workshop: 'free', port: 'free', stairs: 'free', howl: 'free', lamp: 'free', light: 'free' };
 const pots = { saucepan: 'fast', stewpot: 'steady', bucket: 'slow' }, met = { pots, bed: [-3.1, 0.4], fire: true, kettle: 'safe', drunk: true, eaten: true };
-const STORY = { night: null, hatch: { night: { ...met, window: 'tied', below: 'carpet', eaten: false, lentils: false, beat: 'needs' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' }, riddle: MORNING };
+const STORY = { night: null, hatch: { night: { ...met, bed: null, window: 'tied', below: 'carpet', eaten: false, lentils: false, beat: 'needs' } }, morning: { night: { ...met, beat: 'asleep' } }, memory: { ...MORNING, riddle: 'open' }, riddle: MORNING };
 AFTER.done.slice(0, 5).forEach((id, i, all) => { STORY[id] = { ...MORNING, riddle: 'understood', done: all.slice(0, i) }; });
 const TOWER = ['stairs', 'howl', 'lamp', 'light'];                 // the tower is long: one film for each of its parts
 TOWER.forEach((id, tower) => { STORY[id] = { ...MORNING, riddle: 'understood', done: AFTER.done.slice(0, 5), tower }; });
@@ -64,7 +64,7 @@ const PLAY = {
   riddle: async () => { await hello(); await roll(300); await riddle(T, 3); await T.step(2500); },
   ...Object.fromEntries(Object.entries({ well: 'well', roof: 'roof', field: 'field', workshop: 'workshop', port: 'pier' }).map(([id, label]) => [id, async () => { await hello(); await R.start(T, label); await roll(100); await R[id](T); await R.finished(T, id); await T.step(1500); }])),
   ...Object.fromEntries(TOWER.map((id, k) => [id, async () => { await hello(); await R.start(T, 'tower'); await roll(100); await R.tower(T, k, k + 1); if (id === 'light') { await R.finished(T, 'tower'); await T.step(2500); } }])),
-  morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="ball"].sc-pin', 90000); await T.step(600); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); await go('ball'); await T.step(5000); cut(); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`); await roll(100); await T.when(() => window.__island.profile().step === 'free', 90000); await T.step(4500); },
+  morning: async () => { await T.until('.scene .stage3d'); await roll(200); await T.until('[data-do="look:ball"].sc-pin', 90000); await T.step(600); await go('look:recipes'); await go('look:ball'); await T.step(3000); cut(); for (const b of ['plants', 'engine']) await go(`look:${b}`); await roll(100); await go('look:photos'); await go('letter'); await T.until('[data-act=fold]', 30000); await T.step(9000); await T.click('[data-act=fold]'); await T.when(() => window.__island.profile().step === 'free', 90000); await T.step(4500); },
 };
 try { await PLAY[part](); } catch (e) { console.log('stopped:', e.message); process.exitCode = 1; }
 ff.stdin.end(); await new Promise((r) => ff.on('close', r)); console.log(`${part}: ${frames} pictures, ${(frames / FPS).toFixed(0)} s`, T.errors); await S.close();

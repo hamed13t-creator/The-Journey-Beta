@@ -12,11 +12,11 @@ import { ease, easeTurn, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 import { buildRooms } from './rooms';
 import { buildOutside } from './outside';
-import { Carpet, GRIP, bookModel, bowlModel, fillPot, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, potModel, tieModel, windowLeaf, type BookId, type PotModel } from './props';
+import { Carpet, GRIP, bowlModel, fillPot, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, potModel, tieModel, windowLeaf, type PotModel } from './props';
 import { THINGS, thing, type Hold } from './gale';
 import { Lamp } from './lamp';
 import { Drips, Flames, Puffs, rainAround } from './weather';
-import { CARPET, DOORSTEP, FURNITURE, HATCH, HOUSE, PANE, solids } from './plan';
+import { CARPET, DOORSTEP, FURNITURE, HATCH, HOUSE, LETTER_AT, PANE, solids } from './plan';
 import { DRIPS, POTS, byMorning, drip, pot, type DripId, type Placed, type PotId } from './leaks';
 import type { Fuel } from './night';
 
@@ -24,10 +24,6 @@ export type Hour = 'night' | 'morning';
 const HALF = { w: HOUSE.w / 2, d: HOUSE.d / 2 }, V = THREE.Vector3;
 export const STOVE_DOOR = { x: FURNITURE.stove.x + FURNITURE.stove.w / 2, z: FURNITURE.stove.z };
 const PLATE = new V(FURNITURE.stove.x + 0.06, 0.87, FURNITURE.stove.z - 0.12);
-/** Where the books of the list wait for the morning. */
-export const BOOKS: Record<BookId, { x: number; y: number; z: number; turn: number }> = {
-  recipes: { x: -3.75, y: 1.16, z: -3.5, turn: 0.3 }, plants: { x: 1.5, y: 1.14, z: 0.72, turn: 0.5 }, engine: { x: 1.35, y: 0.74, z: 3.48, turn: -0.25 }, photos: { x: 2.72, y: 0.51, z: -3.55, turn: 0.15 },
-};
 export const NAIL = { x: 2.7, y: 2.4, z: -2.1 };
 
 export class Inside extends Place {
@@ -36,7 +32,8 @@ export class Inside extends Place {
   /** What may hold the window, the rope when it does, and the supper on the table. */
   readonly things = {} as Record<Hold, THREE.Group>; private readonly tie = tieModel(); private readonly supper = new THREE.Group();
   readonly drips = new Drips(); readonly flames = new Flames(0.62, 0.5); readonly steam = new Puffs(40, '#E6ECEE', 0.5); readonly smoke = new Puffs(50, '#6F6A66', 0.9);
-  readonly books = {} as Record<BookId, THREE.Group>;
+  /** The letter lies under the bed: only a dog looks there. */
+  readonly letter = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.15), new THREE.MeshStandardMaterial({ color: '#F4E8C8', side: THREE.DoubleSide, roughness: 0.9 }));
   /** Told when the window makes a sound. */
   onWindow: () => void = () => {};
   /** What the pots and the bed do to the floor plan. */
@@ -61,7 +58,7 @@ export class Inside extends Place {
     this.tie.position.set(PANE.x, 0.57 + 1.36 * GRIP, PANE.z + 0.11); this.tie.visible = false;
     const t = FURNITURE.table; for (const [x, y, z] of [[t.x, 0.76, t.z + 0.22], [t.x - 1.15, 0, t.z + 0.6]] as const) { const b = bowlModel(); b.position.set(x, y, z); this.supper.add(b); } this.supper.visible = false;
     const w = 0.74, h = 1.36; for (const k of [0, 1]) { const l = windowLeaf(w, h); l.position.set(-1.9 + (k ? 1.48 : 0.02), 0.57, -HOUSE.d / 2 + 0.08); if (k) l.scale.x = -1; this.leaves.push(l); s.add(l); }
-    for (const id of Object.keys(BOOKS) as BookId[]) { const b = bookModel(id), at = BOOKS[id]; b.position.set(at.x, at.y, at.z); b.rotation.y = at.turn; this.books[id] = b; s.add(b); }
+    this.letter.geometry.userData.own = true; this.letter.position.set(LETTER_AT.x, LETTER_AT.y, LETTER_AT.z); this.letter.rotation.set(-Math.PI / 2, 0, 0.35); s.add(this.letter);
     const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#6A6C70', roughness: 0.4 })); nail.geometry.userData.own = true; nail.position.set(NAIL.x, NAIL.y, NAIL.z); nail.rotation.x = 0.35; s.add(nail);
     // the morning: sun through the windows, and thin light through the holes of the roof
     for (const [x, z, to] of [[-1.2, -3.9, 0.9], [2.85, -3.9, 0.5]] as const) this.morningOnly.add(beam(new V(x, 1.6, z), new V(x + to, 0, z + 2.6), 0.62, 0.8, '#FFE2AC', 0.17));

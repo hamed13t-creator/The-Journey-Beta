@@ -22,7 +22,7 @@ export async function visitHouse(ctx: VisitCtx, onOpen: (p: HousePlay) => void):
   await Promise.all([loadVillage(), loadPeople(), loadBeasts()]);
   const p = new HousePlay(ctx), s = p.inside, m = ctx.morning, n = ctx.night; let shut = ctx.shut; onOpen(p);
   s.setHour('morning'); s.weather(ctx.wet, !ctx.dry); s.rollCarpet(true, true); s.bedAt(n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null); if (shut) s.closeWindow(true, true); else s.tieWindow(true, true);
-  if (!ctx.dry) for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d); for (const b of m.taken) s.books[b].visible = false;
+  if (!ctx.dry) for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d); s.letter.visible = !m.read;
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.15), new THREE.MeshStandardMaterial({ color: '#F4E8C8', side: THREE.DoubleSide, roughness: 0.9 })); paper.geometry.userData.own = true; paper.position.set(TABLE.x + 0.25, 0.775, TABLE.z + 0.1); paper.rotation.set(-Math.PI / 2, 0, 0.3); paper.visible = m.read; s.scene.add(paper);
   const sounds = () => p.hud.air.set(ctx.wet ? { rain: 0.6, wind: 0.2, birds: 0 } : { birds: 0.8, wind: 0.12, rain: 0 }); sounds();
 
@@ -56,7 +56,7 @@ export async function visitHouse(ctx: VisitCtx, onOpen: (p: HousePlay) => void):
   async function back() {
     s.hero.put(NAIL.x, NAIL.z + 0.5, Math.PI); s.dog.put(NAIL.x - 0.8, NAIL.z + 0.9, 1.6); s.hero.hold('use'); s.look({ x: NAIL.x, y: 1.9, z: NAIL.z, dist: 3.1, pitch: 0.2, yaw: 0.45 }); s.cut(); await p.wait(0.3); void p.hud.dim(false, 2400); await p.wait(2.6); s.hero.hold(null); s.dog.face(NAIL.x, NAIL.z + 0.5); hear.whine();
     await p.say('hero', p.by('The little lamp! And the stars went round and round.', "Grandma's lamp. It was so small. One light, a ball that turned, and there was no dark left in the whole room."));
-    if (ctx.riddle === 'remembered') await p.say('hero', p.by('But the letter says: for the whole island! Where is such a big light?', '"Light it again, for the whole island." A light that turns, big enough for an island. Where would that be?'));
+    if (ctx.riddle === 'remembered') await p.say('hero', p.by('"Follow the big light!" Where is such a big light?', '"Just follow the big light." So there was a big one too. A light that turns, big enough for a whole island. Where would that be?'));
     p.hud.mentor.hide(); s.look(null);
   }
 }

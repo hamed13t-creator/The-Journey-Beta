@@ -64,9 +64,10 @@ export async function night(T, { leave = false } = {}) {
 }
 export async function morning(T) {
   const go = (id) => T.press(`[data-do="${id}"].sc-pin`, 90000);
-  await T.until('[data-do="ball"].sc-pin', 90000); await T.shot('morning'); await go('book:photos'); await T.until('[data-do=letter].sc-pin', 60000); await T.shot('letter-on-the-floor'); await go('letter');
+  await T.until('[data-do="look:ball"].sc-pin', 90000); await T.shot('morning'); await go('look:photos'); await T.step(1500); await T.shot('only-dust'); await go('look:ball'); await T.step(3000); await T.shot('nail'); for (const b of ['recipes', 'plants', 'engine']) await go(`look:${b}`);
+  await T.until('[data-do=letter].sc-pin', 60000); await T.shot('the-dog-found-it'); await go('letter');
   await T.until('[data-act=fold]', 30000); await T.step(9000); await T.shot('letter'); await T.click('[data-act=fold]');
-  await go('ball'); await T.step(3000); await T.shot('nail'); for (const b of ['recipes', 'plants', 'engine']) await go(`book:${b}`);
+  const two = '.mt.on .mt-btns .mt-btn + .mt-btn'; await T.until(two, 60000); await T.shot('two-questions'); await T.click(two);
   await T.until('[data-do=nail].sc-pin', 90000); return (await story(T)).morning;
 }
 /** Touch the empty nail: the night of long ago, with the lamp and the ball of stars. */

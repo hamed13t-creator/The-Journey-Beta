@@ -119,14 +119,6 @@ function weave(): THREE.Texture {
   WEAVE = new THREE.CanvasTexture(c); WEAVE.colorSpace = THREE.SRGBColorSpace; WEAVE.anisotropy = 4; return WEAVE;
 }
 
-export type BookId = 'plants' | 'engine' | 'photos' | 'recipes';
-const COVER: Record<BookId, string> = { plants: '#4F6B3E', engine: '#2F4E63', photos: '#7A3B2E', recipes: '#B78A3E' };
-export function bookModel(id: BookId): THREE.Group {
-  const g = grp(), big = id === 'photos' || id === 'engine', w = big ? 0.26 : 0.19, d = big ? 0.32 : 0.25, t = big ? 0.05 : 0.035;
-  add(RB(w, t, d, 0.006), M(COVER[id]), 0, t / 2, 0, g); add(RB(w - 0.012, t * 0.7, d - 0.02, 0.004), M('#E9DFC6'), 0.01, t / 2, 0, g); add(RB(w * 0.5, 0.003, d * 0.22, 0.001), M('#E4CF96'), 0.01, t + 0.001, -d * 0.18, g);
-  if (id === 'plants') add(RB(0.006, 0.004, d * 0.98, 0.001), M('#C4553A'), w * 0.28, t + 0.001, 0, g);
-  return bake(g) as THREE.Group;
-}
 /** How high the knob of a window leaf is (a part of its height). */
 export const GRIP = 0.46;
 /** One leaf of the kitchen window: a wooden frame with four panes, hinged on its left side. */

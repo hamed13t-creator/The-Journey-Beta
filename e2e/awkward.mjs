@@ -4,7 +4,7 @@ import { serve, player, ok, failures } from './lib/play.mjs';
 import { shoreWalk } from './lib/opening.mjs';
 import { AFTER, profile } from './lib/seeds.mjs';
 
-const POTS = { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, BED = [-3.1, 0.4], MORNING = { woke: false, taken: [], dropped: null, read: false, looked: false, called: false };
+const POTS = { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, BED = [-3.1, 0.4], MORNING = { woke: false, looked: [], read: false, called: false };
 const night = (more) => ({ 'journey.story.v1': { v: 1, night: { beat: 'needs', pots: POTS, bed: BED, fire: true, stove: ['log'], kettle: 'safe', drunk: true, eaten: true, lentils: true, ...more }, morning: MORNING } });
 const saved = (T, key) => T.game((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key), pins = (T) => T.game(() => document.querySelectorAll('.sc-pin').length), text = (T) => T.text('.mt.on .mt-text');
 const hero = (T) => T.game(() => { const a = window.__island.scene().of.inside.hero.at; return [a.x, a.z]; });
@@ -20,7 +20,7 @@ const RUNS = {
   wake: [profile(13, 'house'), night({ beat: 'bed' }), async (T, n) => {
     await T.press('[data-do=sleep].sc-pin', 60000); await T.when(() => /rain has stopped/.test(document.querySelector('.mt.on .mt-text')?.textContent ?? ''), 60000); await T.step(120000);
     ok(/rain has stopped/.test(await text(T)) && await T.has('.mt.on .mt-btn') && !(await pins(T)), `${n}: after two quiet minutes the first line of the morning still waits`); await T.game(() => document.querySelector('.sc-need').click()); await T.step(500);
-    ok(/rain has stopped/.test(await text(T)), `${n}: a tap on the list does not take it away`); await T.until('[data-do="book:photos"].sc-pin', 60000); ok((await saved(T, 'journey.story.v1')).morning.woke, `${n}: the hero is awake and the morning is saved`);
+    ok(/rain has stopped/.test(await text(T)), `${n}: a tap on the list does not take it away`); await T.until('[data-do="look:photos"].sc-pin', 60000); ok((await saved(T, 'journey.story.v1')).morning.woke, `${n}: the hero is awake and the morning is saved`);
     const a = await hero(T); let most = 0; for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown']) { await T.p.keyboard.down(k); await T.step(900); await T.p.keyboard.up(k); const b = await hero(T); most = Math.max(most, Math.hypot(b[0] - a[0], b[1] - a[1])); }
     ok(most > 0.4, `${n}: the arrows move the hero away from the bed (${most.toFixed(1)} m)`);
   }],
@@ -77,6 +77,13 @@ for (const [x, z] of [[-95, 83], [30, 83]]) { await T.game((p) => { void window.
     await T.reload(); await T.until('[data-do=hatch].sc-pin', 60000); ok(!(await T.has('[data-do=cook].sc-pin')) && (await state()).lentils, `${n}: closed in the store, the game opens in the kitchen, and the way down is still there`);
     await go('hatch'); await T.until('[data-do=door].sc-pin', 60000); ok(!(await T.has('[data-do="food:jar"].sc-pin')), `${n}: nobody has to look for food twice`); await T.step(30000); await go('door'); await go('up'); await T.until('[data-do=cook].sc-pin', 60000); ok((await state()).door, `${n}: after the door the supper can be cooked`);
     const a = await hero(T); await T.p.keyboard.down('ArrowRight'); await T.step(700); await T.p.keyboard.up('ArrowRight'); const b = await hero(T); ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.3, `${n}: and the arrows move the hero in the kitchen again`);
+  }],
+  /** The morning: closed again when four places were searched, before the letter, and in the middle of the call. */
+  morning: [profile(13, 'house'), { 'journey.story.v1': { v: 1, night: { beat: 'asleep', window: 'tied', below: 'open', door: true, pots: POTS, bed: BED, fire: true, stove: ['log'], kettle: 'safe', drunk: true, eaten: true, lentils: true }, morning: { woke: true, looked: ['recipes', 'plants', 'engine', 'photos'], read: false, called: false } } }, async (T, n) => {
+    const state = () => saved(T, 'journey.story.v1').then((s) => s.morning), go = (id) => T.press(`[data-do="${id}"].sc-pin`, 60000), two = '.mt.on .mt-btns .mt-btn + .mt-btn';
+    await go('look:ball'); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).morning.looked.length === 5, 30000); await T.reload(); await T.until('[data-do=letter].sc-pin', 60000); ok(!(await T.has('[data-do^=look].sc-pin')), `${n}: after closing the game nothing is searched twice, and the dog still waits at the bed`);
+    await go('letter'); await T.until('[data-act=fold]', 60000); await T.step(3000); await T.click('[data-act=fold]'); await T.until(two, 60000); ok((await state()).read && !(await state()).called, `${n}: the letter was read, and the call has begun`);
+    await T.reload(); await T.until(two, 90000); await T.click(two); await T.until('[data-do=nail].sc-pin', 90000); ok((await state()).called && await T.has('[data-do=out].sc-pin'), `${n}: closed in the middle of the call, the radio calls again, and then every way is open`);
   }],
   /** Other clothes in the middle of the game. */
   clothes: [profile(13, 'free', { look: { body: 'm', top: 'ranger', tc: '#245F6B', extra: 'backpack' } }), { 'journey.story.v1': AFTER }, async (T, n) => {

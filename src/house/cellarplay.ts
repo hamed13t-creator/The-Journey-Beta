@@ -46,7 +46,7 @@ export async function goDown(p: HousePlay, o: Below, saved: (what: 'door' | 'foo
     gone.add(id); if (id === 'jar') s.carry(null); s.hero.hold(null); s.look(null);
   }
   async function lock() {
-    const again = door, tinned = s.putDown(DOOR.x + 0.85, DOOR.z + 0.35); s.look({ x: DOOR.x - 0.02, y: 1.08, z: DOOR.z + 0.1, dist: 3.7, yaw: -0.3, pitch: 0.16 }, 1.7); s.dogStays = false; if (!again) { void s.dogTo(DOOR.x - 0.75, DOOR.z + 0.6, false, [DOOR.x, DOOR.z]); await p.wait(1.3); await p.say('hero', p.by('A door! And a sign.', 'A door, down here? And a sign, cut into the wood. A ring, three waves, a star. I have never seen it before.')); p.hud.mentor.hide(); }
+    const again = door, tinned = s.putDown(DOOR.x + 0.85, DOOR.z + 0.35); s.look({ x: DOOR.x - 0.02, y: 1.08, z: DOOR.z + 0.1, dist: 3.7, yaw: -0.3, pitch: 0.16, tall: { x: DOOR.x + 0.3, dist: 4.1 } }, 1.7); s.dogStays = false; if (!again) { void s.dogTo(DOOR.x - 0.75, DOOR.z + 0.6, false, [DOOR.x, DOOR.z]); await p.wait(1.3); await p.say('hero', p.by('A door! And a sign.', 'A door, down here? And a sign, cut into the wood. A ring, three waves, a star. I have never seen it before.')); p.hud.mentor.hide(); }
     s.hero.hold('use'); await p.wait(0.4); for (let i = 0; i < 2; i++) { s.shakeDoor(); hear.lock(); p.hud.word('CLACK', new THREE.Vector3(DOOR.x + 0.1 + i * 0.35, 1.0 + i * 0.25, DOOR.z + 0.2), { ms: 700 }); await p.wait(0.95); } s.hero.hold(null);
     if (again) await p.say('hero', p.by('Still locked.', 'Still locked. It does not open for a strong arm.'));
     else { door = true; saved('door'); await p.say('hero', p.by('Locked. No key. We look tomorrow!', 'Locked, and no key. My grandparents never said a word about this. Tomorrow we ask them. Tonight we eat.')); }
