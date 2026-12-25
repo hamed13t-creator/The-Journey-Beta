@@ -51,10 +51,12 @@ export class Stage {
     this.rn.shadowMap.enabled = !look.light; this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.rn.domElement; this.canvas.className = 'stage3d';
     host.prepend(this.canvas);
-    type Touch = { x: number; y: number; t: number }; let from: Touch | null = null, last: Touch | null = null;
-    this.canvas.addEventListener('pointerdown', (e) => { from = last = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    type Touch = { x: number; y: number; t: number }; let from: Touch | null = null, last: Touch | null = null; const down = new Set<number>();                // one finger turns the picture; two fingers belong to whoever zooms
+    this.canvas.addEventListener('pointerdown', (e) => { if (e.isPrimary) down.clear(); down.add(e.pointerId); if (down.size > 1) { from = last = null; return; } from = last = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     this.canvas.addEventListener('pointermove', (e) => { if (!last || !e.buttons) return; const w = this.canvas.clientWidth || 1; this.set?.drag?.((e.clientX - last.x) / w, (last.y - e.clientY) / w); last = { x: e.clientX, y: e.clientY, t: 0 }; });
+    this.canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); from = last = null; });
     this.canvas.addEventListener('pointerup', (e) => {
+      down.delete(e.pointerId);
       if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12 || performance.now() - from.t > 700) return;
       const r = this.canvas.getBoundingClientRect();
       this.set?.tap?.(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2));

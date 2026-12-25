@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { CREST, HIT, OVER, ROPE, WAVE, WHOLE, WRECKED, blow, pull, slack, swell } from '../src/landing/rules';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
-import { aim, gap, onward } from '../src/terrain/heading';
+import { aim, around, gap, onward, through } from '../src/terrain/heading';
 import { unpack, type Plan } from '../src/terrain/load';
 import { between, DAY, STORM } from '../src/terrain/mood';
-import { DOORSTEP, HOME_WAY, HOUSE_AT, PIER } from '../src/terrain/places';
+import { DOORSTEP, HOME_WAY, HOUSE_AT, HOUSE_WALLS, PIER } from '../src/terrain/places';
 
 describe('the rope', () => {
   it('three pulls are enough for whoever waits for the wave', () => { const t = WAVE / 4; expect(slack(swell(t))).toBe(true); expect([0, 1, 2].reduce((s, k) => s + pull(swell(t + k * WAVE)), 0)).toBeGreaterThanOrEqual(ROPE); });
@@ -22,6 +22,10 @@ describe('the great wave', () => {
 describe('the way', () => {
   it('the arrow points where the place is, however the camera stands', () => { const o = { x: 0, z: 0 }; expect(aim(o, { x: 0, z: -5 }, 0)).toBeCloseTo(0); expect(aim(o, { x: 5, z: 0 }, 0)).toBeCloseTo(90); expect(aim(o, { x: 5, z: 0 }, -Math.PI / 2)).toBeCloseTo(0); expect(Math.abs(aim(o, { x: 0, z: 5 }, 0))).toBeCloseTo(180); });
   it('leaves out what lies behind', () => { expect(onward(HOME_WAY, HOME_WAY[0]).length).toBe(HOME_WAY.length - 1); expect(onward(HOME_WAY, { x: -33, z: 68 })).toEqual([DOORSTEP]); expect(onward(HOME_WAY, { x: -10, z: 40 }).at(-1)).toEqual(DOORSTEP); });
+  it('leads around the house from everywhere behind it', () => {
+    expect(around({ x: -30, z: 80 }, DOORSTEP, HOUSE_WALLS)).toEqual([]);
+    for (let x = -48; x <= -16; x += 2) for (const z of [42, 50, 55.5]) { const a = { x, z }, w = [a, ...around(a, DOORSTEP, HOUSE_WALLS), DOORSTEP]; for (let i = 1; i < w.length; i++) expect(through(w[i - 1], w[i], HOUSE_WALLS, 0)).toBe(false); }
+  });
 });
 describe('the light', () => { it('goes from one hour to the other, and lightning makes it brighter', () => { expect(between(DAY, STORM, 0).sunK).toBe(DAY.sunK); expect(between(DAY, STORM, 1).dark).toBe(STORM.dark); expect(between(STORM, STORM, 0, 1).sunK).toBeGreaterThan(STORM.sunK + 1); expect(between(STORM, STORM, 0, 1).dark).toBeLessThan(STORM.dark); }); });
 

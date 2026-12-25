@@ -39,14 +39,14 @@ export class Homestead {
     this.door.add(partOf('door', '#C9A67E')); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1);
     const p = pier(done.includes('port')), bx = t.boat % N, bz = (t.boat / N) | 0; p.name = 'pier'; p.position.set(bx + 0.5 - N / 2, 0, bz + 0.1 - N / 2);
     this.berth = new THREE.Vector3(p.position.x + 0.98, SEA_Y + 0.05, p.position.z + 3.05);
-    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25);
+    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25); this.boat.hurt(1);          // the storm of the first evening broke it
     this.group.add(house, p, this.boat.obj); this.tick(0, 0);
   }
   /** 0 = the boat drifts away from the pier, 1 = it is tied up. */
   moor(k: number, now = false) { this.away = 1 - k; if (now) this.drift = this.away; }
   /** The boat rocks at its ropes. True while it is pulled in or drifts away. */
   tick(time: number, dt: number): boolean {
-    const b = this.boat.obj; this.drift += (this.away - this.drift) * (1 - Math.exp(-2.4 * dt)); b.position.set(this.berth.x + this.drift * 0.55, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + this.drift * 1.25 + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05 - this.drift * 0.32, Math.sin(time * 1.1) * 0.035);
+    const b = this.boat.obj; this.drift += (this.away - this.drift) * (1 - Math.exp(-2.4 * dt)); b.position.set(this.berth.x + this.drift * 0.55, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + this.drift * 1.25 + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05 - this.drift * 0.32, Math.sin(time * 1.1) * 0.035 + 0.3);
     return Math.abs(this.away - this.drift) > 0.01;
   }
   dispose() { drop(this.group); }

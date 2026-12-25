@@ -14,6 +14,13 @@ export class Companion {
   show(x: number, z: number, far = 7): Promise<void> { const dx = x - this.b.x, dz = z - this.b.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, far / d); this.to = { x: this.b.x + dx * k, z: this.b.z + dz * k }; this.there?.(); return new Promise((done) => { this.there = done; }); }
   come() { this.to = null; this.there?.(); this.there = null; }
 
+  /** Left far behind: it comes back out of sight of the camera, on dry ground that is free. */
+  private fetch(yaw: number) {
+    const { b, g, dog: d } = this; let x = b.x, z = b.z;
+    for (const [far, a] of [[5, 0.3], [5, -0.3], [4, 1.2], [4, -1.2], [2, 0], [1.2, 1.6], [1.2, -1.6]]) { const u = b.x + Math.sin(yaw + a) * far, v = b.z + Math.cos(yaw + a) * far, t = g.top(u, v, b.y + 0.5); if (t > STEP_DOWN && Math.abs(t - b.y) < 2.5 && !g.shut(u, v, t, 0.3)) { x = u; z = v; break; } }
+    d.at.set(x, 0, z); this.y = d.at.y = g.top(x, z, b.y + 0.5);
+  }
+
   update(dt: number, time: number, heading: number, yaw: number) {
     const d = this.dog, b = this.b, g = this.g; if (!this.free) { d.drive = 0; d.update(dt, time); return; }
     // beside the hero while they walk, near them when they stand
@@ -22,7 +29,7 @@ export class Companion {
     const tx = this.to ? this.to.x : room ? sx + sin * side * 0.35 : b.x - sin * side * 1.2, tz = this.to ? this.to.z : room ? sz + cos * side * 0.35 : b.z - cos * side * 1.2;
     const dx = tx - d.at.x, dz = tz - d.at.z, far = Math.hypot(dx, dz); let v = this.to ? (far > 0.4 ? Math.min(6, 1 + far * 2) : 0) : side ? (far > 0.25 ? Math.min(6.8, far * 2.6) : 0) : far > 1.9 ? Math.min(6.4, 1 + (far - 1.6) * 1.7) : 0;
     if (this.to && !v) { d.face(b.x, b.z); this.there?.(); this.there = null; }
-    if (Math.hypot(b.x - d.at.x, b.z - d.at.z) > 30) { const s = Math.sin(yaw), c = Math.cos(yaw); d.at.set(b.x + s * 5 + c * 1.5, 0, b.z + c * 5 - s * 1.5); this.y = g.top(d.at.x, d.at.z, b.y); }
+    if (Math.hypot(b.x - d.at.x, b.z - d.at.z) > 30) this.fetch(yaw);
     if (v) {
       const ux = dx / far, uz = dz / far; let went = false;
       for (const a of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {

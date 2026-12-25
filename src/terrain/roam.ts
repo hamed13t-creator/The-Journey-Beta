@@ -10,12 +10,12 @@ import { sfx } from '../island/sfx';
 import { Hud } from '../stage/hud';
 import { hear } from '../stage/sound';
 import type { Stop } from './body';
-import { aim, gap, onward } from './heading';
+import { aim, around, gap, onward, type Box } from './heading';
 import type { OpenIsland } from './island';
 import type { Spot2 } from './places';
 
 export interface RoamCtx extends CrossingCtx { age: number }
-export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; reach: number; /** What the hero thinks when the player stands still for long. */ hint: string }
+export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; /** A building that may stand between the hero and the goal. */ block?: Box; reach: number; /** What the hero thinks when the player stands still for long. */ hint: string }
 
 const HELP = [10, 21], TURN = Math.PI / 180;
 const WHY: Partial<Record<NonNullable<Stop>, [string, string]>> = { steep: ['Too steep!', 'Too steep. There must be another way up.'], high: ['Jump!', 'Too high for a step. I have to jump.'], edge: ['Careful!', 'That is a long way down.'], deep: ['Too deep!', 'The water gets deep here.'] };
@@ -53,7 +53,9 @@ export class Roam {
     const [x, y, z] = g.at; this.free(true); this.hud.setPins([{ id: g.id, icon: g.icon, label: g.sign, x, y, z, next: true }]);
     return new Promise((done) => { this.goal = { g, el, arrow, far, done }; });
   }
-  private toGoal() { const o = this.goal; if (!o || this.busy) return; this.touched(); void this.isle.walk(onward(o.g.way, this.isle.body)); }
+  /** What is left of the way from here, around the building. */
+  private rest(g: Goal): Spot2[] { const at = this.isle.body, w = onward(g.way, at); return g.block ? [...around(at, w[0], g.block), ...w] : w; }
+  private toGoal() { const o = this.goal; if (!o || this.busy) return; this.touched(); void this.isle.walk(this.rest(o.g)); }
   /** Hands off, or back on. */
   free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.isle.steer(0, 0); this.hud.play(on); }
 
@@ -63,11 +65,11 @@ export class Roam {
     const [sx, sy] = this.held; if (sx || sy) f.drag(-sx * dt * 0.42, -sy * dt * 0.42); this.hud.turned(f.yaw);
     const o = this.goal; if (!o) return; const b = this.isle.body, end = o.g.way[o.g.way.length - 1], d = gap(b, end);
     if (d < o.g.reach && b.grounded) { this.goal = null; o.el.classList.remove('on'); this.touched(); this.free(false); this.hud.setPins([]); o.done(); return; }
-    o.arrow.style.transform = `rotate(${aim(b, onward(o.g.way, b)[0], f.yaw).toFixed(0)}deg)`; const m = `${Math.round(d)} m`; if (o.far.textContent !== m) o.far.textContent = m;
+    o.arrow.style.transform = `rotate(${aim(b, this.rest(o.g)[0], f.yaw).toFixed(0)}deg)`; const m = `${Math.round(d)} m`; if (o.far.textContent !== m) o.far.textContent = m;
     if (b.speed > 0.3) this.quiet = 0; else this.quiet += dt; if (this.helped < HELP.length && this.quiet > HELP[this.helped]) { this.helped++; this.help(this.helped, o.g); }
   }
   private help(n: number, g: Goal) {
-    this.hud.call(true); this.goal?.el.classList.add('call'); const pal = this.isle.pal, to = onward(g.way, this.isle.body)[0];
+    this.hud.call(true); this.goal?.el.classList.add('call'); const pal = this.isle.pal, to = this.rest(g)[0];
     if (n === 1) void pal.show(to.x, to.z).then(() => { if (this.helped && !this.closed) { hear.bark(2); pal.dog.joy(); this.hud.word('Woof!', pal.dog.at.clone().setY(pal.dog.at.y + 0.9)); } }); else this.think(g.hint);
   }
   /** Fell into the sea or from a high rock: a blink, and the hero stands again where it was safe. */

@@ -17,11 +17,11 @@ export class Body {
   /** Where somebody last stood safely, and how far the last fall was. */
   safe: [number, number, number]; fell = 0;
   /** Fell into deep water: whoever directs the scene brings them back to `safe`. */
-  splash = false;
+  splash = false; private under = false;
   private vx = 0; private vz = 0; private air = 0; private wanted = 0; private from = 0;
   constructor(private g: Ground, public x: number, public z: number, y = Infinity) { this.y = g.top(x, z, y); this.safe = [x, this.y, z]; }
 
-  put(x: number, z: number, y = Infinity) { this.x = x; this.z = z; this.y = this.g.top(x, z, y); this.vy = this.vx = this.vz = 0; this.grounded = true; this.air = this.fell = 0; this.safe = [x, this.y, z]; }
+  put(x: number, z: number, y = Infinity) { this.x = x; this.z = z; this.y = this.g.top(x, z, y); this.vy = this.vx = this.vz = 0; this.grounded = true; this.air = this.fell = 0; this.under = false; this.safe = [x, this.y, z]; }
   /** Ask for a jump. It also counts when it comes a moment too early or too late. */
   jump() { this.wanted = 0.14; }
 
@@ -41,7 +41,7 @@ export class Body {
 
   /** One step in time. (wx, wz) = where the player wants to go, up to 1 long. */
   update(dt: number, wx: number, wz: number) {
-    const g = this.g, push = Math.min(1, Math.hypot(wx, wz)); this.wanted -= dt; this.fell = 0; this.stop = null;
+    const g = this.g, push = Math.min(1, Math.hypot(wx, wz)); this.wanted -= dt; this.fell = 0; this.stop = null; if (this.under) { this.speed = 0; return; }
     if (this.wanted > 0 && (this.grounded || this.air < 0.12) && this.vy <= 0.01) { this.vy = LEAP; this.grounded = false; this.air = 1; this.wanted = 0; this.from = this.y; }
     // speed: a stroll or a run, slower uphill and in the water; in the air one keeps going and can steer a little
     let want = push < 0.05 ? 0 : push < 0.62 ? WALK * (push / 0.62) : WALK + (RUN - WALK) * ((push - 0.62) / 0.38);
@@ -64,7 +64,7 @@ export class Body {
     if (this.grounded) {
       if (this.y - under > 0.45) { this.grounded = false; this.vy = 0; this.air = 0; this.from = this.y; } else { this.y = under; this.air = 0; if (!this.stop && under > -0.3 && Math.hypot(...g.rise(this.x, this.z)) < 0.8) this.safe = [this.x, under, this.z]; }
     }
-    if (!this.grounded) { this.air += dt; this.vy -= GRAVITY * dt; this.y += this.vy * dt; this.from = Math.max(this.from, this.y); if (under < DEEP - 0.15 && this.y < -0.4) { this.y = -0.9; this.vy = 0; this.vx = this.vz = 0; this.splash = true; return; }
+    if (!this.grounded) { this.air += dt; this.vy -= GRAVITY * dt; this.y += this.vy * dt; this.from = Math.max(this.from, this.y); if (under < DEEP - 0.15 && this.y < -0.4) { this.y = -0.9; this.vy = 0; this.vx = this.vz = 0; this.splash = this.under = true; return; }
       if (this.y <= under && this.vy <= 0) { this.y = under; this.vy = 0; this.grounded = true; this.air = 0; this.fell = this.from - under; } }
   }
 }

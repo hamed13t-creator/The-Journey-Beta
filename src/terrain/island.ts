@@ -101,11 +101,11 @@ export class OpenIsland implements Set3D {
   }
   private stride(dt: number, time: number) {
     const b = this.body, H = this.hero, s = Math.sin(this.follow.yaw), c = Math.cos(this.follow.yaw), calm = this.follow.room ? 0.62 : 1, was = b.y, up = b.grounded; let wx = (this.want.x * c - this.want.y * s) * calm, wz = (-this.want.x * s - this.want.y * c) * calm; if (this.way) [wx, wz] = this.pull(dt);
-    const x0 = b.x, z0 = b.z; for (let left = dt; left > 1e-5; left -= TICK) b.update(Math.min(left, TICK), wx, wz); this.fenced -= dt;
+    const x0 = b.x, z0 = b.z; const n = Math.max(1, Math.ceil(dt / TICK - 0.05)); let fell = 0; for (let i = 0; i < n; i++) { b.update(dt / n, wx, wz); fell = Math.max(fell, b.fell); } b.speed = dt > 0 ? Math.hypot(b.x - x0, b.z - z0) / dt : 0; this.fenced -= dt;
     if (this.fence) { const q = this.fence, r = Math.hypot(b.x - q.x, b.z - q.z); if (r > q.r && r > Math.hypot(x0 - q.x, z0 - q.z)) { b.x = x0; b.z = z0; b.y = Math.max(b.y, this.ground.top(x0, z0, b.y)); b.speed = 0; this.halt(false); if (this.fenced < 0) { this.fenced = 6; this.onFence(); } } }
     if (up && b.grounded) this.dy += was - b.y; this.dy *= Math.exp(-(b.grounded ? 13 : 33) * dt);                                                // a step up or down is soft for the eye
     const push = Math.hypot(wx, wz); H.at.set(b.x, b.y + this.dy, b.z); if (push > 0.05) H.heading = Math.atan2(wx, wz); H.drive = b.grounded ? b.speed : 0; if (this.pose) { if (push > 0.05) this.pose = null; } H.hold(b.grounded ? this.pose : 'jump'); H.update(dt, time);
-    if (this.leapt) { this.leapt = false; hear.step('sand'); } if (!up && b.grounded) { hear.step('sand'); if (b.fell > 0.9) hear.thud(); this.onLand(b.fell); }
+    if (this.leapt) { this.leapt = false; hear.step('sand'); } if (!up && b.grounded) { hear.step('sand'); if (fell > 0.9) hear.thud(); this.onLand(fell); }
     if (b.splash) { b.splash = false; hear.splash(); this.onSplash(); }
     if (b.grounded && b.speed > 0.4) { this.foot += dt * b.speed; if (this.foot > (b.speed > 3 ? 1.25 : 0.72)) { this.foot = 0; const wood = b.y > this.ground.land(b.x, b.z) + 0.2 && this.ground.rock(b.x, b.z) < b.y - 0.1; if (b.y < 0.02) hear.splash(); else hear.step(wood ? 'wood' : 'sand'); } }
     // tell once why it does not go on, after a moment of trying
