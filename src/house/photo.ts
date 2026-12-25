@@ -1,4 +1,4 @@
-/** The old photo from the album: the children's room by night, stars on every wall, and two lamps that belong together. */
+/** The old photo from the letter: the children's room by night, stars on every wall, and two lamps that belong together. */
 import { h, svg } from '../game/dom';
 import { hear } from '../stage/sound';
 

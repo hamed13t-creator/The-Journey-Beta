@@ -1,6 +1,6 @@
 /** What the tower is built of: a round wall that is open to the player, floors of boards, two stairs, and the glass room at the top. */
 import * as THREE from 'three';
-import { BOX, CONE, CYL, M, SPH, TOR, add, bake, grp } from '../../island/kit';
+import { BOX, CYL, M, SPH, TOR, add, bake, grp } from '../../island/kit';
 import { Mason } from '../../stage/mason';
 import { chance } from '../../stage/outdoors';
 import { partOf } from '../../stage/village';
@@ -50,21 +50,21 @@ function floor(m: Mason, s: 'wood' | 'rock', y: number, r: number, keep: (x: num
   }
 }
 
-/** The glass room: posts, a low wall, the red roof, and the railing of the gallery. */
+/** The glass room: posts, a low wall, the green dome with its ball, and the railing of the gallery. */
 export function glassRoom(): THREE.Group {
-  const g = grp(0, FLOORS[2], 0), red = M('#A9473A'), iron = M('#3E3B38'), white = M('#E4DCC8');
-  for (let i = 0; i < 8; i++) { const [x, z] = spot(22.5 + i * 45, R - 0.08); add(CYL(0.035, 0.035, 2.3, 8), iron, x, 1.15, z, g); }
-  for (let i = 1; i < 8; i++) { const q = grp(0, 0, 0, g); q.rotation.y = i * 45 * RAD; const d = (R - 0.08) * Math.cos(22.5 * RAD), w = 2 * (R - 0.08) * Math.sin(22.5 * RAD); add(BOX(w, 0.5, 0.1), white, 0, 0.25, d, q); add(BOX(w, 0.05, 0.14), iron, 0, 0.52, d, q); add(BOX(w, 0.03, 0.03), iron, 0, 1.4, d, q); }
-  for (let i = 0; i < 8; i++) { const q = grp(0, 0, 0, g); q.rotation.y = i * 45 * RAD; const d = (R - 0.08) * Math.cos(22.5 * RAD); add(BOX(2 * (R - 0.08) * Math.sin(22.5 * RAD) + 0.06, 0.1, 0.12), iron, 0, 2.3, d, q); }
-  add(CONE(R + 0.32, 1.15, 8), red, 0, 2.92, 0, g).rotation.y = Math.PI / 8; add(SPH(0.14, 12, 8), iron, 0, 3.55, 0, g); add(CYL(0.012, 0.012, 0.9, 5), iron, 0, 4.0, 0, g);
+  const g = grp(0, FLOORS[2], 0), dome = M('#76B49C'), trim = M('#C2E2D6'), iron = M('#3D4A46'), brass = M('#C9A24C'), white = M('#EEE7D8');
+  for (let i = 0; i < 8; i++) { const [x, z] = spot(22.5 + i * 45, R - 0.08); add(CYL(0.035, 0.035, 2.3, 8), trim, x, 1.15, z, g); }
+  for (let i = 1; i < 8; i++) { const q = grp(0, 0, 0, g); q.rotation.y = i * 45 * RAD; const d = (R - 0.08) * Math.cos(22.5 * RAD), w = 2 * (R - 0.08) * Math.sin(22.5 * RAD); add(BOX(w, 0.5, 0.1), white, 0, 0.25, d, q); add(BOX(w, 0.05, 0.14), trim, 0, 0.52, d, q); add(BOX(w, 0.03, 0.03), trim, 0, 1.4, d, q); }
+  for (let i = 0; i < 8; i++) { const q = grp(0, 0, 0, g); q.rotation.y = i * 45 * RAD; const d = (R - 0.08) * Math.cos(22.5 * RAD); add(BOX(2 * (R - 0.08) * Math.sin(22.5 * RAD) + 0.06, 0.1, 0.12), trim, 0, 2.3, d, q); }
+  add(CYL(R + 0.24, R + 0.16, 0.18, 28), M('#7FB09C'), 0, 2.42, 0, g); const cap = new THREE.SphereGeometry(R + 0.14, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2); cap.scale(1, 0.62, 1); cap.userData.own = true; add(cap, dome, 0, 2.5, 0, g); const under = add(CYL(R + 0.1, R + 0.1, 0.02, 28), white, 0, 2.33, 0, g); under.castShadow = false; const tip = 2.5 + (R + 0.14) * 0.62; add(SPH(0.2, 12, 8), brass, 0, tip + 0.1, 0, g); add(CYL(0.014, 0.014, 0.9, 5), iron, 0, tip + 0.7, 0, g);
   for (let i = 0; i < 18; i++) { const [x, z] = spot(i * 20 + 10, GALLERY - 0.07); add(CYL(0.014, 0.014, 0.95, 6), iron, x, 0.47, z, g); } for (const [y, t] of [[0.95, 0.024], [0.5, 0.012]]) add(TOR(GALLERY - 0.07, t, 6, 48), iron, 0, y, 0, g).rotation.x = Math.PI / 2;
-  add(CYL(0.36, 0.44, 0.95, 14), white, 0, 0.475, 0, g); add(CYL(0.5, 0.42, 0.07, 16), iron, 0, 0.97, 0, g);          // the pillar of the lamp
+  add(CYL(0.34, 0.46, 0.95, 14), M('#5E8F80'), 0, 0.475, 0, g); add(CYL(0.5, 0.5, 0.06, 16), brass, 0, 0.97, 0, g);          // the pillar of the lamp
   bake(g); return g;
 }
-/** The tower from outside, with its red bands: only for pictures from far away. */
+/** The tower from outside, plaster with brick at its foot and under the gallery: only for pictures from far away. */
 export function shell(): THREE.Mesh {
   const g = new THREE.CylinderGeometry(R + THICK + 0.05, R + THICK + 0.3, H, 32, 24, true), c = new Float32Array(g.attributes.position.count * 3), k = new THREE.Color(); g.translate(0, H / 2, 0); g.userData.own = true;
-  for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / H; k.set((y > 0.3 && y < 0.5) || (y > 0.7 && y < 0.86) ? '#A9473A' : '#E4DCC8').multiplyScalar(0.92 + chance(i) * 0.1).toArray(c, i * 3); }
+  for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / H; k.set(y < 0.1 || y > 0.93 ? '#C98E70' : '#EEE7D8').multiplyScalar(0.92 + chance(i) * 0.1).toArray(c, i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
 }
 

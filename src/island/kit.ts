@@ -4,6 +4,7 @@
  * into one vertex-coloured mesh, so a whole island costs only a few draw calls on a cheap phone.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const look = { light: false };     // light mode: fewer segments, no shadows (set before building models)
 
@@ -102,6 +103,17 @@ export function bake(root: THREE.Object3D, shadow = true): THREE.Object3D {
     root.add(mesh);
   }
   return root;
+}
+
+/** Join what `bake` made of a group and of its parts into one mesh (two with two-sided ones). After this its parts cannot move alone. */
+export function join(root: THREE.Object3D): void {
+  root.updateMatrixWorld(true); const back = root.matrixWorld.clone().invert();
+  for (const mat of [VSTD, VSTD2]) {
+    const list: THREE.Mesh[] = []; root.traverse((o) => { if ((o as THREE.Mesh).material === mat) list.push(o as THREE.Mesh); }); if (list.length < 2) continue;
+    const g = mergeGeometries(list.map((m) => m.geometry.clone().applyMatrix4(back.clone().multiply(m.matrixWorld)))); g.computeBoundingSphere(); g.userData.own = true;
+    const one = new THREE.Mesh(g, mat); one.castShadow = list.some((m) => m.castShadow); one.receiveShadow = list.some((m) => m.receiveShadow);
+    for (const m of list) { m.removeFromParent(); m.geometry.dispose(); } root.add(one);
+  }
 }
 
 /** Free a baked group's own geometries. */

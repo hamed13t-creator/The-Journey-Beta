@@ -28,29 +28,26 @@ const DARK: Paint = { grain: 'dark' };
 
 export class Homestead {
   readonly group = new THREE.Group();
-  private door = new THREE.Group(); private want = 0; private opened: (() => void) | null = null;
+  private door = new THREE.Group();
   private away = 0; private drift = 0;
   private boat = new Sailboat().furl(); private berth: THREE.Vector3;
-  /** `done`: the roof is tight and the pier is whole once they were repaired. */
-  constructor(t: Terrain, done: RepairId[] = []) {
+  /** `done`: the roof is tight and the pier is whole once they were repaired; `swims`: so is the boat. */
+  constructor(t: Terrain, done: RepairId[] = [], private swims = false) {
     const house = new THREE.Group(); house.name = 'home'; house.scale.setScalar(SCALE);
     house.position.set(MID.x - N / 2, TOP[t.h[idx(HOME.x, HOME.z)] as Level] + 0.03, MID.z - N / 2);
     house.add(oldHouse(done.includes('roof') ? [] : HOLES), this.door);
     this.door.add(partOf('door', '#C9A67E')); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1);
     const p = pier(done.includes('port')), bx = t.boat % N, bz = (t.boat / N) | 0; p.name = 'pier'; p.position.set(bx + 0.5 - N / 2, 0, bz + 0.1 - N / 2);
     this.berth = new THREE.Vector3(p.position.x + 0.98, SEA_Y + 0.05, p.position.z + 3.05);
-    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25);
+    this.boat.obj.name = 'sailboat'; this.boat.obj.scale.setScalar(SCALE); this.boat.blow(0, 0.25); if (!swims) this.boat.hurt(1); this.boat.settle();          // the storm of the first evening broke it, and on the third morning it was mended
     this.group.add(house, p, this.boat.obj); this.tick(0, 0);
   }
   /** 0 = the boat drifts away from the pier, 1 = it is tied up. */
   moor(k: number, now = false) { this.away = 1 - k; if (now) this.drift = this.away; }
-  /** 1 = wide open; less when it is stuck and only gives a little. */
-  open(done: () => void, k = 1) { this.want = -1.45 * k; this.opened = done; }
-  /** The boat rocks at its ropes, and a door that was pushed swings. True while one of them still moves. */
+  /** The boat rocks at its ropes. True while it is pulled in or drifts away. */
   tick(time: number, dt: number): boolean {
-    const b = this.boat.obj; this.drift += (this.away - this.drift) * (1 - Math.exp(-2.4 * dt)); b.position.set(this.berth.x + this.drift * 0.55, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + this.drift * 1.25 + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05 - this.drift * 0.32, Math.sin(time * 1.1) * 0.035);
-    const pulled = Math.abs(this.away - this.drift) > 0.01, left = this.want - this.door.rotation.y; if (Math.abs(left) < 0.01) { this.opened?.(); this.opened = null; return pulled; }
-    this.door.rotation.y += Math.sign(left) * Math.min(Math.abs(left), Math.max(0.12, Math.abs(left)) * 1.9 * dt); return true;      // stiff hinges: slower at the end
+    const b = this.boat.obj; this.drift += (this.away - this.drift) * (1 - Math.exp(-2.4 * dt)); b.position.set(this.berth.x + this.drift * 0.55, this.berth.y + Math.sin(time * 1.3) * 0.018, this.berth.z + this.drift * 1.25 + Math.sin(time * 0.7) * 0.02); b.rotation.set(Math.sin(time * 0.9 + 1) * 0.015, 0.05 - this.drift * 0.32, Math.sin(time * 1.1) * 0.035 + (this.swims ? 0 : 0.3));
+    return Math.abs(this.away - this.drift) > 0.01;
   }
   dispose() { drop(this.group); }
 }

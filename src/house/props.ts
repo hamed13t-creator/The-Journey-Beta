@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, part } from '../island/kit';
 import type { Fuel } from './night';
+import type { Hold } from './gale';
 import type { PotId } from './leaks';
 import { CARPET } from './plan';
 
@@ -44,20 +45,44 @@ export function fuelModel(f: Fuel): THREE.Group {
   else { const wet = f === 'wetlog', s = add(CYL(0.055, 0.062, 0.4, 10), M(wet ? '#3C332C' : '#80603F', wet ? { roughness: 0.3 } : undefined), 0, 0.11, 0, g); s.rotation.x = Math.PI / 2; for (const z of [-0.2, 0.2]) add(CYL(0.045, 0.045, 0.008, 10), M(wet ? '#7A6A56' : '#D0AE7D'), 0, 0.11, z, g).rotation.x = Math.PI / 2; }
   return bake(g) as THREE.Group;
 }
+/** What may hold the window: a little stool, the broom, a coil of rope. */
+export function holdModel(id: Hold): THREE.Group {
+  const g = grp();
+  if (id === 'stool') { add(CYL(0.17, 0.165, 0.035, 18), M(WOOD), 0, 0.42, 0, g); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, l = add(CYL(0.016, 0.021, 0.43, 8), M(DARKWOOD), Math.sin(a) * 0.125, 0.21, Math.cos(a) * 0.125, g); l.rotation.set(-Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16); } }
+  else if (id === 'broom') { add(CYL(0.012, 0.014, 1.3, 8), M(WOOD), 0, 0.72, 0, g); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.015 + (i % 4) * 0.014, s = add(CYL(0.005, 0.009, 0.3, 4), M(i % 2 ? '#C2A05C' : '#A98645'), Math.sin(a) * r, 0.14, Math.cos(a) * r, g); s.rotation.set(-Math.cos(a) * r * 3, 0, Math.sin(a) * r * 3); } add(TOR(0.03, 0.008, 6, 14), M('#7A3A2C'), 0, 0.27, 0, g).rotation.x = Math.PI / 2; }
+  else for (let i = 0; i < 4; i++) add(TOR(0.105 + (i % 2) * 0.012, 0.011, 6, 22), M('#C9B283'), 0, 0, (i - 1.5) * 0.018, g);
+  return bake(g) as THREE.Group;
+}
+/** The rope from one knob of the window to the other, with a knot in the middle (0.2 metres wide, looking to +z). */
+export function tieModel(): THREE.Group {
+  const g = grp(), m = M('#D6BF8E'); for (const y of [-0.012, 0.012]) add(CYL(0.0075, 0.0075, 0.2, 8), m, 0, y, 0, g).rotation.z = Math.PI / 2;
+  for (const x of [-0.1, 0.1]) add(TOR(0.024, 0.008, 6, 14), m, x, 0, 0, g); add(SPH(0.026, 10, 8), m, 0, 0, 0.004, g); for (const s of [-1, 1]) add(CYL(0.006, 0.007, 0.13, 6), m, s * 0.025, -0.07, 0.01, g).rotation.z = s * 0.35;
+  return bake(g) as THREE.Group;
+}
+/** A bowl of hot lentils. */
+export function bowlModel(): THREE.Group { const g = grp(); add(CYL(0.1, 0.055, 0.06, 18), M('#B9CBC4', { roughness: 0.4 }), 0, 0.03, 0, g); add(CYL(0.088, 0.088, 0.006, 18), M('#8A5630', { roughness: 0.5 }), 0, 0.058, 0, g); return bake(g) as THREE.Group; }
+
 export function lanternModel(): THREE.Group {
   const g = grp(); add(CYL(0.05, 0.055, 0.03, 12), M(IRON), 0, 0.015, 0, g); add(CYL(0.02, 0.05, 0.035, 12), M(IRON), 0, 0.16, 0, g); add(TOR(0.04, 0.005, 5, 14), M(IRON), 0, 0.2, 0, g);
   for (let i = 0; i < 4; i++) add(CYL(0.004, 0.004, 0.12, 4), M(IRON), Math.cos(i * 1.57) * 0.045, 0.085, Math.sin(i * 1.57) * 0.045, g);
   bake(g); const l = add(CYL(0.034, 0.034, 0.1, 10), new THREE.MeshBasicMaterial({ color: '#FFD890', toneMapped: false }), 0, 0.085, 0, g); l.name = 'flame'; return g;
 }
 
-/** The hatch in the floor: strong boards, two iron bands, a ring and a lock. */
-export function hatchModel(): THREE.Group {
-  const g = grp(), door = part(grp(0, -0.03, 0)); g.add(door);
+/** The hatch in the floor: strong boards, two iron bands and a ring. It turns on its west side; under it steps go down into the dark. */
+export function hatchModel(): { obj: THREE.Group; lid: THREE.Group } {
+  const g = grp(), lid = part(grp(-0.52, 0, 0)), door = grp(0.52, -0.03, 0); lid.add(door); g.add(lid);
   for (let i = 0; i < 5; i++) add(RB(0.2, 0.035, 1.02, 0.008), M(i % 2 ? '#8A7458' : '#937C5F'), (i - 2) * 0.206, 0, 0, door);
   for (const z of [-0.33, 0.33]) { add(RB(1.02, 0.012, 0.08, 0.004), M('#3B3A3C', { roughness: 0.5 }), 0, 0.021, z, door); for (const x of [-0.42, -0.14, 0.14, 0.42]) add(SPH(0.012, 8, 6), M('#55545A'), x, 0.027, z, door); }
   const r = add(TOR(0.07, 0.01, 7, 18), M('#6A696F', { roughness: 0.45 }), 0.3, 0.03, 0, door); r.rotation.x = Math.PI / 2;
-  add(RB(0.18, 0.012, 0.21, 0.01), M('#8A7038', { roughness: 0.4, metalness: 0.4 }), 0.02, 0.022, 0, door); add(CYL(0.018, 0.018, 0.004, 12), M('#120E0A'), 0.02, 0.029, -0.02, door); add(BOX(0.014, 0.004, 0.05), M('#120E0A'), 0.02, 0.029, 0.015, door);
-  bake(g); return g;
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.02), new THREE.MeshBasicMaterial({ map: depth(), toneMapped: false })); hole.geometry.userData.own = true; hole.rotation.x = -Math.PI / 2; hole.position.y = -0.052; g.add(hole);
+  bake(g); return { obj: g, lid };
+}
+let DEPTH: THREE.Texture | null = null;
+/** Steps that get darker the deeper they are, seen from above. */
+function depth(): THREE.Texture {
+  if (DEPTH) return DEPTH; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; g.fillStyle = '#060403'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 5; i++) { const k = 1 - i / 5, x = 112 - i * 19, w = 15 - i * 1.6, s = 8 + i * 5; g.fillStyle = `rgb(${Math.round(92 * k)},${Math.round(68 * k)},${Math.round(44 * k)})`; g.fillRect(x - w / 2, s, w, 128 - 2 * s); g.fillStyle = `rgba(0,0,0,.45)`; g.fillRect(x - w / 2, s, 3, 128 - 2 * s); }
+  return (DEPTH = new THREE.CanvasTexture(c)); 
 }
 
 /** A woven carpet that can be rolled away from the east to the west (k = 0 flat, 1 rolled). */
@@ -94,17 +119,12 @@ function weave(): THREE.Texture {
   WEAVE = new THREE.CanvasTexture(c); WEAVE.colorSpace = THREE.SRGBColorSpace; WEAVE.anisotropy = 4; return WEAVE;
 }
 
-export type BookId = 'plants' | 'engine' | 'photos' | 'recipes';
-const COVER: Record<BookId, string> = { plants: '#4F6B3E', engine: '#2F4E63', photos: '#7A3B2E', recipes: '#B78A3E' };
-export function bookModel(id: BookId): THREE.Group {
-  const g = grp(), big = id === 'photos' || id === 'engine', w = big ? 0.26 : 0.19, d = big ? 0.32 : 0.25, t = big ? 0.05 : 0.035;
-  add(RB(w, t, d, 0.006), M(COVER[id]), 0, t / 2, 0, g); add(RB(w - 0.012, t * 0.7, d - 0.02, 0.004), M('#E9DFC6'), 0.01, t / 2, 0, g); add(RB(w * 0.5, 0.003, d * 0.22, 0.001), M('#E4CF96'), 0.01, t + 0.001, -d * 0.18, g);
-  if (id === 'plants') add(RB(0.006, 0.004, d * 0.98, 0.001), M('#C4553A'), w * 0.28, t + 0.001, 0, g);
-  return bake(g) as THREE.Group;
-}
+/** How high the knob of a window leaf is (a part of its height). */
+export const GRIP = 0.46;
 /** One leaf of the kitchen window: a wooden frame with four panes, hinged on its left side. */
 export function windowLeaf(w: number, h: number): THREE.Group {
   const g = grp(), wood = M('#7C6248');
   for (const [x, y, a, b] of [[w / 2, 0.03, w, 0.06], [w / 2, h - 0.03, w, 0.06], [0.03, h / 2, 0.06, h], [w - 0.03, h / 2, 0.06, h], [w / 2, h / 2, 0.03, h], [w / 2, h * 0.52, w, 0.03]]) add(RB(a, b, 0.045, 0.008), wood, x, y, 0, g);
+  add(CYL(0.012, 0.016, 0.05, 8), M(IRON), w - 0.035, h * GRIP, 0.04, g).rotation.x = Math.PI / 2; add(SPH(0.021, 10, 8), M(IRON), w - 0.035, h * GRIP, 0.07, g);
   bake(g); add(BOX(w - 0.08, h - 0.08, 0.006), new THREE.MeshStandardMaterial({ color: '#A9C6CF', transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false }), w / 2, h / 2, 0, g); return g;
 }

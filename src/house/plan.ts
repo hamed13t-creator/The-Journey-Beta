@@ -46,6 +46,17 @@ export type Piece = keyof typeof FURNITURE;
 /** The carpet in the kitchen, and what lies under it. */
 export const CARPET: Rect = { x: -2.35, z: 2.05, w: 2.3, d: 1.55 };
 export const HATCH: Rect = { x: -2.35, z: 2.21, w: 1.08, d: 1.08 };
+/** Where the things on the list always lay. Somebody took them: only clean places in the dust are left. */
+export const PLACES = {
+  recipes: { x: -3.75, y: 1.16, z: -3.5, turn: 0.3, w: 0.19, d: 0.25, stand: [-4.35, -2.95] }, plants: { x: 1.5, y: 1.14, z: 0.72, turn: 0.5, w: 0.19, d: 0.25, stand: [0.92, 1.3] },
+  engine: { x: 1.35, y: 0.74, z: 3.48, turn: -0.25, w: 0.26, d: 0.32, stand: [1.4, 2.95] }, photos: { x: 2.72, y: 0.51, z: -3.55, turn: 0.15, w: 0.26, d: 0.32, stand: [2.1, -2.95] },
+} satisfies Record<string, { x: number; y: number; z: number; turn: number; w: number; d: number; /** Where the hero looks from, beside it. */ stand: [number, number] }>;
+/** The letter: it lay under the mattress, and since last night it lies on the floor under the bed. */
+export const LETTER_AT = { x: FURNITURE.bedA.x - 0.3, y: 0.012, z: FURNITURE.bedA.z + 0.3, stand: [FURNITURE.bedA.x - 1.02, FURNITURE.bedA.z + 0.4] as [number, number] };
+/** The middle of the kitchen window. */
+export const PANE = { x: -1.15, z: -HOUSE.d / 2 + 0.1 };
+/** Beside it, so that it can be seen past the hero. */
+export const BY_PANE: [number, number] = [PANE.x - 0.62, PANE.z + 0.62];
 /** Where the hero comes in, and which way is into the room (radians, 0 = south). */
 export const DOORSTEP = { x: -3.08, z: 3.35, heading: Math.PI };
 

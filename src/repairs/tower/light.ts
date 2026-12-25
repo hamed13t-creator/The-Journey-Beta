@@ -3,7 +3,7 @@ import { h } from '../../game/dom';
 import { sfx } from '../../island/sfx';
 import { hear } from '../../stage/sound';
 import type { TowerPlay } from './climb';
-import { GLASS_ROOM, SWITCH } from './lamp';
+import { GLASS_ROOM, SWITCH } from './handwork';
 import { FLOORS } from './plan';
 import { FAR_WAY } from './shaft';
 import { TURNS } from './beams';
@@ -24,7 +24,7 @@ export async function light(p: TowerPlay): Promise<void> {
   hear.star(7); hear.star(4, 0.6); await p.wait(0.5); s.dog.heading = FAR_WAY; hear.bark(2); s.dog.joy(1); await p.wait(1.2);
   await p.say('hero', p.by('Did you see that? Something is shining!', `What was that? Over there, on the far side. Did you see it too, ${dog}?`)); mentor.hide();
   aim(2.2); s.shower = true; met = 0; while (!met) await p.wait(0.05); s.look({ x: -9, y: Y + 1.9, z: 8.5, dist: 7.5, yaw: 2.12, pitch: 0.015, tall: { x: -2.3, y: Y + 2.6, z: 3.9, dist: 5.4 } }, 0.55); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await p.wait(0.3); } hear.bark(3);
-  await p.wait(1.5); await p.say('hero', p.by('Little stars! Like in our room. The star ball!', 'Little stars. Hundreds of them, exactly like on the ceiling of our room.')); if (!p.easy) await p.say('hero', '"Light it again, for the whole island, and wait for the answer."'); await p.say('hero', 'The star ball.', ['…']); mentor.hide(); await p.wait(2.4);
+  await p.wait(1.5); await p.say('hero', p.by('Little stars! Like in our room. The star ball!', 'Little stars. Hundreds of them, exactly like on the ceiling of our room.')); if (!p.easy) await p.say('hero', '"Just follow the big light."'); await p.say('hero', 'The star ball.', ['…']); mentor.hide(); await p.wait(2.4);
 
   /* ---- the end of part one ---- */
   sfx.badge(); await new Promise<void>((done) => p.hud.el.append(h('div.tw-end', { role: 'dialog', 'aria-label': 'End of part one' }, h('h2', 'End of part one.'), h('p', p.by('The light turns again!', 'The light turns again, and somewhere out there something has answered.')), h('button.mt-btn.go', { type: 'button', 'data-act': 'end', onclick: () => done() }, 'Back to the island ▸')))); await p.hud.dim(true, 900);

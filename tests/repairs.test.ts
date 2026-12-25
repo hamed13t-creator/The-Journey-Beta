@@ -9,12 +9,13 @@ import { ARMS, bucketsFor, DEEP, fallen, gap, litresFor, reaches, ROPE_MAX, spla
 
 describe('the order of the repairs', () => {
   it('gives one after the other and ends', () => { let done = cleanRepairs([]); for (const r of REPAIRS) { expect(nextRepair(done)!.id).toBe(r.id); done = finish(done, r.id); } expect(nextRepair(done)).toBeNull(); });
-  it('does not jump over one', () => { expect(finish([], 'port')).toEqual([]); expect(finish(['well'], 'well')).toEqual(['well']); expect(cleanRepairs(['well', 'field'])).toEqual(['well']); expect(cleanRepairs('no')).toEqual([]); });
+  it('does not jump over one', () => { expect(finish([], 'port')).toEqual([]); expect(finish(['well'], 'well')).toEqual(['well']); expect(cleanRepairs(['field', 'nope', 'well', 'well'])).toEqual(['well', 'field']); expect(cleanRepairs('no')).toEqual([]); });
+  it('goes on around what the first day has already repaired', () => { let done = cleanRepairs(['workshop', 'roof']); const order: string[] = []; for (let r = nextRepair(done); r; r = nextRepair(done)) { order.push(r.id); done = finish(done, r.id); } expect(order).toEqual(['well', 'field', 'port', 'tower']); expect(done).toEqual(REPAIRS.map((r) => r.id)); });
   it('keeps the riddle and the repairs of a save, and mends a damaged one', () => {
     const morning = { woke: true, taken: ['recipes', 'plants', 'engine', 'photos'], dropped: 'photos', read: true, looked: true, called: true };
     expect(cleanStory({ morning, riddle: 'understood', done: ['well', 'roof'] })).toMatchObject({ riddle: 'understood', done: ['well', 'roof'] });
-    expect(cleanStory({ riddle: 'understood', done: ['well'] })).toMatchObject({ riddle: 'open', done: [] }); expect(cleanStory({ morning, riddle: 'remembered', hints: 2, done: ['well'] })).toMatchObject({ riddle: 'remembered', hints: 2, done: [] });
-    expect(cleanStory({ morning, riddle: 'huh', hints: -3 })).toMatchObject({ riddle: 'open', hints: 0 });
+    expect(cleanStory({ riddle: 'understood', done: ['well'] })).toMatchObject({ riddle: 'open', done: [] }); expect(cleanStory({ morning, riddle: 'remembered', day: 2, done: ['well'] })).toMatchObject({ riddle: 'remembered', day: 0, done: [] });
+    expect(cleanStory({ morning, riddle: 'huh', day: -3 })).toMatchObject({ riddle: 'open', day: 0 });
   });
 });
 describe('the well', () => {

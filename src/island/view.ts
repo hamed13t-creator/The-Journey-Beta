@@ -26,7 +26,7 @@ import { buildAnimal, buildBeast, buildDonkey, type Animal, type Pet } from './a
 import type { Adult, Move } from './adults';
 import { loadVillage } from '../stage/village';
 import { hasBeast, loadBeasts, type Beast } from './beasts';
-import { findModel, steppingStones, seaCave, windmill, beacon } from './finds3d';
+import { findModel, steppingStones, seaCave, windmill } from './finds3d';
 import { toWorld, step, tileAt, nearTurn, jumpHeight, JUMP, STROLL, RUN } from './steer';
 import { CAVE, FINDS, FORD, FIND, clearTiles, type FindId } from './explore';
 
@@ -104,7 +104,7 @@ export class IslandView {
   frames = 0;
   private dead = false;
 
-  constructor(private host: HTMLElement, private layer: HTMLElement, private t: Terrain, private ev: ViewEvents, light: boolean, done: RepairId[] = []) {
+  constructor(private host: HTMLElement, private layer: HTMLElement, private t: Terrain, private ev: ViewEvents, light: boolean, done: RepairId[] = [], swims = false) {
     look.light = light;
     this.rn = new THREE.WebGLRenderer({ antialias: !light, powerPreference: 'low-power' });
     this.rn.outputColorSpace = THREE.SRGBColorSpace;
@@ -121,7 +121,7 @@ export class IslandView {
     this.scene.add(this.itemsG, this.decorG, this.ghostG);
     this.land = new Land(t);
     this.buildGround();
-    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t, done); this.home.moor(this.mood.berth, true); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
+    void loadVillage().then((ok) => { if (!ok || this.dead) return; this.home = new Homestead(t, done, swims); this.home.moor(this.mood.berth, true); this.scene.add(this.home.group); this.rn.shadowMap.needsUpdate = true; this.kick(); });
     void loadPeople().then((ok) => { if (!ok || this.dead) return; for (const [id, e] of [...this.people]) { const p = e.p, look = p.userData.look; this.dress(id, look); const q = this.people.get(id)!.p; q.position.copy(p.position); q.rotation.copy(p.rotation); } this.kick(); });
     void loadBeasts().then((ok) => {                           // swap the simple animals for the real ones
       if (!ok || this.dead) return;
@@ -276,23 +276,8 @@ export class IslandView {
     if (on) { const w = FIND.windmill; this.millG = this.put(windmill(true), w.x, w.z); }
     this.setFinds();
   }
-  /** The hero opens the door of the old house: it swings open, with its creak. Resolves when it stands open. */
-  openHome(k = 1): Promise<void> { return new Promise((done) => { if (this.home) { this.home.open(done, k); this.kick(); } else done(); }); }
   /** The boat at the pier: 0 = it drifts away, 1 = it is tied up. */
   moor(k: number, now = false) { this.mood.berth = k; this.home?.moor(k, now); this.kick(); }
-  /** Lightning: for a moment the whole island stands in cold light. */
-  async lightning() { const { k, rainy } = this.light0; for (const [to, ms] of [[0.12, 70], [k, 60], [0.05, 130]]) { this.light0.set(to, 0.9); this.kick(); await new Promise((r) => setTimeout(r, ms)); } this.light0.set(k, rainy); this.clouds.dusk(k); this.kick(); }
-  private beaconG: THREE.Object3D | null = null;
-  /** A bouncing arrow over a tile ("go here"), or none. */
-  setBeacon(at: { x: number; z: number } | null) {
-    if (this.beaconG) { this.scene.remove(this.beaconG); this.beaconG = null; }
-    if (at) {
-      const b = beacon(), c = tileCenter(at.x, at.z), l = inside(at.x, at.z) ? this.t.h[idx(at.x, at.z)] as Level : 1;
-      b.position.set(c.x, TOP[l] + 1.1, c.z); b.userData.y = TOP[l] + 1.1;
-      this.beaconG = b; this.scene.add(b);
-    }
-    this.kick();
-  }
 
   /* ---------- placed things ---------- */
   private opts: Record<string, ModelOpts> = {};
@@ -922,7 +907,6 @@ export class IslandView {
       if (id === 'kid') { this.petFollow(e.p, now, T); this.donkeyFollow(e.p, now, T); }
     }
     if (this.clouds.tick(now)) this.need = Math.max(this.need, 2);
-    if (this.beaconG && (idle || this.need > 0)) { this.beaconG.position.y = this.beaconG.userData.y + Math.abs(Math.sin(T * 3)) * 0.25; this.beaconG.rotation.y = T; this.need = Math.max(this.need, 1); }
     this.placeCam();
     this.rn.render(this.scene, this.cam);
     this.placeAnchors();

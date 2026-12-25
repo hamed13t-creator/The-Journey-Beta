@@ -1,0 +1,63 @@
+/** Grandpa on the radio: a dog shows what electricity needs. Then the cupboard, a folded paper, the page of the notebook, and a ring of wires. */
+import * as THREE from 'three';
+import { h, svg } from '../game/dom';
+import { openBook, type Lines } from '../firstday/book';
+import type { Open } from '../firstday/tower';
+import { GLASS_ROOM, SWITCH, nights, ring } from '../repairs/tower/handwork';
+import { FLOORS, spot } from '../repairs/tower/plan';
+import { board } from '../repairs/tower/rules';
+import type { PlayCtx } from '../stage/play';
+import { hear } from '../stage/sound';
+import { lampRoom } from './bulb';
+
+const Y = FLOORS[2], RING = 0.98, NOTE: Lines = [
+  ['tamo', 'You did not only change the bulb. You looked where the way of the electricity ends. Good.'], ['tamo', 'I took these wires off myself. Nobody shall light this lamp who does not understand it. How they belong together stands in the notebook.'],
+  ['tamo', 'And when it shines, always look under the star that never moves.'],
+];
+/** The way around the lamp, from angle to angle (degrees). */
+const around = (from: number, to: number): [number, number][] => Array.from({ length: Math.ceil(Math.abs(to - from) / 24) }, (_, i, n = Math.ceil(Math.abs(to - from) / 24)) => spot(from + ((to - from) * (i + 1)) / n, RING));
+
+/** The page with the wires, as he drew it: out of the battery, through everything, and home again. */
+function page(fuse: boolean, colours: boolean): string {
+  const [a, b, c, d] = colours ? ['#C4553A', '#E0A53A', '#3E7FA0', '#E0A53A'] : ['#35508a', '#35508a', '#35508a', '#35508a'], pen = 'fill="none" stroke-width="3.4" stroke-linecap="round"', ink = 'fill="none" stroke="#3b2d22" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg viewBox="0 0 330 214" aria-hidden="true"><path d="M52 66 C52 30 80 30 112 32" ${pen} stroke="${a}"/><path d="M186 32 C240 28 278 34 282 ${fuse ? 66 : 120}" ${pen} stroke="${b}"/>${fuse ? `<path d="M282 122 C282 168 240 170 196 168" ${pen} stroke="${d}"/>` : `<path d="M282 120 C282 168 240 170 196 168" ${pen} stroke="${b}"/>`}<path d="M116 168 C74 170 52 168 52 138" ${pen} stroke="${c}"/>
+  <path d="M30 70 h44 v64 h-44 Z M42 70 v-6 h20 v6" ${ink}/><text x="52" y="93" text-anchor="middle" font-size="24" font-weight="800" fill="#c4553a">+</text><text x="52" y="126" text-anchor="middle" font-size="26" font-weight="800" fill="#3e7fa0">−</text><path d="M112 32 h16 M170 32 h16 M128 32 l36 -16" ${ink}/><circle cx="128" cy="32" r="3.5" fill="#3b2d22"/><circle cx="170" cy="32" r="3.5" fill="#3b2d22"/>
+  ${fuse ? `<path d="M272 66 h20 v56 h-20 Z M282 70 v48" ${ink}/>` : ''}<circle cx="156" cy="168" r="22" ${ink}/><path d="M116 168 h18 M178 168 h18 M144 176 q6 -20 12 0 q6 -20 12 0" ${ink}/><g stroke="#e0a53a" stroke-width="2.6" stroke-linecap="round"><path d="M156 138 v-8 M134 146 l-6 -6 M178 146 l6 -6"/></g>
+  <g font-family="Caveat, cursive" font-size="21" fill="#35508a"><text x="149" y="62" text-anchor="middle">switch</text>${fuse ? '<text x="262" y="99" text-anchor="end">fuse</text>' : ''}<text x="156" y="208" text-anchor="middle">lamp</text><text x="84" y="106">battery</text></g></svg>`;
+}
+function openPage(host: HTMLElement, fuse: boolean, colours: boolean, go: string): Promise<void> {
+  return new Promise((done) => { const el = h('div.letter', { role: 'dialog', 'aria-label': 'The page with the wires' }, h('div.letter-paper.nb.wire-page', h('h2', 'Out, and home again.'), svg(page(fuse, colours))), h('div.letter-btns', h('button.mt-btn.go', { type: 'button', 'data-act': 'close-page', onclick: () => { hear.paper(); el.remove(); done(); } }, go))); host.append(el); hear.paper(); });
+}
+
+export async function wires(ctx: PlayCtx, onOpen: Open): Promise<void> {
+  const { s, p } = await lampRoom(ctx, onOpen, true), { mentor } = p.hud, dog = ctx.dog, over = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); let go: () => void = () => {}; const step = () => new Promise<void>((r) => { go = r; });
+  s.bucket.visible = false; s.stand(2, 12, 1.35, 0); s.cut(); void p.hud.dim(false, 900); await p.wait(0.8); s.look(null);
+
+  /* ---- the call ---- */
+  const at = spot(14, 1.2); p.list = () => [{ id: 'radio', icon: '📻', label: 'Call Grandpa', x: at[0], y: Y + 1.5, z: at[1], next: true }]; p.help = () => ({ x: at[0], z: at[1], think: p.by('I ask Grandpa!', 'He built it. He must know.'), radio: 'We are sitting next to the radio, dear.' }); p.act = async () => { go(); }; let wait = step(); p.free(true); await wait; p.begin();
+  s.hero.face(...spot(18, 4)); s.hero.hold('use'); s.look({ x: s.hero.at.x, y: Y + 1.15, z: s.hero.at.z, dist: 4.4, yaw: 0.25, pitch: 0.08, low: 0.35 }, 1.8); hear.hiss(); p.hud.word('krrr', p.over(s.hero.at, 1.7)); await p.wait(0.8);
+  await p.say('hero', p.by('Grandpa! A new bulb, and still it is dark!', 'Grandpa, the windows are clean, the panel is blue, the bulb is good. And it says click!')); hear.laugh(); await p.say('tamo', p.by('Haha! Click! You have done everything right.', 'Haha! ... Sorry. All of that was right, and all of that was needed. But tell me: what does the electricity do all day?')); await p.say('hero', p.by('It runs?', 'It... runs? From the battery to the lamp?'));
+  await p.say('tamo', p.by(`Yes! Like ${dog}. Let ${dog} run around the lamp!`, `And then? Nobody runs out of the house who may not come home again. Is ${dog} there? Let ${dog} run once around the lamp.`)); mentor.hide(); s.hero.hold(null);
+
+  /* ---- the dog is the electricity ---- */
+  s.look({ x: 0, y: Y + 0.75, z: 0, dist: 6.4, yaw: 0.12, pitch: 0.42, tall: { dist: 5.6, y: Y + 0.3, pitch: 0.34 } }, 1.8); s.dogStays = true; void s.dogTo(...spot(30, RING)); await s.walk(...spot(318, 1.52), [0, 0]); const lap = async (to: number) => { let runs = true; hear.bark(); s.dog.dogRest('idle'); void (async () => { for (; runs; await p.wait(0.3)) p.hud.word('⚡', p.over(s.dog.at, 0.55), { ms: 700 }); })(); await s.dog.go(around(30, to), 'run'); runs = false; };
+  p.list = () => [{ id: 'run', icon: '🐕', label: `Run, ${dog}!`, x: s.dog.at.x, y: Y + 0.9, z: s.dog.at.z, stand: [s.hero.at.x, s.hero.at.z], next: true }]; p.help = () => ({ x: s.dog.at.x, z: s.dog.at.z, think: `Run, ${dog}!`, radio: 'Say "run", dear!' }); p.act = async () => { go(); }; wait = step(); p.free(true); await wait; p.begin(); s.dogStays = true;
+  await lap(390); await lap(390); s.dog.joy(0.8); hear.star(2); await p.say('tamo', p.by('Around and home again. That is how it shines!', `Around, and home again. As long as ${dog} runs, the lamp shines. Now go and stand in the way.`)); if (p.easy) await p.say('tamo', `And now stand in the way of ${dog}!`); mentor.hide();
+  const way = spot(338, RING); p.list = () => [{ id: 'stand', icon: '✋', label: 'Stand in the way', x: way[0], y: Y + 1.2, z: way[1], stand: way, next: true }]; p.help = () => ({ x: way[0], z: way[1], think: p.by('I stand there!', 'I am the gap in the way.'), radio: `Between the lamp and the window, dear. ${dog} must not get past you.` }); p.act = async () => { go(); }; wait = step(); p.free(true); await wait; p.begin(); s.dogStays = true;
+  s.hero.face(...spot(280, RING)); void s.look({ x: way[0] * 0.6, y: Y + 0.7, z: way[1] * 0.6, dist: 5.4, yaw: 0.05, pitch: 0.3, tall: { dist: 4.6 } }, 1.5); await lap(286); s.dog.face(s.hero.at.x, s.hero.at.z); p.hud.word('?', p.over(s.dog.at, 0.8), { big: true }); await p.wait(0.6); hear.bark(); await p.wait(0.5);
+  await p.say('hero', p.by(`${dog} stops!`, `${dog} does not run slower. ${dog} does not run at all.`)); await p.say('tamo', p.by('See? One gap, and everything stands still. Look into the cupboard!', 'One gap, anywhere, and it is dark. The bulb was never the only thing in the ring. Over the switch there is a little cupboard. And before you open it?')); await p.say('hero', p.by('Switch off first!', 'Switch off. I know, Grandpa.')); hear.laugh(); mentor.hide(); hear.hiss(); s.dogFree(); s.dogStays = false; s.look(null);
+
+  /* ---- the cupboard ---- */
+  let off = false; const box = { x: SWITCH.x, y: Y + 1.95, z: SWITCH.z, stand: SWITCH.stand };
+  p.list = () => [...(off ? [] : [{ id: 'main', icon: '🔌', label: 'Turn the switch off', ...SWITCH, y: Y + 1.15 }]), { id: 'box', icon: '🚪', label: 'Open the cupboard', ...box, next: true }]; p.help = () => ({ x: box.stand[0], z: box.stand[1], think: off ? p.by('The little cupboard!', 'And now the cupboard over the switch.') : p.by('First the switch!', 'First off, then open.'), radio: 'Off first, dear. Then you may look.' });
+  p.act = async (id) => { if (id === 'main') { s.hero.hold('use'); await p.wait(0.4); hear.click(); off = true; s.hero.hold(null); p.hud.word('CLICK', over(SWITCH.x, Y + 1.3, SWITCH.z)); return; } if (!off) { await p.say('hero', p.by('Stop! First the switch.', 'Stop. I have just promised it. First the switch.')); mentor.hide(); return; } go(); }; wait = step(); p.free(true); await wait; p.begin();
+  void s.walk(box.x - 0.62, box.z + 0.18, [box.x, box.z]); s.look({ x: box.x - 0.1, y: Y + 1.62, z: box.z + 0.05, dist: 2.5, yaw: -0.75, pitch: 0.04, low: 0.12, tall: { dist: 2.1 } }, 1.7); s.hero.hold('use'); hear.creak(0.7); await s.over(1.1, (k) => s.cupboard.open(k * k * (3 - 2 * k))); s.hero.hold(null); await p.wait(0.5);
+  await p.say('hero', p.by('The wires are loose! All of them!', 'Three wires, and not one of them is torn. They have been unscrewed. Neatly, with a screwdriver. That was no storm.')); await p.say('hero', p.by('And here is a paper.', 'And between them a folded paper. I know this handwriting.'), ['Unfold it ▸']); mentor.hide(); s.cupboard.paper.visible = false; await openBook(p.hud.el, mentor, NOTE, 'A paper from the cupboard', 'Fold it ▸');
+  await p.say('hero', p.by('Grandpa did that himself!', 'He did it himself. He took his own light apart, wrote me a letter about it, and on the radio he says "strange, very strange".')); mentor.hide();
+
+  /* ---- a ring of wires ---- */
+  const parts = board(p.easy ? 'helper' : ctx.stage), fuse = parts.includes('fuse'); await openPage(p.hud.el, fuse, p.easy, p.by('Now I do it ▸', 'To the wires ▸'));
+  await ring(p, (el) => { el.querySelector('.mt-btns')?.prepend(h('button.mt-btn', { type: 'button', 'data-act': 'page', 'aria-label': 'Look at the page again', onclick: () => void openPage(p.hud.el, fuse, p.easy, 'Close ▸') }, '📖')); });
+  s.cupboard.tidy(); await nights(p); s.look(GLASS_ROOM, 1.6); s.dog.joy(1); hear.hiss(); await p.say('tamo', p.by('I can hear you smile! Now wait for the evening.', 'I hear nothing. When somebody is so quiet, it shines. Am I right? ... Now switch it off again and save the battery. A lighthouse is for the evening.')); hear.laugh();
+  await p.say('hero', p.by('"Look under the star that never moves." What is that?', `"Always look under the star that never moves." All stars move, ${dog}. Don't they?`)); mentor.hide(); await p.hud.dim(true, 900); p.end();
+}

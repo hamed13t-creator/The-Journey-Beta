@@ -23,7 +23,6 @@ import { tripRates } from './tools';
 import { ask, drainTank, tankSetup, waterDay, type WaterCtx } from './water';
 import { seaStep, type SeaCtx } from './sea';
 import { workshop } from './workshop';
-import { HINT_AFTER, QUESTION, atTower, hint, understand } from './riddle';
 import { nextRepair } from '../story/repairs';
 import { PLAYED } from '../repairs/list';
 import { DOOR, N, WOODS, idx, inside, newId, shelterSpot, turnedSize, whyNot, type Kind, type Placed } from './world';
@@ -104,21 +103,14 @@ export class Jobs {
     if (no === 'short') return q.gathered?.olives === g.farm.day ? null : { label: '🫒 Fetch olives', run: () => this.fetchOlives(missing(q, oil)[0][1]) };
     return { label: '🫗 Press the olives', run: async () => { await g.walk.to(idx(FIND.windmill.x - 1, FIND.windmill.z + 1)); makeIt(this.sites, oil); await g.mentor.say('hero', oil.done, ['▸']); } };
   }
-  /** The way back to the light: the riddle, then one repair after the other. */
+  /** The way back to the light: one repair after the other. */
   private light(): Job | null {
-    const { g } = this, { riddle, done } = g.story, r = nextRepair(done);
-    if (riddle === 'open') return { label: '✨ The empty nail', run: async () => { await g.walk.to(idx(DOOR.x, DOOR.z)); await g.enter('house'); } };
-    if (riddle === 'remembered') return { label: '💭 Where is such a light?', run: () => hint(g) };
+    const { g } = this, r = nextRepair(g.story.done);
     return r && PLAYED.includes(r.id) ? { label: `${r.icon} ${r.go}`, run: () => g.repair(r.id) } : null;
   }
-  /** The hero came to a tile: maybe it is the answer. */
-  reached(tile: number) { const { g } = this; this.still = 0; if (g.story.riddle === 'remembered' && !g.busy && atTower(tile)) void g.run(() => understand(g)); }
-  private still = 0;
-  /** Nothing happened for some seconds: whoever is stuck at the riddle gets the next hint. */
-  quiet(seconds: number) { const { g } = this; if (g.story.riddle !== 'remembered' || g.story.hints > 3 || !g.walk.free()) return; this.still += seconds; if (this.still >= HINT_AFTER) { this.still = 0; void g.run(() => hint(g)); } }
-  /** The next step of the hut that the player began: one a day, and never in the middle of the riddle. */
+  /** The next step of the hut that the player began: one a day. */
   private hutJob(): Job | null {
-    const hs = this.hutState(), day = this.g.farm.day; if (this.g.story.riddle !== 'understood') return null;
+    const hs = this.hutState(), day = this.g.farm.day;
     if (hs === 'logs') return { label: `🪵 Gather logs · day ${day}`, run: () => gatherScene(this.hutwork) };
     if (hs === 'reeds') return { label: `🌾 Cut reeds · day ${day}`, run: () => gatherScene(this.hutwork) };
     return hs === 'storm' ? { label: '🌧️ Is the roof dry?', run: () => stormTest(this.hutwork) } : null;
@@ -135,14 +127,10 @@ export class Jobs {
     const { g } = this; this.button.hidden = g.profile.step !== 'free' || g.busy || g.build.active || !!g.build.selected;
     if (!this.button.hidden) this.button.textContent = this.now().label;
   }
-  /** What the player is in the middle of (shown on the goal line). */
-  pending(): string | null {
-    const { riddle } = this.g.story; return riddle === 'open' ? 'What chased the dark away when you were six?' : riddle === 'remembered' ? QUESTION : null;
-  }
   plan(): PlanItem[] {
-    const { g } = this, out: PlanItem[] = [], hs = this.hutState(), hut = this.hutJob()?.run, story = this.story(), pend = this.pending(), left = SITES.filter((s) => !g.quest.finds.includes(s)).length;
+    const { g } = this, out: PlanItem[] = [], hs = this.hutState(), hut = this.hutJob()?.run, story = this.story(), left = SITES.filter((s) => !g.quest.finds.includes(s)).length;
     if (hs) out.push(hs === 'storm' ? { text: 'Test the roof in the rain', done: false, run: hut } : { text: hs === 'reeds' ? 'Cut reeds for the roof' : 'Carry logs for the hut', done: hs === 'rest', run: hut });
-    if (story) out.push({ text: story.label.replace(/^\S+\s/, ''), done: false, run: story.run }); else if (pend) out.push({ text: pend.replace(/\s*\(.*\)$/, ''), done: false });
+    if (story) out.push({ text: story.label.replace(/^\S+\s/, ''), done: false, run: story.run });
     if (left) out.push({ text: `Explore the island (${SITES.length - left} of ${SITES.length} places)`, done: false });
     if (this.hasPen()) out.push({ text: 'Water the animals', done: g.farm.doneToday, run: this.animals });
     if (this.hasPen() && g.farm.doneToday && this.call()) out.push({ text: 'Help Oki', done: false, run: this.oki });

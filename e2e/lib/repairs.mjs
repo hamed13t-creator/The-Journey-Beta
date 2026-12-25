@@ -87,19 +87,31 @@ export async function port(T) {
   await go(T, 'flag'); await hold(T, 'flag'); await T.shot('the-flag'); await T.when(() => window.__island.scene().of.set.ship.visible, 60000); await T.step(4500); await T.shot('a-boat'); await T.until('[data-hold=push]', 90000); let k = 0; await hold(T, 'push', async () => ++k > 22); await T.shot('over-the-pier'); await hold(T, 'push'); await T.when(() => window.__island.scene().of.set.part.visible, 60000); await T.step(1500); await T.shot('the-new-part'); return n;
 }
 
+/** Boards at the door, the hole, and a stair that carries: up to the landing. */
+export async function stairs(T) {
+  let n = 0; const lvl = (l) => T.when((k) => { const s = window.__island.scene()?.of.set; return s && s.level === k && !s.climbing; }, 90000, l), stage = () => of(T, (p) => p.ctx.stage), put = async (name, k) => { await dialTo(T, k); await T.step(300); await T.shot(name); await T.click('.mt.on .dl [data-act=go]'); }, less = async (k) => { await T.until('.mt.on .dl [data-act=go]', 60000); for (let i = 0; i < k; i++) await T.game(() => document.querySelector('.mt.on .dl [data-act=less]').click()); };
+  const up = async () => { if (!keyboard(T)) return hold(T, 'climb'); await T.until('[data-hold=climb]', 60000); await T.p.keyboard.down('ArrowUp'); for (let i = 0; i < 120 && await T.has('[data-hold=climb]'); i++) await T.step(200); await T.p.keyboard.up('ArrowUp'); };
+    await T.step(1500); await T.shot('inside-the-tower'); await T.until(`[data-do=boards]${pins}`, 60000); n = await calls(T); await T.shot('ground-floor'); await go(T, 'stairs'); await T.step(1200); await go(T, 'boards'); await go(T, 'stairs'); await T.step(600); await up(); await T.step(1200); await T.shot('the-gap'); const st = await stage();
+    if (st === 'helper') { for (const b of [40, 20, 60, 40, 60, 80]) { await T.press(`[data-take="${b}"]`, 60000); await T.step(900); await T.shot(`post-${b}`); } }
+    else if (st === 'builder') { await put('two-boards', 0); await T.step(1700); await T.shot('oof'); await put('six-boards', 4); await T.step(2300); await T.shot('slip'); await less(2); await put('four-boards', 0); }
+    else { await put('30-cm', 0); await T.step(1700); await T.shot('oof'); await less(12); await put('18-cm', 0); await T.step(3300); await T.shot('oops'); await put('20-cm', 2); if (st === 'planner') { await put('34-deep', 0); await T.step(1200); await T.shot('too-far'); await less(8); await put('26-deep', 0); } }
+    await hold(T, 'nail'); await T.shot('nailed'); await up(); await lvl(1); await T.step(1200); await T.shot('the-landing');
+  return n;
+}
+/** Wires on the board: a short way, a dead end, a ring. Then a promise for dark nights, for those who count with watts. */
+export async function layRing(T) {
+  const put = async (name, k) => { await dialTo(T, k); await T.step(300); await T.shot(name); await T.click('.mt.on .dl [data-act=go]'); }, less = async (k) => { await T.until('.mt.on .dl [data-act=go]', 60000); for (let i = 0; i < k; i++) await T.game(() => document.querySelector('.mt.on .dl [data-act=less]').click()); };
+  const lay = async (...pairs) => { for (const [a, b] of pairs) for (const q of [a, b]) await T.press(`[data-port=${q}]`); }, on = async (name) => { await T.step(300); await T.click('[data-act=current]'); await T.step(900); await T.shot(name); await T.until('[data-act=current]:not(:disabled)', 60000).catch(() => {}); }, st = await of(T, (p) => p.ctx.stage);
+  await lay(['plus', 'switchA'], ['switchB', 'minus']); await on('a-short-way'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['switchB', 'minus'], ['lampB', 'minus']); if (st === 'helper') { await lay(['switchB', 'lampA']); } else { await lay(['switchB', 'fuseA']); await on('a-dead-end'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['fuseB', 'lampA']); } await T.step(300); await T.click('[data-act=current]'); await T.step(1200); await T.shot('a-ring');
+  if (st === 'engineer' || st === 'planner') { await put('five-nights', 0); await T.step(5000); await T.shot('dark'); await less(3); await put('two-nights', 0); await T.step(1500); await T.shot('two-nights-go'); }
+}
 /** The tower, from the part that is given (0 = the stairs). */
 /** The tower has four parts: play from one of them up to another. */
 export async function tower(T, from = 0, to = 4) {
   const kept = (k) => T.when((n) => JSON.parse(localStorage.getItem('journey.story.v1')).tower === n, 90000, k);
   let n = 0; const lvl = (l) => T.when((k) => { const s = window.__island.scene()?.of.set; return s && s.level === k && !s.climbing; }, 90000, l), stage = () => of(T, (p) => p.ctx.stage), put = async (name, k) => { await dialTo(T, k); await T.step(300); await T.shot(name); await T.click('.mt.on .dl [data-act=go]'); }, less = async (k) => { await T.until('.mt.on .dl [data-act=go]', 60000); for (let i = 0; i < k; i++) await T.game(() => document.querySelector('.mt.on .dl [data-act=less]').click()); };
   const up = async () => { if (!keyboard(T)) return hold(T, 'climb'); await T.until('[data-hold=climb]', 60000); await T.p.keyboard.down('ArrowUp'); for (let i = 0; i < 120 && await T.has('[data-hold=climb]'); i++) await T.step(200); await T.p.keyboard.up('ArrowUp'); };
-  if (from < 1) {
-    await T.step(1500); await T.shot('inside-the-tower'); await T.until(`[data-do=boards]${pins}`, 60000); n = await calls(T); await T.shot('ground-floor'); await go(T, 'stairs'); await T.step(1200); await go(T, 'boards'); await go(T, 'stairs'); await T.step(600); await up(); await T.step(1200); await T.shot('the-gap'); const st = await stage();
-    if (st === 'helper') { for (const b of [40, 20, 60, 40, 60, 80]) { await T.press(`[data-take="${b}"]`, 60000); await T.step(900); await T.shot(`post-${b}`); } }
-    else if (st === 'builder') { await put('two-boards', 0); await T.step(1700); await T.shot('oof'); await put('six-boards', 4); await T.step(2300); await T.shot('slip'); await less(2); await put('four-boards', 0); }
-    else { await put('30-cm', 0); await T.step(1700); await T.shot('oof'); await less(12); await put('18-cm', 0); await T.step(3300); await T.shot('oops'); await put('20-cm', 2); if (st === 'planner') { await put('34-deep', 0); await T.step(1200); await T.shot('too-far'); await less(8); await put('26-deep', 0); } }
-    await hold(T, 'nail'); await T.shot('nailed'); await up(); await lvl(1); await T.step(1200); await T.shot('the-landing');
-  }
+  if (from < 1) n = await stairs(T);
   if (to < 2) { await kept(1); return n; } if (from < 2) {
     await T.when(() => { const b = document.querySelector('.sc-put'); return b && !b.hidden && b.textContent.includes('ere'); }, 90000); n = Math.max(n, await calls(T)); await T.shot('the-ribbon-hangs'); await tapAt(T, 1.2, 0.6); await T.step(2500); await T.click('.sc-put'); await T.step(1200); await T.shot('not-here'); await T.when(() => document.querySelector('.scene:not(.busy) .sc-put:not([hidden])'));
     await tapAt(T, -1.5, 0.1); await T.step(3200); await T.shot('the-ribbon-flies'); await T.click('.sc-put'); await T.step(4500); await T.shot('the-crack'); await go(T, 'bottles'); for (const b of ['small', 'big']) { await T.press(`[data-take=${b}]`, 60000); await T.step(900); await T.shot(`bottle-${b}`); }
@@ -107,9 +119,7 @@ export async function tower(T, from = 0, to = 4) {
   }
   if (to < 3) { await kept(2); return n; } if (from < 3) {
     await lvl(2); await T.step(2500); await T.shot('the-lamp-room'); await go(T, 'old'); await T.step(1100); await T.shot('a-spark'); await go(T, 'main'); await go(T, 'old'); await hold(T, 'unscrew'); await T.until('[data-port=plus]', 90000); n = Math.max(n, await calls(T)); await T.step(900);
-    const lay = async (...pairs) => { for (const [a, b] of pairs) for (const q of [a, b]) await T.press(`[data-port=${q}]`); }, on = async (name) => { await T.step(300); await T.click('[data-act=current]'); await T.step(900); await T.shot(name); await T.until('[data-act=current]:not(:disabled)', 60000).catch(() => {}); }, st = await stage();
-    await lay(['plus', 'switchA'], ['switchB', 'minus']); await on('a-short-way'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['switchB', 'minus'], ['lampB', 'minus']); if (st === 'helper') { await lay(['switchB', 'lampA']); } else { await lay(['switchB', 'fuseA']); await on('a-dead-end'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['fuseB', 'lampA']); } await T.step(300); await T.click('[data-act=current]'); await T.step(1200); await T.shot('a-ring');
-    if (st === 'engineer' || st === 'planner') { await put('five-nights', 0); await T.step(5000); await T.shot('dark'); await less(3); await put('two-nights', 0); await T.step(1500); await T.shot('two-nights-go'); }
+    await layRing(T);
     await go(T, 'east'); await T.shot('blind-glass'); await hold(T, 'wipe'); await go(T, 'west'); await hold(T, 'wipe'); await T.step(1500); await T.when(() => window.__island.scene().of.set.late > 0.4, 90000); await T.shot('the-sun-goes-down');
   }
   if (to < 4) { await kept(3); return n; } await T.until(`[data-do=light]${pins}`, 90000); await T.step(700); await T.shot('it-is-dark'); n = Math.max(n, await calls(T)); await go(T, 'light'); await T.step(4500); await T.shot('it-turns'); await T.when(() => { const s = window.__island.scene().of.set; return s.shell.visible; }, 60000); await T.step(3000); n = Math.max(n, await calls(T)); await T.shot('over-the-sea');

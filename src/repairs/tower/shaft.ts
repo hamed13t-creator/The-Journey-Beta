@@ -9,6 +9,7 @@ import { AFTERNOON, Outdoors, chance, meadow, type Dusk } from '../../stage/outd
 import { ease } from '../../stage/stage';
 import { lampPart } from '../port/yard';
 import { BigLamp, FarGlow, nightStars } from './beams';
+import { Cupboard } from './cupboard';
 import { WINDOWS, buildTower, crack, furniture, glassRoom, shell, wallAt } from './masonry';
 import { AT, FLOORS, R, STAIR, at, onStairs, solids, spot } from './plan';
 import { CRACK, GOOD, RISES, draught, split } from './rules';
@@ -24,7 +25,7 @@ function height(x: number, z: number): number {
   return -4.4 * fall * fall * (3 - 2 * fall) + wave + 4.6 * Math.exp(-(d * d) / 190) - Math.max(0, (SHORE + 7 - z) * 0.22);
 }
 function plants(): Spot[] {
-  const out: Spot[] = [], trees = ['pine1', 'tree1', 'pine2', 'tree2', 'tree3'] as const; for (let i = 0; i < 130 && out.length < 72; i++) { const a = chance(i * 3) * Math.PI * 2, r = 11 + chance(i * 7) * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (z < SHORE + 5 || (Math.abs(x) < 5 && z > 0) || Math.hypot(x - FAR.x, z - FAR.z) < 5) continue; out.push({ m: trees[i % 5], x, y: -0.1, z, ry: i, s: 1.5 + chance(i * 5) * 1.3 }); }
+  const out: Spot[] = [], trees = ['pine1', 'tree1', 'pine2', 'tree2', 'tree3'] as const; for (let i = 0; i < 130 && out.length < 72; i++) { const a = chance(i * 3) * Math.PI * 2, r = 11 + chance(i * 7) * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (z < SHORE + 5 || (Math.abs(x) < 5 && z > 0) || Math.hypot(x - FAR.x, z - FAR.z) < 5) continue; out.push({ m: trees[i % 5], x, y: -0.1, z, ry: i, s: 0.75 + chance(i * 5) * 0.55 }); }
   for (const [m, x, z, s] of [['rock1', -3.7, 0.9, 1.1], ['rock2', 3.9, -0.4, 1.2], ['bushf', -4.4, 2.4, 1.2], ['bush', 4.6, 1.9, 1.2], ['fern', -3.4, 2.7, 1.1], ['rock2', 3.4, 2.5, 0.6]] as const) out.push({ m, x, y: 0, z, ry: x, s });
   for (let i = 0; i < 90; i++) { const a = chance(i * 11) * Math.PI * 2, r = 2.9 + chance(i * 13) * 6; out.push({ m: i % 9 ? (i % 3 ? 'grass1' : 'grass2') : 'flower1', x: Math.sin(a) * r, y: 0, z: Math.cos(a) * r, ry: i, s: 0.8 + chance(i) * 0.7 }); } return out;
 }
@@ -61,8 +62,18 @@ export class Shaft extends Outdoors {
     const g = this.power, fixed = grp(), y = FLOORS[2], [bx, bz] = at('battery'), [px, pz] = spot(68, 2.98); add(BOX(0.42, 0.3, 0.26), M('#3C4A50'), bx, y + 0.15, bz, g).rotation.y = 0.9; for (const k of [-0.1, 0.1]) add(CYL(0.02, 0.02, 0.05, 8), M(k < 0 ? '#C4553A' : '#3E7FA0'), bx + k, y + 0.32, bz + k * 0.8, g);
     const post = grp(bx * 1.12, y, bz * 1.12 - 0.1, fixed); post.rotation.y = -1.2; add(BOX(0.5, 0.6, 0.05), M('#8F6B42'), 0, 1.05, 0, post); add(BOX(0.05, 0.8, 0.05), M('#6E5030'), 0, 0.4, -0.04, post); add(BOX(0.12, 0.16, 0.05), M('#2F3A3E'), 0.12, 1.12, 0.05, post); add(BOX(0.04, 0.12, 0.04), M('#C4553A'), 0.12, 1.16, 0.09, post).rotation.x = 0.5;
     const panel = grp(px, y + 1.12, pz, g); panel.rotation.set(0, 68 * RAD, 0); const face = grp(0, 0, 0, panel); face.rotation.x = -0.75; add(BOX(1.0, 0.7, 0.03), M('#22394F', { roughness: 0.2, metalness: 0.3 }), 0, 0, 0, face); for (let i = 0; i < 5; i++) add(BOX(0.008, 0.68, 0.034), M('#7F95A3'), -0.4 + i * 0.2, 0, 0, face); for (const v of [-0.17, 0.17]) add(BOX(0.98, 0.008, 0.034), M('#7F95A3'), 0, v, 0, face);
+    face.updateWorldMatrix(true, false); const lies = face.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.022));
     bake(fixed); this.scene.add(fixed); bake(g); g.visible = false;
+    // years of salt and seagulls on the panel, and the cupboard over the switch
+    const skin = new THREE.PlaneGeometry(0.98, 0.68); skin.userData.own = true; this.soil = new THREE.Mesh(skin, new THREE.MeshStandardMaterial({ map: smears(), color: '#F4EEE0', transparent: true, depthWrite: false, roughness: 1 })); this.soil.applyMatrix4(lies); this.soil.renderOrder = 4; this.soil.visible = false; this.scene.add(this.soil);
+    this.cupboard = new Cupboard(bx * 1.12, y + 1.66, bz * 1.12 - 0.1, -1.2); this.cupboard.obj.visible = false; this.scene.add(this.cupboard.obj);
   }
+  private soil!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; cupboard!: Cupboard;
+  /** How dirty the panel of the sun is (0..1). */
+  set soiled(k: number) { this.soil.visible = k > 0.01; this.soil.material.opacity = k; }
+  readonly bucket = pail();
+  /** The lamp room as it is on the second morning: stairs and wall in order, the panel on the railing, a cupboard, and a bucket of water. */
+  secondDay() { this.took(); this.done.part = true; this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.power.visible = this.cupboard.obj.visible = true; const [x, z] = spot(24, 1.35); this.bucket.position.set(x, FLOORS[2], z); this.scene.add(this.bucket); }
 
   /* ---------- floors and stairs ---------- */
   protected solidRects() { return this.stairs ? [] : solids(this.level, this.done); }
@@ -91,6 +102,15 @@ export class Shaft extends Outdoors {
   posts(list: number[]) { this.clearSteps(); const m = new Mason(), y0 = onStairs(GOOD, 0).y; list.forEach((cm, i) => { const deg = STAIR.from + (GOOD + 1 + i) * STAIR.turn, y = y0 + cm / 100; fresh(m, i, y, deg); post(m, deg, y0, y); }); ledge(m, y0); this.trial.add(m.build()); }
   clearSteps() { for (const o of [...this.trial.children]) { o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); o.removeFromParent(); } }
 
+  /** The step after the last good one is rotten: it lies there until a foot tries it, and then it falls down to the floor. */
+  private rot: THREE.Mesh | null = null; get rotten() { const p = this.rot!.position; return { x: p.x, z: p.z }; }
+  weaken() { const deg = STAIR.from + (GOOD + 1) * STAIR.turn, g = new THREE.BoxGeometry(0.3, 0.045, STAIR.wide + 0.1); g.userData.own = true; this.rot = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#7A5D40', roughness: 1 })); this.rot.castShadow = true; this.rot.applyMatrix4(wallAt(deg, STAIR.r + 0.08, onStairs(GOOD + 1, 0).y - 0.022)); this.scene.add(this.rot); }
+  async crumble() { const m = this.rot!, from = m.position.clone(), [x, z] = spot(228, 1.0), to = new V(x, 0.04, z); await this.over(0.75, (k) => { m.position.lerpVectors(from, to, k); m.position.y = from.y + (to.y - from.y) * k * k; m.rotation.x += 0.09; m.rotation.z += 0.05; }); m.rotation.set(0, 0.6, 0); }
+  pick() { this.rot!.visible = false; }
+  /** The notebook lies on the old trunk, between the bottles. */
+  readonly book = notebook();
+  shelve() { const [x, z] = at('trunk'); this.book.position.set(x + 0.13, FLOORS[1] + 0.5, z + 0.04); this.book.rotation.y = 0.5; this.scene.add(this.book); }
+
   /* ---------- the wall that howls ---------- */
   /** How close the hero is to the crack (metres). */
   get toCrack() { const [x, z] = spot(CRACK, R); return Math.hypot(this.hero.at.x - x, this.hero.at.z - z); }
@@ -100,8 +120,8 @@ export class Shaft extends Outdoors {
 
   /* ---------- the lamp ---------- */
   mount() { this.done.part = true; this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
-  /** Everything is repaired: steps, wall, lamp and glass. */
-  finished() { this.took(); this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.mount(); this.power.visible = true; this.dirt.fill(0); }
+  /** Everything is repaired: steps, wall, lamp and glass. `fresh` = with a new bulb out of the old box, and wires that somebody has laid in a ring. */
+  finished(fresh = false) { this.took(); this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.mount(); this.power.visible = true; this.dirt.fill(0); if (fresh) { this.lamp.screwIn(); this.cupboard.obj.visible = true; this.cupboard.tidy(); } }
   outside(on: boolean) { this.shell.visible = on; }
   /** The near half of the landing makes room, so that the player sees the stairs below it; or it comes back. */
   foldLanding(away: boolean) { this.folded = away; }
@@ -142,6 +162,10 @@ function own(g: THREE.Group) { g.traverse((o) => { const q = o as THREE.Mesh; if
 function fresh(m: Mason, k: number, y: number, deg: number, deep = 0.3) { m.shape(BOX(deep, 0.045, STAIR.wide + 0.16), ['#F3D9A6', '#EBCB92', '#F7E1B6'][k % 3], wallAt(deg, STAIR.r + 0.08, y - 0.022)); }
 function post(m: Mason, deg: number, y0: number, y: number) { for (const d of [-STAIR.wide / 2 + 0.065, STAIR.wide / 2 + 0.065]) m.shape(BOX(0.09, y - y0 + 0.005, 0.09), '#D9B67E', wallAt(deg, STAIR.r + d, (y0 + y) / 2 - 0.047)); }
 function ledge(m: Mason, y0: number) { for (const r of [STAIR.r - STAIR.wide / 2 + 0.06, STAIR.r + STAIR.wide / 2 + 0.06]) for (let k = 0; k < RISES - GOOD; k++) { const [ax, az] = spot(STAIR.from + (GOOD + k) * STAIR.turn, r), [bx, bz] = spot(STAIR.from + (GOOD + k + 1) * STAIR.turn, r); m.beam(ax, y0 - 0.1, az, bx, y0 - 0.1, bz, 0.07, 0.1, { grain: 'dark' }); } }
+/** A wooden bucket, full to the brim. */
+function pail(): THREE.Group {
+  const g = grp(); add(CYL(0.15, 0.12, 0.26, 14), M('#A47C4E'), 0, 0.13, 0, g); for (const y of [0.06, 0.2]) add(TOR(0.128 + y * 0.1, 0.007, 5, 20), M('#5B5A56'), 0, y, 0, g).rotation.x = Math.PI / 2; add(CYL(0.135, 0.135, 0.01, 14), M('#9CC7D4', { roughness: 0.1 }), 0, 0.252, 0, g); const h = add(TOR(0.15, 0.007, 5, 20), M('#5B5A56'), 0, 0.26, 0, g); h.rotation.x = 0.35; h.scale.y = 0.9; bake(g); return g;
+}
 /** Seven panes of glass with years of salt, soot and gulls on them. */
 function panes(): THREE.Mesh<THREE.BufferGeometry> {
   const P: number[] = [], U: number[] = [], C: number[] = [], I: number[] = [], rr = R - 0.08, w = rr * Math.sin(22.5 * RAD) - 0.03, d = rr * Math.cos(22.5 * RAD), v = new V();
@@ -160,6 +184,10 @@ function chart(): THREE.Texture {
   g.fillStyle = '#B79F6B'; g.strokeStyle = '#5E4B2E'; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * Math.PI * 2, r = 44 + Math.sin(a * 3) * 9 + Math.sin(a * 5 + 1) * 6; g[i ? 'lineTo' : 'moveTo'](95 + Math.cos(a) * r, 140 + Math.sin(a) * r * 1.25); } g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#6B5738'; g.font = '11px serif'; for (let i = 0; i < 22; i++) { const x = chance(i) * 180, y = chance(i * 3) * 290; if (Math.hypot(x - 95, y - 140) > 66) g.fillText(String(4 + Math.floor(chance(i * 7) * 60)), x, y); } g.strokeStyle = '#7C2F24'; g.beginPath(); g.arc(150, 258, 18, 0, 7); g.moveTo(150, 234); g.lineTo(150, 282); g.moveTo(126, 258); g.lineTo(174, 258); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+/** A thick book with a red ribbon and a folded sheet that looks out of it. */
+function notebook(): THREE.Group {
+  const g = grp(); add(BOX(0.2, 0.012, 0.27), M('#5E3A28'), 0, 0.006, 0, g); add(BOX(0.185, 0.035, 0.255), M('#EADDBD'), 0.004, 0.03, 0, g); add(BOX(0.2, 0.012, 0.27), M('#6B4330'), 0, 0.053, 0, g); add(BOX(0.05, 0.006, 0.2), M('#F4EAD0'), 0.11, 0.034, 0.02, g); add(BOX(0.012, 0.004, 0.32), M('#C4553A'), -0.04, 0.061, 0.02, g); bake(g); return g;
 }
 /** An old bottle of green glass; `water` = how full it is. */
 function bottle(r: number, tall: number, water: number): THREE.Group {

@@ -18,6 +18,8 @@ const FACES: { k: string; n: [number, number, number]; c: [number, number, numbe
   { k: 's', n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }, { k: 'n', n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] },
 ];
 
+/** Bleached by the sun: the painted pictures of the kit are darker and warmer than walls by the sea. */
+const PALE: Partial<Record<Stuff, [number, number, number]>> = { plaster: [1.32, 1.3, 1.36], stone: [1.36, 1.24, 1.12] };
 export class Mason {
   private heaps = new Map<Stuff, Heap>();
   private m = new THREE.Matrix4(); private nm = new THREE.Matrix3(); private seed = 1;
@@ -75,10 +77,11 @@ export class Mason {
     if (g.index) for (let i = 0; i < g.index.count; i++) h.I.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) h.I.push(base + i);
     return this;
   }
-  /** One mesh per material. */
-  build(shadow = true): THREE.Group {
+  /** One mesh per material; `pale` = for how long it has stood in the sun (1 = many years, 2 = for ever). */
+  build(shadow = true, pale = 0): THREE.Group {
     const g = new THREE.Group();
     for (const [s, h] of this.heaps) {
+      const k = pale && PALE[s]; if (k) for (let i = 0; i < h.C.length; i++) h.C[i] *= k[i % 3] ** pale;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(h.P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(h.N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(h.U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(h.C, 3));
       geo.setIndex(h.I); geo.computeBoundingSphere(); geo.userData.own = true;

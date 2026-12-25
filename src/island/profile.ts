@@ -7,8 +7,8 @@ import type { Pet } from './animals';
 import type { StartPoint, TaskId, TaskRun } from './placement';
 
 /** Setting up, the way to the island, and then the open island. */
-export type Step = 'profile' | 'favour' | 'sea' | 'shore' | 'house' | 'free';
-export const STEPS: Step[] = ['profile', 'favour', 'sea', 'shore', 'house', 'free'];
+export type Step = 'profile' | 'favour' | 'sea' | 'shore' | 'house' | 'day' | 'free';
+export const STEPS: Step[] = ['profile', 'favour', 'sea', 'shore', 'house', 'day', 'free'];
 
 export interface Profile {
   v: 1;

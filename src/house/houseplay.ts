@@ -18,7 +18,7 @@ export class HousePlay extends Play<Inside, HouseCtx> {
 
   constructor(ctx: HouseCtx) {
     super(ctx, new Inside(ctx.look)); this.hud.top.append(this.needs);
-    this.inside.onWindow = () => hear.creak(0.6); this.inside.drips.onDrop = (d) => this.dropped(d);
+    this.inside.onWindow = () => hear.creak(0.4); this.inside.drips.onDrop = (d) => this.dropped(d);
   }
   get inside() { return this.set; }
 

@@ -16,7 +16,7 @@ export async function playWorkshop(ctx: PlayCtx, onOpen: (p: RepairPlay) => void
 
   /* ---- light ---- */
   p.hud.air.set({ wind: 0.15, birds: 0.25 }); await p.hud.dim(true, 0); void p.hud.dim(false, 1100); await p.wait(1.2); hear.creak(0.6);
-  await p.say('hero', p.by('It is so dark in here!', 'Tamo\'s workshop. "The saw hangs on its nail", says the notebook. I cannot even see the nail.')); mentor.hide();
+  await p.say('hero', p.by('It is so dark in here!', 'Tamo\'s workshop. "Every tool on its own nail", he always said. I cannot even see the nails.')); mentor.hide();
   let bright: () => void = () => {}; const day = new Promise<void>((r) => { bright = r; }); p.list = () => [{ id: 'window', icon: '🪟', label: 'Push the shutters open', x: WINDOW.x + 0.15, y: 1.5, z: WINDOW.z, stand: [WINDOW.x + 0.85, WINDOW.z - 0.75], next: true }]; p.help = () => ({ x: WINDOW.x + 0.9, z: WINDOW.z, think: 'There is light behind those shutters.', radio: 'Open the window first, dear. He never did either.' });
   p.act = async () => { s.hero.face(WINDOW.x, WINDOW.z); s.hero.hold('use'); await p.wait(0.4); hear.creak(1); s.light(1); await p.wait(0.8); hear.thud(); s.hero.hold(null); p.hud.word('Ha... ATCHOO!', p.over(s.dog.at, 0.8), { big: true }); hear.hiss(); await p.wait(1.1); bright(); }; p.free(true); await day; p.begin();
   s.look(WALL, 1.3); await p.wait(1.5); await p.say('hero', p.by('Look, shapes on the wall! Every tool has its place.', 'So that is how he works. Every tool has its shape on the wall, so he sees at once what is missing. Today everything is missing.')); mentor.hide(); s.look(null);
@@ -39,7 +39,7 @@ export async function playWorkshop(ctx: PlayCtx, onOpen: (p: RepairPlay) => void
 
   /* ---- measure, cut, compare ---- */
   const tape = new Tape(p.hud.el, !ctx.easy); p.hud.canWalk = false; let mark = 20, cuts = 0, goggles = false, tapeKnown = ctx.easy; s.pattern.visible = true; s.pattern.position.y = BENCH.h + 0.022; s.lay(BOARD); hear.thud();
-  await p.say('hero', p.by('This old step fits. I need new ones, just as long!', `This is an old step from the tower, the last good one: ${STEP} centimetres. I need ${BROKEN} new ones, exactly as long. The saw is sharp, and there is a tape in the drawer.`)); mentor.hide();
+  await p.say('hero', p.by('This old step fits. I need new ones, just as long!', `This is the old step from the tower: ${STEP} centimetres. I need ${BROKEN} new ones, exactly as long. The saw is sharp, and there is a tape in the drawer.`)); mentor.hide();
   for (;;) {
     let ok: () => void = () => {}; const marked = new Promise<void>((r) => { ok = r; }); const show = () => { s.line(mark); tape.set(mark); if (!ctx.easy) sign.set(`${tape.read(mark).toFixed(1)} cm`); }; show(); tape.show(true); s.look(TABLE, 1.7);
     s.onDrag = (dx) => { mark = Math.min(78, Math.max(8, mark + dx * 60)); show(); }; p.hud.canWalk = true; s.hands('mark'); p.put = { label: '✏️ Mark it here ▸', go: async () => ok() }; p.help = () => ({ x: 0.6, z: 1.3, think: p.by('The red line must stand where the old step ends.', tapeKnown ? 'The tape begins at 2. So I have to go two further.' : 'The red line shows where I cut.'), radio: 'Measure twice, cut once, says Tamo. He says it three times.' }); if (!cuts) void p.think(p.by('Slide the red line!', 'I slide the mark along the board.')); p.free(true); await marked; s.hands('none'); p.begin(); hear.scratch(); tape.show(false); sign.set(null); mentor.hide();
