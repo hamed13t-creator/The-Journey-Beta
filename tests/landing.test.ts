@@ -1,7 +1,7 @@
 // @ts-expect-error the game has no types for Node; only this test reads files
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CREST, HIT, OVER, ROPE, WAVE, WHOLE, WRECKED, blow, pull, slack, swell } from '../src/landing/rules';
+import { CREST, HIT, OVER, ROPE, WAVE, WHOLE, BROKEN, blow, pull, slack, swell } from '../src/landing/rules';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
 import { aim, around, gap, onward, through } from '../src/terrain/heading';
@@ -15,7 +15,7 @@ describe('the rope', () => {
 });
 describe('the great wave', () => {
   it('begins with a whole boat and ends with a broken one, without a jump', () => {
-    expect(blow(0)).toEqual(WHOLE); expect(blow(OVER + 1)).toEqual(WRECKED); let was = blow(0); for (let t = 0; t <= OVER + 0.1; t += 1 / 60) { const b = blow(t); for (const k of ['in', 'up', 'list', 'hurt'] as const) expect(Math.abs(b[k] - was[k])).toBeLessThan(0.14); was = b; }
+    expect(blow(0)).toEqual(WHOLE); expect(blow(OVER + 1)).toEqual(BROKEN); let was = blow(0); for (let t = 0; t <= OVER + 0.1; t += 1 / 60) { const b = blow(t); for (const k of ['in', 'up', 'list', 'hurt'] as const) expect(Math.abs(b[k] - was[k])).toBeLessThan(0.14); was = b; }
   });
   it('lifts the boat first, and breaks it only at the pier', () => { expect(blow(CREST).up).toBeGreaterThan(1); expect(blow(HIT).hurt).toBe(0); expect(blow(HIT + 1).hurt).toBe(1); });
 });

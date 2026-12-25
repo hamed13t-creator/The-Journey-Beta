@@ -19,10 +19,10 @@ export interface Blow { /** Metres towards the pier, and up. */ in: number; up: 
 export const HIT = 3.1, OVER = 5.2;
 /** The top of the wave is under the boat after this long, and it runs so fast (metres in a second). */
 export const CREST = 2.8, SPEED = 7.5;
-export const WHOLE: Blow = { in: 0, up: 0, list: 0, hurt: 0 }, WRECKED: Blow = { in: 0.32, up: -0.16, list: -0.34, hurt: 1 };
+export const WHOLE: Blow = { in: 0, up: 0, list: 0, hurt: 0 }, BROKEN: Blow = { in: 0.32, up: -0.16, list: -0.34, hurt: 1 };
 const step = (a: number, b: number, t: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 export function blow(t: number): Blow {
-  if (t <= 0) return WHOLE; if (t >= OVER) return WRECKED;
+  if (t <= 0) return WHOLE; if (t >= OVER) return BROKEN;
   const lift = step(CREST - 1, CREST, t), thrown = step(CREST - 0.35, HIT, t), sunk = step(HIT, OVER, t);
-  return { in: -0.9 * lift * (1 - thrown) + thrown * (0.55 + (WRECKED.in - 0.55) * sunk), up: 1.45 * lift * (1 - step(HIT, HIT + 1.2, t)) + WRECKED.up * sunk, list: 0.24 * lift * (1 - thrown) + thrown * (-0.55 + (WRECKED.list + 0.55) * sunk), hurt: step(HIT, HIT + 0.9, t) };
+  return { in: -0.9 * lift * (1 - thrown) + thrown * (0.55 + (BROKEN.in - 0.55) * sunk), up: 1.45 * lift * (1 - step(HIT, HIT + 1.2, t)) + BROKEN.up * sunk, list: 0.24 * lift * (1 - thrown) + thrown * (-0.55 + (BROKEN.list + 0.55) * sunk), hurt: step(HIT, HIT + 0.9, t) };
 }
