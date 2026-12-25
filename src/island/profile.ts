@@ -41,7 +41,8 @@ export function loadProfile(st: Pick<Storage, 'getItem'> = localStorage): Profil
     if (!p || p.v !== 1) return blank();
     const b = blank();
     const pet = p.pet && p.pet.kind === 'dog' && typeof p.pet.name === 'string' ? p.pet : undefined;
-    return { ...b, ...p, pet, step: STEPS.includes(p.step as Step) ? (p.step as Step) : 'profile', today: { ...b.today, ...p.today }, runs: p.runs ?? {} };
+    const known = STEPS.includes(p.step as Step);               // earlier versions had a page for grown-ups first; who stopped there chose nothing yet, also no play time
+    return { ...b, ...p, pet, step: known ? (p.step as Step) : 'profile', limitMin: known ? p.limitMin ?? b.limitMin : b.limitMin, today: { ...b.today, ...p.today }, runs: p.runs ?? {} };
   } catch { return blank(); }
 }
 export function saveProfile(p: Profile, st: Pick<Storage, 'setItem'> = localStorage): void {

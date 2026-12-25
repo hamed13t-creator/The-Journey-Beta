@@ -13,7 +13,7 @@ export function quickButtons(root: Document = document): () => void {
   let awake = false, eat: { x: number; y: number; until: number } | null = null; const now = () => performance.now();
   const down = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' || !awake) return;
-    const b = (e.target as Element).closest?.<HTMLButtonElement>(QUICK); if (!b || b.disabled) return;
+    const b = (e.target as Element).closest?.<HTMLButtonElement>(QUICK); if (!b || b.disabled || scrolls(b)) return;
     eat = { x: e.clientX, y: e.clientY, until: Infinity }; b.click();
   };
   const up = () => { if (eat) eat.until = now() + 500; };
@@ -27,4 +27,6 @@ export function quickButtons(root: Document = document): () => void {
   root.addEventListener('touchstart', none, { passive: true });      // without a listener for touches an iPhone never shows a button as pressed
   return () => { root.removeEventListener('pointerdown', down, true); root.removeEventListener('pointerup', up, true); root.removeEventListener('pointercancel', up, true); root.removeEventListener('click', click, true); root.removeEventListener('visibilitychange', away); root.removeEventListener('touchstart', none); };
 }
+/** Does the finger perhaps want to scroll here? A long speech bubble on a small phone does. */
+const scrolls = (b: Element): boolean => { for (let e = b.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return true; return false; };
 const none = () => { /* see above */ };

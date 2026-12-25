@@ -3,7 +3,6 @@ import { h } from '../game/dom';
 import { PETS } from './animals';
 import { Controls } from './controls';
 import { FIND, GOAL_INFO, blockedSet, boardOf, canStand, findPath, findsNear, reveal, type BoardInput, type Find, type SiteId } from './explore';
-import { seasonOf } from './farm';
 import type { Isle } from './isle';
 import { HERO0, type Look } from './people';
 import { SITES, canGather } from './resources';
@@ -70,8 +69,8 @@ export class Walker {
   solid(): Set<number> { if (this.solidOf !== this.g.items) { this.solidOf = this.g.items; this.solidSet = blockedSet(this.g.terrain, this.g.items); } return this.solidSet; }
   open(i: number) { return canStand(this.g.terrain, this.solid(), i); }
 
-  /** The hero's look, with the palm-leaf sun hat in the dry season once there is one. */
-  look(): Look { const { g } = this, L = g.profile.look ?? HERO0; return g.quest.clothes?.includes('sunhat') && seasonOf(g.farm.day) === 'dry' ? { ...L, hat: 'straw', hatc: '#E8B57A' } : L; }
+  /** What the hero wears now. */
+  look(): Look { return this.g.profile.look ?? HERO0; }
   /** Put the hero (and the animals that have no place yet) into the picture. */
   show(face?: [number, number]) {
     const { g } = this, v = g.view; if (!v) return;

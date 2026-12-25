@@ -1,5 +1,5 @@
 /**
- * Builds the grown-ups of the island from three CC0 packs by Quaternius, into public/art/adults.bin:
+ * Builds the grown-ups of the island from three CC0 packs by Quaternius, into public/art/people.bin:
  * heads and hair from "Universal Base Characters", clothes from "Modular Character Outfits - Fantasy", movements from
  * "Universal Animation Library". Only the head and neck of a base character are kept: the clothes are the body.
  *
@@ -323,5 +323,5 @@ for (const who of PEOPLE) {
 }
 const json = Buffer.from(JSON.stringify({ bones: BONES, par: PAR, clips, people })), jl = Buffer.alloc(4); jl.writeUInt32LE(json.length);
 const pre = Buffer.concat([jl, json]), padded = Buffer.concat([pre, Buffer.alloc((4 - (pre.length % 4)) % 4)]), all = Buffer.concat([padded, ...chunks]);
-writeFileSync(new URL('../../public/art/adults.bin', import.meta.url), all);
-console.log('adults.bin', Math.round(all.length / 1024), 'KB');
+writeFileSync(new URL('../../public/art/people.bin', import.meta.url), all);
+console.log('people.bin', Math.round(all.length / 1024), 'KB');

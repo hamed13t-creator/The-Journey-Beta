@@ -57,7 +57,7 @@ export async function playNight(p: HousePlay): Promise<void> {
     else if (what === 'carpet') await carpet();
     else if (what === 'hatch') await hatch();
     else if (what === 'sleep') { await sleep(); done(); return; }
-    if (n.beat === 'needs' && Object.values(met(n)).every(Boolean)) await howl();
+    await evening();
   };
 
   /* ---- pots ---- */
@@ -88,7 +88,7 @@ export async function playNight(p: HousePlay): Promise<void> {
       s.hero.hold(null); p.hud.mentor.hide(); return;
     }
     s.bedAt(at); hear.thud(); n.bed = [at.x, at.z]; p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();
-    await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); await p.say('hero', p.by(`${dog} was first!`, `${dog} is already on it. So it is a good place.`)); p.hud.mentor.hide();
+    await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); await p.say('hero', p.by(`${dog} was first!`, `${dog} is already on it. So it is a good place.`)); p.hud.mentor.hide(); await evening();
   }
 
   /* ---- water and food ---- */
@@ -103,6 +103,8 @@ export async function playNight(p: HousePlay): Promise<void> {
   }
 
   /* ---- after supper ---- */
+  /** The four needs can be met in any order; after the last one the tower howls. */
+  async function evening() { if (n.beat === 'needs' && Object.values(met(n)).every(Boolean)) await howl(); }
   async function howl() {
     n.beat = 'howl'; save(); await p.wait(0.8); await p.say('hero', p.by('Dry. Warm. Not hungry. We did it!', 'Dry, warm, and a full stomach. A few hours ago I only knew the word "survive" from books.')); p.hud.mentor.hide();
     p.words = false; p.hud.air.set({ rain: 0.35, wind: 1, fire: 0.5 }); s.blow(1); await p.wait(1.4); hear.thunder(); s.lightning(); s.look({ x: -1.15, y: 1.5, z: -4.6, dist: 3.3, yaw: 0.1, pitch: -0.19 }, 1.3); await p.wait(2.2);

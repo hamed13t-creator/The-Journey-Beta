@@ -73,7 +73,8 @@ describe('profile', () => {
     mem.set('journey.profile.v3', '{"v":1,"step":"hacked"}');
     expect(loadProfile(st).step).toBe('profile');
     mem.set('journey.profile.v3', '{"v":1,"step":"parent","limitMin":30}');               // saved by an earlier version before the first page was finished
-    expect(loadProfile(st)).toMatchObject({ step: 'profile', limitMin: 30 });
+    expect(loadProfile(st)).toMatchObject({ step: 'profile', limitMin: 0 });
+    mem.set('journey.profile.v3', '{"v":1,"step":"free","limitMin":30}'); expect(loadProfile(st)).toMatchObject({ step: 'free', limitMin: 30 });
     mem.set('journey.profile.v3', 'nope');
     expect(loadProfile(st)).toEqual(blank());
   });

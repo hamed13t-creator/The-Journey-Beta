@@ -49,14 +49,14 @@ const RUNS = {
     const p = await T.game(() => window.__island.profile()); ok(p.step === 'profile' && !p.nickname && !p.band, `${n}: deleted is deleted, also when the game saves at the last moment`);
   }],
   /** A finger on a phone: the game answers when it lands, not when it leaves, and only once. The mattress never stays in the hands. */
-  finger: [profile(9, 'house'), night({ bed: null, eaten: false, drunk: false, lentils: false }), async (T, n) => {
+  finger: [profile(9, 'house'), night({ bed: null }), async (T, n) => {
     const cdp = await T.p.context().newCDPSession(T.p), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }), middle = (q) => T.game((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, q), carried = () => saved(T, 'journey.story.v1').then((s) => s.night);
     await T.until('.sc-pin', 60000); await T.p.touchscreen.tap(...(await middle('.sc-need'))); await T.step(300);          // the first tap wakes the sound
     await T.press('[data-do=mattress].sc-pin', 60000); await T.until('.sc-put', 60000); await T.step(200); const at = await middle('.sc-put');
     await touch('touchStart', ...at); await T.step(60); ok(!(await T.has('.sc-put')), `${n}: the button answers while the finger is still down`); await T.step(900); await touch('touchEnd'); await T.step(6000);
     let s = await carried(); ok(s.left && !s.bed, `${n}: in the cold room the mattress lies on the floor, out of the hands`); await T.until('[data-do=mattress].sc-pin', 60000);
     await T.reload(); await T.until('[data-do=mattress].sc-pin', 60000); s = await carried(); ok(!!s.left && await T.game((l) => { const m = window.__island.scene().of.inside.mattress.position; return Math.hypot(m.x - l[0], m.z - l[1]) < 0.3; }, s.left), `${n}: it is still there after closing the game`);
-    await T.press('[data-do=mattress].sc-pin', 60000); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); ok(!!(await carried()).bed, `${n}: and it can be taken again to the stove`);
+    await T.press('[data-do=mattress].sc-pin', 60000); await T.until('.sc-put', 60000); await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(10000); await T.press('.sc-put'); await T.step(1500); ok(!!(await carried()).bed, `${n}: and it can be taken again to the stove`); await T.when(() => JSON.parse(localStorage.getItem('journey.story.v1')).night.beat !== 'needs', 60000); ok(true, `${n}: with the bed as the last of the four needs the evening goes on`);
   }],
   /** Other clothes in the middle of the game. */
   clothes: [profile(13, 'free', { look: { body: 'm', top: 'ranger', tc: '#245F6B', extra: 'backpack' } }), { 'journey.story.v1': AFTER }, async (T, n) => {
