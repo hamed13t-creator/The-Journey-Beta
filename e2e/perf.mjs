@@ -64,7 +64,7 @@ await ctx.close();
 }
 
 // the scenes on the same slow phone: the sea, the old house at night, the children's room, and the repairs
-const REPAIRS = ['well', 'field', 'port', 'tower'], DAY = ['day-way', 'day-hole', 'day-boards', 'day-stairs', 'day-top', 'day-roof', 'day-night'], LATER = ['second-water', 'second-bulb', 'second-wires', 'second-star'], none = async () => {};
+const REPAIRS = ['well', 'field', 'port', 'tower'], DAY = ['day-way', 'day-hole', 'day-boards', 'day-stairs', 'day-top', 'day-roof', 'day-night'], LATER = ['second-water', 'second-bulb', 'second-wires', 'second-star', 'third-mend', 'third-voyage', 'third-columns', 'third-ship', 'third-home'], none = async () => {};
 const SCENES = [['sea', 'sea', sail], ['shore', 'shore', none], ['house', 'house', none], ['memory', 'house', none, { ...STORY, riddle: 'open' }], ...REPAIRS.map((r, i) => [r, 'free', repair, { ...NEXT, done: [...NEXT.done, ...REPAIRS.slice(0, i)] }]), ...DAY.map((r, day) => [r, 'day', none, { ...STORY, riddle: day ? 'understood' : 'remembered', day, done: day > 5 ? NEXT.done : day > 2 ? ['workshop'] : [], tower: day > 3 ? 1 : 0 }]), ...LATER.map((r, k) => [r, 'day', none, { ...NEXT, day: 7 + k, done: k ? [...NEXT.done, 'well'] : NEXT.done }])];
 for (const [name, step, begin, story] of SCENES) {
   if (only && !only.split(',').includes(name)) continue;

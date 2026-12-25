@@ -14,10 +14,10 @@ import { FRONT, SILL, TODAY } from './places';
 import { Barrier, armful } from './things';
 export type OnOpen = (p: { hud: Roam['hud']; end(): void }) => void;
 export class Outside extends Roam {
-  readonly barrier = new Barrier(); readonly narrow = innerWidth < innerHeight * 0.8; private arms: THREE.Group | null = null; private seen = new Set<string>();
+  readonly barrier = new Barrier(); /** The broken boat beside the pier. */ readonly berth: Berth; readonly narrow = innerWidth < innerHeight * 0.8; private arms: THREE.Group | null = null; private seen = new Set<string>();
   /** What the hero says at the edge of the open land. */ stay: [string, string] = ['Not that way. The tower!', 'That way can wait. Today is for the tower.'];
   constructor(ctx: RoamCtx, isle: OpenIsland, hour: Hour, open: boolean) {
-    super(ctx, isle); const boat = new Berth(isle.sea.uLow); boat.lie(); isle.scene.add(boat.group); isle.hour(hour); isle.buildings.light.group.add(this.barrier.group); if (open) { this.barrier.away(); isle.buildings.open(1, true); }
+    super(ctx, isle); const boat = (this.berth = new Berth(isle.sea.uLow)); boat.lie(); isle.scene.add(boat.group); isle.hour(hour); isle.buildings.light.group.add(this.barrier.group); if (open) { this.barrier.away(); isle.buildings.open(1, true); }
     isle.fence = TODAY; isle.onFence = () => this.think(this.by(...this.stay)); this.onTick = () => { boat.update(0, this.hud.stage.time); };
   }
   /** A place in the plan of the lighthouse, on the island. */
@@ -29,7 +29,7 @@ export class Outside extends Roam {
   /** Both arms full, or empty again. */
   carry(what: 'boards' | 'step' | null) { this.arms?.removeFromParent(); this.arms = what && armful(what); if (this.arms) this.isle.hero.obj.add(this.arms); this.isle.pose = what ? 'carry' : null; }
   /** A thought on the way, once, when the hero comes near a place. */
-  passing(id: string, at: Spot2, r: number, short: string, full: string) { const was = this.onTick; this.onTick = (dt) => { was(dt); const b = this.isle.body; if (!this.seen.has(id) && Math.hypot(b.x - at.x, b.z - at.z) < r) { this.seen.add(id); this.think(this.by(short, full), 4.2); } }; }
+  passing(id: string, at: Spot2, r: number, short: string, full: string, and?: () => void) { const was = this.onTick; this.onTick = (dt) => { was(dt); const b = this.isle.body; if (!this.seen.has(id) && Math.hypot(b.x - at.x, b.z - at.z) < r) { this.seen.add(id); this.think(this.by(short, full), 4.2); and?.(); } }; }
   /** To the tower door, and in. */
   async toTower(way: Spot2[], text: string, hint: string) { const [x, y, z] = this.point(0, 4.2, FRONT); await this.reach({ id: 'the-tower', icon: '🗼', text, sign: 'To the door of the tower', at: [x, y, z], way, block: HOUSE_WALLS, reach: 1.7, hint }); }
   async enter() { this.hud.mentor.hide(); void this.isle.walk([SILL]); const e = this.point(this.narrow ? 0.9 : 1.6, 3.1, FRONT + (this.narrow ? 5 : 4.6)); void this.isle.film.shot({ eye: e, look: this.point(0, 2.3, FRONT), s: 1.3 }); await this.wait(1.1); hear.creak(0.7); await this.hud.dim(true, 800); }

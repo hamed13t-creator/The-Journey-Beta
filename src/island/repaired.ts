@@ -1,5 +1,6 @@
 /** What a finished repair changes on the island, and the moment when the hero sees it. */
 import type { Isle } from './isle';
+import { litTheLamp } from '../firstday/day';
 import { finish, nextRepair, repair, type RepairId } from '../story/repairs';
 import { FIND, reveal } from './explore';
 import { endDay, type DayReport } from './farm';
@@ -41,8 +42,14 @@ export async function showRepaired(g: Isle, id: RepairId, night: DayReport): Pro
 export async function lightOverTheIsland(g: Isle): Promise<void> {
   const v = g.view!, wide = innerWidth > innerHeight, lit = reveal(g.quest.fog, LIGHT.x, LIGHT.z, 5); g.setQuest({ ...g.quest, fog: lit.fog }); v.clearFog(lit.fresh); const page = g.pages.parentElement!; page.classList.add('is-clear'); v.setSky(1); v.setLight(1); v.gaze(9, wide ? 2.2 : 1.9, true); v.flyTo(LIGHT.x, LIGHT.z + 1, wide ? 15 : 12, 0); hear.star(4); await wait(4600); g.photo('light', 'The big light turns again'); await wait(1900);
   for (const k of [0.6, 0.3, 0]) { v.setSky(k); await wait(420); } page.classList.remove('is-clear'); v.gaze(null); v.flyTo(LIGHT.x, LIGHT.z + 1.5, 10, 1600); await wait(1500);
-  await g.mentor.say('mira', g.easy() ? 'We saw it, dear! Your light! Grandpa is so happy.' : 'Oki called us in the night. "There is a light on your island," he said, "where there was none for eleven years." Grandpa has not said a word since then. He is standing at the window.', ['▸']);
-  await g.mentor.say('hero', g.easy() ? 'It shines every night now!' : 'It shines every night now. And whatever answered it out there: it is still waiting.', ['▸']); g.mentor.hide();
+  if (litTheLamp(g.story.day)) {
+    await g.mentor.say('mira', g.easy() ? 'Good morning, dear! The island is yours now. What will you do first?' : 'Good morning, dear. No secrets today, Tamo has promised. The island is yours now: the field, the workshop, the forest. What will you do first?', ['▸']);
+    await g.mentor.say('hero', g.easy() ? 'First the field! I am hungry!' : 'First the field. Whoever wants to find out secrets has to eat.', ['▸']);
+  } else {
+    await g.mentor.say('mira', g.easy() ? 'We saw it, dear! Your light! Grandpa is so happy.' : 'Oki called us in the night. "There is a light on your island," he said, "where there was none for eleven years." Grandpa has not said a word since then. He is standing at the window.', ['▸']);
+    await g.mentor.say('hero', g.easy() ? 'It shines every night now!' : 'It shines every night now. And whatever answered it out there: it is still waiting.', ['▸']);
+  }
+  g.mentor.hide();
 }
 /** The free tile next to a place. */
 function nearest(g: Isle, x: number, z: number): number {

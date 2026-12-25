@@ -14,6 +14,7 @@ import { freeScene, type Set3D } from '../stage/stage';
 import { Body, type Stop } from './body';
 import { Buildings } from './buildings';
 import { Companion } from './companion';
+import { Columns } from './columns';
 import { CRAG, buildCrag } from './crag';
 import { Film } from './film';
 import { Follow } from './follow';
@@ -25,17 +26,21 @@ import type { Spot2 } from './places';
 import { Surface, groundMaterial } from './surface';
 import { seaAround, stream } from './water';
 import { Wild } from './wild';
+import { Wreck } from './wreck';
 
 export interface Built { /** The bridge over the stream stands. */ bridge?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
 const HEAD = 1.45, TICK = 1 / 60;
+/** North of this line one sees what stands behind the mountains. */
+const BEHIND = -70;
 
 export class OpenIsland implements Set3D {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(52, 1, 0.15, 1000);
   readonly ground: Ground; readonly body: Body; readonly hero: Actor; readonly pal: Companion; readonly buildings: Buildings; readonly follow: Follow; readonly film = new Film(this.camera);
+  /** What stands on the side of the island behind the mountains. */ readonly columns: Columns; readonly wreck: Wreck;
   /** The player tried for a moment, and it does not go on: why. */ onStop: (s: Stop) => void = () => {};
   onLand: (metres: number) => void = () => {}; onSplash: () => void = () => {}; /** Somebody touched the ground here. */ onTap: (at: Spot2) => void = () => {}; /** The hero came to the edge of the part of the island that is open now. */ onFence: () => void = () => {};
   fence: { x: number; z: number; r: number } | null = null;
-  /** While this is set, the scene itself places the hero (in a boat, in a leap onto the pier). */ carried: ((dt: number, time: number) => void) | null = null;
+  /** While this is set, the scene itself places the hero (in a boat, in a leap onto the pier). */ carried: ((dt: number, time: number) => void) | null = null; /** So fast goes what carries them (metres in a second); the camera follows it. */ ride = 0;
   private surface: Surface; private green: Green; private wild: Wild; private sky: THREE.Mesh; private sun = new THREE.DirectionalLight('#fff', 1); private hemi = new THREE.HemisphereLight(); private rain: ReturnType<typeof rainAround> | null = null;
   private air = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, night: { value: 0 }, clouds: { value: 1 } }; readonly sea = { uLow: this.air.low, uSun: { value: new THREE.Vector3() }, uDark: { value: 0 }, uWild: { value: 0 } };
   private hours: [Hour, Hour, number] = [DAY, DAY, 0]; private flash = 0; private from = new THREE.Vector3(); private wantRain = 0;
@@ -50,7 +55,7 @@ export class OpenIsland implements Set3D {
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { bridge: !!built.bridge, lit: !!built.lit }); this.wild = new Wild(g); S.add(this.green.group, this.buildings.group, this.wild.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { bridge: !!built.bridge, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); this.light();
   }
@@ -67,6 +72,8 @@ export class OpenIsland implements Set3D {
   }
 
   /* ---- the hero ---- */
+  /** What the player asks for with the pad: -1 (left) to 1 (right). */
+  get tiller() { return this.want.x; }
   steer(x: number, y: number) { this.want.x = x; this.want.y = y; if (x || y) this.halt(false); }
   jump() { if (this.carried) return; this.body.jump(); this.leapt = true; }
   /** Stand here at once and look this way (radians, 0 = the camera looks north). */
@@ -92,10 +99,10 @@ export class OpenIsland implements Set3D {
   update(dt: number, time: number) {
     const b = this.body, H = this.hero, f = this.follow;
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * (this.flash > 0.6 ? 7 : 1.7)); this.light(); }
-    if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = 0; } else this.stride(dt, time);
+    if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = this.ride; } else this.stride(dt, time);
     this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt, time);
     f.update(dt, new THREE.Vector3(b.x, b.y + this.dy, b.z), H.heading, b.speed, this.want.y, this.want.x); this.film.update(dt, time, this.sea.uWild.value * 0.035); H.obj.visible = !f.close || this.film.on;
-    const C = this.camera.position; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = C.z < BEHIND; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position, m = this.film.on ? C : H.at; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }

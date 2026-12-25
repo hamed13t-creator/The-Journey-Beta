@@ -17,7 +17,7 @@ export function starPicture(): THREE.Texture {
 export class StarBall {
   readonly obj = new THREE.Group(); readonly stars: THREE.InstancedMesh;
   /** Around its string (radians), and turns per second. */
-  angle = 0; speed = 0;
+  angle = 0; speed = 0; /** Under the open sky only a floor catches its stars, where there is one. */ floor: ((x: number, z: number) => boolean) | null = null;
   private tiles: THREE.InstancedMesh; private look = mirrors(ROWS); private grey = this.look.map((_, i) => 0.42 + ((i * 7919) % 100) / 260); private picture = starPicture(); private tint = this.look.map((_, i) => new THREE.Color().setHSL(0.09 + ((i * 131) % 100) / 900, 0.55, 0.72));
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private c = new THREE.Color(); private v = new THREE.Vector3(); private s = new THREE.Vector3(); private n = new THREE.Vector3();
 
@@ -40,7 +40,7 @@ export class StarBall {
       this.n.set(...n); this.q.setFromUnitVectors(OUT, this.n); this.m.compose(this.v.set(n[0] * SIZE, n[1] * SIZE, n[2] * SIZE), this.q, this.s.set(1, 1, 1)); this.tiles.setMatrixAt(i, this.m);
       const flash = out && bright ? Math.max(0, out[0] * sx + out[1] * sy + out[2] * sz) ** 40 * bright : 0, dim = this.grey[i] * (0.16 + 0.12 * n[1] + (out ? 0.75 * bright : 0)); this.tiles.setColorAt(i, this.c.setRGB(dim * 0.98 + flash * 2, dim + flash * 1.8, dim * 1.05 + flash * 1.4));
       if (!out || bright <= 0.02) return;
-      const h = lands(at, out, room), size = 0.05 + h.far * 0.042; this.n.set(...h.wall); this.q.setFromUnitVectors(OUT, this.n);
+      const h = lands(at, out, room); if (this.floor && (h.wall[1] < 0.5 || !this.floor(h.at[0], h.at[2]))) return; const size = 0.05 + h.far * 0.042; this.n.set(...h.wall); this.q.setFromUnitVectors(OUT, this.n);
       this.m.compose(this.v.set(h.at[0] + h.wall[0] * 0.02, h.at[1] + h.wall[1] * 0.02, h.at[2] + h.wall[2] * 0.02), this.q, this.s.set(size, size, 1)); this.stars.setMatrixAt(k, this.m); this.stars.setColorAt(k, this.c.copy(this.tint[i]).multiplyScalar(bright * Math.min(1.25, 2.1 / (0.7 + h.far * 0.42)))); k++;
     });
     this.stars.count = k; for (const o of [this.tiles, this.stars]) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }

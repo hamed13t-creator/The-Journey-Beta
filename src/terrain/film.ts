@@ -11,7 +11,7 @@ export class Film {
   /** Resolves when the camera has arrived. */
   shot(o: Shot): Promise<void> {
     this.from.eye.copy(this.cam.position); this.from.look.copy(this.now); if (!this.to) this.from.look.copy(this.cam.position).add(this.cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(6));
-    this.to = { eye: new THREE.Vector3(...o.eye), look: new THREE.Vector3(...o.look) }; this.z = [this.cam.zoom, o.zoom ?? 1]; this.s = o.s ?? 1.6; this.k = this.s ? 0 : 1; this.done?.(); this.back = 0; if (!this.s) return Promise.resolve(); return new Promise((r) => { this.done = r; });
+    this.to = { eye: new THREE.Vector3(...o.eye), look: new THREE.Vector3(...o.look) }; this.z = [this.cam.zoom, o.zoom ?? 1]; this.s = o.s ?? 1.6; this.k = this.s ? 0 : 1; this.done?.(); this.back = 0; if (!this.s) { this.cam.position.copy(this.to.eye); this.now.copy(this.to.look); return Promise.resolve(); } return new Promise((r) => { this.done = r; });
   }
   /** Give the camera back; it slides behind the hero in this time. */
   release(s = 1.2) { if (!this.to) return; this.from.eye.copy(this.cam.position); this.from.look.copy(this.now); this.to = null; this.done?.(); this.done = null; this.back = this.s = s; this.z = [this.cam.zoom, 1]; }

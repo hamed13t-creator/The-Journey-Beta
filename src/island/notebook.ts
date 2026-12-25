@@ -2,11 +2,11 @@
 import { h } from '../game/dom';
 import { hear } from '../stage/sound';
 import type { Isle } from './isle';
-import { finishedDays } from '../firstday/day';
+import { litTheLamp } from '../firstday/day';
 import { REPAIRS, nextRepair } from '../story/repairs';
 
 export function notebook(g: Isle, first = false): Promise<void> {
-  const easy = g.easy(), done = g.story.done, next = nextRepair(done), lit = finishedDays(g.story.day);
+  const easy = g.easy(), done = g.story.done, next = nextRepair(done), lit = litTheLamp(g.story.day);
   return new Promise((close) => {
     const row = (r: (typeof REPAIRS)[number]) => {
       const state = done.includes(r.id) ? 'done' : r === next ? 'now' : 'later';

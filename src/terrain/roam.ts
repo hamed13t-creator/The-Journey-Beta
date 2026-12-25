@@ -7,7 +7,7 @@ import { h } from '../game/dom';
 import type { CrossingCtx } from '../crossing';
 import { heroIs } from '../island/mentor';
 import { sfx } from '../island/sfx';
-import { Hud } from '../stage/hud';
+import { Hud, type Pin } from '../stage/hud';
 import { hear } from '../stage/sound';
 import type { Stop } from './body';
 import { aim, around, gap, onward, type Box } from './heading';
@@ -26,7 +26,7 @@ export class Roam {
 
   constructor(readonly ctx: RoamCtx, readonly isle: OpenIsland) {
     heroIs(ctx.name, ctx.look); const f = isle.follow;
-    this.hud = new Hud(ctx.host, { steer: (x, y) => { if (x || y) this.touched(); if (!this.busy) isle.steer(x, y); }, use: () => this.toGoal(), jump: () => { if (!this.busy) { this.touched(); isle.jump(); } },
+    this.hud = new Hud(ctx.host, { steer: (x, y) => { if (x || y) this.touched(); if (!this.busy) isle.steer(x, y); }, use: (id) => { if (this.pick) this.pick(id); else this.toGoal(); }, jump: () => { if (!this.busy) { this.touched(); isle.jump(); } },
       eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => f.turn(d * TURN), north: () => f.turn(-f.yaw), zoom: (k) => f.zoom(k) } }, ctx.voice, ctx.easy);
     this.act = h('button.sc-act', { type: 'button', hidden: true }) as HTMLButtonElement; this.hud.el.append(this.act); this.hud.stage.show(isle); this.pinch(); this.hud.play(false);
     const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
@@ -46,6 +46,13 @@ export class Roam {
     return new Promise((done) => { b.onclick = async () => { if (b.disabled) return; b.disabled = true; const enough = await each(++n); if (this.closed) return; b.disabled = false; if (enough) { b.hidden = true; b.onclick = null; this.glow = null; b.classList.remove('now'); done(); } }; });
   }
   private glow: (() => boolean) | null = null;
+
+  /** Signs over things: the player touches one of them. The hero stands still meanwhile; `hint` comes when nobody touches anything for a while. */
+  async signs(list: Pin[], hint: string): Promise<string> {
+    const el = this.hud.el; this.hud.setPins(list); el.classList.add('choosing'); let quiet = 0, helped = false; const was = this.onTick; this.onTick = (dt) => { was(dt); if ((quiet += dt) > 8 && !helped) { helped = true; this.hud.call(true); this.think(hint); } };
+    const id = await new Promise<string>((done) => { this.pick = done; }); this.pick = null; this.onTick = was; el.classList.remove('choosing'); this.hud.call(false); this.hud.setPins([]); this.hud.mentor.close(); return id;
+  }
+  private pick: ((id: string) => void) | null = null;
 
   /** The player is free to walk until the hero stands at the goal. */
   reach(g: Goal): Promise<void> {
