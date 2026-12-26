@@ -32,11 +32,18 @@ const PIER: Beat[][] = [
   [{ who: 'cousin', at: 'bl', text: ['... Take my lantern. And bring my marble back!', '... Take my lantern. And bring my marble back, if you find it.'] }],
 ];
 
+/** The table at home, for whoever sails south; and the harbour on the next morning. */
+const HOME: Beat[][] = [
+  [{ who: 'hero', at: 'tl', text: ['The wave, the window, the four steps, the light!', 'And then the great wave, and the window, and four steps that nobody had told me about.'] }, { who: 'mira', at: 'tl', text: ['And you ate enough?', 'And did you eat enough?'] }, { who: 'tamo', at: 'tl', text: ['Good stories. And the other side?', 'Good stories. The house, the tower, the forest. And the other side?'] }, { who: 'hero', at: 'tl', text: ['Which other side?', 'Which other side?'] }, { who: 'tamo', at: 'tl', text: ['Hm. More soup?', 'Hm. More soup?'] }],
+  [{ who: null, at: 'bc', text: ['Far away over the black sea a light turns.', 'Far away over the black sea a light turns, and comes back, and turns.'] }, { who: 'hero', at: 'tl', text: ['You never asked why I did not go there!', "... You never asked me to go there. You only never asked why I didn't."] }],
+  [{ who: 'cousin', at: 'bl', text: ['If you laugh, I get out.', 'If you laugh, I get out.'] }, { who: 'hero', at: 'bl', text: ['I am not laughing.', 'I am not laughing.'], sound: () => hear.bark(1) }, { who: 'cousin', at: 'bl', text: ['This is not fear. This is statistics.', 'This is not fear. This is statistics.'] }],
+];
+
 export class Favour {
   private el: HTMLElement; readonly mentor = new Mentor(); private ink = new Ink(); private raf = 0; private now: { pic: Picture; to: HTMLCanvasElement; t: number } | null = null; private last = 0; private closed = false; private next: (() => void) | null = null; private open: Picture[] = [];
   constructor(private ctx: FavourCtx, private page = PAGE, private pictures = PICTURES) {
     heroIs(ctx.name, ctx.look); this.mentor.voice = ctx.voice;
-    this.el = h('div.comic' + (ctx.easy ? '.easy' : ''), { onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) this.next?.(); } }, h(`div.comic-page${page === PIER ? '.pier' : ''}`, ...page.map((_, i) => h(`div.comic-box.b${i + 1}`, h('canvas')))), h('div.comic-go', h('button.mt-btn.go', { type: 'button', 'data-act': 'next', onclick: () => this.next?.() }, '▸'))); ctx.host.append(this.el);
+    this.el = h('div.comic' + (ctx.easy ? '.easy' : ''), { onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) this.next?.(); } }, h(`div.comic-page${page.length < 5 ? '.pier' : ''}`, ...page.map((_, i) => h(`div.comic-box.b${i + 1}`, h('canvas')))), h('div.comic-go', h('button.mt-btn.go', { type: 'button', 'data-act': 'next', onclick: () => this.next?.() }, '▸'))); ctx.host.append(this.el);
   }
   end() { if (this.closed) return; this.closed = true; cancelAnimationFrame(this.raf); this.mentor.hush(); for (const p of this.open) p.dispose(); this.ink.dispose(); this.el.remove(); }
   /** The picture that lives now is drawn twelve times a second, as in hand-made animation. */
@@ -69,3 +76,4 @@ export class Favour {
 /** `onOpen` gets the running page, so that the game can close it early. */
 export async function favour(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx); onOpen(f); await f.play(); f.end(); }
 export async function harbour(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx, PIER, HARBOUR); onOpen(f); await f.play(); f.end(); }
+export async function homeVisit(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx, HOME, [PICTURES[0], PICTURES[3], HARBOUR[0]]); onOpen(f); await f.play(); f.end(); }

@@ -16,6 +16,7 @@ let plants: Promise<Nature | null> | null = null, NATURE: Nature | null = null;
 /** The plants of the island, loaded once. */
 export const loadNature = () => (plants ??= Nature.load(wind.time).then((n) => { if (!n) plants = null; return (NATURE = n); }));
 
+export const plantsOf = (spots: Spot[]): THREE.Group => (NATURE ? NATURE.build(spots) : new THREE.Group());
 /** Numbers that look random and are the same every time. */
 export const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export interface Hour { top: string; low: string; glow: string; sun: string; sunK: number; hemi: [string, string, number]; from: [number, number, number]; fog: [number, number] }
@@ -50,7 +51,7 @@ export abstract class Outdoors extends Place {
     if (NATURE) s.add(this.green = NATURE.build(land.plants.map((p) => ({ ...p, y: p.y + (land.height?.(p.x, p.z) ?? 0) })))); this.light(0, 0);
   }
   /** Plants that can be taken away again (dropNature). */
-  protected plant(spots: Spot[]): THREE.Group { const g = NATURE ? NATURE.build(spots) : new THREE.Group(); this.scene.add(g); return g; }
+  protected plant(spots: Spot[]): THREE.Group { const g = plantsOf(spots); this.scene.add(g); return g; }
   /** The sun follows what we look at, so that its shadows stay sharp. */
   protected light(x: number, z: number) { const f = this.hour.from; this.sun.target.position.set(x, 0, z); this.sun.position.set(x + f[0], f[1], z + f[2]); }
   private ground(land: Land): THREE.Mesh {

@@ -10,6 +10,7 @@ import { HERO0, normLook } from './people';
 import { whoAreYou } from './setup';
 import { litTheLamp, nextPart, type FirstPart, type SecondPart } from '../firstday/day';
 import type { DayCtx } from '../firstday';
+import { did } from '../story/tale';
 import type { Ambience } from '../stage/sound';
 
 /** What runs on the stage now: it can be silenced, and closed early. */
@@ -44,6 +45,7 @@ export class Arrival {
     if (step === 'shore') { const { landing } = await import('../landing'); await landing({ ...this.base(), age: g.age() }, open); this.next('house'); return; }
     if (step === 'house') { const { firstNight } = await import('../house'); await firstNight(this.days(), open); this.next('day'); return; }
     if (step === 'day') {
+      if (!g.story.day && !did(g.story.tale, 'chosen')) { const { toTheWorkshop } = await import('../firstday'); await toTheWorkshop(this.days(), open); }
       for (let part = nextPart(g.story); part && !litTheLamp(g.story); part = nextPart(g.story)) {
         if (['water', 'bulb', 'wires', 'star'].includes(part)) { const { secondDay } = await import('../secondday'); await secondDay(this.days(), open, part as SecondPart); } else { const { firstDay } = await import('../firstday'); await firstDay(this.days(), open, part as FirstPart); }
         g.setStory({ day: g.story.day + 1 });

@@ -30,7 +30,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, e
   for (;;) {
     let climb: () => void = () => {}; const now = new Promise<void>((r) => { climb = r; }); s.onMove = () => { tell(); }; tell(); s.hands('ladder');
     if (!tries) void p.think(p.by('Slide the ladder. How does it stand well?', 'Slide the foot of the ladder in or out. Then I climb.'));
-    p.help = () => ({ x: LADDER.x, z: 6, think: p.by('Not too close, not too far!', 'Too close to the wall, and it falls over backwards. Too far out, and the foot slides away.'), radio: 'Four steps up, one step out. Tamo says it every time.' }); p.put = { label: '🪜 Climb ▸', go: async () => climb() }; p.free(true); await now; s.hands('none'); p.begin(); tries++; sign.set(null);
+    p.help = () => ({ x: LADDER.x, z: 6, think: p.by('Not too close, not too far!', 'Too close to the wall, and it falls over backwards. Too far out, and the foot slides away.'), radio: 'Four steps up, one step out. Adam says it every time.' }); p.put = { label: '🪜 Climb ▸', go: async () => climb() }; p.free(true); await now; s.hands('none'); p.begin(); tries++; sign.set(null);
     const how = stands(s.out); if (tries === 1) ctx.noticed('logic', how === 'good');
     await s.walk(LADDER.x, 4.45 + s.out + 0.42, [LADDER.x, 4.4]);
     if (how === 'good') break; await s.over(0.6, (k) => { s.climb(k * 0.12); });

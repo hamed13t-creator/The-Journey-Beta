@@ -1,4 +1,4 @@
-/** The workshop of Tamo: a low shed with one window, a heavy bench, and a wall that remembers where every tool belongs. */
+/** The workshop of Adam: a low shed with one window, a heavy bench, and a wall that remembers where every tool belongs. */
 import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, add, bake, grp } from '../../island/kit';
 import type { Look } from '../../island/people';

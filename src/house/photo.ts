@@ -33,5 +33,7 @@ function open(host: HTMLElement, label: string, pic: HTMLElement, words: string,
   });
 }
 export const openPicture = (host: HTMLElement) => open(host, 'The kitchen picture', family(false), 'Our kitchen, that summer.', 'Hang it back ▸');
-export const openWhole = (host: HTMLElement) => open(host, 'The kitchen picture without its frame', family(true), 'Our kitchen, that summer.', 'Turn it round ▸');
+export const openWhole = (host: HTMLElement) => open(host, 'The kitchen picture without its frame', family(true), 'Our kitchen, that summer.', 'Put it down ▸');
+/** The back of the picture, and a line that was not there before. */
+export const openBack = (host: HTMLElement) => open(host, 'The back of the kitchen picture', draw(400, 260, 'Brown cardboard, and one line in a careful hand.', (a) => { a('rect', { x: 0, y: 0, width: 400, height: 260, fill: '#a98d63' }); a('path', { d: 'M6 6h388v248h-388z', fill: 'none', stroke: '#8a6f49', 'stroke-width': 4 }); }), 'Ask them who drew the other half.', 'Turn it round ▸');
 export const openDrawing = (host: HTMLElement) => open(host, 'A drawing', fish(), 'Me and Grandpa', 'Leave it on the wall ▸');

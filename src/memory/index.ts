@@ -23,10 +23,10 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   /* ---- the dark ---- */
   await p.hud.dim(true, 0); const card = h('div.sc-later', 'Twelve years ago'); p.hud.el.append(card); p.hud.air.set({ rain: 0.5, wind: 1 }); await p.wait(2.4); card.remove();
   void p.hud.dim(false, 2200); await p.wait(1.6); await howl(0.9); hear.sob(); await p.wait(1.4);
-  await p.say('cousin', p.by('Something is howling!', 'Do you hear that? Something is howling out there!')); await p.say('hero', p.by('It is so dark.', 'I am six, and the dark is very big tonight.')); mentor.hide();
+  await p.say('cousin', p.by('Something is howling!', 'Do you hear that? Something is howling!')); await p.say('hero', p.by('It is so dark.', 'I am six, and the dark is very big tonight.')); mentor.hide();
   let sat: () => void = () => {}; const bySide = new Promise<void>((r) => { sat = r; }); const crying = window.setInterval(() => hear.sob(), 5200);
   p.list = () => [
-    { id: 'cousin', icon: '😢', label: 'Go to your cousin', x: COUSIN_BED.x, y: 1.25, z: COUSIN_BED.z, stand: [COUSIN_BED.x - 0.5, COUSIN_BED.z + 0.1], next: true },
+    { id: 'cousin', icon: '😢', label: 'Go to Samy', x: COUSIN_BED.x, y: 1.25, z: COUSIN_BED.z, stand: [COUSIN_BED.x - 0.5, COUSIN_BED.z + 0.1], next: true },
     { id: 'window', icon: '🪟', label: 'Look out of the window', x: WINDOW.x + 0.3, y: 1.6, z: WINDOW.z + 0.3, stand: [3.45, -3.35] },
     { id: 'ball', icon: '✨', label: 'Look up', x: s.ball.nail[0], y: 1.95, z: s.ball.nail[2], stand: [s.ball.nail[0], s.ball.nail[2] + 0.5] },
   ];
@@ -37,11 +37,11 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
     } else if (id === 'ball') { s.look({ ...UP, dist: 2 }, 1.8); await p.wait(1.4); await p.say('hero', p.by('The star ball. Now it is only black.', 'Our star ball. In the dark it is only a black ball.')); s.look(null); }
     else if (id === 'cousin') sat();
   };
-  p.help = () => ({ x: COUSIN_BED.x, z: COUSIN_BED.z, think: 'Somebody is crying.', radio: 'Go to your cousin, little one.' });
+  p.help = () => ({ x: COUSIN_BED.x, z: COUSIN_BED.z, think: 'Somebody is crying.', radio: 'Go to Samy, little one.' });
   p.free(true); await bySide; clearInterval(crying); p.begin();
 
   /* ---- two small children, and Grandma ---- */
-  s.look({ x: COUSIN_BED.x - 0.4, y: 0.7, z: COUSIN_BED.z, dist: 3.1, yaw: 0.25, pitch: 0.28, low: 0.4 }, 1.7); s.hero.face(COUSIN_BED.x, COUSIN_BED.z); await p.wait(1); await p.say('cousin', p.by('I want to go home.', 'I want to go home. It will come in here!'), ['Hold my hand ▸']); mentor.hide();
+  s.look({ x: COUSIN_BED.x - 0.4, y: 0.7, z: COUSIN_BED.z, dist: 3.1, yaw: 0.25, pitch: 0.28, low: 0.4 }, 1.7); s.hero.face(COUSIN_BED.x, COUSIN_BED.z); await p.wait(1); await p.say('cousin', p.by("It's not outside! It's in the floor!", "It's not outside! It's in the floor!"), ['Hold my hand ▸']); mentor.hide();
   s.hero.hold('use'); await p.wait(0.5); await howl(1.15); await p.wait(0.8); hear.creak(1.2); s.miraCarries(); s.mira.hold('carry'); s.look({ x: DOOR.x + 0.9, y: 0.95, z: DOOR.z - 0.3, dist: 4.2, yaw: 0.7, pitch: 0.25 }, 1.8);
   void s.mira.go([[DOOR.x + 0.5, DOOR.z]]).then(() => s.mira.hold('carry')); s.hero.hold(null); s.hero.face(DOOR.x, DOOR.z); s.cousin.face(DOOR.x, DOOR.z); await p.wait(1.5);
   await p.say('mira', p.by('Shh, my little ones. It is only the wind.', 'Shh, my little ones. That is only the wind. And the dark is only a place where no light has been yet.')); mentor.hide();
@@ -67,6 +67,6 @@ export async function remember(ctx: PlayCtx, onOpen: (p: MemoryPlay) => void = (
   s.hero.put(2.75, -0.95, 2.6); s.cousin.put(3.35, -1.5, -2.2); s.hero.hold('dance'); s.cousin.hold('dance'); s.look({ x: 2.7, y: 1.15, z: -1.9, dist: 5.4, yaw: 0.3, pitch: 0.2, tall: { x: 3.2 } }, 1.2);
   p.put = { label: '🌙 Good night ▸', go: async () => sleep() }; p.refresh(); await night; on = false; s.hands('none'); p.begin();
   s.hero.hold(null); s.cousin.hold(null); s.hero.face(s.mira.at.x, s.mira.at.z); s.cousin.face(s.mira.at.x, s.mira.at.z);
-  await p.say('mira', p.by('Such a small lamp! And the dark ran away.', 'Look at that. Such a small lamp, and the dark has run away from the whole room.')); await p.say('cousin', p.by('Tomorrow again?', 'And tomorrow? When it is dark again?')); await p.say('mira', p.by('Tomorrow we light it again.', 'Then we light it again. Every night, for everybody who is afraid.')); mentor.hide();
+  await p.say('mira', p.by('Such a small lamp! And the dark ran away.', 'Look at that. Such a small lamp, and the dark has run away.')); await p.say('cousin', p.by('Tomorrow again?', 'And tomorrow? When it is dark again?')); await p.say('mira', p.by('Tomorrow we light it again.', 'Then we light it again. Every night, for everybody who is afraid.')); mentor.hide();
   s.look(UP, 0.8); await p.wait(2.2); await p.hud.dim(true, 1800); p.end();
 }

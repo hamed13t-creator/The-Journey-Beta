@@ -84,7 +84,7 @@ const IDLE = new THREE.Quaternion();
 /** How wide the hole is, for the words of the hero. */
 export const WIDE = `${HOLE.w} by ${HOLE.h}`;
 /** The boat as she sails from now on: whole again, with a board of light wood and black tar on her left side. */
-export function mended(): Sailboat {
-  const b = new Sailboat(), right = BOARDS.find((q) => q.id === 'right')!, scar = grp(); add(own(plank(HOLE_AT.u, HOLE_AT.v, along(right.w), upward(right.h), SIDE)), M('#DDBE8B', { side: THREE.DoubleSide }), 0, 0, 0, scar); for (const l of LEAKS) add(blot(l.u, l.v, 0.022, 0.085, SIDE, 0.036), M('#241E1A', { roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, scar);
+export function mended(scarred = true): Sailboat {
+  const b = new Sailboat(); if (!scarred) return b; const right = BOARDS.find((q) => q.id === 'right')!, scar = grp(); add(own(plank(HOLE_AT.u, HOLE_AT.v, along(right.w), upward(right.h), SIDE)), M('#DDBE8B', { side: THREE.DoubleSide }), 0, 0, 0, scar); for (const l of LEAKS) add(blot(l.u, l.v, 0.022, 0.085, SIDE, 0.036), M('#241E1A', { roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, scar);
   b.obj.add(bake(scar)); return b;
 }

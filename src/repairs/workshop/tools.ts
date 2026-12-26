@@ -1,4 +1,4 @@
-/** The tools of Tamo: each one a small model, and its own dark shape on the wall where it belongs. */
+/** The tools of Adam: each one a small model, and its own dark shape on the wall where it belongs. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOX, CYL, M, RB, TOR, add, bake, grp } from '../../island/kit';

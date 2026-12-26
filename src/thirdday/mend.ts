@@ -53,7 +53,7 @@ export async function mendTheBoat(o: Outside): Promise<void> {
   if (need.turn) {
     const side0 = () => { stand(X + 2.2, s.z - 0.6, X, s.z); pal(X + 2.6, s.z + 1.8); void side(1.2); }; await hud.dim(true, 350); side0(); await hud.dim(false, 350);
     await o.press('turn-her', '💪', o.by('Up with her!', 'Lift her upright'), async (n) => { isle.pose = 'use'; hear.creak(0.6); const from = s.over; for (let k = 0; k < 1; k += 0.08) { s.turn(from - 0.25 * k); await o.wait(0.05); } isle.pose = null; if (n >= 4) { s.turn(0); hear.thud(); } return n >= 4; });
-    await o.say('She stands! But is she still tight?', 'She stands. Five days on her side in the sun: wood that dries makes gaps.'); hide();
+    await o.say('She stands! But is she still tight?', 'She stands. Days on her side in the sun, and wood that dries makes gaps.'); hide();
   }
 
   /* ---- a board for the hole ---- */

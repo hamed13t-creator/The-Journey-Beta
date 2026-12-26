@@ -13,7 +13,7 @@ import { GAP, GOOD, POSTS, RISES, builds, feels, fitsNext, split } from './rules
 export async function comeIn(p: TowerPlay): Promise<void> {
   const s = p.set, { mentor } = p.hud, dog = p.ctx.dog;
   s.stand(0, 340, 1.35, 2.9); s.look({ x: 0, y: 6.6, z: 0, dist: 11, yaw: 0.35, pitch: -0.12, tall: { dist: 10 } }, 9); s.cut(); p.hud.air.set({ wind: 0.6, birds: 0.25 }); void p.hud.dim(false, 900); await p.wait(0.5); s.look({ x: 0, y: 1.5, z: 0, dist: 8.2, yaw: 0.12, pitch: 0.12, tall: { dist: 6.6 } }, 0.75); await p.wait(1.6); hear.howl(0.8); p.hud.word('WHOOOOO', new THREE.Vector3(-1.2, 4.3, -1), { big: true, cold: true, ms: 2600 }); await p.wait(2.0); hear.whine();
-  await p.say('hero', p.by(`So high! And something howls up there. Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${RISES} more to the lamp. And somewhere up there it howls. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
+  await p.say('hero', p.by(`So high! Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${RISES} more to the lamp. It is quiet in here. If anything howls on this island, it does not live here. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
 }
 /** Up to the last good step, and one further: the wood is rotten. The hero takes the step that fell down to the workshop. */
 export async function hole(p: TowerPlay): Promise<void> {
