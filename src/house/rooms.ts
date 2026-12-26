@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Mason, type Paint } from '../stage/mason';
 import type { Rect } from '../stage/walk';
-import { FURNITURE, HATCH, HOUSE, PLACES, ROOMS, WALLS, type Wall } from './plan';
+import { FURNITURE, HATCH, HOUSE, PLACES, ROOMS, SEEN, WALLS, solids, type Wall } from './plan';
 
 const DARK: Paint = { grain: 'dark' }, FLOOR = '#E6DCC4';
 /** Small numbers that look random but are the same in every house. */
@@ -97,9 +97,6 @@ function kitchen(m: Mason) {
   m.block('rock', 0, 0.78, 0, s.w + 0.1, 0.07, s.d + 0.12, { tint: '#A39C90' });
   m.block('plaster', 0.02, 0.85, -0.1, 0.62, 0.02, 0.9, { tint: '#3A3B3E' });
   m.box('stone', -s.w / 2, 0.85, 0.36, -s.w / 2 + 0.55, 2.7, s.d / 2, { tint: '#C9BDAA', shade: 0.1 });
-  // the wood box
-  const b = FURNITURE.woodbox; m.frame(at(b));
-  for (const [x, z, w, d] of [[0, -b.d / 2, b.w, 0.05], [0, b.d / 2, b.w, 0.05], [-b.w / 2, 0, 0.05, b.d], [b.w / 2, 0, 0.05, b.d]]) m.block('wood', x, 0, z, w, 0.42, d);
   // the tall shelf with jars, tins and the family's plates
   const f = FURNITURE.shelf; m.frame(at(f));
   for (const x of [-f.w / 2, f.w / 2]) m.block('wood', x, 0, 0, 0.05, 1.95, f.d, DARK);
@@ -109,9 +106,7 @@ function kitchen(m: Mason) {
   for (let i = 0; i < 3; i++) m.shape(TUBE, ['#8E8F8C', '#A07048', '#7D8C86'][i], spot(0.28 + i * 0.15, 0.72, 0, 0.06, 0.12, 0.06));
   for (let i = 0; i < 5; i++) m.shape(TUBE, '#E5DDC8', spot(-0.5 + i * 0.09, 1.75, -0.1, 0.015, 0.22, 0.12, 0, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)));
   books(m, 0.1, 1.66, 0.02, 0.45, 5);
-  // the table and the bench
-  const t = FURNITURE.table; m.frame(at(t)); m.block('wood', 0, 0.7, 0, t.w, 0.06, t.d); for (const x of [-1, 1]) for (const z of [-1, 1]) m.block('wood', x * (t.w / 2 - 0.1), 0, z * (t.d / 2 - 0.1), 0.09, 0.7, 0.09, DARK);
-  m.shape(POT, '#C9BFA8', spot(0.45, 0.8, 0.12, 0.05, 0.09, 0.05)); m.shape(TUBE, '#D8CFB9', spot(0.18, 0.77, -0.18, 0.11, 0.015, 0.11)); m.shape(TUBE, '#EFE4C4', spot(0.6, 0.82, -0.25, 0.022, 0.12, 0.022));
+  // the bench
   const e = FURNITURE.bench; m.frame(at(e)); m.block('wood', 0, 0.4, 0, e.w, 0.05, e.d); for (const x of [-1, 1]) m.block('wood', x * (e.w / 2 - 0.12), 0, 0, 0.07, 0.4, e.d - 0.06, DARK);
   m.frame(null);
   // pans, herbs and garlic on the beam, a coat by the door
@@ -120,6 +115,17 @@ function kitchen(m: Mason) {
   m.shape(SOFT, '#6B5A48', spot(-4.8, 1.35, 1.6, 0.14, 0.95, 0.42)); m.block('wood', -4.82, 1.84, 1.6, 0.08, 0.05, 0.6, DARK);
 }
 
+/** The kitchen table: heavy, but it can be pushed. */
+export function tableModel(): THREE.Group {
+  const m = new Mason(), t = FURNITURE.table; m.block('wood', 0, 0.7, 0, t.w, 0.06, t.d); for (const x of [-1, 1]) for (const z of [-1, 1]) m.block('wood', x * (t.w / 2 - 0.1), 0, z * (t.d / 2 - 0.1), 0.09, 0.7, 0.09, DARK);
+  m.shape(POT, '#C9BFA8', spot(0.45, 0.8, 0.12, 0.05, 0.09, 0.05)); m.shape(TUBE, '#D8CFB9', spot(0.18, 0.77, -0.18, 0.11, 0.015, 0.11)); m.shape(TUBE, '#EFE4C4', spot(0.6, 0.82, -0.25, 0.022, 0.12, 0.022)); return m.build();
+}
+/** The big wood box beside the stove, with logs in it. */
+export function woodboxModel(): THREE.Group {
+  const m = new Mason(), b = FURNITURE.woodbox; m.block('wood', 0, 0.05, 0, b.w, 0.05, b.d, DARK);
+  for (const [x, z, w, d] of [[0, -b.d / 2, b.w, 0.05], [0, b.d / 2, b.w, 0.05], [-b.w / 2, 0, 0.05, b.d], [b.w / 2, 0, 0.05, b.d]]) m.block('wood', x, 0.04, z, w, 0.44, d);
+  for (let i = 0; i < 9; i++) m.shape(TUBE, i % 2 ? '#80603F' : '#6B4F35', new THREE.Matrix4().makeTranslation((i % 5 - 2) * 0.2, 0.3 + (i > 4 ? 0.13 : 0), (i % 3 - 1) * 0.06).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(new THREE.Matrix4().makeScale(0.09, 0.85, 0.09))); return m.build();
+}
 function bed(m: Mason, r: Rect, blanket: string, pillow = 1) {
   m.frame(at(r));
   m.block('wood', 0, 0.16, 0, r.w, 0.14, r.d, DARK); for (const x of [-1, 1]) for (const z of [-1, 1]) m.block('wood', x * (r.w / 2 - 0.05), 0, z * (r.d / 2 - 0.05), 0.09, z < 0 ? 0.95 : 0.55, 0.09, DARK);
@@ -165,14 +171,21 @@ function grandparents(m: Mason) {
 }
 /** What the empty years left: cobwebs of light wood dust, fallen tiles, leaves, broken plaster. */
 function aged(m: Mason) {
-  // four things are gone from their places: a clean shape in the grey dust, and what lay beside it
+  // five things are gone from their places: a clean shape in the grey dust, and what lay beside it
   for (const q of Object.values(PLACES)) {
     m.frame(new THREE.Matrix4().makeRotationY(q.turn).setPosition(q.x, q.y, q.z));
     m.block('plaster', 0, 0, 0, q.w + 0.17, 0.003, q.d + 0.13, { tint: '#B9AE9A' }); m.block('wood', 0, 0.003, 0, q.w, 0.002, q.d, { tint: '#8A6340' });
   }
   const [r, pl, e, ph] = [PLACES.recipes, PLACES.plants, PLACES.engine, PLACES.photos]; m.frame(null);
   m.shape(TUBE, '#8A4B2A', spot(r.x + 0.16, r.y + 0.012, r.z + 0.05, 0.012, 0.11, 0.012, 0.5, 1.57)); m.shape(BALL, '#8E9A5A', spot(pl.x - 0.15, pl.y + 0.008, pl.z + 0.06, 0.05, 0.004, 0.022, 0.8));
-  m.shape(TUBE, '#C9A03A', spot(e.x + 0.18, e.y + 0.01, e.z - 0.04, 0.009, 0.17, 0.009, 0.3, 1.57)); m.shape(BALL, '#3F7FA6', spot(ph.x + 0.18, ph.y + 0.02, ph.z + 0.08, 0.018)); m.shape(BALL, '#B5523E', spot(ph.x + 0.15, ph.y + 0.006, ph.z - 0.02, 0.018, 0.005, 0.018));
+  m.shape(TUBE, '#C9A03A', spot(e.x + 0.18, e.y + 0.01, e.z - 0.04, 0.009, 0.17, 0.009, 0.3, 1.57)); m.shape(BALL, '#3F7FA6', spot(SEEN.marble.x, 0.02, SEEN.marble.z, 0.02)); m.shape(BALL, '#B5523E', spot(ph.x + 0.15, ph.y + 0.006, ph.z - 0.02, 0.018, 0.005, 0.018));
+  // somebody took every book from its shelf, opened it, and let it fall
+  for (let i = 0; i < 24; i++) {
+    const x = (chance(i * 7 + 3) - 0.5) * 9, z = (chance(i * 11 + 5) - 0.5) * 7; if (solids().some((q) => Math.abs(q.x - x) < q.w / 2 + 0.2 && Math.abs(q.z - z) < q.d / 2 + 0.2)) continue;
+    const c = ['#7A3B2E', '#2F5D62', '#8A6A34', '#4B5B3A', '#39465C'][i % 5], put = new THREE.Matrix4().makeRotationY(chance(i) * 6).setPosition(x, 0.006, z);
+    for (const k of [-1, 1]) { m.frame(put.clone().multiply(new THREE.Matrix4().makeRotationZ(k * 0.14)).multiply(new THREE.Matrix4().makeTranslation(k * 0.075, 0, 0))); m.block('plaster', 0, 0, 0, 0.155, 0.008, 0.23, { tint: c }); m.block('plaster', 0, 0.008, 0, 0.14, 0.018, 0.215, { tint: '#EADFC2' }); }
+  }
+  m.frame(null); const ck = SEEN.clock; m.shape(TUBE, '#C9CED2', spot(ck.x, ck.y, ck.z, 0.1, 0.06, 0.1).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))); m.shape(TUBE, '#F6F2E6', spot(ck.x, ck.y, ck.z + 0.032, 0.082, 0.004, 0.082).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))); m.box('plaster', ck.x - 0.004, ck.y, ck.z + 0.036, ck.x + 0.004, ck.y + 0.06, ck.z + 0.04, { tint: '#22252A' });
   for (let i = 0; i < 46; i++) { const x = (chance(i * 3) - 0.5) * 9.2, z = (chance(i * 5 + 1) - 0.5) * 7.4; m.shape(BALL, ['#7A5A34', '#5F5A33', '#8A6A3E'][i % 3], spot(x, 0.012, z, 0.035 + chance(i) * 0.03, 0.005, 0.02, chance(i * 9) * 6)); }
   for (const [x, z] of [[-2.35, -2.8], [3.45, -1.6], [1.5, 2.45]]) for (let i = 0; i < 3; i++) m.box('tiles', x + chance(x * i + 1) * 0.5, 0.005, z + chance(z * i + 2) * 0.4, x + chance(x * i + 1) * 0.5 + 0.13, 0.04, z + chance(z * i + 2) * 0.4 + 0.1);
 }

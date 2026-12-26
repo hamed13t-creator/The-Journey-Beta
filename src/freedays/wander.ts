@@ -14,6 +14,7 @@ import { PIER, type Spot2 } from '../terrain/places';
 import type { RoamCtx } from '../terrain/roam';
 import { mended } from '../thirdday/shore';
 import type { Free } from './free';
+import { boatSwims } from '../firstday/day';
 import { closed } from './places';
 
 export interface Zone extends Pin { /** Where the hero stands for it. */ stand: Spot2; /** From how near it can be done, and from how far its sign is seen (metres). */ near?: number; far?: number }
@@ -27,9 +28,10 @@ export class Wander extends Outside {
   private arrow = h('i', { 'aria-hidden': 'true' }); private words = h('span'); private far = h('small'); private chip = h('button.sc-goal', { type: 'button', 'data-act': 'goal', onclick: () => { sfx.tap(); this.toWish(); } }, this.arrow, this.words, this.far);
   private sun = h('div.fd-sun', { 'aria-hidden': 'true' }, h('i'));
   /** The boat that was mended, tied up at the pier. */ readonly boat = mended().furl();
-  constructor(ctx: RoamCtx, isle: OpenIsland, public free1: Free, private keep: (f: Free) => void) {
-    super(ctx, isle, MORNING, true); isle.fence = null; isle.not = closed(free1.bridge); this.stay = ['Water! I need a bridge.', 'The stream is deep and fast here. Without a bridge nobody gets over.']; this.hud.top.append(this.chip); this.hud.side.append(this.sun); this.hud.el.classList.add('wander');
-    this.berth.group.visible = false; this.boat.obj.position.set(PIER.x + 2.15, 0.02, 104.2); this.boat.obj.rotation.order = 'YXZ'; isle.scene.add(this.boat.obj); isle.onFence = () => this.think(isle.body.z < -70 ? this.by('To the north only by boat!', 'Too steep. To the north side it only goes by sea.') : this.by(...this.stay));
+  /** While the story runs, it says how late it is, and the day does not go by. */
+  constructor(ctx: RoamCtx & { day: number }, isle: OpenIsland, public free1: Free, private keep: (f: Free) => void, private still: Hour | null = null, open = true) {
+    super(ctx, isle, still ?? MORNING, open); isle.not = closed(free1.bridge); this.hud.top.append(this.chip); if (!still) this.hud.side.append(this.sun); this.hud.el.classList.add('wander');
+    const swims = boatSwims({ day: ctx.day, tale: ctx.tale() }); this.berth.group.visible = !swims; this.boat.obj.visible = swims; this.boat.obj.position.set(PIER.x + 2.15, 0.02, 104.2); this.boat.obj.rotation.order = 'YXZ'; isle.scene.add(this.boat.obj); isle.onFence = () => this.think(isle.body.z < -70 ? this.by('To the north only by boat!', 'Too steep. To the north side it only goes by sea.') : this.by(...this.stay));
     isle.onTap = (at) => { if (this.busy) return; this.touched(); const z = this.now.find((q) => gap(at, q) < 1.8); if (z) void this.go(z.id); else void this.along(at); };
     const was = this.onTick; this.onTick = (dt) => { was(dt); this.pass(dt); const s = this.clock, b = this.boat.obj; b.position.y = 0.02 + Math.sin(s * 1.9) * 0.04; b.rotation.set(Math.sin(s * 1.7) * 0.017, Math.PI + 0.05, Math.sin(s * 1.35) * 0.024); };
   }
@@ -37,7 +39,7 @@ export class Wander extends Outside {
   /** Something has changed: it is saved at once. */
   save(more: Partial<Free>) { this.free1 = { ...this.free1, ...more }; this.keep(this.free1); }
   /** So many parts of a day go by. */
-  spend(k: number) { this.free1 = { ...this.free1, time: Math.min(1, this.free1.time + k) }; }
+  spend(k: number) { if (!this.still) this.free1 = { ...this.free1, time: Math.min(1, this.free1.time + k) }; }
 
   /** The player is free until something is chosen: a sign that was touched, or the big button beside a thing. */
   choose(zones: () => Zone[], wish: () => Aim | null): Promise<string> {
@@ -59,7 +61,7 @@ export class Wander extends Outside {
     const w = this.wish(); this.chip.classList.toggle('on', !!w); if (w) { const t = `${w.icon} ${w.text}`; if (this.words.textContent !== t) this.words.textContent = t; this.arrow.hidden = !w.to; this.far.hidden = !w.to || this.ctx.easy; }
   }
   private pass(dt: number) {
-    if (!this.busy) this.spend(dt / LONG); const t = this.f.time; if (Math.abs(t - this.painted) > 0.004) { this.painted = t; const i = Math.max(1, HOURS.findIndex(([k]) => k >= t)), [a, b] = [HOURS[i - 1], HOURS[i]]; this.isle.hour(a[1], b[1], (t - a[0]) / (b[0] - a[0])); this.sun.style.setProperty('--day', t.toFixed(3)); this.hud.air.set({ birds: 0.8 * (1 - t * 0.6), wind: 0.12, sea: 0.4 }); }
+    if (!this.busy) this.spend(dt / LONG); const t = this.f.time; if (!this.still && Math.abs(t - this.painted) > 0.004) { this.painted = t; const i = Math.max(1, HOURS.findIndex(([k]) => k >= t)), [a, b] = [HOURS[i - 1], HOURS[i]]; this.isle.hour(a[1], b[1], (t - a[0]) / (b[0] - a[0])); this.sun.style.setProperty('--day', t.toFixed(3)); this.hud.air.set({ birds: 0.8 * (1 - t * 0.6), wind: 0.12, sea: 0.4 }); }
     if (this.busy || !this.done) return; if ((this.slow -= dt) <= 0) { this.slow = 0.2; this.look(); }
     const w = this.wish(), b = this.isle.body; if (w?.to) { this.arrow.style.transform = `rotate(${aim(b, w.to, this.isle.follow.yaw).toFixed(0)}deg)`; const m = `${Math.round(gap(b, w.to))} m`; if (this.far.textContent !== m) this.far.textContent = m; }
     if (b.speed > 0.3) this.quiet = 0; else if ((this.quiet += dt) > 24 + this.asked * 30 && w) { this.asked++; this.think(w.hint, 4.5); this.chip.classList.add('call'); setTimeout(() => this.chip.classList.remove('call'), 3000); }

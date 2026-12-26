@@ -6,11 +6,11 @@ import { sfx } from '../../island/sfx';
 import { Gauge } from '../../stage/hands';
 import { Play, type PlayCtx } from '../../stage/play';
 import { hear } from '../../stage/sound';
-import type { RepairPlay } from '..';
+import type { Place } from '../../stage/place';
 import { HOLE, TILE_KG, angle, has, lay, leaks, lift, stands, type Laid } from './rules';
 import { LADDER, RoofYard } from './yard';
 
-export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void, evening = false): Promise<boolean> {
+export async function playRoof(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, evening = false): Promise<boolean> {
   const size = ctx.easy ? HOLE.helper : HOLE[ctx.stage], s = new RoofYard(ctx.look, size.rows, size.cols), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog, need = size.rows * size.cols; onOpen(p);
   const HOLE_AT = s.at((size.rows - 1) / 2, (size.cols - 1) / 2), SIDE = { x: LADDER.x, y: 1.65, z: 5.7, dist: 6.6, yaw: 1.5, pitch: 0.06 }, WORK = { x: HOLE_AT.x + 0.25, y: HOLE_AT.y, z: HOLE_AT.z, dist: 3.7, yaw: 0.12, pitch: 0.72 };
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

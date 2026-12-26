@@ -73,6 +73,9 @@ export const hear = {
   scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
   /** The far tower in the wind: a long, low howl that bends with the gusts. */
   howl: (vol = 1) => { for (const [k, v] of [[1, 0.11], [1.505, 0.045], [2.01, 0.025]]) bend([[0, 118 * k], [0.9, 164 * k], [1.7, 196 * k], [2.5, 176 * k], [3.4, 186 * k], [4.6, 104 * k]], 'sine', v * vol, 900, 0.7); burst(0.2, 3.8, 210, 0.07 * vol, 5); },
+  /** Something very big breathes, far behind stone. */
+  breath: (inwards = true) => burst(0, 1.4, inwards ? 330 : 210, 0.09, 1.2),
+  growl: () => { bend([[0, 82], [0.3, 96], [1.1, 78]], 'sawtooth', 0.07, 420, 0.1); burst(0, 1, 240, 0.04, 2); },
   /** Breath over a bottle: 1 = big and empty (deep), 2 = little air (high). */
   bottle: (tone = 1) => { const f = 104 * tone; bend([[0, f * 0.97], [0.25, f], [1.5, f * 1.01], [1.9, f * 0.98]], 'sine', 0.13, 900, 0.18); bend([[0, f * 2], [1.7, f * 2]], 'sine', 0.018, 1200, 0.3); burst(0, 1.7, 700 * tone, 0.02, 0.9); },
   zap: () => { for (let i = 0; i < 6; i++) burst(i * 0.045, 0.04, 2600 + Math.random() * 3000, 0.09); bend([[0, 120], [0.3, 60]], 'sawtooth', 0.07, 900, 0.005); },

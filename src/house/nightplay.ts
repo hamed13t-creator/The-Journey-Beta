@@ -1,24 +1,25 @@
-/** The first night, played, one thing after the other: the howl, the window, the drops, a fire, water, the store under the floor, supper, a dry bed. */
+/** The first night, played: the open door, the window, the drops, a fire, water, supper, a dry bed. The player decides what comes when, and what is left undone. */
 import * as THREE from 'three';
 import { h } from '../game/dom';
 import { sfx } from '../island/sfx';
 import { hear } from '../stage/sound';
 import type { HousePlay } from './houseplay';
 import { boil, buildFire } from './fire';
-import { goDown } from './cellarplay';
 import { cook } from './supper';
-import { arrive, closeWindow, comeIn, tryIt } from './windowplay';
+import { arrive, comeIn, tryIt, wedge } from './windowplay';
 import { doings, isPot, nudge } from './doings';
-import type { Hold } from './gale';
-import { allMet, bedAt, met, NEEDS, nextTask, type Need, type Night } from './night';
+import type { Hold, Light } from './gale';
+import { carries, did, note } from '../story/tale';
+import { choose } from '../stage/hands';
+import { allMet, badNight, bedAt, calm, FOODS, met, NEEDS, type Food, type Need, type Night } from './night';
 import { DRIPS, NIGHT_HOURS, allCaught, drip, litres, say as amount, type DripId, type PotId } from './leaks';
-import { CARPET, FURNITURE, HATCH, HOUSE, roomAt } from './plan';
+import { FURNITURE, HOUSE, roomAt } from './plan';
 import { lay } from '../stage/walk';
 
 const MATTRESS = { w: 0.95, d: 1.75 };
 
 export async function playNight(p: HousePlay): Promise<void> {
-  const s = p.inside, n: Night = structuredClone(p.ctx.night), dog = p.ctx.dog, save = () => { p.ctx.night = structuredClone(n); p.ctx.saveNight(p.ctx.night); }, fresh = n.window === 'loose';
+  const s = p.inside, n: Night = structuredClone(p.ctx.night), dog = p.ctx.dog, save = () => { p.ctx.night = structuredClone(n); p.ctx.saveNight(p.ctx.night); }, fresh = n.window === 'loose' && !n.door && !n.tried.length;
   let done: () => void = () => {}; const slept = new Promise<void>((r) => { done = r; });
 
   /* ---- what has to be done, at the top ---- */
@@ -29,13 +30,12 @@ export async function playNight(p: HousePlay): Promise<void> {
   const changed = () => { save(); show(); };
 
   /* ---- put the rooms the way the night was left ---- */
-  const weather = () => p.hud.air.set({ rain: n.window === 'tied' ? 0.8 : 1, wind: n.window === 'tied' ? 0.3 : 1, fire: n.fire ? 1 : 0 });
-  s.setHour('night'); weather(); if (n.window === 'tied') s.tieWindow(true, true); else s.blow(0.6);
+  const weather = () => p.hud.air.set({ rain: calm(n) ? 0.8 : 1, wind: calm(n) ? 0.3 : 1, fire: n.fire ? 1 : 0 });
+  s.setHour('night'); weather(); s.blow(calm(n) ? 0.2 : 0.6); if (n.by) s.holdBy(n.by, true); if (n.door) s.wedgeDoor(true); s.rollCarpet(true, true);
   for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) { s.setPot(id, d); p.level[d] = 0.12; }
   if (n.fire) { s.setStove(n.stove); s.flames.power = 1; }
   if (n.bed) { const at = place(n.bed[0], n.bed[1]); if (at) s.bedAt(at); else n.bed = null; }
   if (n.left) { const at = place(n.left[0], n.left[1]); if (at) s.bedAt(at); else n.left = null; }
-  if (n.below !== 'carpet') s.rollCarpet(true, true);
 
   function place(x: number, z: number) { return lay(x, z, MATTRESS.w, MATTRESS.d, s.solidNow().concat([{ x: 0, z: HOUSE.d / 2, w: HOUSE.w, d: 0.3 }])); }
   /** The mattress can always be put down: where the hero stands, or on the nearest floor of this room that is big enough. */
@@ -45,12 +45,15 @@ export async function playNight(p: HousePlay): Promise<void> {
     return null;
   }
 
-  p.list = () => doings(n, p.easy); p.help = () => nudge(n, dog, p.easy);
+  const has = (t: 'hammer' | 'bread') => carries(p.ctx.tale(), t), bag = () => ({ hammer: has('hammer'), bread: has('bread'), clock: did(p.ctx.tale(), 'clock') });
+  p.list = () => doings(n, bag()); p.help = () => nudge(n, dog, bag());
   p.act = async (id) => {
     const [what, which] = id.split(':');
-    if (what === 'window') { await closeWindow(p); n.window = 'stuck'; save(); }
-    else if (what === 'hold') { const m = s.things[which as Hold]; s.hero.hold('pick'); await p.wait(0.5); s.carry(m, which === 'broom' ? [0.14, -0.86, 0.02] : which === 'stool' ? [0, -0.4, 0.1] : [0, 0.02, 0.05]); hear.drag(); n.hand = which as Hold; }
-    else if (what === 'try') { n.hand = null; if (await tryIt(p, which as Hold, !n.tried.length)) { n.window = 'tied'; weather(); changed(); await itRains(); } else n.tried.push(which as Hold); }
+    if (what === 'hold') { const m = s.things[which as Light]; s.hero.hold('pick'); await p.wait(0.5); s.carry(m, which === 'broom' ? [0.14, -0.86, 0.02] : which === 'stool' ? [0, -0.4, 0.1] : [0, 0.02, 0.05]); hear.drag(); n.hand = which as Light; }
+    else if (what === 'back') { s.thingHome(n.hand as Light); n.hand = null; hear.drag(); }
+    else if (what === 'door') { await wedge(p); n.hand = null; n.door = true; await wind(); }
+    else if (what === 'try') { n.hand = null; if (await tryIt(p, which as Hold, n.door, !n.tried.length)) { n.window = 'held'; n.by = which as Hold; await wind(); } else { n.tried.push(which as Hold); save(); } }
+    else if (what === 'clock') { s.hero.hold('use'); await p.wait(0.6); await p.say('hero', p.by('Real silver! And nobody took it?', 'Real silver. What kind of thief leaves the silver and opens the books?')); s.hero.hold(null); p.ctx.tell(note(p.ctx.tale(), 'clock')); }
     else if (what === 'pot') await takePot(which as PotId);
     else if (what === 'drip') await putPot(which as DripId);
     else if (what === 'stove') { if (await buildFire(p, n)) { changed(); weather(); void p.think(p.by('Warm! Now something to drink.', 'Better. Much better. And now I am thirsty.')); } }
@@ -58,9 +61,9 @@ export async function playNight(p: HousePlay): Promise<void> {
     else if (what === 'kettle') await kettle(which === 'back');
     else if (what === 'fill') { hear.pour(); s.hero.hold('use'); await p.wait(0.9); s.hero.hold('carry'); n.kettle = 'rain'; save(); }
     else if (what === 'boil') { await boil(p); n.kettle = 'safe'; changed(); }
-    else if (what === 'drink') { await drink(); await bag(); }
-    else if (what === 'carpet') await carpet();
-    else if (what === 'hatch') await hatch();
+    else if (what === 'drink') await drink();
+    else if (what === 'shelf') await shelf();
+    else if (what === 'bread') await bread();
     else if (what === 'cook') { n.cups = await cook(p); await eat(); }
     else if (what === 'sleep') { await sleep(); done(); return; }
   };
@@ -103,49 +106,45 @@ export async function playNight(p: HousePlay): Promise<void> {
     s.look({ x: s.hero.at.x + 0.3, y: 0.8, z: s.hero.at.z, dist: 3.4 }); s.hero.hold('use'); hear.pour(); void s.dogTo(s.hero.at.x + 0.75, s.hero.at.z + 0.2, false, [s.hero.at.x, s.hero.at.z]).then(() => s.dog.dogRest('eat')); await p.wait(2.4); s.hero.hold(null); n.drunk = true; changed();
     await p.say('hero', p.by('Warm water. So good!', `Half for me, half for ${dog}. Warm water never tasted so good.`)); p.hud.mentor.hide(); s.look(null);
   }
-  /** They planned one day: the bag is almost empty. Where was the food for the winter? */
-  async function bag() {
-    s.hero.hold('pick'); hear.paper(); await p.wait(0.9); s.hero.hold(null);
-    await p.say('hero', p.by('One apple. That is all we have!', `One apple, and half a sandwich for the two of us. I packed for one day. ${dog} looks at the sandwich as if it was a joke.`));
-    await p.say('hero', p.by('Grandpa had food for the winter. Where?', 'But they lived here all winter long. When I was small, Grandpa went away for the food and came back with dust on his knees. And I never heard the front door.')); p.hud.mentor.hide(); await dogDigs();
+  /** Eleven years on this shelf: what is still good? */
+  async function shelf() {
+    const at = FURNITURE.shelf; s.look({ x: at.x + 0.2, y: 1.2, z: at.z + 0.3, dist: 3.4, pitch: 0.25 }, 2); s.hero.hold('use'); 
+    const f: Food = await choose(p, 'hero', p.by('What is still good?', 'Eleven years on this shelf. What of this can we still eat?'), FOODS.map((q) => ({ ...q, off: n.bad.includes(q.id) || (q.id === 'beans' && did(p.ctx.tale(), 'beans')) }))); if (f !== 'beans') p.ctx.noticed('logic', f === 'lentils');
+    if (f === 'lentils') { sfx.right(); hear.drop('tin', 0.4); await p.say('hero', p.by('Dry and shut. Good!', 'Lentils. Dry, dark, and shut tight without air. They can wait ten years and more.')); n.lentils = true; }
+    else if (f === 'beans') { hear.pour(); await p.say('hero', p.by('Beans need a night in water. For tomorrow!', 'Beans are hard as stones. They need a whole night in water first. So: water tonight, beans tomorrow.')); p.ctx.tell(note(p.ctx.tale(), 'beans')); }
+    else {
+      sfx.hmm(); void s.dogTo(at.x + 1.9, at.z + 2.4, false); hear.whine(); await p.wait(0.6); n.bad.push(f);
+      await p.say('hero', f === 'jar' ? p.by(`${dog} runs away from it. The lid is round like a ball!`, `${dog} smells it and walks away. The lid is round like a ball: something in there is alive and makes gas. We never taste that.`) : p.by('The flour moves! Bah!', `The flour moves by itself. ${dog} walks away. A clever dog.`));
+    }
+    p.hud.mentor.hide(); s.hero.hold(null); s.look(null); save();
   }
-  async function dogDigs() {
-    s.look({ x: CARPET.x + 0.4, y: 0.3, z: CARPET.z, dist: 4.6 }, 1.8); await s.dogTo(CARPET.x + 0.25, CARPET.z + 0.1, true, [CARPET.x - 1, CARPET.z]); s.dog.dogRest('eat');
-    for (let i = 0; i < 3; i++) { hear.scratch(); p.hud.word('SKRT', new THREE.Vector3(CARPET.x - 0.1 + i * 0.25, 0.55 + i * 0.12, CARPET.z)); await p.wait(0.75); }
-    void p.think(p.by(`${dog}? What is there?`, `${dog}? There is nothing but a carpet... or is there?`)); await p.wait(0.6); s.look(null);
-  }
-  async function carpet() {
-    s.look({ x: CARPET.x, y: 0.2, z: CARPET.z, dist: 4.4 }, 2); s.hero.hold('pick'); void s.dogTo(CARPET.x + 1.3, CARPET.z - 1.05, true, [CARPET.x, CARPET.z]); await p.wait(0.5); hear.drag(); s.rollCarpet(true); for (let i = 0; i < 10; i++) { s.smoke.puff(new THREE.Vector3(CARPET.x + 1 - i * 0.2, 0.1, CARPET.z + (i % 3) * 0.3 - 0.3), 0.2, 0.25, 0.3); await p.wait(0.12); }
-    s.hero.hold(null); n.below = 'hatch'; save(); await p.wait(0.5); await p.say('hero', p.by('A door in the floor!', 'A hatch. So that is where the dust on his knees came from.')); p.hud.mentor.hide(); s.look(null);
-  }
-  async function hatch() {
-    s.look({ x: HATCH.x, y: 0.2, z: HATCH.z, dist: 3.7, pitch: 0.85 }, 2); s.hero.hold('pick'); s.shakeHatch(); hear.thud(); await p.wait(0.6); s.openHatch(true); hear.creak(1.3); await p.wait(1.5); s.hero.hold(null); void s.dogTo(HATCH.x + 0.75, HATCH.z - 0.6, true, [HATCH.x, HATCH.z]);
-    if (n.below !== 'open') { n.below = 'open'; save(); await p.say('hero', p.by('Stairs! Come, we look.', `Steps, and cold air that smells of earth and apples. After you, ${dog}. No? Fine. Together.`)); p.hud.mentor.hide(); }
-    await goDown(p, { door: n.door, hungry: true, tin: n.lentils }, (what) => { if (what === 'door') n.door = true; else n.lentils = true; save(); });
-    s.hero.put(HATCH.x + 0.85, HATCH.z, Math.PI / 2); s.dog.put(HATCH.x + 0.9, HATCH.z - 0.7, 0); weather(); s.look(null); s.cut(); void p.hud.dim(false, 800); await p.wait(0.5); s.openHatch(false); await p.wait(1); hear.thud(); p.free(true);
-    if (n.lentils) void p.think(p.by('Now we cook!', 'The stove is hot, the pots are full of rain. Now I only have to cook.'));
-  }
+  /** Who packed bread needs no fire for supper. */
+  async function bread() { p.ctx.tell({ pack: p.ctx.tale().pack.filter((t) => t !== 'bread') }); s.hero.hold('pick'); hear.paper(); await p.wait(0.8); s.hero.hold(null); n.eaten = true; changed(); await p.say('hero', p.by(`Bread and cheese. Half for you, ${dog}!`, 'Bread and cheese, a bit wet from the sea. Half for you. We are a crew.')); p.hud.mentor.hide(); }
   /** On the bench, at the table where the family always ate. */
   async function eat() {
     const b = FURNITURE.bench, back = s.nearFree(b.x + 0.2, b.z + 0.5); await s.walk(...back, [b.x, b.z]); s.serve(true); hear.drop('tin', 0.4); s.hero.put(b.x, b.z - 0.28, Math.PI); s.hero.hold('sit'); s.look({ x: b.x + 0.2, y: 0.85, z: b.z - 0.2, dist: 4.3, yaw: 0.8, pitch: 0.36, tall: { x: b.x - 0.25, y: 0.75 } }, 2);
     void s.dogTo(FURNITURE.table.x - 1.15, FURNITURE.table.z + 1.1, true, [FURNITURE.table.x - 1.15, FURNITURE.table.z + 0.6]).then(() => s.dog.dogRest('eat')); await p.wait(3); n.eaten = true; changed();
-    await p.say('hero', p.by('Our first supper!', 'In four years of school nobody told me that one bowl of soup can feel like a victory.')); await p.say('hero', p.by('I am so tired. Where is it dry and warm?', 'Now my eyes are closing. The beds stand in the cold rooms, under the drops. I need another place.')); p.hud.mentor.hide(); s.serve(false); s.hero.hold(null); s.hero.put(...back, Math.PI); s.look(null);
+    await p.say('hero', p.by('Our first supper!', 'Four years of school. And nobody told me that soup can feel like winning.')); await p.say('hero', p.by(`Half for you, ${dog}.`, 'Half for you. We are a crew.')); p.hud.mentor.hide(); s.serve(false); s.hero.hold(null); s.hero.put(...back, Math.PI); s.look(null);
   }
 
   async function sleep() {
     const [x, z] = n.bed!; s.sitDown(x, z); s.look({ x: x + 0.3, y: 0.4, z, dist: 4.2, pitch: 0.7 }, 0.9); void s.dogTo(x + 0.75, z + 0.5, false, [x, z]); p.hud.air.set({ rain: 0.5, wind: 0.2, fire: 0.6 }); await p.wait(1.6);
-    await p.say('hero', p.by(`Good night, ${dog}.`, `The perfect course. The perfect plan. And here we are, wet, late, and in the right place. Good night, ${dog}.`), ['🌙']); p.hud.mentor.hide(); n.beat = 'asleep'; save(); await p.hud.dim(true, 2200);
+    // for a moment the wind is quiet, and there it is again
+    p.hud.air.set({ rain: 0.25, wind: 0.05, fire: 0.4 }); await p.wait(1.2); hear.howl(1.2); p.hud.word('WHOOOOOO', p.over(new THREE.Vector3(FURNITURE.woodbox.x + 0.5, 0, FURNITURE.woodbox.z), 1), { big: true, cold: true, ms: 3600 }); const w = FURNITURE.woodbox; await s.dogTo(w.x + 1.25, w.z + 0.1, true, [w.x, w.z]); await p.wait(1.4);
+    await p.say('hero', p.by(`Only the wind. ... Say something, ${dog}.`, `It is only the wind. ... Say something, ${dog}.`)); s.look({ x: w.x + 0.7, y: 0.45, z: w.z, dist: 3.4 }, 1.4); await p.wait(2);
+    await p.say('hero', p.by('There is only wood in there. Good night.', 'There is only wood in there. Good night.'), ['🌙']); p.hud.mentor.hide(); if (badNight(n)) p.ctx.tell(note(p.ctx.tale(), 'badnight')); n.beat = 'asleep'; save(); await p.wait(1); await p.hud.dim(true, 2600);
   }
+  /** The door or the window was shut. With both, it is quiet, and now they can hear the drops. */
+  async function wind() { weather(); changed(); if (calm(n) && !Object.keys(n.pots).length) await itRains(); }
 
-  /** The wind is out, and now they can hear the drops. */
   async function itRains() {
     for (const d of DRIPS) { s.look({ x: d.x, y: 0.5, z: d.z, dist: 4.4 }, 2.6); await p.wait(1.15); p.hud.word(d.id === 'fast' ? 'plic plic plic' : d.id === 'steady' ? 'PLOC' : 'plic', new THREE.Vector3(d.x, 0.7, d.z), { big: true, cold: true, ms: 1100 }); await p.wait(0.9); }
     s.look(null, 2); await p.say('hero', p.by('It rains inside! What can catch the drops?', 'Quiet at last. And now I hear it: it rains inside the house. In every room.')); p.hud.mentor.hide();
   }
 
   /* ---- arriving ---- */
-  if (fresh) { p.free(false); await comeIn(p); await arrive(p); p.needs.classList.add('come'); sfx.right(); void p.think(p.by('First: close the window!', 'One night, then. The window first: the whole storm walks in through it.')); }
-  else { s.cut(); void p.hud.dim(false, 900); p.needs.classList.add('come'); if (nextTask(n) === 'store' && n.below === 'carpet') await dogDigs(); }
+  if (fresh) { p.free(false); await comeIn(p); await arrive(p); p.needs.classList.add('come'); sfx.right(); void p.think(p.by('The wind! It is everywhere!', 'One night, then. But not with the whole storm in the kitchen.')); }
+  else { s.cut(); void p.hud.dim(false, 900); p.needs.classList.add('come'); }
   p.free(true); if (allMet(n)) void p.think(p.by('Time to sleep.', 'Everything is done. Now sleep.'));
   await slept;
 }

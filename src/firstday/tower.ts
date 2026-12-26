@@ -12,7 +12,7 @@ import { openBook } from './book';
 
 export type Open = (p: Play<Shaft>) => void;
 /** The tower, dark at first, with everything that the story has not brought yet out of sight. */
-export async function inside(ctx: PlayCtx, onOpen: Open) { const s = new Shaft(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); s.parts.visible = false; await p.hud.dim(true, 0); return { s, p }; }
+export async function inside(ctx: PlayCtx, onOpen: Open) { const s = new Shaft(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); await p.hud.dim(true, 0); return { s, p }; }
 export async function toTheHole(ctx: PlayCtx, onOpen: Open): Promise<void> { const { p } = await inside(ctx, onOpen); await hole(p); p.end(); }
 export async function newStairs(ctx: PlayCtx, onOpen: Open): Promise<void> {
   const { s, p } = await inside(ctx, onOpen), { mentor } = p.hud; s.shelve(); s.gust = 0.12; s.dirt.fill(0.3); await stairs(p, new Gauge(p), true);
@@ -23,7 +23,7 @@ export async function newStairs(ctx: PlayCtx, onOpen: Open): Promise<void> {
   p.help = () => (read ? { x: ux - 0.3, z: uz, think: p.by('Up to the lamp!', `${RISES} more steps, and these are all good.`), radio: 'Not much further, dear.' } : { x: tx - 0.6, z: tz, think: p.by('A book lies there!', 'On the old trunk there lies something that is not a bottle.'), radio: 'Look around you, dear. We never tidied up in there.' });
   p.act = async (id) => {
     if (id === 'stairs') { up(); return; } s.look({ x: tx - 0.2, y: Y + 1, z: tz + 0.1, dist: 3.8, yaw: -0.35, pitch: 0.2, low: 0.35, tall: { dist: 3.2 } }, 1.7); s.hero.hold('use'); await p.wait(0.8); s.book.visible = false; await openBook(p.hud.el, mentor); s.hero.hold(null); read = true; hear.star(2);
-    await p.say('hero', p.by('A notebook, and a map of the island!', 'This one is not on our list. A notebook from both of them, and in the back a map of the whole island. From up there I can compare it.')); mentor.hide(); s.look(null);
+    await p.say('hero', p.by('A notebook, and a map of the island!', 'This one is not on the list. A notebook from both of them, and in the back a map of the whole island.')); mentor.hide(); s.look(null);
   };
   p.free(true); await go; p.begin(); await toStairs(p, 1); await climb(p, RISES); await p.hud.dim(true, 700); p.end();
 }

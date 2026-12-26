@@ -16,7 +16,7 @@ export type First = (typeof JOBS)[number];
 export const CAMPS = ['wait', 'take', 'leave', 'thanks'] as const;
 export type Camp = (typeof CAMPS)[number];
 /** Small things that were seen, done or said. */
-export const FACTS = ['asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested'] as const;
+export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested'] as const;
 export type Fact = (typeof FACTS)[number];
 
 export interface Tale { pack: Thing[]; boat: BoatIs; first: First; camp: Camp | null; facts: Fact[] }
@@ -26,6 +26,8 @@ export function cleanTale(raw: unknown): Tale {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, b = newTale(), ids = THINGS.map((t) => t.id);
   return { pack: Array.isArray(o.pack) ? some(ids, o.pack).slice(0, FITS) : b.pack, boat: one(BOATS, o.boat, b.boat), first: one(JOBS, o.first, b.first), camp: (CAMPS as readonly unknown[]).includes(o.camp) ? (o.camp as Camp) : null, facts: some(FACTS, o.facts) };
 }
+/** Is this thing at hand? The bag stayed dry only in a boat that was pulled up; otherwise its things lie on the beach the next morning. */
+export const carries = (t: Tale, x: Thing) => t.pack.includes(x) && (t.boat === 'safe' || did(t, 'finds'));
 /** Did this happen? */
 export const did = (t: Tale, f: Fact) => t.facts.includes(f);
 export const note = (t: Tale, f: Fact): Pick<Tale, 'facts'> => ({ facts: did(t, f) ? t.facts : [...t.facts, f] });

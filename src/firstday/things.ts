@@ -13,10 +13,13 @@ export class Barrier {
   constructor() {
     const { w, h, d } = STONE, m = new Mason(); m.shape(hewn(w, h, d, 0.05, 3), '#D8CBAE', new THREE.Matrix4(), 'plaster'); this.stone = m.build();
     const b = new Mason(); b.box('wood', 0, -0.045, -0.06, BEAM, 0.045, 0.06, OLD); this.beam = b.build(); const s = new Mason(); s.shape(hewn(0.24, 0.17, 0.27, 0.07, 9), '#A79C88', new THREE.Matrix4().makeTranslation(0, 0.075, 0), 'plaster'); this.small = s.build();
-    this.group.add(this.stone, this.beam, this.small); this.lie();
+    const t = new Mason(), [px, pz] = this.postAt, [qx, qz] = this.spadeAt; t.box('wood', px - 0.09, FLOOR, pz - 0.09, px + 0.09, FLOOR + 1.05, pz + 0.09, OLD); for (let i = 0; i < 3; i++) t.box('wood', px - 0.12, FLOOR + 0.5 + i * 0.05, pz - 0.12, px + 0.12, FLOOR + 0.535 + i * 0.05, pz + 0.12, { tint: '#C9B283' });
+    t.box('wood', qx - 0.022, FLOOR + 0.05, qz - 0.6, qx + 0.022, FLOOR + 0.094, qz + 0.4, OLD); t.box('wood', qx - 0.11, FLOOR + 0.04, qz + 0.4, qx + 0.11, FLOOR + 0.075, qz + 0.68, { tint: '#5E6668' }); this.group.add(this.stone, this.beam, this.small, t.build()); this.lie();
   }
   /** Before anybody had an idea: the beam and the small stone lie on the terrace, by the wall. */
   lie() { this.settle(); this.beam.position.set(-4.3, FLOOR + 0.05, LONG.d / 2 + 1.35); this.beam.rotation.set(0, 0.12, 0); this.small.position.set(-1.75, FLOOR, LONG.d / 2 + 2.1); this.small.rotation.y = 0.5; }
+  /** A post with an old rope around it, and a spade on the ground. */
+  readonly postAt: [number, number] = [-2.3, LONG.d / 2 + 2.6]; readonly spadeAt: [number, number] = [2.1, LONG.d / 2 + 1.5];
   get beamAt(): [number, number] { return [-3.1, LONG.d / 2 + 1.35]; }
   /** Where the hands press, from the stone's left edge. */
   get grip() { return this.edge - BEAM + 0.25; } get edge() { return this.x - this.wide / 2; } get at(): [number, number] { return [this.x, this.z]; }

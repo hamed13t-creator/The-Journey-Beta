@@ -1,27 +1,37 @@
-/** The old photo from the letter: the children's room by night, stars on every wall, and two lamps that belong together. */
+/** Pictures that can be taken off the wall and looked at: the family in the kitchen, and what a child once drew. */
 import { h, svg } from '../game/dom';
 import { hear } from '../stage/sound';
 
-const INK = '#4a3423', PAPER = '#e9d5ab', MID = '#b08f61', DARK = '#5d4430';
-function picture(): HTMLElement {
-  let out = ''; const a = (tag: string, attrs: Record<string, string | number>) => { out += `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`; };
-  a('rect', { x: 0, y: 0, width: 400, height: 280, fill: DARK }); a('polygon', { points: '0,0 400,0 330,52 70,52', fill: '#6d5138' }); a('rect', { x: 70, y: 52, width: 260, height: 150, fill: '#7b5d40' }); a('polygon', { points: '0,280 400,280 330,202 70,202', fill: '#4d3826' });
-  for (const x of [120, 200, 280]) a('line', { x1: x, y1: 52, x2: x + (x - 200) * 0.7, y2: 0, stroke: INK, 'stroke-width': 5 });
-  // the window, and far behind it the big lamp on its hill
-  a('rect', { x: 214, y: 78, width: 76, height: 72, fill: '#2a1f17', stroke: MID, 'stroke-width': 5 }); a('polygon', { points: '258,103 214,88 214,112', fill: PAPER, opacity: 0.55 }); a('polygon', { points: '258,103 290,94 290,110', fill: PAPER, opacity: 0.55 });
-  a('path', { d: 'M214 150 q38 -20 76 -4 v4z', fill: '#171009' }); a('path', { d: 'M253 142 l3 -34 h5 l3 34z', fill: '#171009' }); a('circle', { cx: 258.5, cy: 103, r: 5, fill: '#fff6da' }); a('line', { x1: 252, y1: 78, x2: 252, y2: 150, stroke: MID, 'stroke-width': 2, opacity: 0.6 });
-  // two beds with two children who point up
-  for (const [x, turn] of [[84, 1], [318, -1]] as const) { a('rect', { x: turn > 0 ? x : x - 62, y: 178, width: 62, height: 26, rx: 5, fill: MID }); const m = x + turn * 40; a('circle', { cx: m, cy: 158, r: 10, fill: PAPER }); a('path', { d: `M${m - 9} 188 q9 -26 18 0z`, fill: '#8d6f4b' }); a('line', { x1: m + turn * 3, y1: 172, x2: m + turn * 18, y2: 148, stroke: PAPER, 'stroke-width': 4, 'stroke-linecap': 'round' }); }
-  // the small lamp on its stool, its beam, and the ball
-  a('polygon', { points: '196,214 186,84 208,84', fill: PAPER, opacity: 0.4 }); a('rect', { x: 184, y: 224, width: 26, height: 5, fill: INK }); for (const x of [188, 206]) a('line', { x1: x, y1: 229, x2: x + (x < 197 ? -3 : 3), y2: 246, stroke: INK, 'stroke-width': 3 }); a('rect', { x: 191, y: 210, width: 12, height: 14, rx: 3, fill: '#fff6da' });
-  a('line', { x1: 197, y1: 40, x2: 197, y2: 62, stroke: INK, 'stroke-width': 1.5 }); a('circle', { cx: 197, cy: 73, r: 11, fill: '#d9c08c', stroke: INK, 'stroke-width': 1 });
-  for (let i = 0; i < 90; i++) { const x = (i * 137.5) % 400, y = (i * 61.8) % 200, r = 1.1 + (i % 4) * 0.7; if (x > 208 && x < 296 && y > 72 && y < 156) continue; a('path', { d: `M${x} ${y - r * 2.4} L${x + r * 0.6} ${y - r * 0.6} L${x + r * 2.4} ${y} L${x + r * 0.6} ${y + r * 0.6} L${x} ${y + r * 2.4} L${x - r * 0.6} ${y + r * 0.6} L${x - r * 2.4} ${y} L${x - r * 0.6} ${y - r * 0.6}Z`, fill: '#fff6da', opacity: 0.85 }); }
-  return svg(`<svg viewBox="0 0 400 280" role="img" aria-label="An old photo of the children's room at night. Stars cover the walls. A small lamp stands on a stool, and far behind the window shines the lamp of the tower.">${out}</svg>`);
+const INK = '#4a3423', PAPER = '#e9d5ab', DARK = '#5d4430';
+type Put = (tag: string, attrs: Record<string, string | number>) => void;
+function draw(w: number, high: number, label: string, f: (a: Put) => void): HTMLElement {
+  let out = ''; f((tag, attrs) => { out += `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`; }); return svg(`<svg viewBox="0 0 ${w} ${high}" role="img" aria-label="${label}">${out}</svg>`);
 }
-export function openPhoto(host: HTMLElement): Promise<void> {
+/** Somebody from the old days: a coat, a face, and a smile. */
+function person(a: Put, x: number, y: number, k: number, coat: string, hair: string, smile = true) {
+  a('path', { d: `M${x - 30 * k} ${y + 112 * k} q0 -74 ${30 * k} -78 q${30 * k} 4 ${30 * k} 78z`, fill: coat }); a('circle', { cx: x, cy: y, r: 23 * k, fill: PAPER }); a('path', { d: `M${x - 25 * k} ${y - 1} q${2 * k} ${-28 * k} ${25 * k} ${-28 * k} q${23 * k} 0 ${25 * k} ${28 * k} q${-22 * k} ${-14 * k} ${-50 * k} 0z`, fill: hair });
+  for (const s of [-1, 1]) a('circle', { cx: x + s * 8 * k, cy: y, r: 2.4 * k, fill: INK }); a('path', { d: `M${x - 9 * k} ${y + 9 * k} q${9 * k} ${smile ? 9 * k : 1} ${18 * k} 0`, fill: 'none', stroke: INK, 'stroke-width': 2.4 * k, 'stroke-linecap': 'round' });
+}
+/** `whole`: without its frame, so that its edge can be seen too. */
+const family = (whole: boolean) => draw(whole ? 460 : 400, 260, whole ? 'The kitchen picture without its frame. Two grown-ups, two children and a dog smile. At the edge, where the frame was, stands a sixth person.' : 'The family in the kitchen: two grown-ups, two children and an old dog, all of them smiling.', (a) => {
+  a('rect', { x: 0, y: 0, width: 460, height: 260, fill: DARK }); a('rect', { x: 0, y: 170, width: 460, height: 90, fill: '#4d3826' }); a('rect', { x: 40, y: 24, width: 74, height: 66, fill: '#cdb183' });
+  person(a, 118, 82, 1.15, '#3f4d55', '#b9ac97'); person(a, 206, 90, 1.08, '#7d4a3c', '#8a7a66'); person(a, 274, 140, 0.78, '#7b6a34', '#3b2a1e'); person(a, 330, 144, 0.74, '#44604c', '#2c2019');
+  a('ellipse', { cx: 172, cy: 222, rx: 42, ry: 24, fill: '#8d6f4b' }); a('circle', { cx: 206, cy: 200, r: 17, fill: '#9a7a53' }); a('path', { d: 'M196 188 l-6 18 l10 -4z', fill: INK }); a('circle', { cx: 210, cy: 197, r: 2, fill: INK }); a('path', { d: 'M206 206 q8 7 15 0', fill: 'none', stroke: INK, 'stroke-width': 2.2 });
+  if (whole) { a('rect', { x: 398, y: 0, width: 62, height: 260, fill: PAPER, opacity: 0.13 }); person(a, 424, 88, 1.05, '#5b4a63', '#4a3a30', false); }
+});
+const fish = () => draw(400, 260, 'A drawing by a child: two big fish, five small fish and a boot.', (a) => {
+  a('rect', { x: 0, y: 0, width: 400, height: 260, fill: '#f3ead2' }); a('path', { d: 'M10 70 q24 -14 48 0 t48 0 t48 0 t48 0 t48 0 t48 0 t48 0 t44 0', fill: 'none', stroke: '#3f7fa6', 'stroke-width': 5 });
+  const one = (x: number, y: number, k: number, c: string) => { a('ellipse', { cx: x, cy: y, rx: 34 * k, ry: 18 * k, fill: 'none', stroke: c, 'stroke-width': 4 }); a('path', { d: `M${x + 33 * k} ${y} l${20 * k} ${-14 * k} v${28 * k}z`, fill: 'none', stroke: c, 'stroke-width': 4, 'stroke-linejoin': 'round' }); a('circle', { cx: x - 18 * k, cy: y - 4 * k, r: 3, fill: c }); };
+  one(95, 122, 1.5, '#b5523e'); one(265, 118, 1.5, '#b5523e'); for (const [x, y] of [[50, 186], [112, 200], [176, 182], [236, 200], [296, 184]] as const) one(x, y, 0.55, '#4e8a5c');
+  a('path', { d: 'M344 160 h24 v38 l22 10 v14 h-46z', fill: '#7a6a5a', stroke: '#4a3a2c', 'stroke-width': 3 });
+});
+function open(host: HTMLElement, label: string, pic: HTMLElement, words: string, button: string): Promise<void> {
   return new Promise((done) => {
     const close = () => { hear.paper(); page.remove(); done(); };
-    const page = h('div.letter', { role: 'dialog', 'aria-label': 'An old photo' }, h('div.old-photo', picture(), h('p', 'Our two lamps.')), h('div.letter-btns', h('button.mt-btn.go', { type: 'button', 'data-act': 'fold', onclick: close }, 'Put it back ▸')));
+    const page = h('div.letter', { role: 'dialog', 'aria-label': label }, h('div.old-photo', pic, h('p', words)), h('div.letter-btns', h('button.mt-btn.go', { type: 'button', 'data-act': 'fold', onclick: close }, button)));
     host.append(page); hear.paper();
   });
 }
+export const openPicture = (host: HTMLElement) => open(host, 'The kitchen picture', family(false), 'Our kitchen, that summer.', 'Hang it back ▸');
+export const openWhole = (host: HTMLElement) => open(host, 'The kitchen picture without its frame', family(true), 'Our kitchen, that summer.', 'Turn it round ▸');
+export const openDrawing = (host: HTMLElement) => open(host, 'A drawing', fish(), 'Me and Grandpa', 'Leave it on the wall ▸');

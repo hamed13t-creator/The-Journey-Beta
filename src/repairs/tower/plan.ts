@@ -22,7 +22,7 @@ export const inHole = (x: number, z: number) => { const r = Math.hypot(x, z), d 
 /** The gallery around the lamp room, and the opening that leads out to it (degrees to each side of the south). */
 export const GALLERY = 3.05, DOOR = 20;
 /** Where things stand: angle and way out. */
-export const AT = { boards: [322, 1.25], part: [38, 1.35], trunk: [92, 1.62], coat: [CRACK, 2.1], bucket: [285, 1.55], battery: [112, 1.5], glass: [45, 1.55], rail: [0, 2.62], dog: [22, 2.6], south: [350, 1.5] } as const satisfies Record<string, readonly [number, number]>;
+export const AT = { boards: [322, 1.25], trunk: [92, 1.62], coat: [CRACK, 2.1], bucket: [285, 1.55], battery: [112, 1.5], glass: [45, 1.55], rail: [0, 2.62], dog: [22, 2.6], south: [350, 1.5] } as const satisfies Record<string, readonly [number, number]>;
 export const at = (k: keyof typeof AT): [number, number] => spot(AT[k][0], AT[k][1]);
 /** The step on which the hero stands to work on the gap. */
 export const LAST = onStairs(GOOD, 0);
@@ -33,8 +33,8 @@ function ring(r: number, from: number, to: number, size: number): Rect[] {
 }
 const thing = (k: keyof typeof AT, size: number): Rect => { const [x, z] = at(k); return { x, z, w: size, d: size }; };
 /** What nobody can walk through on each floor. */
-export function solids(floor: number, done: { boards: boolean; part: boolean }): Rect[] {
-  if (floor === 0) return [...ring(R + 0.12, 0, 360, 0.3), ...ring(STAIR.r, STAIR.from + 12, 190, 0.5), ...(done.boards ? [] : [thing('boards', 0.5)]), ...(done.part ? [] : [thing('part', 0.6)])];
+export function solids(floor: number, done: { boards: boolean }): Rect[] {
+  if (floor === 0) return [...ring(R + 0.12, 0, 360, 0.3), ...ring(STAIR.r, STAIR.from + 12, 190, 0.5), ...(done.boards ? [] : [thing('boards', 0.5)])];
   if (floor === 1) return [...ring(R + 0.12, 0, 360, 0.3), ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), ...ring(STAIR.r, STAIR.from + 14, HOLE.from, 0.5), thing('trunk', 0.6), thing('bucket', 0.3)];
   return [...ring(R - 0.1, DOOR + 6, 354 - DOOR, 0.22), ...ring(GALLERY + 0.1, 0, 360, 0.3), ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), { x: 0, z: 0, w: 0.95, d: 0.95 }, thing('battery', 0.5)];
 }

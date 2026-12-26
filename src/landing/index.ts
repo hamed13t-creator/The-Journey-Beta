@@ -35,7 +35,7 @@ export class Landing extends Roam {
 
   private async thunder(s = 0.35) { this.isle.lightning(); await this.wait(s); hear.thunder(); }
   async play(): Promise<void> {
-    const { hud, isle, ctx } = this, came = ctx.tale().boat;
+    const { hud, ctx } = this, came = ctx.tale().boat;
     hud.air.set({ rain: 0.5, wind: 0.75, sea: 0.9 }); await hud.dim(true, 10);
     if (came === 'sunk') await this.swim(); else if ((await this.bay()) === 'pier') { if (came === 'leak') await this.sinks(); else await this.pier(); } else await this.sand(came === 'leak');
     if (!this.closed) await this.tower(); if (!this.closed) await this.door();
@@ -97,7 +97,7 @@ export class Landing extends Roam {
     let up = false, gone = false, hauls = 0; this.free(true); const left = () => gone || (gone = isle.body.z < 88 || Math.abs(isle.body.x - SAND_X) > 15); const pulled = this.pull((n) => { if (gone) return true; const a = isle.body; if (gap(a, { x: SAND_X, z: berth.boat.obj.position.z }) > 5) return false; hauls += n; up = berth.haul(n * 2.2); return up; }, 'Pull her up the beach', () => gone).then(() => { up ||= !gone; });
     const t0 = hud.stage.time; while (!up && !left() && !this.closed && !(hauls === 0 && hud.stage.time - t0 > 40)) await this.wait(0.1); gone ||= !up; this.unpress(); void pulled; this.free(false); hud.mentor.hide();
     void film.shot(this.narrow ? { eye: [-29, 4, 88.5], look: [-21.5, 1, 100], s: 1.6 } : { eye: [-30, 3.4, 90], look: [-21, 1, 100], s: 1.6 }); if (isle.body.z > 91) void isle.walk([{ x: SAND_X - 2.6, z: 90.5 }]).then(look);
-    const lies = leak ? 'leak' : up ? 'safe' : 'turned'; await this.wave(look, () => { if (lies !== 'safe') berth.beach(lies); if (lies === 'turned') { hear.crack(); hud.word('CRACK!', berth.boat.obj.position.clone().setY(2), { big: true, ms: 1400 }); } const from = bag.position.clone(), t = hud.stage.time, was = this.onTick; this.onTick = (dt) => { was(dt); const k = Math.min(1, (hud.stage.time - t) / 3); bag.position.set(from.x + k * 2, Math.max(from.y - k * 0.4, 0.05 + Math.sin(k * 20) * 0.08), from.z + k * k * 16); bag.visible = k < 1; }; });
+    const lies = leak ? 'leak' : up ? 'safe' : 'turned'; await this.wave(look, () => { if (lies !== 'safe') berth.beach(lies); if (lies === 'turned') { hear.crack(); hud.word('CRACK!', berth.boat.obj.position.clone().setY(2), { big: true, ms: 1400 }); } const from = bag.position.clone(), t = hud.stage.time, was = this.onTick; this.onTick = (dt) => { was(dt); if (up && !leak) return; const k = Math.min(1, (hud.stage.time - t) / 3); bag.position.set(from.x + k * 2, Math.max(from.y - k * 0.4, 0.05 + Math.sin(k * 20) * 0.08), from.z + k * k * 16); bag.visible = k < 1; }; });
     ctx.tell({ boat: lies }); await this.wait(0.8);
     if (lies === 'safe') await this.say('She is safe! Bravo, me!', 'Page forty: in high waves, pull her up on the sand. I love page forty.'); else if (lies === 'turned') await this.say('Oh no! She lies on her side.', 'On the sand, yes. Page forty. And page forty-one says: pull her up. I never read page forty-one.'); else await this.say('A hole! But she is here.', 'One rock, one hole. A hole can be closed. She is here, and so are we.');
     void dog;
@@ -119,7 +119,7 @@ export class Landing extends Roam {
   /** For one moment the tower stands there, and then something howls. */
   private async tower(): Promise<void> {
     const { hud, isle, ctx } = this, film = isle.film, hero = isle.hero, L = LIGHTHOUSE_AT;
-    await this.say('Our bag is gone too. And my cap!', 'The bag is gone, and my cap swims away behind it. There in the morning, home for dinner. That was the plan, wasn\'t it?'); hud.word('HATCHOO!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9)); hear.hiss(); await this.wait(0.7);
+    if (ctx.tale().boat === 'safe') await this.say('We have our bag! But my cap is gone!', 'The bag is wet, but I have it. Only my cap swims away. There in the morning, home for dinner. That was the plan, wasn\'t it?'); else await this.say('Our bag is gone too. And my cap!', 'The bag is gone, and my cap swims away behind it. There in the morning, home for dinner. That was the plan, wasn\'t it?'); hud.word('HATCHOO!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9)); hear.hiss(); await this.wait(0.7);
     void film.shot({ eye: this.narrow ? [-22.4, 2.6, 95.4] : [-21.6, 2.4, 94.2], look: this.narrow ? [L.x + 6, 19, L.z - 3] : [L.x + 12, 16, L.z - 8], s: 0, zoom: this.narrow ? 1.5 : 1.7 }); hero.face(L.x, L.z); await this.wait(1.6); await this.thunder(0.25); await this.wait(0.7); isle.lightning();
     await this.say('The lighthouse! It is dark.', 'There he is. The big light that brings everybody home. Everybody except Samy. He slept with a pot on his head.'); hud.mentor.hide();
     hear.howl(0.9); hud.word('HOOOOOO', new THREE.Vector3(-34, 7, 82), { big: true, cold: true, ms: 2600 }); await this.wait(2.6); hear.whine();

@@ -1,23 +1,21 @@
-/** The store under the kitchen as data (metres; the middle of its floor is 0, 0): what stands there, and what is still good to eat. Pure. */
+/** The room under the kitchen as data (metres; the middle of its floor is 0, 0). Pure. */
 import type { Rect } from '../stage/walk';
 
 export const CELLAR = { w: 5.4, d: 4, wall: 2.05 };
 /** The steps come down from the kitchen along the west wall; the hero arrives at their foot. */
 export const STAIRS: Rect = { x: -2.2, z: 0.35, w: 0.95, d: 2.5 };
 export const FOOT = { x: -1.35, z: 1.35, heading: 2.4 };
-/** The locked door in the north wall. */
+/** The second door, in the north wall. */
 export const DOOR = { x: 1.25, z: -CELLAR.d / 2, w: 1.15, h: 1.75 };
+/** The board with the strings and the half map, on the same wall. */
+export const BOARD = { x: -0.06, y: 1.32, w: 1.1, h: 0.86 };
 export const STORE = {
-  shelf: { x: -0.75, z: -1.72, w: 1.7, d: 0.46 }, crate: { x: 0.35, z: 1.3, w: 0.8, d: 0.55 }, barrel: { x: 2.25, z: -0.2, w: 0.72, d: 0.72 }, barrelB: { x: 2.2, z: 0.65, w: 0.66, d: 0.66 },
+  shelf: { x: -1.25, z: -1.72, w: 1.0, d: 0.46 }, desk: { x: 2.2, z: 0.35, w: 0.72, d: 1.3 }, barrel: { x: 2.25, z: 1.5, w: 0.72, d: 0.72 }, crate: { x: 0.35, z: 1.45, w: 0.8, d: 0.55 },
 } satisfies Record<string, Rect>;
 export const cellarSolids = (): Rect[] => [...Object.values(STORE), STAIRS,
   { x: 0, z: -CELLAR.d / 2, w: CELLAR.w, d: 0.2 }, { x: 0, z: CELLAR.d / 2, w: CELLAR.w, d: 0.2 }, { x: -CELLAR.w / 2, z: 0, w: 0.2, d: CELLAR.d }, { x: CELLAR.w / 2, z: 0, w: 0.2, d: CELLAR.d }];
-
-export type Food = 'jar' | 'potatoes' | 'lentils';
-/** Old food. A lid that bulges: throw it away (cdc.gov/botulism). Green potatoes with shoots are poisonous (medlineplus.gov/ency/article/002875.htm). Dry lentils sealed without air keep 10 years or more (extension.usu.edu). */
-export const FOODS: { id: Food; icon: string; name: string; good: boolean; x: number; y: number; z: number; stand: [number, number] }[] = [
-  { id: 'jar', icon: '🫙', name: 'the glass of beans', good: false, x: -1.25, y: 1.25, z: -1.7, stand: [-1.2, -1.15] },
-  { id: 'potatoes', icon: '🥔', name: 'a potato', good: false, x: STORE.crate.x, y: 0.75, z: STORE.crate.z, stand: [0.35, 0.72] },
-  { id: 'lentils', icon: '🥫', name: 'the shut tin', good: true, x: -0.35, y: 1.25, z: -1.7, stand: [-0.35, -1.15] },
+/** What can be looked at down here, and from where. */
+export const FINDS: { id: 'books' | 'box' | 'board' | 'bulbs' | 'door'; icon: string; label: string; x: number; y: number; z: number; stand: [number, number] }[] = [
+  { id: 'books', icon: '📚', label: 'Take the four books', x: STORE.shelf.x - 0.15, y: 1.35, z: STORE.shelf.z, stand: [-1.3, -1.15] }, { id: 'box', icon: '🧰', label: 'Take the iron box', x: STORE.shelf.x + 0.2, y: 0.75, z: STORE.shelf.z + 0.15, stand: [-0.95, -1.15] },
+  { id: 'board', icon: '🗺️', label: 'Look at the board', x: BOARD.x, y: BOARD.y + 0.2, z: -1.85, stand: [-0.05, -1.1] }, { id: 'bulbs', icon: '💡', label: 'A box of old bulbs', x: STORE.desk.x, y: 1.0, z: STORE.desk.z + 0.35, stand: [1.55, 0.7] }, { id: 'door', icon: '🚪', label: 'Put an ear against the black door', x: DOOR.x, y: 1.3, z: DOOR.z + 0.2, stand: [DOOR.x + 0.5, DOOR.z + 0.6] },
 ];
-export const food = (id: Food) => FOODS.find((f) => f.id === id)!;

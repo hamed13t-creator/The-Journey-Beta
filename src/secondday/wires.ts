@@ -1,4 +1,4 @@
-/** Grandpa on the radio: a dog shows what electricity needs. Then the cupboard, a folded paper, the page of the notebook, and a ring of wires. */
+/** Wires that somebody has taken off, and Grandpa on the radio: a dog shows what electricity needs. Then the cupboard, a folded paper, the page of the notebook, and a ring of wires. */
 import * as THREE from 'three';
 import { h, svg } from '../game/dom';
 import { openBook, type Lines } from '../firstday/book';
@@ -11,8 +11,8 @@ import { hear } from '../stage/sound';
 import { lampRoom } from './bulb';
 
 const Y = FLOORS[2], RING = 0.98, NOTE: Lines = [
-  ['tamo', 'You did not only change the bulb. You looked where the way of the electricity ends. Good.'], ['tamo', 'I took these wires off myself. Nobody shall light this lamp who does not understand it. How they belong together stands in the notebook.'],
-  ['tamo', 'And when it shines, always look under the star that never moves.'],
+  ['tamo', 'You did not only change the bulb. You looked where the way of the electricity ends. Good.'], ['tamo', 'I took these wires off myself. How they belong together stands in the notebook. Find out where the way home is broken.'],
+  ['tamo', 'Red switch off first, Captain. Always.'],
 ];
 /** The way around the lamp, from angle to angle (degrees). */
 const around = (from: number, to: number): [number, number][] => Array.from({ length: Math.ceil(Math.abs(to - from) / 24) }, (_, i, n = Math.ceil(Math.abs(to - from) / 24)) => spot(from + ((to - from) * (i + 1)) / n, RING));
@@ -36,8 +36,8 @@ export async function wires(ctx: PlayCtx, onOpen: Open): Promise<void> {
   /* ---- the call ---- */
   const at = spot(14, 1.2); p.list = () => [{ id: 'radio', icon: '📻', label: 'Call Grandpa', x: at[0], y: Y + 1.5, z: at[1], next: true }]; p.help = () => ({ x: at[0], z: at[1], think: p.by('I ask Grandpa!', 'He built it. He must know.'), radio: 'We are sitting next to the radio, dear.' }); p.act = async () => { go(); }; let wait = step(); p.free(true); await wait; p.begin();
   s.hero.face(...spot(18, 4)); s.hero.hold('use'); s.look({ x: s.hero.at.x, y: Y + 1.15, z: s.hero.at.z, dist: 4.4, yaw: 0.25, pitch: 0.08, low: 0.35 }, 1.8); hear.hiss(); p.hud.word('krrr', p.over(s.hero.at, 1.7)); await p.wait(0.8);
-  await p.say('hero', p.by('Grandpa! A new bulb, and still it is dark!', 'Grandpa, the windows are clean, the panel is blue, the bulb is good. And it says click!')); hear.laugh(); await p.say('tamo', p.by('Haha! Click! You have done everything right.', 'Haha! ... Sorry. All of that was right, and all of that was needed. But tell me: what does the electricity do all day?')); await p.say('hero', p.by('It runs?', 'It... runs? From the battery to the lamp?'));
-  await p.say('tamo', p.by(`Yes! Like ${dog}. Let ${dog} run around the lamp!`, `And then? Nobody runs out of the house who may not come home again. Is ${dog} there? Let ${dog} run once around the lamp.`)); mentor.hide(); s.hero.hold(null);
+  await p.say('hero', p.by('Grandpa! Everything is new, and still it is dark!', 'Grandpa, the windows are clean, the panel is blue, the bulb is good. And it says click!')); await p.say('tamo', p.by('Hm! What does electricity do all day?', 'How strange. Tell me, what does electricity do all day?')); await p.say('hero', p.by('It runs?', 'It... runs? From the battery to the lamp?'));
+  await p.say('tamo', p.by(`It goes out, does its work, and comes home. Like a good dog! Let ${dog} run around the lamp.`, `Electricity goes out, does its work, and comes home again. Like a good dog. Is ${dog} there? Let ${dog} run once around the lamp.`)); mentor.hide(); s.hero.hold(null);
 
   /* ---- the dog is the electricity ---- */
   s.look({ x: 0, y: Y + 0.75, z: 0, dist: 6.4, yaw: 0.12, pitch: 0.42, tall: { dist: 5.6, y: Y + 0.3, pitch: 0.34 } }, 1.8); s.dogStays = true; void s.dogTo(...spot(30, RING)); await s.walk(...spot(318, 1.52), [0, 0]); const lap = async (to: number) => { let runs = true; hear.bark(); s.dog.dogRest('idle'); void (async () => { for (; runs; await p.wait(0.3)) p.hud.word('⚡', p.over(s.dog.at, 0.55), { ms: 700 }); })(); await s.dog.go(around(30, to), 'run'); runs = false; };
@@ -52,12 +52,12 @@ export async function wires(ctx: PlayCtx, onOpen: Open): Promise<void> {
   p.list = () => [...(off ? [] : [{ id: 'main', icon: '🔌', label: 'Turn the switch off', ...SWITCH, y: Y + 1.15 }]), { id: 'box', icon: '🚪', label: 'Open the cupboard', ...box, next: true }]; p.help = () => ({ x: box.stand[0], z: box.stand[1], think: off ? p.by('The little cupboard!', 'And now the cupboard over the switch.') : p.by('First the switch!', 'First off, then open.'), radio: 'Off first, dear. Then you may look.' });
   p.act = async (id) => { if (id === 'main') { s.hero.hold('use'); await p.wait(0.4); hear.click(); off = true; s.hero.hold(null); p.hud.word('CLICK', over(SWITCH.x, Y + 1.3, SWITCH.z)); return; } if (!off) { await p.say('hero', p.by('Stop! First the switch.', 'Stop. I have just promised it. First the switch.')); mentor.hide(); return; } go(); }; wait = step(); p.free(true); await wait; p.begin();
   void s.walk(box.x - 0.62, box.z + 0.18, [box.x, box.z]); s.look({ x: box.x - 0.1, y: Y + 1.62, z: box.z + 0.05, dist: 2.5, yaw: -0.75, pitch: 0.04, low: 0.12, tall: { dist: 2.1 } }, 1.7); s.hero.hold('use'); hear.creak(0.7); await s.over(1.1, (k) => s.cupboard.open(k * k * (3 - 2 * k))); s.hero.hold(null); await p.wait(0.5);
-  await p.say('hero', p.by('The wires are loose! All of them!', 'Three wires, and not one of them is torn. They have been unscrewed. Neatly, with a screwdriver. That was no storm.')); await p.say('hero', p.by('And here is a paper.', 'And between them a folded paper. I know this handwriting.'), ['Unfold it ▸']); mentor.hide(); s.cupboard.paper.visible = false; await openBook(p.hud.el, mentor, NOTE, 'A paper from the cupboard', 'Fold it ▸');
-  await p.say('hero', p.by('Grandpa did that himself!', 'He did it himself. He took his own light apart, wrote me a letter about it, and on the radio he says "strange, very strange".')); mentor.hide();
+  await p.say('hero', p.by('Grandpa! Somebody has taken the wires off!', 'Grandpa. Somebody has taken the wires off. With a screwdriver. Very tidy.')); await p.say('tamo', p.by('No! Who does such a thing?', 'No! Who would do such a thing?')); await p.say('mira', p.by('Adam.', 'Adam.')); mentor.hide();
+  await p.say('hero', p.by('And here is a paper!', 'And between them lies a folded paper. I know this handwriting.'), ['Unfold it ▸']); mentor.hide(); s.cupboard.paper.visible = false; await openBook(p.hud.el, mentor, NOTE, 'A paper from the cupboard', 'Fold it ▸');
+  await p.say('hero', p.by('You did it, Grandpa!', 'You did this. You took your own lamp apart!')); await p.say('tamo', p.by('Whoever lights it should understand it!', 'Whoever lights it should understand it.')); mentor.hide();
 
   /* ---- a ring of wires ---- */
   const parts = board(p.easy ? 'helper' : ctx.stage), fuse = parts.includes('fuse'); await openPage(p.hud.el, fuse, p.easy, p.by('Now I do it ▸', 'To the wires ▸'));
   await ring(p, (el) => { el.querySelector('.mt-btns')?.prepend(h('button.mt-btn', { type: 'button', 'data-act': 'page', 'aria-label': 'Look at the page again', onclick: () => void openPage(p.hud.el, fuse, p.easy, 'Close ▸') }, '📖')); });
-  s.cupboard.tidy(); await nights(p); s.look(GLASS_ROOM, 1.6); s.dog.joy(1); hear.hiss(); await p.say('tamo', p.by('I can hear you smile! Now wait for the evening.', 'I hear nothing. When somebody is so quiet, it shines. Am I right? ... Now switch it off again and save the battery. A lighthouse is for the evening.')); hear.laugh();
-  await p.say('hero', p.by('"Look under the star that never moves." What is that?', `"Always look under the star that never moves." All stars move, ${dog}. Don't they?`)); mentor.hide(); await p.hud.dim(true, 900); p.end();
+  s.cupboard.tidy(); await nights(p); s.look(GLASS_ROOM, 1.6); s.dog.joy(1); hear.hiss(); await p.say('tamo', p.by('I can hear you smile! Now wait for the evening.', 'I hear nothing. When somebody is so quiet, it shines. Am I right? ... Now switch it off again and save the battery. A lighthouse is for the evening.')); hear.laugh(); mentor.hide(); await p.hud.dim(true, 900); p.end();
 }

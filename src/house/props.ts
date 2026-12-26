@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, part } from '../island/kit';
 import type { Fuel } from './night';
-import type { Hold } from './gale';
+import type { Light } from './gale';
 import type { PotId } from './leaks';
-import { CARPET } from './plan';
+import { CARPET, SEEN } from './plan';
 
 const IRON = '#4B4C50', TIN = '#8E9396', COPPER = '#9A6242', WOOD = '#8A6A48', DARKWOOD = '#5E4530';
 const WATER = new THREE.MeshStandardMaterial({ color: '#7FA6B5', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.85 });
@@ -53,11 +53,24 @@ export function fuelModel(f: Fuel): THREE.Group {
   return bake(g) as THREE.Group;
 }
 /** What may hold the window: a little stool, the broom, a coil of rope. */
-export function holdModel(id: Hold): THREE.Group {
+export function holdModel(id: Light): THREE.Group {
   const g = grp();
   if (id === 'stool') { add(CYL(0.17, 0.165, 0.035, 18), M(WOOD), 0, 0.42, 0, g); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, l = add(CYL(0.016, 0.021, 0.43, 8), M(DARKWOOD), Math.sin(a) * 0.125, 0.21, Math.cos(a) * 0.125, g); l.rotation.set(-Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16); } }
   else if (id === 'broom') { add(CYL(0.012, 0.014, 1.3, 8), M(WOOD), 0, 0.72, 0, g); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.015 + (i % 4) * 0.014, s = add(CYL(0.005, 0.009, 0.3, 4), M(i % 2 ? '#C2A05C' : '#A98645'), Math.sin(a) * r, 0.14, Math.cos(a) * r, g); s.rotation.set(-Math.cos(a) * r * 3, 0, Math.sin(a) * r * 3); } add(TOR(0.03, 0.008, 6, 14), M('#7A3A2C'), 0, 0.27, 0, g).rotation.x = Math.PI / 2; }
   else for (let i = 0; i < 4; i++) add(TOR(0.105 + (i % 2) * 0.012, 0.011, 6, 22), M('#C9B283'), 0, 0, (i - 1.5) * 0.018, g);
+  return bake(g) as THREE.Group;
+}
+/** Boards nailed over the window (their middle at the foot of the window). */
+export function planksModel(): THREE.Group {
+  const g = grp(); for (let i = 0; i < 4; i++) { const b = add(RB(1.7, 0.2, 0.025, 0.006), M(i % 2 ? WOOD : '#9A7A54'), 0, 0.2 + i * 0.32, 0, g); b.rotation.z = (i % 2 ? 1 : -1) * 0.03; for (const x of [-0.79, 0.79]) add(SPH(0.012, 8, 6), M(IRON), x, 0.2 + i * 0.32, 0.016, g); }
+  return bake(g) as THREE.Group;
+}
+/** The family on the kitchen wall, in its frame: five of them, if the dog counts. */
+export function pictureModel(): THREE.Group {
+  const g = grp(SEEN.picture.x, SEEN.picture.y, SEEN.picture.z + 0.02), w = 0.5, h = 0.36; add(BOX(w, h, 0.01), M('#D9C49A'), 0, 0, 0, g); add(BOX(w, h * 0.4, 0.012), M('#A58F62'), 0, -h * 0.3, 0, g);
+  for (const [x, y, k, c] of [[-0.14, 0, 1, '#4A5A66'], [-0.04, 0, 0.95, '#8A5A4A'], [0.05, -0.05, 0.65, '#7A6A3A'], [0.12, -0.05, 0.62, '#4E6A52']] as const) { add(BOX(0.06 * k, 0.12 * k, 0.014), M(c), x, y - 0.05, 0, g); add(CYL(0.026 * k, 0.026 * k, 0.014, 12), M('#C79A72'), x, y + 0.04 * k, 0, g).rotation.x = Math.PI / 2; }
+  add(BOX(0.07, 0.04, 0.014), M('#6B4A30'), 0.18, -0.11, 0, g);
+  for (const s of [-1, 1]) { add(BOX(w + 0.06, 0.035, 0.03), M(DARKWOOD), 0, s * h / 2, 0, g); add(BOX(0.035, h, 0.03), M(DARKWOOD), s * w / 2, 0, 0, g); }
   return bake(g) as THREE.Group;
 }
 /** The rope from one knob of the window to the other, with a knot in the middle (0.2 metres wide, looking to +z). */
