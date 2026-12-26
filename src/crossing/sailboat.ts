@@ -32,9 +32,9 @@ export class Sailboat {
     const roll = add(CYL(0.1, 0.13, 2.5, 9), M('#E4D6B4'), 0, 0.1, -1.35, this.boom); roll.rotation.x = Math.PI / 2; for (const z of [-0.5, -1.2, -1.9]) add(TOR(0.125, 0.014, 5, 12), M('#8A6A3A'), 0, 0.1, z, this.boom);
     bake(this.boom); return this;
   }
-  /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in the hull (side: 1 or -1). */
-  hurt(k: number, side = 1) {
-    this.mast.rotation.set(k * 0.35, 0, -side * k * k * 1.86); this.mast.position.set(side * k * 0.12, BREAK - k * 0.25, 0.8);
+  /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in the hull (side: 1 or -1). A rock makes only the hole (mast = 0). */
+  hurt(k: number, side = 1, mast = k) {
+    this.mast.rotation.set(mast * 0.35, 0, -side * mast * mast * 1.86); this.mast.position.set(side * mast * 0.12, BREAK - mast * 0.25, 0.8);
     if (k > 0 && !this.holes) this.obj.add((this.holes = breach((this.hit = side)))); if (this.holes) this.holes.visible = k > 0;
   }
   /** The broken mast is cut loose, and the splinters around the hole are sawn off. */
@@ -62,8 +62,3 @@ function canvas(colour: string, star: boolean): THREE.Texture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-/** The boat that brings what an island cannot make: seven metres, a white hull with a brick-red stripe, a small wheelhouse. The bow points to +z. */
-export function supplyBoat(): THREE.Group {
-  const g = grp(), K = 1.45, h = new THREE.Mesh(hull([[0, 0.3, '#3A4A50'], [0.3, 0.62, '#E9E2D0'], [0.62, 0.8, '#C4553A'], [0.8, 1, '#E9E2D0']]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })); h.scale.setScalar(K); h.castShadow = true; const l = lid(); l.scale.setScalar(K); g.add(h, l);
-  const b = grp(); add(BOX(1.9, 0.04, 5.4), M('#B08C5C'), 0, 0.42, -0.4, b); add(RB(1.15, 1.25, 1.2, 0.05), M('#E9E2D0'), 0, 1.05, -2.0, b); add(RB(1.35, 0.09, 1.5, 0.03), M('#2F7480'), 0, 1.72, -1.95, b); add(BOX(0.85, 0.42, 0.02), M('#5E7F88', { roughness: 0.2 }), 0, 1.3, -1.39, b); for (const x of [-0.585, 0.585]) add(BOX(0.02, 0.42, 0.7), M('#5E7F88', { roughness: 0.2 }), x, 1.3, -1.95, b); add(CYL(0.05, 0.05, 0.75, 9), M('#54524C'), 0.4, 2.05, -2.3, b); add(CYL(0.025, 0.03, 1.5, 7), M('#8F7450'), 0, 2.4, -1.7, b); for (const z of [-0.6, 0.9, 2.1]) add(TOR(0.16, 0.055, 7, 16), M('#3A3A38'), z > 2 ? 0.95 : 1.3, 0.62, z, b).rotation.y = Math.PI / 2; for (const z of [-0.6, 0.9]) add(TOR(0.16, 0.055, 7, 16), M('#3A3A38'), -1.3, 0.62, z, b).rotation.y = Math.PI / 2; g.add(bake(b)); return g;
-}

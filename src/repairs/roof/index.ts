@@ -6,18 +6,18 @@ import { sfx } from '../../island/sfx';
 import { Gauge } from '../../stage/hands';
 import { Play, type PlayCtx } from '../../stage/play';
 import { hear } from '../../stage/sound';
-import type { RepairPlay } from '..';
+import type { Place } from '../../stage/place';
 import { HOLE, TILE_KG, angle, has, lay, leaks, lift, stands, type Laid } from './rules';
 import { LADDER, RoofYard } from './yard';
 
-export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void, evening = false): Promise<boolean> {
+export async function playRoof(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, evening = false): Promise<boolean> {
   const size = ctx.easy ? HOLE.helper : HOLE[ctx.stage], s = new RoofYard(ctx.look, size.rows, size.cols), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog, need = size.rows * size.cols; onOpen(p);
   const HOLE_AT = s.at((size.rows - 1) / 2, (size.cols - 1) / 2), SIDE = { x: LADDER.x, y: 1.65, z: 5.7, dist: 6.6, yaw: 1.5, pitch: 0.06 }, WORK = { x: HOLE_AT.x + 0.25, y: HOLE_AT.y, z: HOLE_AT.z, dist: 3.7, yaw: 0.12, pitch: 0.72 };
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
   /* ---- three holes ---- */
   if (evening) s.late(0.42); p.hud.air.set(evening ? { wind: 0.6 } : { birds: 0.7, wind: 0.3 }); await p.hud.dim(true, 0); void p.hud.dim(false, 900); await p.wait(1.4);
-  await p.say('hero', p.by('Look, a hole! The rain comes in there.', 'One tile is loose, says the notebook. That was many winters ago. I count three holes, and I begin with this one.')); mentor.hide();
+  await p.say('hero', p.by('Look, a hole! The rain comes in there.', 'Grandpa said that one tile is loose. That was many winters ago. I count three holes, and I begin with this one.')); mentor.hide();
   const seen = new Set<string>(); let go: () => void = () => {}; const ladder = new Promise<void>((r) => { go = r; });
   p.list = () => [{ id: 'ladder', icon: '🪜', label: 'Take the ladder', x: LADDER.x + 0.2, y: 0.8, z: 5.5, stand: [LADDER.x - 0.3, 6.0], next: true }, ...(seen.has('tiles') ? [] : [{ id: 'tiles', icon: '🧱', label: 'Lift one tile', x: 1.85, y: 0.9, z: 5.3, stand: [1.6, 5.95] as [number, number] }])];
   p.act = async (id) => { if (id === 'ladder') { go(); return; } seen.add(id); s.hero.hold('pick'); await p.wait(0.8); hear.thud(); s.hero.hold(null); await p.say('hero', p.by('Heavy! It is made of clay.', `Clay, burnt hard, about ${TILE_KG} kilograms each. I will pull them up with a bucket and a rope.`)); };
@@ -30,7 +30,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: RepairPlay) => void, ev
   for (;;) {
     let climb: () => void = () => {}; const now = new Promise<void>((r) => { climb = r; }); s.onMove = () => { tell(); }; tell(); s.hands('ladder');
     if (!tries) void p.think(p.by('Slide the ladder. How does it stand well?', 'Slide the foot of the ladder in or out. Then I climb.'));
-    p.help = () => ({ x: LADDER.x, z: 6, think: p.by('Not too close, not too far!', 'Too close to the wall, and it falls over backwards. Too far out, and the foot slides away.'), radio: 'Four steps up, one step out. Tamo says it every time.' }); p.put = { label: '🪜 Climb ▸', go: async () => climb() }; p.free(true); await now; s.hands('none'); p.begin(); tries++; sign.set(null);
+    p.help = () => ({ x: LADDER.x, z: 6, think: p.by('Not too close, not too far!', 'Too close to the wall, and it falls over backwards. Too far out, and the foot slides away.'), radio: 'Four steps up, one step out. Adam says it every time.' }); p.put = { label: '🪜 Climb ▸', go: async () => climb() }; p.free(true); await now; s.hands('none'); p.begin(); tries++; sign.set(null);
     const how = stands(s.out); if (tries === 1) ctx.noticed('logic', how === 'good');
     await s.walk(LADDER.x, 4.45 + s.out + 0.42, [LADDER.x, 4.4]);
     if (how === 'good') break; await s.over(0.6, (k) => { s.climb(k * 0.12); });

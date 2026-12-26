@@ -1,8 +1,10 @@
-/** Up in the glass room: the lamp stays dark, the map fits the island, and from here one can see right through the roof of the house. */
-import { choose } from '../stage/hands';
+/** Up in the glass room: the lamp stays dark, the map fits the island, and a cabinet asks for three numbers that only two people know. */
+import { LETTER, openLetter } from '../house/letter';
+import { openDrawing } from '../house/photo';
+import { rings } from '../stage/rings';
 import { hear } from '../stage/sound';
+import { did, note } from '../story/tale';
 import { ROOM, TOWER } from '../terrain/lighthouse';
-import { DUSK, LATE } from '../terrain/mood';
 import type { Spot2 } from '../terrain/places';
 import { loadIsland } from '../terrain/load';
 import { Chart } from './chart';
@@ -11,11 +13,13 @@ import { around, gap } from '../terrain/heading';
 import type { Outside } from './outside';
 import { CORE, out } from './places';
 
+/** Two big fish, five small ones and a boot. */
+export const CATCH = [2, 5, 1] as const;
 const PEAK: Spot2 = { x: 31, z: -76 };
 const Y = TOWER.top;
 export async function onTop(o: Outside): Promise<void> {
   const { isle, hud, ctx, narrow } = o, hero = isle.hero, film = isle.film, data = await loadIsland(), door = CORE + ROOM.r, floor = o.at(0, Y, 0).y, stand = (x: number, z: number, to: Spot2) => { const p = out(x, z); isle.put(p.x, p.z, Math.atan2(p.x - to.x, p.z - to.z), floor + 0.1); hero.face(to.x, to.z); }, lampAt = out(0, CORE);
-  isle.fence = null; hud.air.set({ wind: 0.35, sea: 0.45, birds: 0.3 }); stand(-0.5, CORE + 0.85, lampAt); isle.pal.free = false; { const d = out(0.7, CORE + 0.95); isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(lampAt.x, lampAt.z); }
+  hud.air.set({ wind: 0.35, sea: 0.45, birds: 0.3 }); stand(-0.5, CORE + 0.85, lampAt); isle.pal.free = false; { const d = out(0.7, CORE + 0.95); isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(lampAt.x, lampAt.z); }
 
   /* ---- click ---- */
   void film.shot({ eye: o.point(narrow ? -0.05 : 0.35, Y + 1.8, door + (narrow ? 1.2 : 0.85)), look: o.point(narrow ? -0.17 : 0, Y + 1.2, CORE), s: 0 }); void hud.dim(false, 1200); await o.wait(1.8);
@@ -35,12 +39,20 @@ export async function onTop(o: Outside): Promise<void> {
   await chart.read((p) => { const far = Math.hypot(p.x - eye[0], p.z - eye[2]); at(p, Math.min(3.4, Math.max(1.3, far / 48)), 1.3); hud.setPins([{ id: `see-${p.id}`, icon: p.icon, label: p.name, x: p.x, y: Math.max(0, isle.ground.land(p.x, p.z)) + 5, z: p.z }]); }, () => { hud.setPins([]); at(PEAK, 1.25, 1.8); });
   chart.end(); isle.pose = null; eye = behind; hud.mentor.hide();
 
-  /* ---- clouds ---- */
-  hud.air.set({ wind: 0.7, sea: 0.7, birds: 0 }); for (let k = 0; k < 1; k += 0.03) { isle.hour(LATE, DUSK, k); await o.wait(0.05); } isle.hour(DUSK); hear.thunder(); at(HOUSE_PLACE, 3.6, 2, true); await o.wait(2.2);
-  await o.say('Clouds! And our roof has holes!', 'Clouds again. And from here I can look right through our roof. Three holes. Last night I put pots under them.'); at(HOUSE_PLACE, 1.15, 1.4, true);
+  /* ---- the cabinet ---- */
+  await hud.dim(true, 400); stand(0.5, CORE + 0.9, lampAt); void film.shot({ eye: o.point(narrow ? 0.1 : 0.5, Y + 1.8, door + (narrow ? 1.2 : 0.85)), look: o.point(0.3, Y + 1.2, CORE), s: 0 }); await hud.dim(false, 400);
+  await o.say('A cabinet with three rings! It is locked.', 'And here is the cabinet with the electricity. Three rings with numbers, and no keyhole.'); let asked = false, tries = [0, 0, 0];
   for (;;) {
-    const what = await choose(o, 'hero', o.by('Soon it is dark. What do I do first?', 'One hour of daylight. The lamp, or the roof?'), [{ id: 'lamp' as const, icon: '💡', name: o.by('The lamp', 'Look for the fault in the lamp') }, { id: 'roof' as const, icon: '🏠', name: o.by('The roof', 'Close the roof') }]); if (what === 'roof') break;
-    hear.click(); await o.wait(0.6); hear.thunder(); await o.say('Too dark! I cannot see my hands.', 'And if I need three hours? Then I sit up here in the dark with a dead lamp, and down there it rains into my bed. No.', 'Again ▸'); hud.mentor.hide();
+    isle.pose = 'use'; const open = await rings(hud, asked ? o.by('What did we catch? The biggest first.', 'The first morning we fished, he and I. What did we catch? The biggest first.') : o.by('Three numbers. Which ones?', 'Three numbers. He could have written them down. He did not.'), CATCH, asked ? 'Think of the drawing' : 'Call Grandpa', tries); isle.pose = null; if (open) break;
+    if (asked) { if (did(ctx.tale(), 'drawing')) await openDrawing(hud.el); else await o.say('There is a drawing in my old room!', 'There is a drawing on the wall of our old room. "Me and Grandpa." I walked past it. What was on it?', o.by('Remember ▸', 'Close your eyes and remember ▸')); if (!did(ctx.tale(), 'drawing')) { ctx.tell(note(ctx.tale(), 'drawing')); await openDrawing(hud.el); } continue; }
+    asked = true; krrr(); await o.say('Grandpa, a lock with numbers!', 'Grandpa, there is a lock with numbers.'); await hud.mentor.say('tamo', o.by('Not on the radio! What did we catch on our first morning? The biggest first.', 'I will not say numbers on the radio. The first morning we fished, you and I. What did we catch? The biggest first.'), ['▸']); krrr();
   }
-  await o.say('First the roof. The light can wait!', `The light has waited for eleven years. It can wait one more night. The rain cannot. Come, ${ctx.dog}!`); hud.mentor.hide(); await hud.dim(true, 800);
+  ctx.noticed('logic', !asked); hear.creak(0.8); await o.wait(0.6); await o.say('Two big fish, five small ones, and a boot!', 'Two big fish, five small ones, and one boot. Click. In the cabinet lie a key, a folded riddle, and a letter.', o.by('The letter ▸', 'Open the letter ▸')); hud.mentor.hide(); await openLetter(hud.el, hud.mentor, LETTER, 'mira');
+
+  /* ---- a call ---- */
+  krrr(); await o.say('"Under the star that never moves." What is that?', '"Under the star that never moves." Grandma, what does that mean?'); await hud.mentor.say('mira', o.by('Ha! No, dear. You find that out yourself.', 'Ha! No, dear. This time you work it out yourself.'), ['▸']);
+  await hud.mentor.say('tamo', o.by('And is my lamp still working?', 'And tell me, is my lamp still working?'), ['▸']); hud.mentor.hide(); hear.click(); hud.word('click', o.at(0.35, Y + 1.7, CORE + 0.4)); await o.wait(1.2);
+  await hud.mentor.say('tamo', o.by('Hm. How strange. Very strange.', 'Hm. How strange. How very, very strange.'), ['▸']); await hud.mentor.say('mira', o.by('He is smiling! Sleep well, dear.', 'He is smiling. I can see it from here. Sleep well, dear. You are doing better than we did.'), ['▸']); krrr(); hud.mentor.hide(); await hud.dim(true, 800);
+
+  function krrr() { hear.hiss(); hud.word('krrr', isle.eyes.setY(isle.eyes.y + 0.4)); }
 }

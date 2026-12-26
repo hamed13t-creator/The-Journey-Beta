@@ -10,7 +10,10 @@ import { onward } from '../terrain/heading';
 import type { Spot2 } from '../terrain/places';
 import { WRECK, beam, onShip } from '../terrain/wreck';
 import { CORNERS, InkShip, quarters, type Corner } from './inkship';
+import { NEEDS } from './mending';
 import { mended } from './shore';
+import { samy } from './voyage';
+import { did } from '../story/tale';
 
 /** Where the boat lies on the sand, and the way from there up to the columns. */
 const BERTH = { x: 66.6, z: -146.1 }, SHORE: Spot2 = { x: 63.4, z: -140.6 };
@@ -24,7 +27,7 @@ export function toLookout(at: Spot2, low: boolean): Spot2[] {
 const TO_SUN = new THREE.Vector3(...LATE.from).normalize(), BIG = 1.5, CHAIN = 1.5;
 /** The boat in the small bay: her bow is on the sand, and a rope holds her at one of the posts. */
 export function moored(o: Outside): { bow: THREE.Vector3; post: THREE.Vector3; rope: Rope } {
-  const { isle } = o, boat = mended().furl(), rope = new Rope(14, 0.024), p = onShip(beam(0.48) * 0.94, 0.48 * WRECK.long), post = new THREE.Vector3(p.x, Math.max(0, isle.ground.land(p.x, p.z)) + 0.75, p.z); o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); isle.scene.add(boat.obj, rope.mesh); isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
+  const { isle } = o, boat = mended(!!NEEDS[o.ctx.tale().boat].hole).furl(), rope = new Rope(14, 0.024), p = onShip(beam(0.48) * 0.94, 0.48 * WRECK.long), post = new THREE.Vector3(p.x, Math.max(0, isle.ground.land(p.x, p.z)) + 0.75, p.z); o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); isle.scene.add(boat.obj, rope.mesh); if (did(o.ctx.tale(), 'home')) { const f = samy(); boat.obj.updateMatrixWorld(); f.at.copy(boat.obj.localToWorld(new THREE.Vector3(0, 0.06, 0.1))); f.heading = boat.obj.rotation.y; isle.scene.add(f.obj); const was = o.onTick; o.onTick = (dt) => { was(dt); f.update(dt, o.hud.stage.time); }; } isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
   return { bow: boat.obj.localToWorld(new THREE.Vector3(0, 0.72, 2.3)), post, rope };
 }
 /** Links of steel from the beam down to the ball, and the hook on which they hang. */
@@ -55,7 +58,7 @@ export async function upTheHill(o: Outside): Promise<void> {
 
   /* ---- ashore ---- */
   isle.hour(LATE); hud.air.set({ sea: 0.6, wind: 0.2, birds: 0.7 }); isle.put(SHORE.x, SHORE.z, 0.9); hero.face(tie.post.x, tie.post.z); isle.pal.put(SHORE.x + 1.3, SHORE.z + 0.7, 2.6); void film.shot(narrow ? { eye: [71.4, 4, -128], look: [64, 0.9, -144.4], s: 0 } : { eye: [70.6, 2.9, -135.4], look: [61.2, 0.7, -143], s: 0 }); void hud.dim(false, 1200); await o.wait(1.6);
-  await o.say('Somebody put posts here. Very practical!', 'Black old posts, half in the sand. So somebody had a pier here once. Very practical. I have lost one boat already, I will not lose this one too.'); hide();
+  await o.say('An old pier. But this time I land on the sand!', 'An old pier. Good. This time on the sand anyway.'); hide();
   await o.press('tie', '🪢', o.by('Tie the boat!', 'Tie the boat to a post'), async () => { isle.pose = 'use'; hear.rope(); await o.wait(0.7); tied = true; tie.rope.hang(tie.bow, tie.post, 0.22); isle.pose = null; hear.creak(0.4); return true; }); o.well(); await o.wait(0.5); hear.bark(2); void isle.pal.show(56, -132, 5);
   o.think(o.by(`Up there it shone! Come, ${name}!`, `Up there it shone, over the hill. ${name} is already on the way.`), 3.6); look(UPHILL[1]); film.release(1.5);
   o.passing('crag', { x: 50, z: -133.5 }, 5, 'What a funny curved rock!', `${name} barks at that curved rock over there. It is only a rock. The mountain has bent it like a wave.`, () => { hear.bark(2); dog.joy(1); }); o.passing('flat', { x: 30, z: -153 }, 5, 'Look! Stones up there!', 'The hill is flat on top. No hill is that flat by itself.');
@@ -73,7 +76,7 @@ export async function upTheHill(o: Outside): Promise<void> {
     const pins = [{ id: 'ball', icon: '🪩', label: 'Look at the star ball', x: hung.at.x, y: hung.at.y - 0.1, z: hung.at.z }, { id: 'chain', icon: '⛓️', label: 'Look at the chain', x: columns.nail.x, y: columns.nail.y - 0.15, z: columns.nail.z }, { id: 'stones', icon: '🏛️', label: 'Look at the old columns', x: C.x + 1.55, y: F + 0.9, z: C.z - 2.9 }].filter((p) => !seen.has(p.id));
     const id = await o.signs(pins, o.by('I look at everything!', 'I look at everything from near.')); seen.add(id); await LOOK[id](); hide(); wide(); await o.wait(1);
   }
-  await o.say('They hung it here for us. But why here?', 'So they hung it here themselves, and turned it to the tower. Whoever repairs the light gets an answer, and comes here. But why here? What is here?'); hide();
+  await o.say('They hung it here for me. They knew it!', 'They hung it here. For me. They knew the whole time.'); hide();
   // the dog has found an arrow
   const a: Spot2 = { x: C.x + 3.7, z: C.z - 0.9 }; isle.pal.free = false; dog.put(a.x - 1.2, a.z + 0.7, 0, F); dog.face(a.x, a.z); void film.shot({ eye: [a.x - 1.5, F + 2.1, a.z + (narrow ? 3.2 : 2.5)], look: [a.x + 0.3, F + (narrow ? -0.4 : 0.1), a.z], s: 1.4 }); await o.wait(1.1); hear.bark(3); hud.word('WOOF!', new THREE.Vector3(dog.at.x, F + 0.95, dog.at.z), { big: true }); dog.joy(1); await o.wait(0.7);
   await o.say('Shells! An arrow!', 'White shells, up here, so far from the beach. No bird does that. It is an arrow, and it points at the old steps.'); hide(); isle.pal.free = true; look({ x: 15, z: -165.8 }); film.release(1.4);
@@ -87,6 +90,6 @@ export async function upTheHill(o: Outside): Promise<void> {
   while (left.size) { const c = (await o.signs([...left].map((id) => { const p = InkShip.corner(id, wreck.foot); return { id, icon: '✏️', label: { stern: 'The post on the beach', left: 'The post on the near side', bow: 'The post in the deepest water', right: 'The post on the far side' }[id], x: p.x, y: p.y, z: p.z }; }), o.by('From post to post! Tap the pencils!', 'In my head I pull a line from post to post, once around.'))) as Corner; left.delete(c); hear.click(); await to(c); }
   for (const q of [0, 1, 2, 3]) await quarter(q, false);
   await o.wait(0.5); hear.howl(0.4); hud.air.set({ sea: 0.9, wind: 0.6, birds: 0.2 }); for (let k = 0; k <= 1; k += 0.012) { ink.rise(k); if (Math.round(k / 0.012) % 9 === 0) hear.star(2 + Math.round(k * 9), 0.7); await o.wait(0.045); } ink.rise(1); await o.wait(0.6); hear.bark(3); dog.joy(1.5);
-  await o.say('A ship! It is a big old ship!', 'A ship. Not a pier: ribs. A whole ship lies there in the sand, and I was standing in the middle of her and saw only wood.'); await o.say('And I tied our boat to her!', 'From near it is only wood, and from far it is a ship. And I have tied our boat to her ribs. Forgive me, old lady.'); hide(); for (let k = 0; k <= 1; k += 0.05) { ink.fade(k); await o.wait(0.05); } ink.fade(1);
-  await o.say(`Down to her, ${name}! Before it gets dark!`, `They did not want to show us stones. They wanted us to stand here and look down. Come, ${name}, before it gets dark.`); hide(); await hud.dim(true, 900); hung.dispose();
+  await o.say('That is not a pier! It is a ship!', "That's not a pier. ... That's a ship. And I have tied our boat to her ribs."); hide(); for (let k = 0; k <= 1; k += 0.05) { ink.fade(k); await o.wait(0.05); } ink.fade(1);
+  await hud.dim(true, 900); hung.dispose();
 }

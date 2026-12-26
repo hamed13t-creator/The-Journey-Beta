@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Play, type Doable, type PlayCtx } from '../../stage/play';
 import { hear } from '../../stage/sound';
-import type { RepairPlay } from '..';
+import type { Place } from '../../stage/place';
 import { TURNS } from './beams';
 import { follow, type TowerPlay } from './climb';
 import { FLOORS, STAIR, TOP, at, spot } from './plan';
@@ -14,7 +14,7 @@ const DOOR: [number, number] = spot(300, 1.45), FOOT = spot(STAIR.from, STAIR.r)
 const AIR = [0.5, 0.28, 1], SONG = ['huuuu', 'hiiii', 'HOOOOO'];
 
 /** `fresh` = the lamp burns with the bulb of the second day. */
-export async function visitTower(ctx: PlayCtx, onOpen: (p: RepairPlay) => void, fresh = false): Promise<void> {
+export async function visitTower(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, fresh = false): Promise<void> {
   const s = new Shaft(ctx.look), p: TowerPlay = new Play(ctx, s, 'wood'), { mentor } = p.hud; onOpen(p); await p.hud.dim(true, 0);
   s.finished(fresh); s.watched = true; s.stand(0, 300, 1.45, 2.4); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
   let leave: () => void = () => {}, blown = 0, night = false; const over = new Promise<void>((r) => { leave = r; });

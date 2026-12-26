@@ -40,7 +40,6 @@ export const fitsNext = (post: number, set: number): Post => (post === POSTS[set
 export const CRACK = 268;
 /** How strongly the ribbon flies at this distance from the crack (0..1). */
 export const draught = (metres: number) => Math.max(0, Math.min(1, 1.15 - metres / 1.9)) ** 1.5;
-export const NEAR = 0.75;
 /** The tone of a bottle, compared with an empty one: half the air sings higher (one over the root of the air that is left). */
 export const tone = (air: number) => 1 / Math.sqrt(air);
 export type Filler = 'cloth' | 'sand' | 'mortar';

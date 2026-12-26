@@ -24,22 +24,22 @@ export const FUELS: { id: Fuel; name: string; icon: string }[] = [
 export type Hand = PotId | Hold | 'mattress' | 'kettle' | null;
 export type Kettle = 'empty' | 'rain' | 'heating' | 'small' | 'rolling' | 'safe';
 export type Beat = 'needs' | 'asleep';
-/** The kitchen window: the storm opens it; the hero saw that it does not stay shut; a rope holds it. */
-export type Pane = 'loose' | 'stuck' | 'tied';
-/** The way down to the store: a carpet lies on it; the hatch can be seen; it was opened. */
-export type Below = 'carpet' | 'hatch' | 'open';
+/** The kitchen window: the storm opens it; something holds it. */
+export type Pane = 'loose' | 'held';
 
 export interface Night {
-  window: Pane; /** What did not hold it. */ tried: Hold[]; below: Below; /** The locked door in the store was found. */ door: boolean;
+  window: Pane; /** What holds it now. */ by: Hold | null; /** What did not hold it. */ tried: Hold[]; /** Something stands under the handle of the broken front door. */ door: boolean;
   pots: Placed; hand: Hand; bed: [number, number] | null;
   /** Where the mattress was put down although it is no good place to sleep: it waits there. */
   left: [number, number] | null;
-  stove: Fuel[]; fire: boolean; kettle: Kettle; drunk: boolean; lentils: boolean; cups: number; eaten: boolean;
+  stove: Fuel[]; fire: boolean; kettle: Kettle; drunk: boolean; lentils: boolean; /** Bad food that was thrown away. */ bad: Food[]; cups: number; eaten: boolean;
   beat: Beat;
 }
-export const newNight = (): Night => ({ window: 'loose', tried: [], below: 'carpet', door: false, pots: {}, hand: null, bed: null, left: null, stove: [], fire: false, kettle: 'empty', drunk: false, lentils: false, cups: 0, eaten: false, beat: 'needs' });
+export const newNight = (): Night => ({ window: 'loose', by: null, tried: [], door: false, pots: {}, hand: null, bed: null, left: null, stove: [], fire: false, kettle: 'empty', drunk: false, lentils: false, bad: [], cups: 0, eaten: false, beat: 'needs' });
 
-export const met = (n: Night): Record<Need, boolean> => ({ window: n.window === 'tied', drops: allCaught(n.pots), warm: n.fire, food: n.drunk && n.eaten, bed: !!n.bed });
+/** The wind is out of the house. */
+export const calm = (n: Night) => n.window === 'held' && n.door;
+export const met = (n: Night): Record<Need, boolean> => ({ window: calm(n), drops: allCaught(n.pots), warm: n.fire, food: n.drunk && n.eaten, bed: !!n.bed });
 export const allMet = (n: Night) => Object.values(met(n)).every(Boolean);
 
 /* ---- a dry corner ---- */
@@ -76,16 +76,22 @@ export function soup(stage: Stage, cups: number): Soup {
   return k < 0.5 ? 'dry' : k < 0.9 ? 'thick' : k <= 1.15 ? 'good' : 'thin';
 }
 
-/** What to do next: one thing after the other, because each makes the next one possible (no fire burns in the wind). */
-export type Task = 'window' | 'pots' | 'fire' | 'fill' | 'boil' | 'drink' | 'store' | 'cook' | 'mattress';
+/** The shelf in the kitchen after eleven years. A lid that bulges: throw it away (cdc.gov/botulism). Dry lentils and beans sealed without air keep 10 years or more (extension.usu.edu); beans need a night in water before they are cooked. */
+export type Food = 'lentils' | 'jar' | 'flour' | 'beans';
+export const FOODS: { id: Food; icon: string; name: string }[] = [{ id: 'jar', icon: '🥫', name: 'The tin with the round lid' }, { id: 'flour', icon: '🌾', name: 'The bag of flour' }, { id: 'lentils', icon: '🫙', name: 'The closed jar of lentils' }, { id: 'beans', icon: '🫘', name: 'The dry beans' }];
+
+/** What helps most now. The player may do the things in another order, or leave them. */
+export type Task = 'window' | 'pots' | 'fire' | 'fill' | 'boil' | 'drink' | 'shelf' | 'cook' | 'mattress';
 export function nextTask(n: Night): Task | null {
-  if (n.window !== 'tied') return 'window';
+  if (!calm(n)) return 'window';
   if (!allCaught(n.pots)) return 'pots';
   if (!n.fire) return 'fire';
   if (!n.drunk) return n.kettle === 'empty' ? 'fill' : n.kettle === 'safe' ? 'drink' : 'boil';
-  if (!n.eaten) return n.lentils && n.door ? 'cook' : 'store';
+  if (!n.eaten) return n.lentils ? 'cook' : 'shelf';
   return n.bed ? null : 'mattress';
 }
+/** Sleep with the storm in the kitchen or without a fire: that is a bad night. */
+export const badNight = (n: Night) => !calm(n) || !n.fire;
 /** The drip that has no pot yet. */
 export const openDrip = (n: Night): DripId | null => DRIPS.find((d) => !Object.values(n.pots).includes(d.id))?.id ?? null;
 
@@ -99,9 +105,7 @@ export function cleanNight(raw: unknown): Night {
   n.fire = o.fire === true; if (n.fire) n.stove = ['grass', 'sticks', 'log'];
   if (o.kettle === 'safe' || o.drunk === true) n.kettle = 'safe'; else if (typeof o.kettle === 'string' && o.kettle !== 'empty') n.kettle = 'rain';
   n.drunk = o.drunk === true; n.eaten = o.eaten === true;
-  // an earlier version had no window and no store: whoever was already further has them behind them
-  n.window = o.window === 'tied' || (o.window === undefined && (Object.keys(n.pots).length > 0 || n.fire)) ? 'tied' : o.window === 'stuck' ? 'stuck' : 'loose';
-  n.below = n.eaten || o.below === 'open' ? 'open' : o.below === 'hatch' ? 'hatch' : 'carpet'; n.lentils = n.eaten || (n.below === 'open' && o.lentils === true); n.door = n.below === 'open' && (o.door === true || n.eaten);
-  if (allMet(n) && o.beat === 'asleep') n.beat = 'asleep';
+  n.window = o.window === 'held' || o.window === 'tied' ? 'held' : 'loose'; n.by = n.window === 'held' ? (['stool', 'broom', 'rope', 'table', 'nails'] as Hold[]).find((x) => x === o.by) ?? 'rope' : null; n.door = o.door === true || o.window === 'tied';
+  n.lentils = n.eaten || o.lentils === true; if (n.bed && o.beat === 'asleep') n.beat = 'asleep';
   return n;
 }

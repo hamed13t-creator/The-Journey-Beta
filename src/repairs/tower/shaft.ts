@@ -7,7 +7,6 @@ import { beam, glow } from '../../stage/light';
 import { Mason } from '../../stage/mason';
 import { AFTERNOON, Outdoors, chance, meadow, type Dusk } from '../../stage/outdoors';
 import { ease } from '../../stage/stage';
-import { lampPart } from '../port/yard';
 import { BigLamp, FarGlow, nightStars } from './beams';
 import { Cupboard } from './cupboard';
 import { WINDOWS, buildTower, crack, furniture, glassRoom, shell, wallAt } from './masonry';
@@ -32,12 +31,12 @@ function plants(): Spot[] {
 export type Hands = 'none' | 'climb';
 
 export class Shaft extends Outdoors {
-  level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly parts = lampPart(); readonly boards = grp(); readonly coat: THREE.Mesh<THREE.PlaneGeometry>; readonly bottles: THREE.Group[] = []; readonly power = grp();
+  level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly boards = grp(); readonly coat: THREE.Mesh<THREE.PlaneGeometry>; readonly bottles: THREE.Group[] = []; readonly power = grp();
   /** 0 = afternoon, 1 = night. How much salt and soot is on every pane (0..1). How hard the wind blows through the crack. */
   late = 0; readonly dirt: number[] = Array.from({ length: 7 }, () => 1); open = 1; gust = 0.5; ribbonOn = false; lanternOn = false;
   onMeet: () => void = () => {}; shower = false; /** Somebody looks that way: only then something far off meets the light. */ watched = false;
   private stairs: { storey: number; u: number; moving: number; down: boolean } | null = null; touching: Hands = 'none'; push = 0;
-  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false, part: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
+  private stars = nightStars(); private shell = shell(); private trial = new THREE.Group(); private made = new THREE.Group(); private fill: THREE.Mesh; private crackLight: THREE.Mesh; private rays: THREE.Mesh[]; private ribbon: THREE.Mesh<THREE.PlaneGeometry>; private panes: THREE.Mesh<THREE.BufferGeometry>; private lantern = new THREE.PointLight('#FFBE74', 0, 9, 1.2); private lanternGlow = glow('#FFBE74', 0.6, 0); private done = { boards: false }; private shownDirt = ''; private lastWay = 0; private line: THREE.Mesh; private front: THREE.Group; private seen = 1; private folded = false;
 
   constructor(look: Look) {
     super(look, { half: { w: 3.2, d: 3.2 }, yaw: 0.1, pitch: 0.17, dist: 7.6, y: 1.15, x: [-0.6, 0.6], z: [-0.4, 0.4], fov: [32, 46] }, { hour: { ...AFTERNOON, top: '#4C8AB8', low: '#C4DDE6', from: [-8, 9, 7], sunK: 3.1 }, height, plants: plants(), sea: SHORE, paint: (x, z) => { const h = height(x, z); return h < SEA + 0.7 && z < SHORE + 9 ? new THREE.Color('#D9C391') : meadow((a, b) => Math.max(0, 1 - Math.abs(a) * 0.8) * (b > 2 && b < 9 ? 0.9 : 0) + Math.max(0, 1.3 - (Math.hypot(a, b) - 2.6) * 1.2))(x, z); } });
@@ -50,7 +49,7 @@ export class Shaft extends Outdoors {
     // an old sea chart hangs over the crack: only its lower end moves
     const cg = new THREE.PlaneGeometry(0.95, 1.5, 8, 14); cg.translate(0, -0.75, 0); cg.userData.own = true; this.coat = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ map: chart(), side: THREE.DoubleSide, roughness: 0.95 })); this.coat.applyMatrix4(wallAt(CRACK, R - 0.13, FLOORS[1] + 2.15)); this.coat.rotateY(Math.PI); this.coat.castShadow = true; s.add(this.coat);
     // four boards from the workshop, the new lamp, three bottles, the ribbon
-    for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); this.parts.scale.setScalar(1.7); this.lay(this.parts, 'part', 0, 0.3); s.add(this.boards, this.parts);
+    for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); s.add(this.boards);
     const [tx, tz] = at('trunk'); [[0.06, 0.2, 0.5], [0.075, 0.28, 0.45], [0.1, 0.36, 0]].forEach(([r, tall, water], i) => { const b = bottle(r, tall, water); bake(b); b.position.set(tx - 0.16 + (i - 1) * 0.03, FLOORS[1] + 0.48, tz + (i - 1) * -0.17); this.bottles.push(b); t.front.add(b); });
     const rg = new THREE.PlaneGeometry(0.8, 0.06, 16, 1); rg.userData.own = true; this.ribbon = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#C4553A', side: THREE.DoubleSide, roughness: 0.8 })); this.ribbon.visible = false; this.ribbon.frustumCulled = false; s.add(this.ribbon);
     own(t.front); this.electric(); s.add(this.power); this.panes = panes(); s.add(this.panes);
@@ -73,7 +72,7 @@ export class Shaft extends Outdoors {
   set soiled(k: number) { this.soil.visible = k > 0.01; this.soil.material.opacity = k; }
   readonly bucket = pail();
   /** The lamp room as it is on the second morning: stairs and wall in order, the panel on the railing, a cupboard, and a bucket of water. */
-  secondDay() { this.took(); this.done.part = true; this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.power.visible = this.cupboard.obj.visible = true; const [x, z] = spot(24, 1.35); this.bucket.position.set(x, FLOORS[2], z); this.scene.add(this.bucket); }
+  secondDay() { this.took(); this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.power.visible = this.cupboard.obj.visible = true; const [x, z] = spot(24, 1.35); this.bucket.position.set(x, FLOORS[2], z); this.scene.add(this.bucket); }
 
   /* ---------- floors and stairs ---------- */
   protected solidRects() { return this.stairs ? [] : solids(this.level, this.done); }
@@ -119,7 +118,7 @@ export class Shaft extends Outdoors {
   close(k: number) { this.open = 1 - k; this.fill.visible = k > 0.01; this.fill.scale.y = Math.max(0.01, k); this.line.visible = k < 1; }
 
   /* ---------- the lamp ---------- */
-  mount() { this.done.part = true; this.lamp.old.visible = false; this.lamp.lens.visible = true; this.parts.visible = false; }
+  mount() { this.lamp.old.visible = false; this.lamp.lens.visible = true; }
   /** Everything is repaired: steps, wall, lamp and glass. `fresh` = with a new bulb out of the old box, and wires that somebody has laid in a ring. */
   finished(fresh = false) { this.took(); this.steps(4); this.close(1); this.gust = 0; this.coat.visible = false; this.mount(); this.power.visible = true; this.dirt.fill(0); if (fresh) { this.lamp.screwIn(); this.cupboard.obj.visible = true; this.cupboard.tidy(); } }
   outside(on: boolean) { this.shell.visible = on; }

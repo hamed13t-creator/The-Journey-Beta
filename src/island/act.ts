@@ -54,16 +54,3 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
   });
 }
 
-/** Tap things in the scene, one by one (carry, twist, open). Each says its name; done when `need` of them are used. */
-export function tapAll(m: Mentor, who: Who, text: string, things: [string, string][], need = things.length): Promise<string[]> {
-  return new Promise((done) => {
-    const got: string[] = [];
-    const row = h('div.task-choices.three');
-    for (const [e, name] of things) row.append(h('button.task-choice.big', { type: 'button', 'data-tap': name, onclick: (ev: Event) => {
-      const b = ev.currentTarget as HTMLButtonElement; if (b.disabled) return;
-      b.disabled = true; got.push(name); sfx.tap(); m.speak(name, who);
-      if (got.length === need) { row.querySelectorAll('button').forEach((x) => { x.disabled = true; }); setTimeout(() => done(got), 450); }
-    } }, h('span', e), ' ', name));
-    m.say(who, text, [], h('div.mt-extra.col', row));
-  });
-}

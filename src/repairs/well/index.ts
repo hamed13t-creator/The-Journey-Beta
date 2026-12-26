@@ -5,13 +5,13 @@ import { sfx } from '../../island/sfx';
 import { Gauge, choose, holdUntil } from '../../stage/hands';
 import { Play, type PlayCtx } from '../../stage/play';
 import { hear } from '../../stage/sound';
-import type { RepairPlay } from '..';
+import type { Place } from '../../stage/place';
 import { BUCKETS, DAY, DEEP, DIP, NOTED, OVER, ROPE_MAX, bucketsFor, fallen, gap, litresFor, reaches, splashAfter, waterAt, weight, ARMS, type BucketId } from './rules';
 import { PULL, WELL, WHEEL, WellYard } from './yard';
 
 const m = (n: number) => `${Math.round(n * 10) / 10} m`;
 
-export async function playWell(ctx: PlayCtx, onOpen: (p: RepairPlay) => void): Promise<boolean> {
+export async function playWell(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<boolean> {
   const s = new WellYard(ctx.look), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
   const DOWN = { x: WELL.x, y: WELL.rim - 0.2, z: WELL.z, dist: 2.5, yaw: 0.25, pitch: 1.2 }, SIDE = { x: 0.25, y: 1.15, z: -0.2, dist: 5.4, yaw: 0.62, pitch: 0.2 }, DEEP_IN = { x: WELL.x - 0.1, y: WELL.rim - DEEP, z: WELL.z, dist: 4.3, yaw: 0.4, pitch: 1.47, tall: { dist: 3 } };
   const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rim = at(WELL.x, 1.2, WELL.z);

@@ -32,18 +32,24 @@ function home(): THREE.Object3D {
   add(BOX(1.3, 0.06, 0.24), dark, -3.0, 2.05, -1.84, g); for (let i = 0; i < 9; i++) add(BOX(0.08, 0.3 + (i % 3) * 0.05, 0.18), M(['#7A3B2E', '#2F5D62', '#8A6A34', '#4B5B3A'][i % 4]), -3.5 + i * 0.1, 2.25, -1.84, g); add(TOR(0.24, 0.035, 8, 24), dark, 3.0, 2.0, -1.92, g); add(CYL(0.22, 0.22, 0.02, 24), M('#F1E2BC'), 3.0, 2.0, -1.93, g).rotation.x = Math.PI / 2;
   return bake(g);
 }
-/** The star ball as Mira tells it: small mirrors on a ball. */
-export function starBall(r = 0.16): THREE.Object3D {
-  const g = grp(); add(SPH(r * 0.93, 16, 12), M('#5E6B74'), 0, 0, 0, g);
-  for (let i = 1; i < 9; i++) { const p = (i / 9) * Math.PI, n = Math.max(3, Math.round(Math.sin(p) * 15)); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i, t = add(BOX(r * 0.33, r * 0.33, 0.012), M((i + k) % 3 ? ((i * k) % 4 ? '#DCEBF0' : '#F6D58A') : '#A9C7D2'), Math.sin(p) * Math.cos(a) * r, Math.cos(p) * r, Math.sin(p) * Math.sin(a) * r, g); t.lookAt(t.position.x * 3, t.position.y * 3, t.position.z * 3); } }
-  return bake(g);
+/** The iron box: black, with bands and a lock. */
+function ironBox(): THREE.Object3D { const g = grp(), iron = M('#3E444A'), band = M('#6A727A'); add(RB(0.34, 0.2, 0.22, 0.015), iron, 0, 0, 0, g); for (const x of [-0.11, 0.11]) add(BOX(0.03, 0.212, 0.232), band, x, 0, 0, g); add(BOX(0.35, 0.012, 0.23), band, 0, 0.04, 0, g); add(BOX(0.05, 0.07, 0.02), M('#B08A3C'), 0, 0.03, 0.115, g); return bake(g); }
+/** The end of the pier in the early morning: planks, posts, and the mast of the boat behind them. */
+function pier(): THREE.Object3D {
+  const g = grp(), wood = M('#9A7350'), dark = M('#5E4330'); for (let i = -7; i <= 7; i++) add(BOX(0.38, 0.06, 3), wood, i * 0.4, -0.03, 0, g); for (const x of [-2.2, 2.3]) { add(CYL(0.12, 0.13, 1.1, 10), dark, x, 0.45, -1.2, g); add(TOR(0.15, 0.03, 6, 16), M('#E2CDA0'), x, 0.8, -1.2, g).rotation.x = Math.PI / 2; }
+  add(CYL(0.05, 0.07, 4, 8), dark, 1.5, 2, -2, g); add(BOX(1.3, 2.3, 0.03), M('#F3E8CC'), 0.8, 2.1, -2.05, g); return bake(g);
 }
+const lantern = () => { const g = grp(); add(CYL(0.05, 0.06, 0.03, 10), M('#3E444A'), 0, -0.07, 0, g); add(CYL(0.04, 0.04, 0.12, 10), M('#FFD98A'), 0, 0, 0, g); add(CYL(0.02, 0.055, 0.04, 10), M('#3E444A'), 0, 0.08, 0, g); return bake(g); };
 
 /** Every picture leaves its upper left side to the words: people stand to the right of it or below it. */
 export const PICTURES: ((hero: Look) => Picture)[] = [
   (hero) => picture(30, 44, [0.3, 1.75, 4.9], [0, 1.42, 0], { back: 'glow', a: '#7FB4BF', b: '#FFE2A6', x: 0.5, y: 0.45 }, [person(TAMO, TALL.tamo, -1.2, 0.05, 1.0, 'talk'), person(MIRA, TALL.mira, -0.35, -0.8, 0.35), person(hero, TALL.hero, 1.3, 0.5, -1.45), person(lookOf('cousin'), TALL.cousin, 0.78, -0.72, -0.75), Actor.dog().put(1.98, -0.55, -1.2)], [home()]),
-  () => { const ball = starBall(0.13), hang = grp(); add(CYL(0.004, 0.004, 1.2, 4), M('#14222A'), 0, 0.7, 0, hang); hang.add(ball); hang.position.set(0.15, 1.42, 0.3); return picture(24, 34, [0.1, 1.5, 2.7], [0, 1.4, 0], { back: 'dots', a: '#F3DDA9', b: '#E9B96A', x: 0.5, y: 0.5 }, [person(MIRA, TALL.mira, 0.52, 0, -0.35, 'talk')], [hang], (t) => { ball.rotation.y = t * 0.8; hang.rotation.z = Math.sin(t * 1.3) * 0.05; }); },
+  () => { const box = ironBox(); box.position.set(0.1, 1.38, 0.3); return picture(24, 34, [0.1, 1.5, 2.7], [0, 1.4, 0], { back: 'dots', a: '#F3DDA9', b: '#E9B96A', x: 0.5, y: 0.5 }, [person(MIRA, TALL.mira, 0.52, 0, -0.35, 'talk')], [box], (t) => { box.rotation.y = 0.4 + Math.sin(t * 0.6) * 0.25; }); },
   () => picture(33, 24, [0.1, 1.3, 2.7], [0.05, 1.62, 0], { back: 'speed', a: '#CFE0E2', b: '#17303A', x: 0.5, y: 0.35 }, [person(lookOf('cousin'), TALL.cousin, 0, 0, 0.75, 'run')]),
   (hero) => { const d = Actor.dog().put(0.84, 0.3, -0.2, 0.72), crate = grp(); d.joy(99); add(BOX(0.62, 0.72, 0.8), M('#A8794E'), 0, 0.36, 0, crate); for (const y of [0.06, 0.66]) add(BOX(0.66, 0.1, 0.84), M('#6E4B30'), 0, y, 0, crate); crate.position.set(0.84, 0, 0.3); const p = picture(30, 26, [0.35, 1.0, 3.3], [0.45, 1.36, 0], { back: 'rays', a: '#F2BD6D', b: '#F9DE9A', x: 0.55, y: 0.5 }, [person(hero, TALL.hero, 0.16, 0, 0.15, 'idle'), d], [bake(crate)]); p.camera.userData.shift = 0.12; return p; },
   () => picture(15, 24, [0.1, 1.55, 3.0], [0.02, 1.54, 0], { back: 'dots', a: '#2F7480', b: '#1F525C', x: 0.5, y: 0.5 }, [person(TAMO, TALL.tamo, 0.06, 0, 0.95), person(MIRA, TALL.mira, 0.5, 0.05, -0.95)]),
+];
+export const HARBOUR: ((hero: Look) => Picture)[] = [
+  (hero) => picture(30, 44, [0.2, 1.6, 4.8], [0.1, 1.35, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.35, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, -0.5, 0, 0.9, 'talk'), person(hero, TALL.hero, 0.75, 0, -0.9), Actor.dog().put(1.5, 0.3, -0.9)], [pier()]),
+  () => { const l = lantern(); l.position.set(-0.2, 1.22, 0.5); return picture(22, 26, [0.05, 1.5, 2.8], [0, 1.42, 0], { back: 'glow', a: '#4F7F92', b: '#F9DE9A', x: 0.4, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, 0.25, 0, -0.55, 'use')], [l]); },
 ];

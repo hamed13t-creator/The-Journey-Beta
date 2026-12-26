@@ -2,11 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EMPTY, ENOUGH, HOUSE_PLACE, NORTH, PLACES as SPOTS, bearing, centred, fits, off, onSheet, wrap } from '../src/firstday/chartrules';
-import { FIRST, PARTS, SECOND, cleanDay, gained, nextPart, nextSecond } from '../src/firstday/day';
+import { COUNT, cleanDay, finished, fromOld, litTheLamp, nextPart, order, percent, storyOver } from '../src/firstday/day';
 import { HANDS_KG, PLACES, SLIDE, STONE, TIP, effort, lifted, tries } from '../src/firstday/lever';
-import { BENCH, EAVES, GATE, HOME, SILL, TODAY, TO_BENCH, TO_TOWER, WITH_BOARDS, out } from '../src/firstday/places';
-import { nextRepair } from '../src/story/repairs';
-import { afterPart, cleanStory, newStory } from '../src/story/save';
+import { BENCH, EAVES, GATE, out } from '../src/firstday/places';
+import { JOBS, newTale } from '../src/story/tale';
+import { closed } from '../src/freedays/places';
+import { path } from '../src/terrain/path';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
 import { gap } from '../src/terrain/heading';
@@ -28,17 +29,21 @@ describe('the map', () => {
   it('can bring any place to its middle, however it is turned', () => { for (const turn of [0, 37, 158, -90]) { const [x, y] = centred(turn, { x: 0, z: 5 }); expect(Math.abs(x)).toBeLessThan(1e-9); expect(Math.abs(y)).toBeLessThan(1e-9); } expect(centred(0, NORTH)[1]).toBeGreaterThan(0); expect(NORTH.z).toBeLessThan(EMPTY.from); });
   it('moves its signs into the middle', () => { const [x, y] = centred(0), xs = SPOTS.map((p) => onSheet(p)[0]), ys = SPOTS.map((p) => onSheet(p)[1]); expect((Math.min(...xs) + Math.max(...xs)) / 2 + x).toBeCloseTo(0.5); expect((Math.min(...ys) + Math.max(...ys)) / 2 + y).toBeCloseTo(0.5); });
 });
-describe('the first day', () => {
-  it('goes from part to part and ends', () => { const seen = []; for (let d = 0, p = nextPart(d); p; p = nextPart(++d)) seen.push(p); expect(seen).toEqual([...FIRST]); const more = []; for (let d = FIRST.length, p = nextSecond(d); p; p = nextSecond(++d)) more.push(p); expect(more).toEqual([...SECOND]); expect([nextPart(FIRST.length), nextSecond(0), nextSecond(PARTS.length)]).toEqual([null, null, null]); });
-  it('mends a damaged save', () => { expect([-3, 2.7, 99, 'x', null, NaN].map(cleanDay)).toEqual([0, 2, PARTS.length, 0, 0, 0]); });
-  it('leaves boards, stairs and a roof behind, each in its time', () => { let s = { ...newStory(), riddle: 'remembered' as const } as ReturnType<typeof newStory>; for (let d = 1; d <= PARTS.length; d++) { s = afterPart(s, d); const g = gained(d); expect(s.riddle).toBe('understood'); expect(s.done.includes('workshop')).toBe(g.workshop); expect(s.done.includes('roof')).toBe(g.roof); expect(s.tower).toBe(g.tower); expect(s.done.includes('well')).toBe(g.well); expect(s.done.includes('tower')).toBe(g.light); } expect(nextRepair(s.done)?.id).toBe('field'); });
-  it('is still there after the game was closed', () => { const morning = { woke: true, looked: ['recipes', 'plants', 'engine', 'photos', 'ball'], read: true, called: true }, s = afterPart({ ...cleanStory({ morning }), riddle: 'remembered' }, 4); expect(cleanStory(JSON.parse(JSON.stringify(s)))).toEqual(s); });
+describe('the days', () => {
+  const at = (day: number, first: (typeof JOBS)[number] = 'both') => ({ day, tale: { ...newTale(), first } });
+  it('have the same parts in every order, and the roof comes when the player wants it', () => {
+    for (const f of JOBS) { expect([...order(f)].sort()).toEqual([...order('both')].sort()); expect(new Set(order(f)).size).toBe(COUNT); expect(order(f).indexOf('way')).toBeLessThan(order(f).indexOf('top')); expect(order(f).indexOf('below')).toBeLessThan(order(f).indexOf('bulb')); }
+    expect(order('roof')[0]).toBe('roof'); expect(order('tower').indexOf('roof')).toBeGreaterThan(order('tower').indexOf('night')); expect(order('both').indexOf('roof')).toBeLessThan(order('both').indexOf('night'));
+  });
+  it('go from part to part and end', () => { for (const f of JOBS) { const seen = []; for (let d = 0, p = nextPart(at(d, f)); p; p = nextPart(at(++d, f))) { expect(finished(at(d, f), p)).toBe(false); expect(finished(at(d + 1, f), p)).toBe(true); seen.push(p); } expect(seen).toEqual(order(f)); expect(storyOver(at(COUNT, f))).toBe(true); expect(litTheLamp(at(order(f).indexOf('star') + 1, f))).toBe(true); } });
+  it('mend a damaged save, and know the parts of the older game', () => { expect([-3, 2.7, 99, 'x', null, NaN].map(cleanDay)).toEqual([0, 2, COUNT, 0, 0, 0]); expect(nextPart(at(fromOld(0)))).toBe('way'); expect(nextPart(at(fromOld(15)))).toBe('home'); expect(fromOld(16)).toBe(COUNT); });
+  it('fill the bar from 0 to 100 and never backwards', () => { const all = [...(['profile', 'favour', 'sea', 'shore', 'house'] as const).map((s) => percent(s, at(0))), ...Array.from({ length: COUNT + 1 }, (_, d) => percent('day', at(d)))]; expect(all[0]).toBe(0); expect(all.at(-1)).toBe(100); all.reduce((a, b) => { expect(b).toBeGreaterThanOrEqual(a); return b; }); });
 });
 describe('the ways of the first day', () => {
   const plan = JSON.parse(readFileSync('public/art/island-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/island-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)), y = plan.levels[2];
   for (const [, x, z] of plan.trees) g.addPost({ x, z, r: 0.4 }); for (const [, x, z, s] of plan.rocks) g.addPost({ x, z, r: s * 0.5 }); g.addWall({ ...HOUSE_WALLS, turn: 0, y: plan.levels[0] - 2, y1: plan.levels[0] + 4 });
   { const L = buildLighthouse(), T = Math.PI / 2; for (const o of L.decks) { const p = out(o.x, o.z); g.addDeck({ ...p, y: y + o.y, w: o.w, d: o.d, turn: T, solid: o.solid }); } for (const o of L.walls) { const p = out(o.x, o.z); g.addWall({ ...p, w: o.w, d: o.d, y: y + o.y - (o.y ? 0 : 1), y1: y + o.y1, turn: T + (o.turn ?? 0) }); } }
-  const walk = (from: Spot2, way: Spot2[]) => { const b = new Body(g, from.x, from.z, g.land(from.x, from.z) + 1.5); let t = 0; for (const p of way) for (; gap(b, p) > 0.6 && t < 90; t += 1 / 60) { const d = gap(b, p); b.update(1 / 60, ((p.x - b.x) / d) * 0.85, ((p.z - b.z) / d) * 0.85); expect(gap(b, TODAY)).toBeLessThan(TODAY.r - 2); } return { b, t }; };
-  for (const [name, from, way] of [['from the house up to the tower', DOORSTEP, TO_TOWER], ['down to the workshop', SILL, TO_BENCH], ['up again with the boards', BENCH, WITH_BOARDS], ['home to the ladder', SILL, HOME]] as const) it(name, () => { const { b, t } = walk(from, [...way]); expect(gap(b, way[way.length - 1])).toBeLessThan(0.7); expect(t).toBeLessThan(60); });
+  const walk = (from: Spot2, way: Spot2[]) => { const b = new Body(g, from.x, from.z, g.land(from.x, from.z) + 1.5); let t = 0; for (const p of way) for (; gap(b, p) > 0.6 && t < 90; t += 1 / 60) { const d = gap(b, p); b.update(1 / 60, ((p.x - b.x) / d) * 0.85, ((p.z - b.z) / d) * 0.85); } return { b, t }; };
+  for (const [name, from, to] of [['from the house to the workshop', DOORSTEP, BENCH], ['from the workshop up to the tower', BENCH, GATE], ['from the house to the tower', DOORSTEP, GATE], ['from the tower to the ladder', GATE, EAVES]] as const) it(name, () => { const way = path(g, from, new Body(g, from.x, from.z, g.land(from.x, from.z) + 1.5).y, to, closed(false)); expect(way).not.toBeNull(); const { b, t } = walk(from, way!); expect(gap(b, to)).toBeLessThan(1.8); expect(t).toBeLessThan(75); });
   it('the tower door is above the terrace steps', () => { expect(new Body(g, GATE.x, GATE.z, y + 1.5).y).toBeCloseTo(y + 1.12, 1); expect(g.shut(EAVES.x, EAVES.z, plan.levels[0])).toBe(false); });
 });

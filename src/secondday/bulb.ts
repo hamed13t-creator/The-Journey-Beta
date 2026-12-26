@@ -56,7 +56,7 @@ export async function newBulb(ctx: PlayCtx, onOpen: Open): Promise<void> {
   p.list = () => [{ id: 'light', icon: '🔘', label: 'Switch it on', ...SWITCH, next: true }]; p.help = () => ({ x: SWITCH.stand[0], z: SWITCH.stand[1], think: p.by('And now: light!', 'Clean windows, a fed battery, a good bulb. Now it has no excuse.'), radio: 'Go on, dear. We are listening.' });
   p.act = async () => {
     s.look({ x: 0.2, y: Y + 1.45, z: 0, dist: 5, yaw: 0.1, pitch: 0.08, low: 0.3, tall: { dist: 4.4 } }, 2); s.hero.hold('use'); await p.wait(0.6); hear.click(); tries++; p.hud.word(tries < 2 ? 'click' : 'CLICK!', new THREE.Vector3(SWITCH.x, Y + 1.5, SWITCH.z), { big: tries > 1 }); await p.wait(1.1); s.hero.hold(null); s.hero.face(0, 0); if (tries < 2) { void p.think(p.by('Nothing? Again!', 'No. No, no, no. Once more.')); return; }
-    hear.whine(); await p.say('hero', p.by('Still dark! But everything is new!', 'Clean glass, sun on the panel, a bulb with a whole wire. And it says click. So it was never the bulb.')); await p.say('hero', p.by('I must ask Grandpa.', `I have repaired everything that I can see, ${dog}. What is broken must be something that I cannot see. I need somebody who knows this lamp.`)); on();
+    hear.whine(); await p.say('hero', p.by('Still dark! I ask Grandpa.', `Clean glass, sun on the panel, a bulb with a whole wire. And it says click. So it is something that I cannot see, ${dog}. I know somebody who knows this lamp.`)); on();
   };
   p.free(true); await over; p.begin(); mentor.hide(); await p.hud.dim(true, 700); p.end();
 
@@ -66,7 +66,7 @@ export async function newBulb(ctx: PlayCtx, onOpen: Open): Promise<void> {
   }
   async function change() {
     s.look({ x: 0, y: Y + 1.45, z: 0, dist: 4.4, yaw: 0.15, pitch: 0.1, low: 0.2, tall: { dist: 4 } }, 1.6); let k = 0, tick = 0; const turn = (dt: number, way: number) => { k += dt / 1.8; if (dt && (tick += dt) > 0.3) { tick = 0; hear.creak(0.3); (way > 0 ? s.lamp.old : s.lamp.fresh).rotation.y += 0.7 * way; } return k >= 1; };
-    s.hero.hold('fix'); await holdUntil(p, '🔧', p.by('Turn!', 'Unscrew it'), 'unscrew', (dt) => turn(dt, 1)); s.hero.hold(null); s.lamp.old.visible = false; hear.thud(); await p.wait(0.3); await p.say('hero', p.by('The old one is brown and burnt. Here is a box with others!', 'Brown on top, and it rattles. That one has seen its last ship. But he has left a box: "Bulbs. Some good, some not. Look!"')); mentor.hide();
+    s.hero.hold('fix'); await holdUntil(p, '🔧', p.by('Turn!', 'Unscrew it'), 'unscrew', (dt) => turn(dt, 1)); s.hero.hold(null); s.lamp.old.visible = false; hear.thud(); await p.wait(0.3); await p.say('hero', p.by('The old one is brown and burnt. Here is a box with others!', 'Brown on top, and it rattles. That one has seen its last ship. But there is the box from the basement: "Bulbs. Some good, some not. Look!"')); mentor.hide();
     const list = box(p.easy), gone = new Set<string>(); let fine = true;
     for (;;) {
       const b = await pick(mentor, p.by('Which wire is whole? Take that one!', gone.size ? 'Which one, then?' : `I hold them against the sky. The battery has ${BATTERY} volts. Which one do I take?`), list, gone), why = tryBulb(b); if (why === 'good') break; fine = false; gone.add(b.id); hear.thud(); s.hero.hold(null);

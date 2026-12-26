@@ -8,7 +8,7 @@ import { cleanNickname, type Profile } from './profile';
 import { sfx } from './sfx';
 import { fits } from './wear';
 
-export interface SetupCtx { root: HTMLElement; profile: () => Profile; save: (p: Profile) => void; grownUps: () => void }
+export interface SetupCtx { root: HTMLElement; profile: () => Profile; save: (p: Profile) => void }
 
 /** One choice out of a few. */
 function choice(items: [string, string][], now: string, label: string, attr: string, pick: (v: string) => void): HTMLElement {
@@ -41,7 +41,7 @@ function aboutYou(ctx: SetupCtx): Promise<void> {
     const page = h('div.ob-page.ob-start',
       h('div.ob-logo', h('img.ob-mark', { src: `${base}icons/logo-mark.svg`, alt: '' }), h('h1', h('img', { src: `${base}icons/logo-title.svg`, alt: 'The Journey' }))),
       h('div.ob-card.ob-who', h('label.ob-field', 'Your name', name), h('div.ob-field', 'How old are you?', ages), h('div.ob-field', 'You play', who), h('label.ob-field', '🐕 Your dog\'s name', dog), msg, h('button.ob-btn.go.big', { type: 'button', 'data-act': 'next', onclick: go }, 'Make your hero ▸'),
-        h('p.small.muted.center', 'Everything stays on this device: no account, no ads. ', h('button.ob-link', { type: 'button', 'data-act': 'grown-ups', onclick: ctx.grownUps }, 'For parents'))));
+        h('p.small.muted.center', 'Everything stays on this device: no account, no ads.')));
     ctx.root.append(page);
   });
 }

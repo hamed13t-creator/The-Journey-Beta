@@ -1,9 +1,10 @@
-/** The evening: the big light turns over the island. Then the paper from the cupboard: find the star that never moves, look under it, and draw on the map where something answers. */
+/** The evening: the big light turns over the island. Then Grandma's letter: find the star that never moves, look under it, and draw on the map where something answers. */
 import * as THREE from 'three';
 import { Chart } from '../firstday/chart';
 import type { Outside } from '../firstday/outside';
 import { CORE, out } from '../firstday/places';
 import { FarGlow, Sweep, TURNS } from '../repairs/tower/beams';
+import { glow } from '../stage/light';
 import { hear } from '../stage/sound';
 import { ROOM, TOWER } from '../terrain/lighthouse';
 import { loadIsland } from '../terrain/load';
@@ -30,11 +31,12 @@ export async function starNight(o: Outside): Promise<void> {
 
   // from the bay, and from the house
   await hud.dim(true, 400); sweep.inside = false; isle.hour(NIGHT); sky.bright = 1; void film.shot({ eye: [LIGHTHOUSE_AT.x + 74, 5, LIGHTHOUSE_AT.z + 34], look: [head.x + (narrow ? 0 : 12), head.y - (narrow ? 4 : 8), head.z - 4], s: 0 }); void film.shot({ eye: [LIGHTHOUSE_AT.x + 62, 7, LIGHTHOUSE_AT.z + 26], look: [head.x + (narrow ? 0 : 10), head.y - (narrow ? 3 : 7), head.z - 4], s: 9 }); await hud.dim(false, 500); for (const n of [0, 2, 4, 5]) { await o.wait(1.2); hear.star(n); }
-  await o.say('It turns! The big light turns!', 'It turns. Over the bay, over the house, over our poor boat. Eleven years of dark, and then one ring of wire.'); hud.mentor.hide();
+  await o.wait(2); hear.hiss(); await hud.mentor.say('mira', o.by('Adam! Come to the window!', '(very quietly) Adam. Come to the window. ... Adam, come.'), ['▸']); await o.say('You can see it? From there?', 'You can see it? From there?'); hud.mentor.hide(); await o.wait(1.6);
+  await hud.mentor.say('tamo', o.by('Eleven years! Good work. Now look at your stars.', 'Eleven years. ... Good work. Now go and look at your stars.'), ['▸']); hear.hiss(); hud.mentor.hide();
 
   /* ---- the star that never moves ---- */
   await hud.dim(true, 500); stand(2.75, CORE + 2.85, north); const eye: [number, number, number] = [isle.body.x, floor + 2.3, isle.body.z], view = narrow ? { az: -21, alt: 38 } : { az: -12, alt: 40 }, aimAt = (az: number, alt: number): [number, number, number] => [eye[0] + Math.sin(az * RAD) * Math.cos(alt * RAD) * 50, eye[1] + Math.sin(alt * RAD) * 50, eye[2] - Math.cos(az * RAD) * Math.cos(alt * RAD) * 50], ZOOM = narrow ? 0.52 : 0.74, gaze = (s = 0) => void film.shot({ eye, look: aimAt(view.az, view.alt), s, zoom: ZOOM });
-  gaze(); sweep.power = 0.5; await hud.dim(false, 900); await o.wait(0.8); await o.say('So many stars! Grandpa wrote: look under the star that never moves.', `"Always look under the star that never moves." So one of them stands still, and all the others walk. But which one?`); hud.mentor.hide();
+  gaze(); sweep.power = 0.5; await hud.dim(false, 900); await o.wait(0.8); await o.say('So many stars! Grandma wrote: look under the star that never moves.', `"Look under the star that never moves." So one of them stands still, and all the others walk. But which one?`); hud.mentor.hide();
   const offs = drag(); let tries = 0;
   for (;;) {
     void hud.mentor.note('hero', o.by(tries ? 'Another star. Which one stays?' : 'Tap a star! Does it stay?', tries ? 'Another one. I take one, and wait.' : 'I take one star and wait. If it walks, it was the wrong one. (Pull at the sky to look around.)'), 6); sky.open(true); const id = await new Promise<string>((r) => { sky.onStar = r; }); sky.open(false); hud.mentor.hide(); sky.chosen = id; hear.star(3); tries++; await o.wait(0.5);
@@ -49,16 +51,21 @@ export async function starNight(o: Outside): Promise<void> {
   await o.say('It stays! All the others dance around it!', `It has not moved. Everything turns around it. And it stands ${LAT} degrees high, exactly as far as we are from the equator. That is the pole star. Under it is north, always.`); hud.mentor.hide();
 
   /* ---- under it ---- */
-  void fade((k) => { sky.drawn = 1 - k; sky.lines = Math.min(sky.lines, 1 - k); sky.ahead = Math.min(sky.ahead, 1 - k); }); view.az = 13; view.alt = narrow ? 10 : 1; void film.shot({ eye, look: aimAt(view.az, view.alt), s: 2.6, zoom: narrow ? 0.95 : 1.25 }); sweep.power = 1; await o.wait(2.6); await o.say('Under it are the mountains.', 'Under it: the mountains, and the empty part of the map. "Always look", he wrote. So I look.'); hud.mentor.hide();
+  void fade((k) => { sky.drawn = 1 - k; sky.lines = Math.min(sky.lines, 1 - k); sky.ahead = Math.min(sky.ahead, 1 - k); }); view.az = 13; view.alt = narrow ? 10 : 1; void film.shot({ eye, look: aimAt(view.az, view.alt), s: 2.6, zoom: narrow ? 0.95 : 1.25 }); sweep.power = 1; await o.wait(2.6); await o.say('Under it are the mountains.', 'Under it: the mountains, and the empty part of the map. "Something of ours will answer you", she wrote.'); hud.mentor.hide();
   const come = (s: number) => { sweep.angle = WAY - s * TURNS * Math.PI * 2; met = 0; }; sky.chosen = null; watch = 1; come(3); while (!met) await o.wait(0.05); hear.star(7); hear.star(4, 0.6); await o.wait(0.5); hear.bark(2); isle.pal.dog.joy(1); await o.wait(1);
   await o.say('There! Something shines!', `There! Between the two mountains! Did you see that, ${dog}? It only shines when the light passes over it.`); hud.mentor.hide(); watch = 2; come(2.4); while (!met) await o.wait(0.05); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await o.wait(0.3); } await o.wait(1.4);
-  await o.say('Little stars! Like in our room!', 'Little stars. Hundreds of them, and I know them. They were on the ceiling of our room when I was six.'); await o.say('The star ball!', '"Just follow the big light." The star ball. It is out there.', '…'); hud.mentor.hide(); await o.wait(1.6);
+  await o.say('Little stars! The star ball! It is out there.', "Hundreds of tiny lights, like the ceiling of a children's room. The star ball. It's out there.", '…'); hud.mentor.hide(); await o.wait(1.2);
+
+  /* ---- a lantern that nobody expected ---- */
+  watch = 0; const small = glow('#FFB45E', 5, 0.95), SEA: Spot2 = { x: -150, z: -62 }, to = Math.atan2(SEA.x - head.x, SEA.z - head.z); small.position.set(SEA.x, 3, SEA.z); isle.scene.add(small); void film.shot({ eye, look: [SEA.x, 4, SEA.z], s: 2, zoom: narrow ? 1.1 : 1.5 }); sweep.angle = to - 1.1 * TURNS * Math.PI * 2 * 3; await o.wait(1.6); hear.growl(); hud.word('grrrr', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { cold: true, ms: 1600 });
+  await o.say(`A small light on the sea! ${dog} growls.`, `Down there on the black sea burns a small lantern. ${dog} growls. I have never heard ${dog} growl.`); hud.mentor.hide(); for (let w = 0; sweep.off(to) > 0.06 && w < 400; w++) await o.wait(0.05); small.visible = false; hear.click(); await o.wait(1.4);
+  await o.say('It is out! Somebody does not want to be seen.', 'The beam came round and touched it, and it went out. Nobody turns off a lantern on the open sea at night. Except somebody who does not want to be seen.'); hud.mentor.hide();
 
   /* ---- a line on the map ---- */
   isle.pose = 'use'; const chart = new Chart(hud.el, data, { easy: ctx.easy, way: 0, mentor: hud.mentor, ready: true });
   let first = true; await chart.line(LIGHTHOUSE_AT, START, STEP, 'I draw a line from the tower to the little stars!', 'From the tower to where it shone: one straight line. It went through the gap between the two mountains.', (deg) => { const a = aimed(deg, ctx.easy); if (first) { first = false; ctx.noticed('number', a === 'good'); } return a === 'good' ? null : o.by('No. It was between the two mountains!', a === 'west' ? 'Too far to the left. There is only rock and sea. It shone through the gap.' : 'Too far to the right. That line runs over the high mountain, and no light goes through a mountain.'); });
   await o.wait(0.5); chart.mark(ANSWER, '✨'); hear.star(5); await chart.last('Nobody has drawn anything there!', `${Math.round(LINE)} degrees from north, and there the paper is empty. In all those years they have never drawn one single line there. Why?`, 'Fold the map ▸'); chart.end(); isle.pose = null; hud.mentor.hide();
-  await o.say(`I was never there. Tomorrow we go. What do you think, ${dog}?`, `I have never been to that side of the island. The mountains are in the way, so it only goes by sea. Tomorrow, ${dog}. What do you think?`); hud.mentor.hide(); hear.bark(3); isle.pal.dog.joy(1.6); hud.word('WOOF!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { big: true }); await o.wait(2); await hud.dim(true, 1500); sky.dispose(); answer.dispose();
+  await o.say(`To the north, by sea! What do you think, ${dog}?`, `Behind the mountains, and there it only goes by sea. What do you think, ${dog}?`); hud.mentor.hide(); hear.bark(3); isle.pal.dog.joy(1.6); hud.word('WOOF!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { big: true }); await o.wait(2); await hud.dim(true, 1500); sky.dispose(); answer.dispose();
 
   async function fade(f: (k: number) => void) { for (let k = 0; k <= 1; k += 0.05) { f(k); await o.wait(0.05); } }
   /** A finger pulls the sky, the arrow keys turn the head. */
