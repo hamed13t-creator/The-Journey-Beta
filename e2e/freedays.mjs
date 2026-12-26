@@ -43,7 +43,7 @@ const RUNS = {
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4210);
 await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play]]) => {
   if (only && !only.includes(name)) return;
-  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, 'free'), 'journey.story.v1': story(21), ...(save ? { 'journey.free.v1': save } : {}) } });
+  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, 'free'), 'journey.story.v1': story(21, { facts: ['chosen', 'finds', 'adamtold', 'cap'] }), ...(save ? { 'journey.free.v1': save } : {}) } });
   try { await out(T, 120000); await play(T, name); } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
   ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
 }));

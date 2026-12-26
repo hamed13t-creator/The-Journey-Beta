@@ -10,7 +10,7 @@ import { BEDS, BERRIES } from './places';
 import { joined, tinted } from './tackle';
 
 /** The first morning after the bridge they stand before the house. */
-export const hensHere = (f: Free) => f.seen.includes('hens') || (f.bridge && f.seen.includes('called') && f.time === 0);
+export const hensHere = (f: Free) => f.seen.includes('hens') || (f.bridge && f.day > 1 && f.time === 0);
 const HOMES = [[-26.5, 69.5], [-24, 71.5], [-28.6, 72], [-25.6, 74]] as const, PER_ROW = 4;
 const WINGS = ['#F4E3A1', '#F2F0E6', '#E9A24B', '#9CC3E6'];
 

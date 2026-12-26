@@ -5,3 +5,4 @@ Walls, roofs, windows, furniture and tools of the old house and the tower, and t
 Letterings: Bangers and Caveat, SIL Open Font License 1.1 (texts in public/fonts).
 Packed for phones with scripts/art/build-village.mjs, scripts/art/build-nature.mjs, scripts/art/build-adults.mjs and scripts/art/build-animals.mjs.
 The island (island-heights.bin, island-ground.webp, island-plants.json): its heights, the painted ground and the places of trees and rocks were made for this game.
+The pictures behind the menu (menu-wide.webp, menu-tall.webp): taken inside the game, with a little light added.

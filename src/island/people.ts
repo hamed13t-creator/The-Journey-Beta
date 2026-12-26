@@ -41,11 +41,10 @@ export const HERO0: Look = normLook({ body: 'f', skin: '#D09A6E', hair: 'spiky',
 /** The grandparents, and the first islander (always the same look). */
 export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#A8A49B', top: 'tunic', tc: '#3F6F73', bottom: 'pants', bc: '#334155', shoes: '#2A2A2A', glasses: 'square' });
 export const MIRA: Look = normLook({ skin: '#E7B48A', hair: 'long', hc: '#B4AFA6', top: 'ranger', tc: '#5F7A45', bottom: 'pants', bc: '#7C4A21', shoes: '#7C4A21', extra: 'scarf', xc: '#C99A4A' });
-export const OKI: Look = normLook({ skin: '#D09A6E', hair: 'buzz', hc: '#9A9A9A', top: 'tunic', tc: '#5C86C4', bottom: 'pants', bc: '#2F3E66', shoes: '#2A2A2A', hat: 'beanie', hatc: '#FF5A5F', glasses: 'round' });
 
 export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; adult?: Adult; who?: string } };
 /** Which packed body plays this person: the older people of the story have their own, a hero has a woman's or a man's, everyone else is a child. */
-const adultOf = (L: Look): string => { if (L.body !== 'kid') return 'hero_' + L.body; for (const [n, p] of [['tamo', TAMO], ['mira', MIRA], ['oki', OKI]] as const) if (L.skin === p.skin && L.hc === p.hc && L.top === p.top && L.tc === p.tc) return n; return 'kid'; };
+const adultOf = (L: Look): string => { if (L.body !== 'kid') return 'hero_' + L.body; for (const [n, p] of [['tamo', TAMO], ['mira', MIRA]] as const) if (L.skin === p.skin && L.hc === p.hc && L.top === p.top && L.tc === p.tc) return n; return 'kid'; };
 
 /* ---- tiny kit: shared geometries and materials ---- */
 const GC = new Map<string, THREE.BufferGeometry>(), MC = new Map<string, THREE.Material>();
@@ -99,7 +98,6 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
   if (hero ? L.neck === 'scarf' : L.extra === 'scarf') extras.push(scarfRing(bones, L.xc));
   if (hero && L.extra === 'backpack') extras.push(packOnBack(bones));
   if (!kid && !hero) {
-    if (who === 'oki') hatOf(L, onHead);
     if (L.glasses !== 'none') glassesOf(L, specs);
     extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
     return assemble([{ from: packed(who)!, colour: (c) => [null, L.skin, L.tc, L.hc, null, L.hatc][c] ?? null, keep: undefined }], extras, boneNames());

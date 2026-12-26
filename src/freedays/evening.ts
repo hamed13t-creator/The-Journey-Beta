@@ -11,10 +11,10 @@ import { granted, nextWish, once, rain, sleep, type Free } from './free';
 import { wish } from './wishes';
 import type { OutCtx } from './world';
 
-/** Before the story is over, somebody at home has something to say every evening. */
-async function told(p: HousePlay): Promise<boolean> {
+/** On the first evenings somebody at home has something to say. */
+async function told(p: HousePlay, over: boolean): Promise<boolean> {
   const { ctx } = p, t = ctx.tale();
-  if (!did(t, 'samyknows')) {
+  if (!over && !did(t, 'samyknows') && !did(t, 'home')) {
     await p.say('cousin', p.by('Is it true? Is the light on?', '(very quietly) Is it true? Is the light on?')); await p.say('hero', p.by("It's on! And Samy, the howling comes from under the floor. You were right!", "It's on. And Samy, the howling. It comes from under the floor. You were right.")); p.hud.mentor.hide(); await p.wait(2.6);
     await p.say('cousin', p.by('... Say that again. Slowly. I write it down.', '... Say that again. Slowly. I want to write it down.')); if (did(t, 'marble')) await p.say('hero', p.by('And I found your marble!', 'I found your marble.')); await p.say('cousin', p.by('I should have come with you.', 'I should have come with you. I have calculated it. The chance that something happens to me there is small. The chance that I am sorry for the rest of my life is much bigger. I don\'t like this result.')); await p.say('hero', p.by('The boat has two seats!', 'The boat has two seats.')); ctx.tell(note(ctx.tale(), 'samyknows')); return true;
   }
@@ -31,7 +31,7 @@ export async function freeEvening(ctx: OutCtx, onOpen: (p: HousePlay) => void, f
   p.act = async (id) => {
     if (id === 'supper') { s.hero.hold('use'); s.look({ x: S.x + 0.3, y: 1, z: S.z + 0.2, dist: 3.8 }, 1.4); for (let i = 0; i < 3; i++) { hear.hiss(); p.hud.word(['tsss', 'tssss', 'mmmh'][i], p.over(s.hero.at, 1.8), { ms: 700 }); await p.wait(0.6); } s.hero.hold(null); hear.munch(); const { fish, green } = f.basket;
       await p.say('hero', fish && green ? p.by('Fish and vegetables! So good!', 'Fish from my own bay, and beside it something from my own field. A king has nothing better.') : fish ? p.by('Fish! And I caught it myself!', `${fish > 1 ? `${fish} fish` : 'A fish'}, the fire, a little salt. It tastes of the whole day.`) : p.by('From my own garden! So good!', 'Out of my own earth. It crunches, and it tastes of rain and sun.')); mentor.hide(); step = 'radio'; s.look(null); return; }
-    if (id === 'radio') { await call(p, async () => { if (!(await told(p)) && over) await wishes(); await p.say('mira', p.by('Good night, dear!', 'Good night, dear. Eat enough, and close the window.')); }); step = 'sleep'; return; }
+    if (id === 'radio') { await call(p, async () => { if (!(await told(p, over)) && over) await wishes(); await p.say('mira', p.by('Good night, dear!', 'Good night, dear. Eat enough, and close the window.')); }); step = 'sleep'; return; }
     await goToBed(p, bed, [`Good night, ${ctx.dog}!`, `Good night, ${ctx.dog}. Tomorrow is ours again.`]); end();
   };
   p.free(true); await slept; f = sleep(f); keep(f); const later = h('div.sc-later', over ? 'Two weeks later' : 'Some days later'); p.hud.el.append(later); if (rain(f.day)) hear.drop('water'); await p.wait(1.7); p.end(); return f;

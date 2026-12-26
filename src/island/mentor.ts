@@ -4,14 +4,13 @@
  */
 import { h, clear } from '../game/dom';
 import { sfx } from './sfx';
-import { normLook, snap, HERO0, TAMO, MIRA, OKI, type Look } from './people';
+import { normLook, snap, HERO0, TAMO, MIRA, type Look } from './people';
 
-export type Who = 'tamo' | 'mira' | 'oki' | 'hero' | 'cousin';
+export type Who = 'tamo' | 'mira' | 'hero' | 'cousin';
 const COUSIN: Look = normLook({ ...HERO0, body: 'm', skin: '#C68F62', hair: 'curly', hc: '#3B2417', tc: '#7A6A3A', bc: '#4A4038', extra: 'none' });
 const WHO: Record<Who, { name: string; role: string; look: Look; pitch: number }> = {
   tamo: { name: 'Adam', role: 'grandpa, engineer', look: TAMO, pitch: 0.8 },
   mira: { name: 'Amira', role: 'grandma, biologist', look: MIRA, pitch: 1.05 },
-  oki: { name: 'Oki', role: 'fisher', look: OKI, pitch: 0.8 },
   hero: { name: 'You', role: '', look: HERO0, pitch: 1.15 },
   cousin: { name: 'Samy', role: 'your cousin', look: COUSIN, pitch: 1.0 },
 };
