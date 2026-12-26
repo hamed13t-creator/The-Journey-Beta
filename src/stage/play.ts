@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { h } from '../game/dom';
 import type { Look } from '../island/people';
+import type { Tale } from '../story/tale';
 import type { Skill, Stage as AgeStage } from '../island/placement';
 import { heroIs, type Who } from '../island/mentor';
 import { sfx } from '../island/sfx';
@@ -16,7 +17,7 @@ import type { Place } from './place';
 /** Who plays, and how. */
 export interface PlayCtx {
   host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; age: number; stage: AgeStage;
-  noticed: (skill: Skill, ok: boolean) => void;
+  noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Partial<Tale>) => void;
 }
 export interface Doable { id: string; icon: string; label: string; x: number; y: number; z: number; stand?: [number, number]; next?: boolean }
 export interface Nudge { x: number; z: number; think: string; radio: string }

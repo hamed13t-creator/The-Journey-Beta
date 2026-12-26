@@ -8,7 +8,7 @@ export default defineConfig({
     target: 'es2020',
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 700, // three.js is most of the island bundle (about 145 KB gzip)
-    rollupOptions: { input: { main: 'index.html', classic: 'classic.html' } },
+
   },
   test: { include: ['tests/**/*.test.ts'] },
 });

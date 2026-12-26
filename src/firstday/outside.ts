@@ -1,5 +1,5 @@
 /** Out on the island on the first day: from the house to the tower, down to the workshop for boards, up again, and home before the rain. */
-import { gained } from './day';
+import { boatSwims, finished } from './day';
 import * as THREE from 'three';
 import { loadBeasts } from '../island/beasts';
 import { loadPeople } from '../island/people';
@@ -18,7 +18,7 @@ export class Outside extends Roam {
   readonly barrier = new Barrier(); /** The broken boat beside the pier. */ readonly berth: Berth; readonly narrow = innerWidth < innerHeight * 0.8; private arms: THREE.Group | null = null; private seen = new Set<string>();
   /** What the hero says at the edge of the open land. */ stay: [string, string] = ['Not that way. The tower!', 'That way can wait. Today is for the tower.'];
   constructor(ctx: RoamCtx, isle: OpenIsland, hour: Hour, open: boolean) {
-    super(ctx, isle); const boat = (this.berth = new Berth(isle.sea.uLow)); boat.lie(); isle.scene.add(boat.group); isle.hour(hour); isle.buildings.light.group.add(this.barrier.group); if (open) { this.barrier.away(); isle.buildings.open(1, true); }
+    super(ctx, isle); const boat = (this.berth = new Berth(isle.sea.uLow, isle.ground)); boat.lie(ctx.tale().boat); isle.scene.add(boat.group); isle.hour(hour); isle.buildings.light.group.add(this.barrier.group); if (open) { this.barrier.away(); isle.buildings.open(1, true); }
     isle.fence = TODAY; isle.onFence = () => this.think(this.by(...this.stay)); this.onTick = () => { boat.update(0, this.hud.stage.time); };
   }
   /** A place in the plan of the lighthouse, on the island. */

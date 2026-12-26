@@ -6,13 +6,18 @@
 import * as THREE from 'three';
 import { wind } from '../island/gear';
 import { skyDome } from '../island/land';
-import { look as quality } from '../island/kit';
+import { M, add, bake, grp, look as quality } from '../island/kit';
 import type { Look } from '../island/people';
 import { Actor } from '../stage/actor';
 import { glow } from '../stage/light';
 import { ease, easeTurn, freeScene, type Set3D } from '../stage/stage';
+import { REEFS, STONES } from './course';
 import { FarIsle } from './farisle';
 import { OUTSIDE, Sailboat } from './sailboat';
+import { Dolphin } from '../thirdday/water';
+
+/** Metres of play in one square of the chart: the rocks come as fast as the water runs by. */
+export const SQUARE = 30;
 
 const WAVES: [number, number, number, number][] = [[0.8, 0.5, 9, 0.17], [-0.35, 1, 5.3, 0.08], [1, -0.2, 14, 0.13]];   // direction, length, height
 const waveAt = (x: number, z: number, t: number) => WAVES.reduce((h, [a, b, l, k]) => { const n = Math.hypot(a, b), w = (Math.PI * 2) / l; return h + Math.sin(((a * x + b * z) / n) * w - t * Math.sqrt(9.81 * w) * 0.62) * k; }, 0);
@@ -29,8 +34,10 @@ export class Sea implements Set3D {
   private yaw = 0; private headNow = 0; private wide = 1;
   /** The camera: distance, height and side; scenes may change it. */ shot = { dist: 11, up: 4.6, side: 1.2, look: 1.5 }; private cam = { ...this.shot };
 
+  /** The rocks of the chart, and the dolphin that comes along on the first part of the way. */ private teeth = teeth(); readonly friend = new Dolphin(); /** Water in the boat (0..1), and a knock that shakes her. */ flood = 0; jolt = 0;
+
   constructor(look: Look) {
-    const s = this.scene; this.hero = Actor.person(look); wind.gust.value = 0.75;
+    const s = this.scene; s.add(this.teeth, this.friend.obj); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person(look); wind.gust.value = 0.75;
     s.add(skyDome(this.time, this.sky), this.hemi, this.sun, this.isle); this.sun.castShadow = !quality.light; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -4, near: 1, far: 30 }); this.sun.shadow.normalBias = 0.03;
     this.water = this.makeWater(); s.add(this.water); this.wake = this.makeWake(); s.add(this.wake);
     this.rock.add(this.boat.obj); this.boat.obj.add(this.hero.obj, this.dog.obj, this.lamp); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('sit'); this.dog.put(0.05, 1.75, 0, 0.13); this.lamp.position.set(0.4, 1.56, -2.3); s.add(this.rock);
@@ -76,7 +83,7 @@ export class Sea implements Set3D {
     this.sky.top.value = mix('#5E9CC2', '#6D7FA6', '#2E3A5C'); this.sky.low.value = mix('#CFE3E4', '#F0C08E', '#B8765E'); this.sky.glow.value = mix('#6E5A34', '#C9772F', '#8A3F22'); this.sky.night.value = k * 0.7;
     const u = this.water.material.uniforms; u.uDeep.value = mix('#1F5868', '#2F4F63', '#1C2F45'); u.uTop.value = mix('#4F97A3', '#7E8D93', '#566080'); u.uFar.value = this.sky.low.value; u.uGlow.value = this.sky.glow.value; u.uFoam.value = 1 - k * 0.6; this.wake.material.uniforms.uL.value = 1 - k * 0.45;
     this.hemi.color.copy(mix('#E8F2F5', '#E9CFB4', '#8C8FB0')); this.hemi.groundColor.copy(mix('#5C8088', '#5F6670', '#3A3F55')); this.hemi.intensity = 1.9 - k * 0.45; this.sun.color.copy(mix('#FFF3DC', '#FFB877', '#FF8A55')); this.sun.intensity = 3 - k * 1.6; this.sun.position.set(-7 - k * 3, 10 - k * 6.5, -2 + k * 4);
-    this.far.air.value = mix('#A9C6CB', '#B99C98', '#5B4F68'); (this.lamp.material as THREE.SpriteMaterial).opacity = Math.max(0, k - 0.35) * 1.1;
+    (this.scene.fog as THREE.Fog).color.copy(this.sky.low.value); this.far.air.value = mix('#A9C6CB', '#B99C98', '#5B4F68'); (this.lamp.material as THREE.SpriteMaterial).opacity = Math.max(0, k - 0.35) * 1.1;
   }
   /** Just above the port, for its sign. */
   get port() { return new THREE.Vector3(0.6, 2.6, 4.6).applyMatrix4(this.isle.matrixWorld); }
@@ -88,7 +95,8 @@ export class Sea implements Set3D {
     const sx = Math.sin(a) * squares, sz = -Math.cos(a) * squares; const off = this.water.material.uniforms.uOff.value as THREE.Vector2; off.x += sx; off.y += sz;
     const x = off.x, z = off.y, h = waveAt(x, z, t), hb = waveAt(x + Math.sin(a) * 2, z - Math.cos(a) * 2, t), hs = waveAt(x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8, t);
     this.headNow = easeTurn(this.headNow, -a + Math.PI, 5, dt); const turn = Math.atan2(Math.sin(-a + Math.PI - this.headNow), Math.cos(-a + Math.PI - this.headNow));
-    this.rock.position.y = h * 0.8 - 0.14; this.rock.rotation.y = this.headNow; this.boat.obj.rotation.x = -Math.atan2(hb - h, 2) * 0.8; this.boat.obj.rotation.z = Math.atan2(hs - h, 0.8) * 0.35 + 0.05 + turn * 0.5; this.boat.blow(t, 0.8); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, -turn * 2.4, 6, dt);
+    this.jolt = Math.max(0, this.jolt - dt * 1.4); this.teeth.position.set(-v.x * SQUARE, 0, v.y * SQUARE); this.teeth.children.forEach((c, i) => { c.visible = Math.hypot(REEFS[i].x - v.x, REEFS[i].y - v.y) < 4.6; }); this.friend.update(dt, 0, 0, v.head + 16);
+    this.rock.position.y = h * 0.8 - 0.14 - this.flood * 0.42; this.rock.rotation.y = this.headNow; this.boat.obj.rotation.x = -Math.atan2(hb - h, 2) * 0.8; this.boat.obj.rotation.z = Math.atan2(hs - h, 0.8) * 0.35 + 0.05 + turn * 0.5 + Math.sin(t * 31) * this.jolt * 0.16; this.boat.blow(t, 0.8); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, -turn * 2.4, 6, dt);
     this.hero.update(dt, t); this.dog.update(dt, t);
     // foam and seaweed: they swim in the water, so they slide east together with the boat
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(); this.bits.forEach((b, i) => { b.x -= sx; b.z -= sz; if (b.z > 22) { b.z -= 82; b.x = (Math.random() - 0.5) * 80; } if (Math.abs(b.x) > 46) b.x = -Math.sign(b.x) * 44; const y = waveAt(b.x + x, b.z + z, t) + 0.03; q.setFromEuler(new THREE.Euler(0, b.r, 0)); m.compose(new THREE.Vector3(b.x, y, b.z), q, new THREE.Vector3(b.s, 1, b.s * 0.45)); this.weed.setMatrixAt(i, m); }); this.weed.instanceMatrix.needsUpdate = true;
@@ -108,6 +116,18 @@ export class Sea implements Set3D {
     const p = this.wake.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < 40; i++) { const q = this.trail[Math.min(i, this.trail.length - 1)], b = this.trail[Math.min(i + 1, this.trail.length - 1)] ?? q, f = this.trail[Math.max(0, Math.min(i, this.trail.length) - 1)] ?? q, dx = b.x - f.x, dz = b.z - f.z, n = Math.hypot(dx, dz) || 1, w = 0.6 + i * 0.075; for (const [k, s] of [[0, 1], [1, -1]]) { const X = q.x + (dz / n) * w * s, Z = q.z - (dx / n) * w * s; p.setXYZ(i * 2 + k, X, waveAt(X + ox, Z + oz, t) + 0.06, Z); } } p.needsUpdate = true;
   }
   dispose() { freeScene(this.scene); this.sun.shadow.map?.dispose(); }
+}
+/** Every reef is one model: worn black rocks with foam around them. */
+function teeth(): THREE.Group {
+  const all = new THREE.Group(), dark = ['#3B4146', '#4A4F52', '#33393F'].map((c) => M(c)), foam = M('#E9F0EC'), own = <T extends THREE.BufferGeometry>(g: T) => { g.userData.own = true; return g; };
+  for (const q of REEFS) {
+    const g = grp(); STONES.filter((o) => Math.hypot(o.x - q.x, o.y - q.y) < q.r).forEach((o, i) => {
+      const r = o.r * SQUARE, x = o.x * SQUARE, z = -o.y * SQUARE;
+      for (let k = 0; k < 3; k++) { const a = i * 2 + k * 2.1, w = r * (k ? 0.6 : 0.95), geo = own(new THREE.IcosahedronGeometry(1, 1)); geo.computeVertexNormals(); const s = add(geo, dark[(i + k) % 3], x + (k ? Math.sin(a) * r * 0.5 : 0), k ? -0.2 : 0, z + (k ? Math.cos(a) * r * 0.5 : 0), g); s.scale.set(w, w * (k ? 0.8 : 1.15), w); s.rotation.set(a, a * 1.7, 0.4); }
+      add(own(new THREE.RingGeometry(r * 0.9, r * 1.4, 18).rotateX(-Math.PI / 2)), foam, x, 0.24, z, g);
+    }); all.add(bake(g));
+  }
+  return all;
 }
 function arrow(colour: string, len: number, w: number): THREE.Mesh {
   const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(-w / 2, len - w * 1.5); s.lineTo(-w * 1.1, len - w * 1.5); s.lineTo(0, len); s.lineTo(w * 1.1, len - w * 1.5); s.lineTo(w / 2, len - w * 1.5); s.lineTo(w / 2, 0);

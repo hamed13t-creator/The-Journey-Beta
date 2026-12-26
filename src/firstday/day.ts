@@ -1,20 +1,29 @@
-/** The first three days on the island, part by part: each one is saved when it is finished, and the next one begins from there. Pure. */
-export const FIRST = ['way', 'hole', 'boards', 'stairs', 'top', 'roof', 'night'] as const, SECOND = ['water', 'bulb', 'wires', 'star'] as const, THIRD = ['mend', 'voyage', 'columns', 'ship', 'home'] as const;
-export const PARTS = [...FIRST, ...SECOND, ...THIRD] as const;
-export type FirstPart = (typeof FIRST)[number]; export type SecondPart = (typeof SECOND)[number]; export type ThirdPart = (typeof THIRD)[number]; export type Part = FirstPart | SecondPart | ThirdPart;
+/** The days on the island, part by part: each one is saved when it is finished, and the next one begins from there. Pure. */
+import type { First, Tale } from '../story/tale';
+
+export const TOWER = ['way', 'hole', 'boards', 'stairs', 'top'] as const, REST = ['dream', 'prints', 'below'] as const, SECOND = ['water', 'bulb', 'wires', 'star'] as const, THIRD = ['mend', 'voyage', 'columns', 'ship', 'rock', 'camp', 'home'] as const;
+export type FirstPart = (typeof TOWER)[number] | (typeof REST)[number] | 'roof' | 'night'; export type SecondPart = (typeof SECOND)[number]; export type ThirdPart = (typeof THIRD)[number]; export type Part = FirstPart | SecondPart | ThirdPart;
+/** All parts in the order in which this player lives them: the roof comes before the tower, on the same evening, or only when it has rained into the bed. */
+export function order(first: First): Part[] {
+  const days: FirstPart[] = first === 'roof' ? ['roof', ...TOWER, 'night', ...REST] : first === 'both' ? [...TOWER, 'roof', 'night', ...REST] : [...TOWER, 'night', ...REST, 'roof'];
+  return [...days, ...SECOND, ...THIRD];
+}
+export const COUNT = order('both').length;
 /** How many parts are finished; from a save that may be damaged. */
-export const cleanDay = (raw: unknown): number => (typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.min(PARTS.length, Math.floor(raw))) : 0);
-/** The light is on after so many parts. */
-const LIT = FIRST.length + SECOND.length;
-/** What comes next on each of the days, or null in its evening. */
-export const nextPart = (day: number): FirstPart | null => FIRST[cleanDay(day)] ?? null;
-export const nextSecond = (day: number): SecondPart | null => SECOND[cleanDay(day) - FIRST.length] ?? null;
-export const nextThird = (day: number): ThirdPart | null => THIRD[cleanDay(day) - LIT] ?? null;
-/** Did somebody light the lamp with their own bulb and their own wires? */
-export const litTheLamp = (day: number) => day >= LIT;
-/** Is the boat repaired? */
-export const boatSwims = (day: number) => day > LIT;
-/** Somebody who was let out onto the island before the third day was built: it waits for them. */
-export const northWaits = (day: number) => day >= LIT && day < PARTS.length;
-/** What the island has got once so many parts are finished: the first steps of the tower, boards from the workshop, a tight roof, water, and the light. */
-export const gained = (day: number) => ({ found: day >= 1, workshop: day >= 3, tower: day >= 4 ? 1 : 0, roof: day >= 6, well: day >= 8, light: litTheLamp(day) });
+export const cleanDay = (raw: unknown): number => (typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.min(COUNT, Math.floor(raw))) : 0);
+type At = { day: number; tale: Tale };
+/** What comes next, or null after the last page. */
+export const nextPart = (s: At): Part | null => order(s.tale.first)[s.day] ?? null;
+export const finished = (s: At, p: Part): boolean => order(s.tale.first).indexOf(p) < s.day;
+/** The light is on: from now on the island is open, and the rest of the story waits for the player. */
+export const litTheLamp = (s: At) => finished(s, 'star');
+export const boatSwims = (s: At) => finished(s, 'mend');
+export const storyOver = (s: At) => s.day >= COUNT;
+/** How far somebody is in this chapter (0 to 100). */
+const STEPS = { profile: 0, favour: 1, sea: 5, shore: 11, house: 16, day: 26, free: 26 };
+export const percent = (step: keyof typeof STEPS, s: At) => Math.floor(step === 'day' || step === 'free' ? STEPS.day + (s.day / COUNT) * (100 - STEPS.day) : STEPS[step]);
+
+/** The parts as they were called before the house had a cellar to look for. */
+const OLD: Part[] = ['way', 'hole', 'boards', 'stairs', 'top', 'roof', 'night', 'water', 'bulb', 'wires', 'star', 'mend', 'voyage', 'columns', 'ship', 'home'];
+/** An older save goes on with the same part. */
+export const fromOld = (day: number): number => (OLD[day] ? order('both').indexOf(OLD[day]) : COUNT);

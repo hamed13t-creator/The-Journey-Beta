@@ -13,7 +13,15 @@ export const BOAT = 4, CURRENT = 2;
 export const CHART = { w: 8, h: 9 };
 export const HOME: P = [2, 0.6], PORT: P = [5, 8];
 /** Rocks and shallow water drawn on the chart: middle and size. */
-export const REEFS: { x: number; y: number; r: number }[] = [{ x: 3.7, y: 3.9, r: 0.95 }, { x: 6.3, y: 5.4, r: 0.8 }, { x: 1.3, y: 6.1, r: 0.75 }];
+export const REEFS: { x: number; y: number; r: number }[] = [{ x: 3.7, y: 3.9, r: 0.95 }, { x: 6.3, y: 5.4, r: 0.8 }, { x: 1.3, y: 6.1, r: 0.75 }, { x: 4.7, y: 6.35, r: 0.45 }, { x: 6.1, y: 6.4, r: 0.45 }];
+/** The black rocks themselves: some for every reef, each as a middle and half its width. */
+export const STONES = REEFS.flatMap((q, k) => Array.from({ length: Math.round(q.r * 8) }, (_, i) => { const a = i * 2.4 + k, far = q.r * 0.8 * Math.sqrt((i + 0.4) / (q.r * 8)); return { x: q.x + Math.sin(a) * far, y: q.y + Math.cos(a) * far, r: 0.06 + ((i * 7 + k) % 4) * 0.02 }; }));
+/** Half a boat, in squares. */
+const SIDE = 0.055;
+/** Does the boat touch a rock? Along its side it only scratches; with the bow it is a hard hit. */
+export function touches(x: number, y: number, head: number): { hard: boolean; stone: (typeof STONES)[number] } | null {
+  const stone = STONES.find((q) => Math.hypot(q.x - x, q.y - y) < q.r + SIDE); return stone ? { stone, hard: Math.abs(turnTo(head, bearing([x, y], [stone.x, stone.y]))) < 40 } : null;
+}
 /** Where the current begins (squares from the south): inside the last part of the way. */
 export const STREAM_Y = 4.4;
 
@@ -67,5 +75,5 @@ export const clock = (hours: number) => { const m = Math.round(hours * 60), h = 
 /** The compass word for a direction. */
 export const compass = (deg: number) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
-/** How closely the bow must hold against the sea before the boat comes home, by age (degrees). */
+/** How far beside the right direction the bow may be and still count as good, by age (degrees). */
 export const HOLD: Record<Stage, number> = { helper: 16, builder: 12, engineer: 9, planner: 8 };

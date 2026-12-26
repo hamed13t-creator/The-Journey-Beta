@@ -32,9 +32,9 @@ export class Sailboat {
     const roll = add(CYL(0.1, 0.13, 2.5, 9), M('#E4D6B4'), 0, 0.1, -1.35, this.boom); roll.rotation.x = Math.PI / 2; for (const z of [-0.5, -1.2, -1.9]) add(TOR(0.125, 0.014, 5, 12), M('#8A6A3A'), 0, 0.1, z, this.boom);
     bake(this.boom); return this;
   }
-  /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in the hull (side: 1 or -1). */
-  hurt(k: number, side = 1) {
-    this.mast.rotation.set(k * 0.35, 0, -side * k * k * 1.86); this.mast.position.set(side * k * 0.12, BREAK - k * 0.25, 0.8);
+  /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in the hull (side: 1 or -1). A rock makes only the hole (mast = 0). */
+  hurt(k: number, side = 1, mast = k) {
+    this.mast.rotation.set(mast * 0.35, 0, -side * mast * mast * 1.86); this.mast.position.set(side * mast * 0.12, BREAK - mast * 0.25, 0.8);
     if (k > 0 && !this.holes) this.obj.add((this.holes = breach((this.hit = side)))); if (this.holes) this.holes.visible = k > 0;
   }
   /** The broken mast is cut loose, and the splinters around the hole are sawn off. */

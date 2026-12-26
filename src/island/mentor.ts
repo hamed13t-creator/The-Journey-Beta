@@ -9,11 +9,11 @@ import { normLook, snap, HERO0, TAMO, MIRA, OKI, type Look } from './people';
 export type Who = 'tamo' | 'mira' | 'oki' | 'hero' | 'cousin';
 const COUSIN: Look = normLook({ ...HERO0, body: 'm', skin: '#C68F62', hair: 'curly', hc: '#3B2417', tc: '#7A6A3A', bc: '#4A4038', extra: 'none' });
 const WHO: Record<Who, { name: string; role: string; look: Look; pitch: number }> = {
-  tamo: { name: 'Tamo', role: 'grandpa, engineer', look: TAMO, pitch: 0.8 },
-  mira: { name: 'Mira', role: 'grandma, biologist', look: MIRA, pitch: 1.05 },
+  tamo: { name: 'Adam', role: 'grandpa, engineer', look: TAMO, pitch: 0.8 },
+  mira: { name: 'Amira', role: 'grandma, biologist', look: MIRA, pitch: 1.05 },
   oki: { name: 'Oki', role: 'fisher', look: OKI, pitch: 0.8 },
   hero: { name: 'You', role: '', look: HERO0, pitch: 1.15 },
-  cousin: { name: 'Your cousin', role: '', look: COUSIN, pitch: 1.0 },
+  cousin: { name: 'Samy', role: 'your cousin', look: COUSIN, pitch: 1.0 },
 };
 export const lookOf = (w: Who) => WHO[w].look;
 /** The player's own hero speaks too: with their name, their face and a voice that fits. */
@@ -37,7 +37,7 @@ export class Mentor {
 
   /** Show a line. Buttons default to one "Next". extra = content shown under the text (pictures, choices). */
   say(who: Who, text: string, buttons: string[] = ['Next ▸'], extra?: HTMLElement, opts: { quiet?: boolean } = {}): Promise<number> {
-    const far = this.radio && (who === 'tamo' || who === 'mira' || who === 'oki'); if (far && !opts.quiet) sfx.radio();
+    const far = this.radio && who !== 'hero'; if (far && !opts.quiet) sfx.radio();
     clear(this.el); this.notes++;
     this.el.classList.add('on'); this.el.classList.remove('note');
     const m = WHO[who], pic = snap(m.look, { w: 112, h: 112 });
