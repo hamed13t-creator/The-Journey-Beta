@@ -5,7 +5,7 @@ export async function hold(T, name, stop = () => false, max = 60000) {
   const q = `[data-hold=${name}]`; await T.until(q, 90000); const say = (type) => T.game(([s, t]) => document.querySelector(s)?.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true })), [q, type]);
   await say('pointerdown'); for (let t = 0; t < max; t += 200) { if (!(await T.has(q)) || await stop()) { await say('pointerup'); return; } await T.step(200); } throw new Error(`held ${name} for too long`);
 }
-const calls = (T) => T.game(() => window.__island.scene().of.hud.stage.info().calls);
+const calls = (T) => T.game(() => window.__island.scene().of.hud.stage.info().calls), rope = (T) => T.game(() => parseFloat(document.querySelector('.sc-gauge')?.textContent) || (document.querySelector('.sc-gauge')?.textContent.match(/➰/g) ?? []).length * 2);
 
 const of = (T, f, a) => T.game(`(${f})(window.__island.scene().of, ${JSON.stringify(a ?? null)})`);
 /** Touch the picture where a point of the scene is. */
@@ -58,4 +58,14 @@ export async function layRing(T) {
   const lay = async (...pairs) => { for (const [a, b] of pairs) for (const q of [a, b]) await T.press(`[data-port=${q}]`); }, on = async (name) => { await T.step(300); await T.click('[data-act=current]'); await T.step(900); await T.shot(name); await T.until('[data-act=current]:not(:disabled)', 60000).catch(() => {}); }, st = await of(T, (p) => p.ctx.stage);
   await lay(['plus', 'switchA'], ['switchB', 'minus']); await on('a-short-way'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['switchB', 'minus'], ['lampB', 'minus']); if (st === 'helper') { await lay(['switchB', 'lampA']); } else { await lay(['switchB', 'fuseA']); await on('a-dead-end'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['fuseB', 'lampA']); } await T.step(300); await T.click('[data-act=current]'); await T.step(1200); await T.shot('a-ring');
   if (st === 'engineer' || st === 'planner') { await put('five-nights', 0); await T.step(5000); await T.shot('dark'); await less(3); await put('two-nights', 0); await T.step(1500); await T.shot('two-nights-go'); }
+}
+export async function well(T) {
+  await T.until(`[data-do=stone]${pins}`, 60000); await T.step(700); await T.shot('the-old-well'); const n = await calls(T);
+  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope');
+  for (const metres of [6, 9.4]) { await hold(T, 'rope', async () => (await rope(T)) >= metres); await T.shot('the-rope'); await T.click('[data-act=cut]'); await hold(T, 'down'); await T.step(2300); await T.shot('down-the-shaft'); }
+  for (const b of ['tub', 'holed', 'small']) { await T.press(`[data-take=${b}]`, 60000); await hold(T, 'down'); if (b === 'tub') await T.shot('too-heavy'); if (b === 'holed') await hold(T, 'up'); }
+  for (let i = 0; i < 3; i++) { if (i) await hold(T, 'down'); await hold(T, 'up'); await T.step(1100); await T.shot(`water-${i}`); }
+  await T.when(() => document.querySelectorAll('.mt.on .mt-btn').length > 1); await T.game(() => document.querySelector('.mt.on .mt-btn').click());                  // drink it at once
+  for (const more of [0, 6]) { await T.until('.mt.on .dl [data-act=go]', 60000); for (let k = 0; k < more; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); if (more) await T.shot('how-many-buckets'); await T.click('.mt.on .dl [data-act=go]'); }
+  return n;
 }
