@@ -8,11 +8,6 @@ import { RB, SPH, CYL, CONE, TOR, M, grp, add, part, bake } from './kit';
 import { Beast, hasBeast, type BeastKind } from './beasts';
 
 export type Pet = 'dog' | 'goat' | 'cat';
-export const PETS: { id: Pet; emoji: string; name: string; care: string }[] = [
-  { id: 'dog', emoji: '🐕', name: 'Dog', care: 'Loyal and brave. Needs water, food, walks and play.' },
-  { id: 'goat', emoji: '🐐', name: 'Young goat', care: 'Curious and clever. Eats leaves and hay, needs water and a friend.' },
-  { id: 'cat', emoji: '🐈', name: 'Cat', care: 'Quiet and quick. Needs water, food and a warm place to sleep.' },
-];
 export const PET_NAMES: Record<Pet, string> = { dog: 'Pip', goat: 'Nibbles', cat: 'Miso' };
 
 export type Animal = THREE.Group & { userData: { head: THREE.Object3D; tail: THREE.Object3D; legs: THREE.Object3D[]; pet: Pet; beast?: Beast } };
@@ -77,36 +72,4 @@ export function buildAnimal(pet: Pet): Animal {
   return bake(g, false) as Animal;
 }
 
-/** Dusty the donkey (S3): grey-brown, long ears, a pale nose, a pack saddle with two baskets. About 0.5 m at the back. */
-export function buildDonkey(): Animal {
-  if (hasBeast('donkey')) {
-    const a = buildBeast('donkey'), load = grp(0, 0, 0, a), h = TALL.donkey;
-    add(RB(0.25, 0.045, 0.2, 0.02), M('#7A4A26'), 0, h * 0.735, 0, load);                                                      // pack saddle
-    [-1, 1].forEach((s) => add(RB(0.08, 0.14, 0.18, 0.03), M('#B98F45'), s * 0.15, h * 0.61, 0, load));                       // two baskets, balanced
-    bake(load, false); return a;
-  }
-  const fur = M('#8D8178'), pale = M('#E7DED3'), dark = M('#4A403A'), eye = M('#2B2238', { roughness: 0.3 }), basket = M('#C99A3E');
-  const g = grp(), legH = 0.26, hgt = 0.24, len = 0.5;
-  add(RB(0.22, hgt, len, 0.09), fur, 0, legH + hgt / 2, 0, g);
-  add(RB(0.23, 0.05, 0.2, 0.02), M('#7A4A26'), 0, legH + hgt + 0.01, 0, g);                                       // pack saddle
-  [-1, 1].forEach((s) => add(RB(0.08, 0.13, 0.16, 0.03), basket, s * 0.15, legH + hgt * 0.6, 0, g));               // two baskets, balanced
-  const legs = [[-0.07, len / 2 - 0.07], [0.07, len / 2 - 0.07], [-0.07, -len / 2 + 0.07], [0.07, -len / 2 + 0.07]].map(([x, z]) => {
-    const lg = part(grp(x, legH, z, g));
-    add(CYL(0.03, 0.025, legH, 6), fur, 0, -legH / 2, 0, lg);
-    add(CYL(0.032, 0.032, 0.04, 6), dark, 0, -legH + 0.02, 0, lg);
-    return lg;
-  });
-  const head = part(grp(0, legH + hgt * 0.9, len / 2, g));
-  const neck = add(RB(0.1, 0.18, 0.1, 0.04), fur, 0, 0.06, 0.02, head); neck.rotation.x = 0.5;
-  add(RB(0.11, 0.11, 0.2, 0.05), fur, 0, 0.13, 0.11, head);
-  add(RB(0.1, 0.09, 0.07, 0.04), pale, 0, 0.11, 0.22, head);                                                       // pale nose
-  add(SPH(0.012, 6, 4), eye, -0.05, 0.17, 0.14, head); add(SPH(0.012, 6, 4), eye, 0.05, 0.17, 0.14, head);
-  [-1, 1].forEach((s) => { const e = add(CONE(0.03, 0.17, 5), fur, s * 0.04, 0.27, 0.06, head); e.rotation.z = s * -0.25; });
-  add(RB(0.03, 0.08, 0.14, 0.01), dark, 0, 0.18, 0.0, head);                                                       // mane
-  const tail = part(grp(0, legH + hgt * 0.85, -len / 2, g));
-  const t = add(CYL(0.012, 0.01, 0.2, 5), fur, 0, -0.09, -0.02, tail); t.rotation.x = 0.25;
-  add(SPH(0.03, 6, 4), dark, 0, -0.2, -0.04, tail);
-  g.userData = { head, tail, legs, pet: 'goat' };
-  return bake(g, false) as Animal;
-}
 

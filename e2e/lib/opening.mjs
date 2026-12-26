@@ -53,8 +53,8 @@ async function house(T, like, seen) {
   return play(T, until('house'), { like, see, max: 900, dials: { litre: 4, water: 4 } });
 }
 /** All of it. Returns the most draw calls that were seen. */
-export async function opening(T, { age, boat = 'safe', to = 'sand', like = [], ok, name, again = false }) {
+export async function opening(T, { age, boat = 'safe', berth = 'sand', like = [], ok, name, again = false }) {
   let n = 0; const seen = (c) => { n = Math.max(n, c); }, is = async (s, t) => ok(await step(T) === s, `${name}: ${t}`), reload = async (s) => { if (!again) return; await T.reload(); if (await T.has('.mn [data-act=play]')) await T.click('.mn [data-act=play]'); await is(s, `closed and opened again, still at "${s}"`); };
   await T.press('.mn [data-act=play]'); await setUp(T, age); await is('favour', 'the hero is made'); await favour(T, age % 5); await is('sea', 'the bag is packed'); await crossOver(T, boat); await is('shore', `over the sea (${boat})`); await reload('shore');
-  await shore(T, to, seen); await is('house', `landed: ${(await saved(T)).tale.boat}`); const did = await house(T, like, seen); if (process.env.TELL) console.log('     ' + did.join(' | ').slice(0, +process.env.TELL)); await is('day', 'the first night and the first morning are over'); await reload('day'); return n;
+  await shore(T, berth, seen); await is('house', `landed: ${(await saved(T)).tale.boat}`); const did = await house(T, like, seen); if (process.env.TELL) console.log('     ' + did.join(' | ').slice(0, +process.env.TELL)); await is('day', 'the first night and the first morning are over'); await reload('day'); return n;
 }

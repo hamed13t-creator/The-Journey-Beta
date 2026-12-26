@@ -8,12 +8,10 @@
 export type TaskId = 'labels' | 'crates' | 'path' | 'route';
 export type Skill = 'reading' | 'number' | 'logic' | 'memory';
 export const TASK_SKILL: Record<TaskId, Skill> = { labels: 'reading', crates: 'number', path: 'logic', route: 'memory' };
-export const SKILL_NAME: Record<Skill, string> = { reading: 'Reading', number: 'Number sense', logic: 'Logic and patterns', memory: 'Memory' };
 /** After this many noticed moments a skill is settled for the start. */
 export const ENOUGH = 8;
 
 export type Stage = 'helper' | 'builder' | 'engineer' | 'planner';
-export const STAGE_NAME: Record<Stage, string> = { helper: 'Helper', builder: 'Builder', engineer: 'Engineer', planner: 'Planner' };
 const STAGES: Stage[] = ['helper', 'builder', 'engineer', 'planner'];
 export const stageForAge = (age: number): Stage => (age <= 7 ? 'helper' : age <= 10 ? 'builder' : age <= 14 ? 'engineer' : 'planner');
 /** The four groups the player chooses from. `age` is the age the game reckons with until it knows the player better. */

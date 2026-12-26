@@ -5,7 +5,7 @@ import { MORNING, sea } from '../stage/outdoors';
 import { ease, easeTurn, freeScene, type Set3D } from '../stage/stage';
 import { wind } from './gear';
 import { look as quality } from './kit';
-import { skyDome } from './land';
+import { skyDome } from './sky';
 import type { Look } from './people';
 
 const ME = 0.32;

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { wind } from '../island/gear';
-import { skyDome } from '../island/land';
+import { skyDome } from '../island/sky';
 import { M, add, bake, grp, look as quality } from '../island/kit';
 import type { Look } from '../island/people';
 import { Actor } from '../stage/actor';

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HOUSE } from '../house/plan';
 import { oldHouse } from '../island/homestead';
+import { BOX, M, add } from '../island/kit';
 import { ease } from '../stage/stage';
 import { Mason } from '../stage/mason';
 import { partOf, type Stuff } from '../stage/village';
@@ -12,6 +13,12 @@ import { HOUSE_AT, LIGHTHOUSE_AT, PIER } from './places';
 const DARK = { grain: 'dark' } as const, at = (x: number, y: number, z: number, turn = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
 /** In open daylight the painted kit is too red: roofs, boards and walls that the sun has bleached. */
 const BLEACH: Record<string, [number, number, number]> = { tiles: [0.92, 1.25, 1.25], wood: [1, 1.14, 1.2], plaster: [1.1, 1.18, 1.32], stone: [1.15, 1.18, 1.25] } satisfies Partial<Record<Stuff, [number, number, number]>>;
+
+/** The lock of the house door: it hangs on one screw, and the wood behind it is pale where it broke. */
+function brokenLock(): THREE.Group {
+  const g = new THREE.Group(), pale = M('#A9845A'); g.position.set(0.84, 1.02, 0.07); for (const [x, y, w, t] of [[0.03, 0.04, 0.05, 0.3], [0, -0.03, 0.035, -0.25], [0.06, -0.1, 0.03, 0.12]]) add(BOX(w, 0.16, 0.02), pale, x, y, 0, g).rotation.z = t;
+  const iron = add(BOX(0.12, 0.17, 0.045), M('#3B3F42', { metalness: 0.6, roughness: 0.5 }), -0.02, -0.13, 0.04, g); iron.rotation.z = 0.75; return g;
+}
 
 export class Buildings {
   readonly group = new THREE.Group(); readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
@@ -39,7 +46,7 @@ export class Buildings {
   }
 
   private house(y: number, dry: boolean) {
-    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
+    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); this.door.add(brokenLock()); h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
     this.solid(x, z, 10.3, 8.3, y - 2, y + 4); this.solid(x - 1.6, z + 4.45, 1.3, 0.7, y - 1, y + 0.5);
   }
   private workshop(m: Mason, y: number) {

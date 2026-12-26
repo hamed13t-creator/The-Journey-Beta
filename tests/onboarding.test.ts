@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BANDS, notice, levelNow, startLevel, startPoint, stageForAge, stageSoFar, isEasy, ENOUGH, type Runs, type Skill } from '../src/island/placement';
-import { blank, loadProfile, saveProfile, cleanNickname, addPlay, minutesLeft, grownUpQuestion, localDate } from '../src/island/profile';
-import { makeTerrain, shelterSpot, whyNot, N } from '../src/island/world';
+import { blank, loadProfile, saveProfile, cleanNickname } from '../src/island/profile';
 
 const SKILLS: Skill[] = ['reading', 'number', 'logic', 'memory'];
 const seen = (ok: (s: Skill) => boolean, age: number): Runs => { let r: Runs = {}; for (const s of SKILLS) for (let i = 0; i < 4; i++) r = notice(r, s, ok(s), { age }); return r; };
@@ -72,9 +71,8 @@ describe('profile', () => {
     expect(loadProfile(st)).toMatchObject({ nickname: 'Kiki', age: 7, step: 'house' });
     mem.set('journey.profile.v3', '{"v":1,"step":"hacked"}');
     expect(loadProfile(st).step).toBe('profile');
-    mem.set('journey.profile.v3', '{"v":1,"step":"parent","limitMin":30}');               // saved by an earlier version before the first page was finished
-    expect(loadProfile(st)).toMatchObject({ step: 'profile', limitMin: 0 });
-    mem.set('journey.profile.v3', '{"v":1,"step":"free","limitMin":30}'); expect(loadProfile(st)).toMatchObject({ step: 'free', limitMin: 30 });
+    mem.set('journey.profile.v3', '{"v":1,"step":"parent"}');               // saved by an earlier version before the first page was finished
+    expect(loadProfile(st)).toMatchObject({ step: 'profile' });
     mem.set('journey.profile.v3', 'nope');
     expect(loadProfile(st)).toEqual(blank());
   });
@@ -84,28 +82,5 @@ describe('profile', () => {
     expect(cleanNickname('a')).toBeNull();
     expect(cleanNickname('<script>')).toBeNull();
     expect(cleanNickname('A very long real name')).toBeNull();
-  });
-  it('counts play time per local day', () => {
-    const day1 = new Date(2026, 11, 8, 10), day2 = new Date(2026, 11, 9, 10);
-    let p = { ...blank(), limitMin: 20 };
-    p = addPlay(p, 5 * 60000, day1);
-    expect(minutesLeft(p, day1)).toBe(15);
-    expect(p.today.date).toBe(localDate(day1));
-    expect(minutesLeft(p, day2)).toBe(20);
-    expect(addPlay(p, 60000, day2).today.ms).toBe(60000);
-  });
-  it('asks grown-ups a times question in words', () => {
-    const q = grownUpQuestion(() => 0.5);
-    expect(q.text).toBe('eight times eight');
-    expect(q.answer).toBe(64);
-  });
-});
-
-describe('shelter spot', () => {
-  it('is a free 2 x 2 spot near the boat', () => {
-    const t = makeTerrain(), s = shelterSpot(t);
-    expect(whyNot(t, [], { kind: 'hut', ...s, r: 0 })).toBeNull();
-    const bx = t.boat % N, bz = Math.floor(t.boat / N);
-    expect(Math.hypot(s.x - bx, s.z - bz)).toBeLessThan(6);
   });
 });

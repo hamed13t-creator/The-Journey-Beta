@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { rainAround } from '../house/weather';
 import { wind } from '../island/gear';
 import { look as quality } from '../island/kit';
-import { skyDome } from '../island/land';
+import { skyDome } from '../island/sky';
 import type { Look } from '../island/people';
 import { Actor } from '../stage/actor';
 import { hear } from '../stage/sound';
