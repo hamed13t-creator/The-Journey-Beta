@@ -37,7 +37,7 @@ async function crossOver(T, boat) {
 /** Into the bay, to the pier or onto the sand, and up to the house. */
 async function shore(T, to, seen) {
   const goal = to === 'pier' ? -26 : -20; let bay = false; const see = async () => {
-    seen(await T.game(() => window.__island.scene()?.of.hud?.stage.info().calls ?? 0)); if (!bay) { bay = true; await T.shot('the-bay'); }
+    seen(await T.game(() => window.__island.scene()?.of.hud?.stage?.info().calls ?? 0)); if (!bay) { bay = true; await T.shot('the-bay'); }
     if (!(await T.has('.sailing'))) return false; const x = await T.game(() => window.__island.scene().of.isle.hero.at.x); await turn(T, Math.abs(goal - x) < 0.6 ? 0 : (goal - x) * 9); return true;
   };
   await play(T, until('shore'), { see: async () => { const r = await see(); if (!r) await turn(T, 0); return r; } }); await turn(T, 0);
@@ -45,7 +45,7 @@ async function shore(T, to, seen) {
 /** The first night, and the first morning. */
 async function house(T, like, seen) {
   let fires = 0, looks = 0, puts = 0; const see = async () => {
-    if (looks++ % 12 === 3) seen(await T.game(() => window.__island.scene()?.of.hud?.stage.info().calls ?? 0));
+    if (looks++ % 12 === 3) seen(await T.game(() => window.__island.scene()?.of.hud?.stage?.info().calls ?? 0));
     if (await T.has('[data-fuel=grass]')) { const set = [['log'], ['grass', 'sticks', 'wetlog'], ['grass', 'sticks', 'log']][Math.min(fires++, 2)]; for (const f of set) if (await T.has(`[data-fuel=${f}]`)) await T.click(`[data-fuel=${f}]`); await T.click('[data-act=match]'); await T.step(2500); await T.shot(`fire-${fires}`); return true; }
     if (await T.has('.sc-put')) { if (puts++) { await T.game(() => window.__island.scene().of.inside.onTap({ x: -3.1, z: 0.4 })); await T.step(9000); await T.shot('a-dry-corner'); } await T.press('.sc-put'); await T.step(1500); return true; }      // at the first place it is too cold
     if (await T.has('[data-act=off]')) { await T.step(18500); await T.click('[data-act=off]'); await T.step(500); return true; } return false;
@@ -54,7 +54,7 @@ async function house(T, like, seen) {
 }
 /** All of it. Returns the most draw calls that were seen. */
 export async function opening(T, { age, boat = 'safe', berth = 'sand', like = [], ok, name, again = false }) {
-  let n = 0; const seen = (c) => { n = Math.max(n, c); }, is = async (s, t) => ok(await step(T) === s, `${name}: ${t}`), reload = async (s) => { if (!again) return; await T.reload(); if (await T.has('.mn [data-act=play]')) await T.click('.mn [data-act=play]'); await is(s, `closed and opened again, still at "${s}"`); };
-  await T.press('.mn [data-act=play]'); await setUp(T, age); await is('favour', 'the hero is made'); await favour(T, age % 5); await is('sea', 'the bag is packed'); await crossOver(T, boat); await is('shore', `over the sea (${boat})`); await reload('shore');
+  let n = 0; const seen = (c) => { n = Math.max(n, c); }, is = async (s, t) => ok(await step(T) === s, `${name}: ${t}`), reload = async (s) => { if (!again) return; await T.reload(); await is(s, `closed and opened again, still at "${s}"`); };
+  await setUp(T, age); await is('favour', 'the hero is made'); await favour(T, age % 5); await is('sea', 'the bag is packed'); await crossOver(T, boat); await is('shore', `over the sea (${boat})`); await reload('shore');
   await shore(T, berth, seen); await is('house', `landed: ${(await saved(T)).tale.boat}`); const did = await house(T, like, seen); if (process.env.TELL) console.log('     ' + did.join(' | ').slice(0, +process.env.TELL)); await is('day', 'the first night and the first morning are over'); await reload('day'); return n;
 }

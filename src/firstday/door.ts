@@ -24,7 +24,7 @@ export async function forceTheDoor(o: Outside): Promise<void> {
   hear.whine(); await o.say('Hello, stone! You are too heavy for me.', "Hello, stone. I have full marks. You don't care, do you?"); hud.mentor.hide();
 
   /* ---- nobody gives a tip, but things lie around here ---- */
-  const [wx, wz] = B.beamAt, sign = (id: string, icon: string, label: string, x: number, z: number) => { const v = o.at(x, FLOOR + 0.7, z); return { id, icon, label, x: v.x, y: v.y, z: v.z }; }; void look({ eye: narrow ? [-0.6, 5, FRONT + 9] : [-0.4, 3.6, FRONT + 6.4], look: [-0.7, 0.9, FRONT + 0.4] });
+  const [wx, wz] = B.beamAt, sign = (id: string, icon: string, label: string, x: number, z: number) => { const v = o.at(x, FLOOR + 0.7, z); return { id, icon, label, x: v.x, y: v.y, z: v.z }; }; void look({ eye: narrow ? [-1.2, 5.4, FRONT + 11.4] : [-0.4, 3.6, FRONT + 6.4], look: [narrow ? -1.2 : -0.7, 0.9, FRONT + 0.4] });
   let still = true; void o.wait(9).then(async () => { if (!still) return; isle.pal.free = false; const q = out(wx + 0.6, wz + 0.25); await run(q.x, q.z); if (still) { dog.dogRest('idle'); hud.word('...', o.at(wx + 0.6, FLOOR + 0.9, wz + 0.25)); } });
   const how = await o.signs([sign('beam', '🪵', 'The old beam', wx + 0.2, wz), sign('spade', '⛏️', 'The spade', ...B.spadeAt), sign('rope', '🪢', 'The rope and the post', ...B.postAt)], o.by(`${ctx.dog} lies down on the old beam and looks at me.`, `${ctx.dog} lies down on the old beam and looks innocent.`)); still = false;
   if (how === 'beam') await lever(); else await otherWay(how === 'spade');

@@ -3,7 +3,7 @@ import { play } from './bot.mjs';
 import { hold, layRing, roof, stairs, well, workshop } from './repairs.mjs';
 
 export const saved = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}'));
-export const calls = (T) => T.game(() => window.__island.scene()?.of.hud?.stage.info().calls ?? 0);
+export const calls = (T) => T.game(() => window.__island.scene()?.of.hud?.stage?.info().calls ?? 0);
 const TOWER = ['way', 'hole', 'boards', 'stairs', 'top'], LATER = ['dream', 'prints', 'below', 'water', 'bulb', 'wires', 'star', 'mend', 'voyage', 'columns', 'ship', 'rock', 'camp', 'home'];
 /** The parts in the order of this player (as in src/firstday/day.ts). */
 export const order = (first) => (first === 'roof' ? ['roof', ...TOWER, 'night', ...LATER] : first === 'both' ? [...TOWER, 'roof', 'night', ...LATER] : [...TOWER, 'night', ...LATER.slice(0, 3), 'roof', ...LATER.slice(3)]);
@@ -12,7 +12,7 @@ export const order = (first) => (first === 'roof' ? ['roof', ...TOWER, 'night', 
 async function lock(T, want, wrong) {
   if (wrong) { await T.click('.sc-rings [data-ring="0+"]'); await T.click('[data-act=pull]'); await T.step(400); await T.shot('the-lock'); }
   for (let i = 0; i < 3; i++) for (let n = 0; n < 10 && +(await T.game((k) => document.querySelectorAll('.sc-rings b')[k].textContent, i)) !== want[i]; n++) await T.click(`.sc-rings [data-ring="${i}+"]`);
-  await T.click('[data-act=pull]'); await T.step(500);
+  await T.click('[data-act=pull]'); await T.step(2500);
 }
 async function map(T) {
   if (await T.has('.chart.on [data-act=fits]')) { await T.shot('the-map'); for (let i = 0; i < 24; i++) { const a = await T.game(() => parseFloat(document.querySelector('.ch-sheet').style.getPropertyValue('--turn'))); if (Math.abs(((a + 34 + 540) % 360) - 180) < 9) break; await T.click('[data-act=right]'); await T.step(60); } await T.click('[data-act=fits]'); await T.step(1400); return true; }

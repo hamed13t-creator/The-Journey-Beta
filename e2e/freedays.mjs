@@ -1,9 +1,9 @@
 // The free days after the story, played by a robot player of each age, and with the strange things that people do.
 // Run after `BASE=/ npm run build`: node e2e/freedays.mjs   (ONLY=age6,closed PORT=4210 for a part of it)
 import { serve, player, ok, failures } from './lib/play.mjs';
-import { AFTER, seed } from './lib/seeds.mjs';
-import { berries, bridge, care, evening, fishing, free, go, near, nets, out, sow } from './lib/freedays.mjs';
-import { calls, pin } from './lib/firstday.mjs';
+import { seed, story } from './lib/seeds.mjs';
+import { berries, bridge, care, evening, fishing, free, go, near, nets, out, pin, sow } from './lib/freedays.mjs';
+import { calls } from './lib/days.mjs';
 
 const row = (crop, n, grown, more = {}) => ({ crop, n, grown, food: 0.8, wet: 0.3, watered: false, ...more }), PHONE = [390, 844], SIDE = [844, 390], DESK = [1280, 720];
 const at = (T) => T.game(() => { const b = window.__island.scene().of.isle.body; return [b.x, b.z]; }), under = (n, name) => ok(n < 120, `${name}: ${n} draw calls (under 120)`);
@@ -41,10 +41,10 @@ const RUNS = {
   }],
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4210);
-for (const [name, [age, size, save, play]] of Object.entries(RUNS)) {
-  if (only && !only.includes(name)) continue;
-  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, 'free'), 'journey.story.v1': { ...AFTER, day: 16 }, ...(save ? { 'journey.free.v1': save } : {}) } });
+await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play]]) => {
+  if (only && !only.includes(name)) return;
+  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, 'free'), 'journey.story.v1': story(21), ...(save ? { 'journey.free.v1': save } : {}) } });
   try { await out(T, 120000); await play(T, name); } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
   ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
-}
+}));
 await S.close(); process.exit(failures() ? 1 : 0);

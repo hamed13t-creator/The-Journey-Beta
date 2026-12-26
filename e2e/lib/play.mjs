@@ -19,7 +19,7 @@ export async function serve(port) {
 /** Is this thing on the screen, and can it be pressed? */
 const usable = (q) => { const e = document.querySelector(q); if (!e || e.hidden || e.disabled) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && s.pointerEvents !== 'none'; };
 
-export async function player(browser, url, { size: [width, height], seed = {}, dsf = 1, tag = 'play', film = null, before = null }) {
+export async function player(browser, url, { size: [width, height], seed = {}, dsf = 1, tag = 'play', film = null, before = null, menu = false }) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000, deviceScaleFactor: dsf, serviceWorkers: 'block' });
   await ctx.addInitScript({ path: 'e2e/lib/clock.js' });
   await ctx.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { 'journey.look': 'full', ...seed });
@@ -28,7 +28,7 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
   if (before) await before(p);
   await p.goto(url); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 });
   const gone = () => p.addStyleTag({ content: '#splash { display: none !important; } .th-end > * { animation: none !important; opacity: 1 !important; }' });       // the logo and the last page fade on the real clock, which nobody waits for
-  await gone();
+  await gone(); const start = () => (menu ? null : p.evaluate(() => document.querySelector('.mn [data-act=play]')?.click())); await start();      // `menu`: stay there
   const T = {
     p, errors, said: [],
     game: (f, a) => p.evaluate(f, a),
@@ -52,13 +52,14 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
       if (await p.evaluate((s) => !!document.querySelector(s)?.closest('.scene.choosing, .scene.still'), q)) { let r = await T.reach(q); for (let i = 0; i < 12 && r !== 'ok' && r !== 'gone'; i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok') { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be pressed: ${r}`); } }
       else if (/sc-pin/.test(q) && (await T.reach(q)) !== 'ok') {                                        // outside the picture, but the hero can walk: go there, and the big button has to offer it
         const id = await p.evaluate((s) => { const o = window.__island.scene().of, id = document.querySelector(s)?.dataset.do, d = o.now?.find?.((x) => x.id === id); if (!d) return null; if (o.here) void o.here.walk(...(d.stand ?? [d.x, d.z])); else void o.along(d.stand); return id; }, q);
-        if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 40 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok' && !(await there())) { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be reached: ${r}`); } }
+        if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 40 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r === 'gone' && !(await there())) return;      // the story went on meanwhile
+          if (r !== 'ok' && !(await there())) { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be reached: ${r}`); } }
       }
       await T.click(q);
     },
     /** Let time pass until something is true in the game. */
     when: async (f, max = 60000, a) => { for (let t = 0; t < max; t += 250) { if (await p.evaluate(f, a)) return; await T.next(); await T.step(250); } throw new Error(`waited ${max / 1000} s for ${f}`); },
-    reload: async () => { await p.reload(); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 }); await gone(); },
+    reload: async () => { await p.reload(); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 }); await gone(); await start(); },
     close: () => ctx.close(),
   };
   return T;

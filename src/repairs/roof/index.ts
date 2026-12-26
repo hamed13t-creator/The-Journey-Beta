@@ -17,7 +17,7 @@ export async function playRoof(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, e
 
   /* ---- three holes ---- */
   if (evening) s.late(0.42); p.hud.air.set(evening ? { wind: 0.6 } : { birds: 0.7, wind: 0.3 }); await p.hud.dim(true, 0); void p.hud.dim(false, 900); await p.wait(1.4);
-  await p.say('hero', p.by('Look, a hole! The rain comes in there.', 'One tile is loose, says the notebook. That was many winters ago. I count three holes, and I begin with this one.')); mentor.hide();
+  await p.say('hero', p.by('Look, a hole! The rain comes in there.', 'Grandpa said that one tile is loose. That was many winters ago. I count three holes, and I begin with this one.')); mentor.hide();
   const seen = new Set<string>(); let go: () => void = () => {}; const ladder = new Promise<void>((r) => { go = r; });
   p.list = () => [{ id: 'ladder', icon: '🪜', label: 'Take the ladder', x: LADDER.x + 0.2, y: 0.8, z: 5.5, stand: [LADDER.x - 0.3, 6.0], next: true }, ...(seen.has('tiles') ? [] : [{ id: 'tiles', icon: '🧱', label: 'Lift one tile', x: 1.85, y: 0.9, z: 5.3, stand: [1.6, 5.95] as [number, number] }])];
   p.act = async (id) => { if (id === 'ladder') { go(); return; } seen.add(id); s.hero.hold('pick'); await p.wait(0.8); hear.thud(); s.hero.hold(null); await p.say('hero', p.by('Heavy! It is made of clay.', `Clay, burnt hard, about ${TILE_KG} kilograms each. I will pull them up with a bucket and a rope.`)); };

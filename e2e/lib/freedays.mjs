@@ -1,5 +1,7 @@
 // How a player lives on the island after the story: fishing, the bridge, the garden, the nets, the berries, and the evening. With the mistakes that people make.
-import { calls, pin, push } from './firstday.mjs';
+import { calls } from './days.mjs';
+
+export const pin = (T, id) => T.press(`[data-do="${id}"].sc-pin`, 120000), push = (T, id) => T.press(`.sc-act[data-do="${id}"]`, 120000);
 
 export const free = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.free.v1') ?? '{}'));
 const hold = (T, id, on) => T.game(([q, v]) => document.querySelector(`[data-hold=${q}]`)?.dispatchEvent(new PointerEvent(v ? 'pointerdown' : 'pointerup', { bubbles: true, cancelable: true })), [id, on]);
@@ -42,7 +44,7 @@ export async function berries(T) { await go(T, 'berries'); await T.step(1300); a
 export async function nets(T) { let n = 0; for (const i of [0, 1, 2, 3, 4]) { if ((await free(T)).nets?.includes(i)) continue; await go(T, `net${i}`); if (!i) { await T.step(200); await T.shot('an-old-net'); } if (i < 4) await out(T); } await T.when(() => /eyes|looks at us/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.shot('two-eyes'); n = await calls(T); await T.next(); await T.step(5200); await T.shot('she-comes'); await T.when(() => /seal/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.shot('the-seal'); await out(T); return n; }
 /** Home, supper, the call, and two weeks later. */
 export async function evening(T, name) {
-  const day = (await free(T)).day; await out(T); await near(T, -35.55, 65.6); await T.press('.sc-act[data-do=home], [data-do=home].sc-pin', 60000); for (let i = 0; i < 40 && !(await T.has('[data-do=radio].sc-pin, [data-do=supper].sc-pin')); i++) { if (await T.has('[data-take=stay]')) await T.click('[data-take=stay]'); await T.next(); await T.step(300); }
+  const day = (await free(T)).day; await out(T); await near(T, -35.55, 65.6); await T.press('.sc-act[data-do=home], [data-do=home].sc-pin', 60000); for (let i = 0; i < 40 && !(await T.has('[data-do=radio].sc-pin, [data-do=supper].sc-pin')); i++) { if (await T.has('[data-take=home]')) await T.click('[data-take=home]'); await T.next(); await T.step(300); }
   if (await T.has('[data-do=supper].sc-pin')) await pin(T, 'supper'); await pin(T, 'radio'); await T.step(2500); if (name) await T.shot(name); await pin(T, 'sleep'); await T.when((d) => JSON.parse(localStorage.getItem('journey.free.v1')).day > d, 60000, day); await out(T);
 }
 /** A quiet day: a fish, a row in the garden, and the evening. Returns the most draw calls that were seen. */
