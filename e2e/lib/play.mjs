@@ -51,7 +51,7 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
       await T.until(q, max);
       if (await p.evaluate((s) => !!document.querySelector(s)?.closest('.scene.choosing, .scene.still'), q)) { let r = await T.reach(q); for (let i = 0; i < 12 && r !== 'ok' && r !== 'gone'; i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok') { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be pressed: ${r}`); } }
       else if (/sc-pin/.test(q) && (await T.reach(q)) !== 'ok') {                                        // outside the picture, but the hero can walk: go there, and the big button has to offer it
-        const id = await p.evaluate((s) => { const o = window.__island.scene().of, id = document.querySelector(s)?.dataset.do, d = o.now?.find?.((x) => x.id === id); if (!d) return null; void o.here.walk(...(d.stand ?? [d.x, d.z])); return id; }, q);
+        const id = await p.evaluate((s) => { const o = window.__island.scene().of, id = document.querySelector(s)?.dataset.do, d = o.now?.find?.((x) => x.id === id); if (!d) return null; if (o.here) void o.here.walk(...(d.stand ?? [d.x, d.z])); else void o.along(d.stand); return id; }, q);
         if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 40 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok' && !(await there())) { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be reached: ${r}`); } }
       }
       await T.click(q);
