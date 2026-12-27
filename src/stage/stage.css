@@ -191,6 +191,6 @@
 .sc-rings.no { animation: th-no .35s; } @keyframes th-no { 25% { translate: -7px; } 50% { translate: 6px; } 75% { translate: -4px; } }
 
 /* ---- the end of part one: a black screen, and the light turns once ---- */
-.tw-end.th-end { background: #05080b; } .th-end > * { position: relative; } .th-end h2, .th-end p, .th-end button { opacity: 0; animation: sc-in 1.2s 5.2s both; }
+.tw-end.th-end { background: #05080b; } .th-end > * { position: relative; } .th-end h2, .th-end p, .th-end button { animation: sc-in 1.2s 5.2s both; }
 .th-beam { position: absolute !important; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax; background: conic-gradient(from -9deg, transparent, #fff3c9cc 9deg, transparent 18deg); mask: radial-gradient(circle, #000, transparent 60%); animation: th-turn 5s linear both; } @keyframes th-turn { from { rotate: 0deg; } 92% { opacity: 1; } to { rotate: 360deg; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .th-beam { animation: none; opacity: .25; } }
