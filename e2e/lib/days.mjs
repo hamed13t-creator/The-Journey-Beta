@@ -35,12 +35,12 @@ async function stars(T) {
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 /** The tiller: as near to the wind as the sail pulls, and over to the other side at the edge of the lane. `south`: first home. */
 async function sail(T, south) {
-  const key = (k, on) => T.p.keyboard[on ? 'down' : 'up'](k), MARKS = [[14, 208, 11, 50], [130, 150, 33, 50], [150, -190, 39, 50], [92, -183, 12.5, 50]]; let held = 0, m = 0; const turn = async (d) => { if (d === held) return; if (held) await key(held < 0 ? 'ArrowLeft' : 'ArrowRight', false); if (d) await key(d < 0 ? 'ArrowLeft' : 'ArrowRight', true); held = d; };
+  const key = (k, on) => T.p.keyboard[on ? 'down' : 'up'](k), MARKS = [[-10, 212, 9, 50], [48, 218, 13, 50], [130, 150, 33, 50], [150, -190, 39, 50], [66, -188, 8, 50], [64, -164, 6, 50]]; let held = 0, m = 0; const turn = async (d) => { if (d === held) return; if (held) await key(held < 0 ? 'ArrowLeft' : 'ArrowRight', false); if (d) await key(d < 0 ? 'ArrowLeft' : 'ArrowRight', true); held = d; };
   for (let i = 0; i < 2400; i++) {
     const todo = await T.game(() => [...document.querySelectorAll('.scene .sc-act')].find((e) => !e.hidden && !e.disabled && e.getClientRects().length)?.dataset.do); if (todo) { await turn(0); await T.click(`.sc-act[data-do="${todo}"]`); await T.step(500); continue; }
     if (i > 3 && !(await T.has('.sailing .sc-goal.on'))) { await turn(0); if (!(await T.next())) { await T.step(300); } if (!(await T.game(() => !!document.querySelector('.sailing')))) return; continue; }
     if (await T.next()) { await turn(0); await T.step(200); } const q = await T.game(() => { const { hero } = window.__island.scene().of.isle; return { x: hero.at.x, z: hero.at.z, head: 180 - (hero.heading * 180) / Math.PI }; });
-    if (m < 3 && Math.hypot(q.x - MARKS[m][0], q.z - MARKS[m][1]) < MARKS[m][2]) m++; const to = south ? [0, 400] : MARKS[m]; let want = (Math.atan2(to[0] - q.x, q.z - to[1]) * 180) / Math.PI;
+    if (m < MARKS.length - 1 && Math.hypot(q.x - MARKS[m][0], q.z - MARKS[m][1]) < MARKS[m][2]) m++; const to = south ? [0, 400] : MARKS[m]; let want = (Math.atan2(to[0] - q.x, q.z - to[1]) * 180) / Math.PI;
     if (Math.abs(want) < 50) { const s = wrap(q.head) >= 0 ? 1 : -1; want = 50 * (q.x > 190 && s > 0 ? -1 : q.x < 150 && s < 0 ? 1 : s); } const d = wrap(want - q.head); await turn(Math.abs(d) < 5 ? 0 : Math.sign(d)); await T.step(100); if (i === 60 || i === 700) await T.shot(`the-tiller-${i}`);
   }
   await turn(0); throw new Error('the boat does not arrive');

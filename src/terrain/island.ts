@@ -15,7 +15,7 @@ import { Body, type Stop } from './body';
 import { Buildings } from './buildings';
 import { Companion } from './companion';
 import { Columns } from './columns';
-import { CRAG, buildCrag } from './crag';
+import { CRAG, Crag } from './crag';
 import { Film } from './film';
 import { Follow } from './follow';
 import { Green } from './green';
@@ -37,7 +37,7 @@ const BEHIND = -70, OVER = 28;
 export class OpenIsland implements Set3D {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(52, 1, 0.15, 1000);
   readonly ground: Ground; readonly body: Body; readonly hero: Actor; readonly pal: Companion; readonly buildings: Buildings; readonly follow: Follow; readonly film = new Film(this.camera);
-  /** What stands on the side of the island behind the mountains. */ readonly columns: Columns; readonly wreck: Wreck;
+  /** What stands on the side of the island behind the mountains. */ readonly columns: Columns; readonly wreck: Wreck; readonly crag: Crag;
   /** The player tried for a moment, and it does not go on: why. */ onStop: (s: Stop) => void = () => {};
   onLand: (metres: number) => void = () => {}; onSplash: () => void = () => {}; /** Somebody touched the ground here. */ onTap: (at: Spot2) => void = () => {}; /** The hero came to the edge of the part of the island that is open now. */ onFence: () => void = () => {};
   fence: { x: number; z: number; r: number } | null = null; /** Places that are closed today, of any shape. */ not: No | null = null;
@@ -51,12 +51,11 @@ export class OpenIsland implements Set3D {
     const p = d.plan, g = (this.ground = new Ground(p.w, p.h, p.x0, p.z0, d.heights)), S = this.scene, L = this.sun; wind.gust.value = 0.2;
     this.sky = skyDome(wind.time, this.air); this.sky.scale.setScalar(8); S.background = new THREE.Color(); S.fog = new THREE.Fog('#fff', 100, 900);
     L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.05; L.shadow.radius = 2.5; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); S.add(this.sky, this.hemi, L, L.target);
-    const stone = groundMaterial(d.paint); stone.vertexColors = true; stone.side = THREE.DoubleSide; const crag = buildCrag(g.land(CRAG.x, CRAG.z - 2), stone, (x, z) => [(x - p.x0) / p.w, 1 - (z - p.z0) / p.h]); S.add(crag.group); for (const w of crag.walls) g.addWall(w);
     this.surface = new Surface(g, groundMaterial(d.paint)); S.add(this.surface.group, seaAround(g, this.sea, wind.time), stream(p.stream, this.sea.uDark, wind.time));
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); S.add(this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); this.crag = new Crag(g); S.add(this.crag.group, this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); this.light();
   }
@@ -103,7 +102,7 @@ export class OpenIsland implements Set3D {
     if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = this.ride; } else this.stride(dt, time);
     this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt);
     f.update(dt, new THREE.Vector3(b.x, b.y + this.dy, b.z), H.heading, b.speed, this.want.y, this.want.x); this.film.update(dt, time, this.sea.uWild.value * 0.035); H.obj.visible = !f.close || this.film.on;
-    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = C.z < BEHIND || C.y > OVER; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -105 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position, m = this.film.on ? C : H.at; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }

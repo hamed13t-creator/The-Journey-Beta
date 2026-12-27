@@ -30,7 +30,7 @@ export function curious(p: HousePlay): Doable[] {
 export async function seeIt(p: HousePlay, id: string): Promise<void> {
   const s = p.inside, what = id.split(':')[1], tick = (f: Fact) => p.ctx.tell(note(p.ctx.tale(), f)); s.hero.hold('use');
   if (what === 'picture') { await openPicture(p.hud.el); await p.say('hero', p.by('All of us in the kitchen!', 'That was the last summer here. Everybody is smiling, even the old dog.')); }
-  else if (what === 'drawing') { await openDrawing(p.hud.el); tick('drawing'); await p.say('hero', p.by('I drew that!', 'I drew that. Grandpa said it was the best fishing morning of his life. Mostly because of the boot.')); }
+  else if (what === 'drawing') { await openDrawing(p.hud.el); tick('drawing'); await p.say('hero', p.by('I drew that! I was six.', 'I drew that. I was six, and I drew everything that did not run away. Grandpa said it was the best fishing morning of his life. Mostly because of the boot.')); }
   else if (what === 'nail') { s.look({ x: NAIL.x, y: 1.9, z: NAIL.z, dist: 3.3, pitch: 0.3, yaw: 0.5 }, 1.8); await p.wait(1.2); await p.say('hero', p.by('What hung here?', "What hung here? ... I know this. Why don't I know this?")); }
   else if (what === 'clock') { tick('clock'); await p.say('hero', p.by('Real silver! And nobody took it?', 'Real silver. What kind of thief leaves the silver and opens the books?')); }
   else if (what === 'marble') { s.hero.hold('pick'); await p.wait(0.5); hear.star(3); tick('marble'); await p.say('hero', p.by("Samy's blue marble!", "Samy's blue marble. It waited eleven years under a bed. He will not believe it.")); }

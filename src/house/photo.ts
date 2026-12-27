@@ -37,3 +37,12 @@ export const openWhole = (host: HTMLElement) => open(host, 'The kitchen picture 
 /** The back of the picture, and a line that was not there before. */
 export const openBack = (host: HTMLElement) => open(host, 'The back of the kitchen picture', draw(400, 260, 'Brown cardboard, and one line in a careful hand.', (a) => { a('rect', { x: 0, y: 0, width: 400, height: 260, fill: '#a98d63' }); a('path', { d: 'M6 6h388v248h-388z', fill: 'none', stroke: '#8a6f49', 'stroke-width': 4 }); }), 'Ask them who drew the other half.', 'Turn it round ▸');
 export const openDrawing = (host: HTMLElement) => open(host, 'A drawing', fish(), 'Me and Grandpa', 'Leave it on the wall ▸');
+
+/** A page of the hero's own sketchbook: the black door, and its sign big beside it. All in pencil. */
+const door = () => draw(400, 260, 'A pencil drawing: a door without a handle, and beside it a sign with a ring, three waves and a star.', (a) => {
+  const pen = (d: string, w = 2.4, o = 0.9) => a('path', { d, fill: 'none', stroke: '#4b4642', 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: o }); a('rect', { x: 0, y: 0, width: 400, height: 260, fill: '#f6efdc' });
+  pen('M62 232 L60 62 Q104 24 150 60 L151 231'); pen('M50 233 L48 58 Q104 8 162 56 L164 232', 1.6, 0.6); pen('M34 234 Q110 229 186 235', 2, 0.7); for (let i = 0; i < 15; i++) pen(`M${68 + i * 5} ${228 - (i % 3) * 4} L${74 + i * 5} ${60 + Math.abs(7 - i) * 3 + (i % 4) * 5}`, 3.4, 0.32); a('circle', { cx: 106, cy: 116, r: 17, fill: '#f6efdc', stroke: '#4b4642', 'stroke-width': 2 }); pen('M96 118 q3 -4 7 0 t7 0 t6 0', 1.6);
+  a('circle', { cx: 284, cy: 118, r: 72, fill: 'none', stroke: '#4b4642', 'stroke-width': 5 }); a('circle', { cx: 285, cy: 119, r: 75, fill: 'none', stroke: '#4b4642', 'stroke-width': 1.4, opacity: 0.6 }); for (let i = 0; i < 3; i++) pen(`M${236 + i * 3} ${132 + i * 17} q12 -13 24 0 t24 0 t24 0 t${20 - i * 5} 0`, 4.2);
+  pen(`M${Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 9 : 23, q = (i * Math.PI) / 5; return `${(284 + Math.sin(q) * r).toFixed(1)} ${(88 - Math.cos(q) * r).toFixed(1)}`; }).join(' L')}z`, 3.6); pen('M128 112 Q170 88 204 104', 1.4, 0.6); pen('M196 98 L205 104 L196 111', 1.4, 0.6); a('path', { d: 'M8 0 V260', stroke: '#c96a5a', 'stroke-width': 1.5, opacity: 0.6 });
+});
+export const openSketch = (host: HTMLElement) => open(host, 'My sketchbook', door(), 'The black door. I looked once.', 'Close the book ▸');

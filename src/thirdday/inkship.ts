@@ -1,7 +1,7 @@
 /** What the hero sees with closed eyes: from post to post a line, and from the lines a whole ship, as she once was. Drawn in light over the old ribs. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WRECK, beam, onShip } from '../terrain/wreck';
+import { WRECK, beam, deck as rail, onShip } from '../terrain/wreck';
 
 /** The posts at which the player pulls the line, around the ship. */
 export const CORNERS = ['stern', 'left', 'bow', 'right'] as const; export type Corner = (typeof CORNERS)[number];
@@ -14,7 +14,7 @@ type Line = { mesh: THREE.Mesh; n: number };
 export class InkShip {
   readonly group = new THREE.Group(); private ring: Line[]; private rest: Line[];  private pale = new THREE.MeshBasicMaterial({ color: '#FFF4D2', transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false }); private sail = new THREE.MeshBasicMaterial({ color: '#FFF4D2', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false });
   constructor(plan: THREE.Matrix4, foot: number) {
-    this.group.matrixAutoUpdate = false; this.group.matrix.copy(plan); const deck = (u: number) => foot + 1.75 + (2 * u - 1) ** 2 * 1.1, side = (u: number, s: number, up = 0) => V(s * (beam(u) + 0.12 + up * 0.12), deck(u) + up, u * LONG), curve = (s: number, a: number, b: number, up = 0) => Array.from({ length: 13 }, (_, i) => side(Math.min(0.995, a + ((b - a) * i) / 12), s, up)), back = (up: number) => [side(0, -1, up), side(0, 1, up)];
+    this.group.matrixAutoUpdate = false; this.group.matrix.copy(plan); const deck = (u: number) => foot + rail(u), side = (u: number, s: number, up = 0) => V(s * (beam(u) + 0.12 + up * 0.12), deck(u) + up, u * LONG), curve = (s: number, a: number, b: number, up = 0) => Array.from({ length: 13 }, (_, i) => side(Math.min(0.995, a + ((b - a) * i) / 12), s, up)), back = (up: number) => [side(0, -1, up), side(0, 1, up)];
     // the ring runs from the stern over her left side to the bow, and home over the right side
     this.ring = [[V(0, deck(0), 0), ...curve(1, 0, 0.5)], curve(1, 0.5, 1), curve(-1, 1, 0.5), [...curve(-1, 0.5, 0), V(0, deck(0), 0)]].map((p) => this.one(this.tube(p, 0.07))); /** The hull, and each mast with its sails: every one of them is drawn in one go. */ const parts: THREE.BufferGeometry[][] = [[]], cloth: THREE.BufferGeometry[] = [], L = (p: THREE.Vector3[], r = 0.05) => void parts[parts.length - 1].push(this.tube(p, r));
     for (const s of [1, -1]) { L(curve(s, 0, 1, -0.75)); L(curve(s, 0, 0.3, 1.1)); } L(back(1.1)); for (const u of [0, 0.3]) for (const s of [1, -1]) L([side(u, s), side(u, s, 1.1)]); L([V(0, deck(1), LONG), V(0, deck(1) + 1.7, LONG + 4.4)], 0.08); L([V(0, foot - 0.2, 0.2), V(0, foot - 0.4, LONG * 0.8), V(0, deck(1), LONG)]);

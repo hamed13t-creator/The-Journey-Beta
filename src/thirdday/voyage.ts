@@ -21,7 +21,7 @@ import { Log } from './log';
 import { NEEDS, leaksAtSea } from './mending';
 import { mended } from './shore';
 import { Dolphin, Wake, WindSigns } from './water';
-import { DRAUGHT, MARKS, SEA, TOP, deadZone, drive, leeward, offWind, sail, tacked, wrap, zigzag, type Boat } from './wind';
+import { DOOR, DRAUGHT, MARKS, SEA, TOP, UPWIND, deadZone, drive, leeward, offWind, sail, tacked, wrap, zigzag, type Boat } from './wind';
 
 const RAD = Math.PI / 180, START: Boat = { x: -21, z: 121, head: 172, speed: 2.5 };
 /** Samy sits in the middle of the boat, with a cooking pot on his head. */
@@ -36,7 +36,7 @@ export async function aroundTheIsland(o: Outside): Promise<'north' | 'home'> {
   const friend = did(ctx.tale(), 'home') ? samy() : null, mayGo = !friend; let south = 0, home = false, wet = leaksAtSea(ctx.tale()); if (friend) isle.scene.add(friend.obj);
   o.berth.group.visible = false; isle.scene.add(boat.obj, wake.mesh, signs.group, fish.obj); isle.fence = null; isle.onTap = () => { /* nobody walks on the sea */ }; isle.pal.free = false; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; hud.side.append(log.el);
   fish.onJump = () => { if (playing) hear.splash(); }; fish.onDive = (at) => hud.word('splash', at, { cold: true, ms: 600 });
-  const g = isle.ground, deep = (x: number, z: number) => g.land(x, z) < -DRAUGHT && g.rock(x, z) < -DRAUGHT, free = (q: Boat) => { const a = q.head * RAD; return [2.6, 0, -2.4].every((d) => deep(q.x + Math.sin(a) * d, q.z - Math.cos(a) * d)); };
+  const g = isle.ground, deep = (x: number, z: number) => g.land(x, z) < -DRAUGHT && g.rock(x, z) < -DRAUGHT, free = (q: Boat) => { const a = q.head * RAD; return (ctx.easy ? [0.8, -0.8] : [2.6, 0, -2.4]).every((d) => deep(q.x + Math.sin(a) * d, q.z - Math.cos(a) * d)); };
 
   /* ---- the sign at the top: where to, and how far ---- */
   const arrow = h('i', { 'aria-hidden': 'true' }), far = h('small'), chip = h('div.sc-goal', { role: 'status' }, arrow, h('span', o.by('To the north!', 'Around the island')), ctx.easy ? null : far); hud.top.replaceChildren(chip);
@@ -56,13 +56,13 @@ export async function aroundTheIsland(o: Outside): Promise<'north' | 'home'> {
   o.onTick = (dt) => {
     was(dt); if (!playing) return; since += dt; leg += dt; const m = MARKS[mark], before = b, next = sail(b, isle.tiller, dt, easy);
     if (free(next)) { b = next; shove = Math.max(0, shove - dt); } else bump(dt);
-    b.x = Math.min(SEA.x1, Math.max(SEA.x0, b.x)); b.z = Math.min(SEA.z1, Math.max(SEA.z0, b.z)); if ((b.x === SEA.x1 || b.z === SEA.z0 || b.z === SEA.z1 || b.x === SEA.x0) && leg > outside) { outside = leg + 12; if (mayGo && mark < 2 && b.z === SEA.z1) o.think(o.by('This is the way home!', 'Straight on from here lies the harbour. Three hours, and I sit at the table.'), 3); else o.think(o.by('There is only sea. Back to the island!', 'Out here there is only more sea. Back to the island.'), 3); }
-    south = mayGo && mark < 2 && b.z === SEA.z1 ? south + dt : 0; if (south > 4.5) home = true;
-    const d = Math.hypot(b.x - before.x, b.z - before.z); if (mark === 2) way += d; log.move(b); hud.turned(follow.yaw); arrow.style.transform = `rotate(${aim({ x: b.x, z: b.z }, m, follow.yaw).toFixed(0)}deg)`; const t = `${Math.round(Math.hypot(b.x - m.x, b.z - m.z))} m`; if (far.textContent !== t) far.textContent = t;
+    b.x = Math.min(SEA.x1, Math.max(SEA.x0, b.x)); b.z = Math.min(SEA.z1, Math.max(SEA.z0, b.z)); if ((b.x === SEA.x1 || b.z === SEA.z0 || b.z === SEA.z1 || b.x === SEA.x0) && leg > outside) { outside = leg + 12; if (mayGo && mark < UPWIND && b.z === SEA.z1) o.think(o.by('This is the way home!', 'Straight on from here lies the harbour. Three hours, and I sit at the table.'), 3); else o.think(o.by('There is only sea. Back to the island!', 'Out here there is only more sea. Back to the island.'), 3); }
+    south = mayGo && mark < UPWIND && b.z === SEA.z1 ? south + dt : 0; if (south > 4.5) home = true;
+    const d = Math.hypot(b.x - before.x, b.z - before.z); if (mark === UPWIND) way += d; log.move(b); hud.turned(follow.yaw); arrow.style.transform = `rotate(${aim({ x: b.x, z: b.z }, m, follow.yaw).toFixed(0)}deg)`; const t = `${Math.round(Math.hypot(b.x - m.x, b.z - m.z))} m`; if (far.textContent !== t) far.textContent = t;
     // whoever does not look around with the finger sees what lies ahead of the bow
     follow.yaw = easeTurn(follow.yaw, -b.head * RAD, 0.7, dt);
-    const against = offWind(b.head) < deadZone(easy) - 5; signs.closed = told.has('flaps') && (against || (ctx.easy && mark === 2) || leg < 26) && mark === 2 ? (against ? 1 : 0.7) : against && told.has('flaps') ? 1 : 0; still = against && b.speed < 3.2 ? still + dt : 0;
-    const off = Math.abs(wrap(zigzag(b, m, easy) - b.head)); lost = off > 38 ? lost + dt : Math.max(0, lost - dt * 2); fish.here = (ctx.easy && mark > 0) || lost > 9 || leg > LONG / 2; if (leg > LONG) easy = true;
+    const against = offWind(b.head) < deadZone(easy) - 5; signs.closed = told.has('flaps') && (against || (ctx.easy && mark === UPWIND) || leg < 26) && mark === UPWIND ? (against ? 1 : 0.7) : against && told.has('flaps') ? 1 : 0; still = against && b.speed < 3.2 ? still + dt : 0;
+    const off = Math.abs(wrap(zigzag(b, m, easy) - b.head)); lost = off > 38 ? lost + dt : Math.max(0, lost - dt * 2); fish.here = (ctx.easy && mark > 1) || mark > UPWIND || lost > 9 || leg > LONG / 2; if (leg > LONG) easy = true;
     if (tacked(before.head, b.head) && since > 1.2) { since = 0; tacks++; hear.rope(); hud.word(tacks % 2 ? 'ZIG!' : 'ZAG!', isle.eyes.setY(3.4), { big: true, ms: 800 }); sfx.tap(); }
   };
   /** Rocks, or sand under the keel: the boat stops, and her bow turns to where the water is deep. */
@@ -80,23 +80,24 @@ export async function aroundTheIsland(o: Outside): Promise<'north' | 'home'> {
   if (mayGo) { hear.hiss(); await hud.mentor.say('tamo', o.by('You have everything, Captain. You can come home now.', 'You have everything we asked for, Captain. You can come home now.'), ['▸']); await o.wait(1.2); await o.say('Home is in the south. The little stars are in the north.', `He says nothing more. He only waits. South is home, ${name}. And north is... something. The tiller is mine.`); }
   else { await hud.mentor.say('cousin', o.by('I am not afraid. I am counting.', 'I am not afraid. I am counting the waves. That is something different.'), ['▸']); await o.say('Good. You guard the boat!', 'Somebody has to guard the boat, Samy. I thought of you.'); }
   hud.mentor.hide(); follow.yaw = -b.head * RAD; follow.cut(); film.release(1.5); chip.classList.add('on'); goal(0); o.free(true); playing = true;
-  o.think(o.by('⬅ ➡ Steer to the flag!', 'Left and right turn the boat. First out of the bay, then around the rocks.'), 4.5); await until(there); if (home) return away(); sfx.right(); goal(1); if (wet) await pause(bail);
-  o.think(o.by('Now the wind comes from the side. So fast!', 'The wind from the side, and she runs! Faster than with the wind behind us. Strange, and wonderful.'), 4); await until(there); if (home) return away(); sfx.right(); goal(2); const from = { x: b.x, z: b.z };
+  o.think(o.by('⬅ ➡ Steer to the flag!', 'Left and right turn the boat. First out of the bay, then around the rocks.'), 4.5); await until(there); if (home) return away(); sfx.right(); goal(1); if (wet) await pause(bail); await until(there); if (home) return away(); sfx.right(); goal(2);
+  o.think(o.by('Now the wind comes from the side. So fast!', 'The wind from the side, and she runs! Faster than with the wind behind us. Strange, and wonderful.'), 4); await until(there); if (home) return away(); sfx.right(); goal(UPWIND); const from = { x: b.x, z: b.z };
 
   /* ---- against the wind ---- */
   o.think(o.by('And now straight to the north!', 'And now straight north, along the forest. The wind blows exactly from there. We will see.'), 3.5);
-  void (async () => { while (mark === 2 && !o.closed) { await until(() => still > 0.9 || mark !== 2); if (mark !== 2) return; stalls++; still = 0; hud.word('flap flap flap', isle.eyes.setY(3.6), { ms: 1400 }); hear.paper();
+  void (async () => { while (mark === UPWIND && !o.closed) { await until(() => still > 0.9 || mark !== UPWIND); if (mark !== UPWIND) return; stalls++; still = 0; hud.word('flap flap flap', isle.eyes.setY(3.6), { ms: 1400 }); hear.paper();
     if (once('flaps')) { await pause(async () => { hear.whine(); signs.closed = 1; await o.say('The sail only flaps! She stops!', 'The sail flaps like washing on a line, and she stops. Straight into the wind no sail pulls. Not mine, and not the biggest one in the world.'); await o.say('A bit to the side, then it pulls!', `But a bit to the side it does. ${deadZone(easy)} degrees next to the wind she runs again. Then a piece that way, and a piece the other way: a zigzag. Into the red I cannot sail.`, '⛵ ▸'); }); b = { ...b, speed: Math.max(b.speed, 2.6) }; }
     else { o.think(o.by('Out of the red!', 'Too near to the wind. Away from the red.'), 2.4); await o.wait(3); } } })();
-  void (async () => { await until(() => tacks >= 1 || mark !== 2); if (mark === 2 && once('tack')) { told.add('flaps'); o.think(o.by('Zig! And then zag!', did(ctx.tale(), 'finds') && ctx.tale().pack.includes('book') ? "Zig. And then zag. Look at me, page forty, I didn't even need you." : 'Zig. And then zag. The straight way is not always the way.'), 3.2); } })();
-  await until(there); sfx.badge(); hear.bark(2); dog.joy(1.5); ctx.noticed('logic', stalls <= 3 && easy === ctx.easy); goal(3); signs.closed = 0; hud.side.classList.add('big'); const longer = Math.max(1.1, way / Math.hypot(b.x - from.x, b.z - from.z));
+  void (async () => { await until(() => tacks >= 1 || mark !== UPWIND); if (mark === UPWIND && once('tack')) { told.add('flaps'); o.think(o.by('Zig! And then zag!', did(ctx.tale(), 'finds') && ctx.tale().pack.includes('book') ? "Zig. And then zag. Look at me, page forty, I didn't even need you." : 'Zig. And then zag. The straight way is not always the way.'), 3.2); } })();
+  await until(there); sfx.badge(); hear.bark(2); dog.joy(1.5); ctx.noticed('logic', stalls <= 3 && easy === ctx.easy); goal(DOOR); signs.closed = 0; hud.side.classList.add('big'); const longer = Math.max(1.1, way / Math.hypot(b.x - from.x, b.z - from.z));
   await pause(() => o.say('We did it! Look, a zigzag on the map!', `Look at the map. My line is ${longer.toFixed(1)} times as long as the straight one. But the straight one does not exist, not in this wind. Sometimes the crooked way is the only way.`)); hud.side.classList.remove('big');
-  o.think(o.by('And now to the left! Behind the island!', 'Now to the west, with the wind from the side again. Nobody has drawn this coast.'), 4); await until(there); playing = false; o.free(false); hud.setPins([]); chip.classList.remove('on'); sfx.right();
+  o.think(o.by('And now to the left! Behind the island!', 'Now to the west, with the wind from the side again. Nobody has drawn this coast.'), 4); await until(there); sfx.right(); hear.bark(3);
+  await pause(() => o.say('Rocks everywhere! One small door!', `Rock beside rock, like teeth, from one end of the coast to the other. And in all of it one single opening. ${name} stands at the bow and does not move an ear.`)); goal(DOOR + 1); o.think(o.by('Slowly! Between the two big rocks!', 'Between the two high ones. Slowly. There is no second door.'), 4); await until(there); playing = false; o.free(false); hud.setPins([]); chip.classList.remove('on'); sfx.right();
 
   /* ---- a small bay that nobody has drawn ---- */
-  await hud.dim(true, 500); fish.here = false; const glide = new THREE.CatmullRomCurve3([[80, 0, -182], [63, 0, -174], [62, 0, -160], [68, 0, -149.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), T = 9; hud.air.set({ sea: 0.7, wind: 0.25, birds: 0.6 }); void film.shot(o.narrow ? { eye: [74, 3.2, -130], look: [67, 1.2, -153], s: 0 } : { eye: [75, 2.7, -134], look: [65, 1.2, -154], s: 0 }); const at = (k: number) => { const p = glide.getPoint(k), d = glide.getTangent(k); b = { x: p.x, z: p.z, head: (Math.atan2(d.x, -d.z) / RAD + 360) % 360, speed: 4.4 * (1 - k * 0.8) }; }; at(0.12); void hud.dim(false, 700);
-  for (let k = 0.12; k < 1; k += 0.05 / T) { at(1 - (1 - k) ** 1.25); await o.wait(0.05); } hear.drag(); hear.thud(); hear.bark(2); dog.joy(1.5);
-  await o.say('A bay! Nobody has drawn it!', `A small bay behind the mountains, and not one line of it on the map. We are the first to draw it, ${name}. Or are we?`); hud.mentor.hide(); await hud.dim(true, 900); log.el.remove(); return 'north';
+  await hud.dim(true, 500); fish.here = false; const glide = new THREE.CatmullRomCurve3([[64.5, 0, -176], [63.5, 0, -168], [63.5, 0, -160], [68, 0, -149.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z))), T = 9; hud.air.set({ sea: 0.7, wind: 0.25, birds: 0.6 }); void film.shot(o.narrow ? { eye: [74, 3.2, -130], look: [67, 1.2, -153], s: 0 } : { eye: [75, 2.7, -134], look: [65, 1.2, -154], s: 0 }); const at = (k: number) => { const p = glide.getPoint(k), d = glide.getTangent(k); b = { x: p.x, z: p.z, head: (Math.atan2(d.x, -d.z) / RAD + 360) % 360, speed: 4.4 * (1 - k * 0.8) }; }; at(0); void hud.dim(false, 700);
+  for (let k = 0; k < 1; k += 0.05 / T) { at(1 - (1 - k) ** 1.25); await o.wait(0.05); } hear.drag(); hear.thud(); hear.bark(2); dog.joy(1.5);
+  await o.say('A bay! Nobody has drawn it!', `A small bay behind the rocks, and not one line of it on the map. I know it by heart already. Tonight I draw it in, ${name}. Or did somebody forget to draw it on purpose?`); hud.mentor.hide(); await hud.dim(true, 900); log.el.remove(); return 'north';
 
   async function away(): Promise<'home'> { playing = false; o.free(false); hud.setPins([]); await o.say('First home!', `Four books, one box, and a story. First home, ${name}. The north does not run away.`); hud.mentor.hide(); await hud.dim(true, 900); log.el.remove(); return 'home'; }
   /** The boat that nobody has filled with water shows now where she is open. */

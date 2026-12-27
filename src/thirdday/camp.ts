@@ -1,17 +1,17 @@
-/** Behind the old ship: somebody lives here. */
+/** On the shelf, behind a big stone beside the hole: somebody lives here. */
 import * as THREE from 'three';
 import type { Outside } from '../firstday/outside';
 import { BOX, CONE, CYL, M, SPH, add, bake, grp } from '../island/kit';
 import { choose } from '../stage/hands';
 import { glow } from '../stage/light';
-import { chance, plantsOf } from '../stage/outdoors';
 import { hear } from '../stage/sound';
 import { did, type Camp } from '../story/tale';
 import type { Spot2 } from '../terrain/places';
-import { Sailboat } from '../crossing/sailboat';
+import { BEFORE } from '../terrain/crag';
+import { BROKEN } from './hill';
 import { moored } from './hill';
 
-const AT: Spot2 = { x: 73, z: -130.6 }, WAY: Spot2[] = [{ x: 62.5, z: -131 }, { x: 70.4, z: -132 }];
+const AT: Spot2 = { x: 45.9, z: -109.4 }, WAY: Spot2[] = [{ x: 42.4, z: -108.2 }];
 /** An old sail over a pole, stones around ashes, fish in a row, and everything in its place. `warm`: she has only just gone, and the book still lies there. */
 function camp(warm: boolean): THREE.Group {
   const g = grp(), wood = M('#8A6B49'), sail = M('#CDBB95', { side: THREE.DoubleSide }), stone = M('#7E7A72'), steel = M('#8B9296', { metalness: 0.5, roughness: 0.4 });
@@ -26,19 +26,19 @@ function camp(warm: boolean): THREE.Group {
 }
 export async function theCamp(o: Outside): Promise<void> {
   const { isle, hud, ctx, narrow } = o, { film, hero } = isle, dog = isle.pal.dog, g = isle.ground, tale = ctx.tale(), warm = !did(tale, 'home'), cap = did(tale, 'cap'), F = g.land(AT.x, AT.z), hide = () => hud.mentor.hide(), c = camp(warm), at = (x: number, y: number, z: number): [number, number, number] => [AT.x + x, F + y, AT.z + z]; moored(o);
-  c.position.set(AT.x, F, AT.z); isle.scene.add(c); const boat = new Sailboat().furl(), B = { x: AT.x + 6.4, z: AT.z - 0.6 }; boat.mast.visible = false; boat.obj.scale.setScalar(0.72); boat.obj.position.set(B.x, g.land(B.x, B.z) + 0.12, B.z); boat.obj.rotation.set(0, 0.5, 0.16); const leaves = plantsOf(Array.from({ length: 7 }, (_, i) => ({ m: 'bush' as const, x: B.x + (chance(i) - 0.5) * 1.8, y: g.land(B.x, B.z) + 0.25 + chance(i + 9) * 0.4, z: B.z - 1.6 + i * 0.52, ry: i * 2, s: 0.55 }))); isle.scene.add(boat.obj, leaves);
-  isle.buildings.light.renew(); hud.air.set({ sea: 0.5, wind: 0.15 }); isle.put(56.5, -130.4, 0); isle.pal.put(57.6, -129.8, 0); hero.face(AT.x, AT.z); void film.shot({ eye: [51.5, g.land(51.5, -128) + 2.7, -128], look: [64, 2, -131.4], s: 0 }); void hud.dim(false, 1200); await o.wait(1.6); hear.whine();
-  await o.say(`What do you smell, ${ctx.dog}?`, `The nose of ${ctx.dog} goes up into the wind, and it does not point at the boat.`); hide(); film.release(1.4);
-  await o.reach({ id: 'the-camp', icon: '👃', text: `Follow ${ctx.dog}!`, sign: 'Behind the old ship', at: at(-1, 1.7, 0), way: WAY, reach: 1.7, hint: o.by('Behind the ship!', 'Behind the ship, where nobody sees it from the sea.') });
-  isle.pal.free = false; hero.face(AT.x, AT.z); const wide = (s = 1.6) => void film.shot({ eye: narrow ? at(-3.6, 3.4, -5.6) : at(-3.2, 2.5, -4.4), look: at(0.5, 0.5, 0.4), s }); wide(); await o.wait(1.6); await o.say('A tent! Somebody lives here!', 'A tent, made of an old sail. Somebody lives here.'); hide();
+  c.position.set(AT.x, F, AT.z); isle.scene.add(c);
+  isle.buildings.light.renew(); hud.air.set({ sea: 0.5, wind: 0.15 }); isle.fence = { x: 42, z: -107.5, r: 5.4 }; o.stay = ['Not down there!', 'Down is easy. It is only over too fast.']; isle.put(BEFORE.x, BEFORE.z, 0, F + 1); isle.pal.put(BEFORE.x + 1.1, BEFORE.z + 0.2, 0); dog.at.y = F; hero.face(AT.x, AT.z); void film.shot({ eye: [35.6, F + 2.6, -114.4], look: [41, F + 0.7, -108.6], s: 0 }); void hud.dim(false, 1200); await o.wait(1.6); hear.whine();
+  await o.say(`What do you smell, ${ctx.dog}?`, `The nose of ${ctx.dog} goes up into the wind. Smoke, and something else. Fish.`); hide(); film.release(1.4);
+  await o.reach({ id: 'the-camp', icon: '👃', text: `Follow ${ctx.dog}!`, sign: 'Behind the big stone', at: at(-1.2, 1.7, 0.6), way: WAY, reach: 1.7, hint: o.by('Behind the big stone!', 'Behind the big stone, where nobody sees it from the sea.') });
+  isle.pal.free = false; hero.face(AT.x, AT.z); const wide = (s = 1.6) => void film.shot({ eye: narrow ? at(-1.9, 3.6, -5.8) : at(-1.7, 2.7, -4.7), look: at(0.3, 0.5, 0.3), s }); wide(); await o.wait(1.6); await o.say('A tent! Somebody lives here!', 'A tent, made of an old sail. Somebody lives here.'); hide();
   const LOOK: Record<string, [[number, number, number], [number, number, number], string, string]> = {
     ash: [at(-2.1, 1.3, -1.8), at(-1, 0.1, -0.2), warm ? 'The ashes are still warm!' : 'The ashes are cold.', warm ? 'I hold my hand over the ashes. Still warm. A few minutes earlier, and we would have shaken hands.' : 'Cold ashes, two or three days old. Whoever lives here had time to go.'],
     fish: [at(0.4, 1.7, -2.9), at(1.5, 0.95, -0.5), 'Fish in a row. One is missing!', 'Fish, dried in the wind, all of them the same distance apart. Only at the end one is missing. Dinner.'],
     aid: [at(0.6, 1.2, -0.9), at(1.05, 0.05, 0.35), 'Bandages. So tidy!', 'Bandages, rolled tightly, and a small pair of scissors, in one straight row. Nobody taught a thief to be so tidy.'],
     ...(warm ? { book: [at(-0.7, 1.1, -0.3), at(-0.1, 0.05, 0.72), 'A notebook, full of our sign!', 'One cup. And a notebook. A ring, three waves, a star. On every page, again and again, in a careful hand.'] as [[number, number, number], [number, number, number], string, string] } : {}),
-    boat: [at(3.2, 2.3, -3.4), [B.x, F + 0.4, B.z], 'A boat under branches!', 'Under the branches lies a small boat. So nobody swims here, and nobody has to stay.'],
-  }, seen = new Set<string>(), ICON: Record<string, [string, string, [number, number, number]]> = { ash: ['🔥', 'Feel the ashes', at(-1, 0.5, -0.2)], fish: ['🐟', 'Look at the fish', at(1.5, 1.5, -0.5)], aid: ['🩹', 'Look at the white rolls', at(1.05, 0.4, 0.35)], book: ['📓', 'Look into the notebook', at(-0.1, 0.4, 0.72)], boat: ['🌿', 'Look under the branches', [B.x, F + 1.4, B.z]] };
-  while (seen.size < 3) { const id = await o.signs(Object.keys(LOOK).filter((k) => !seen.has(k)).map((k) => { const [icon, label, [x, y, z]] = ICON[k]; return { id: k, icon, label, x, y, z }; }), o.by('Who lives here? I look around!', 'Things talk about the people who own them.')); seen.add(id); const [eye, look, a, b] = LOOK[id]; void film.shot({ eye, look, s: 1.1 }); await o.wait(1.1); await o.say(a, b); hide(); wide(1.1); await o.wait(0.8); }
+    boat: [at(0.4, 1.9, -1.9), [BROKEN.x, 0.8, BROKEN.z], 'A blue boat! It is broken!', 'From up here I see it. Down there on the rocks lies a small blue boat, or half of one. Whoever sleeps here has not come to stay. Whoever sleeps here cannot go home.'],
+  }, seen = new Set<string>(), ICON: Record<string, [string, string, [number, number, number]]> = { ash: ['🔥', 'Feel the ashes', at(-1, 0.5, -0.2)], fish: ['🐟', 'Look at the fish', at(1.5, 1.5, -0.5)], aid: ['🩹', 'Look at the white rolls', at(1.05, 0.4, 0.35)], book: ['📓', 'Look into the notebook', at(-0.1, 0.4, 0.72)], boat: ['👁️', 'Look down at the bay', at(0.6, 1, -2.2)] };
+  while (seen.size < 3) { const id = await o.signs(Object.keys(LOOK).filter((k) => !seen.has(k)).map((k) => { const [icon, label, [x, y, z]] = ICON[k]; return { id: k, icon, label, x, y, z }; }), o.by('Who lives here? I look around!', 'Things talk about the people who own them.')); seen.add(id); const [eye, look, a, b] = LOOK[id]; void film.shot({ eye, look, s: 1.1, zoom: id === 'boat' ? 3.4 : 1 }); await o.wait(1.1); await o.say(a, b); hide(); wide(1.1); await o.wait(0.8); }
   dog.put(AT.x - 1.7, AT.z - 0.5, 1.2, g.land(AT.x - 1.7, AT.z - 0.5)); dog.dogRest('eat'); hear.whine(); await o.wait(0.5); await o.say('Here sleeps our thief!', 'So this is where our thief sleeps.'); await o.say(`${ctx.dog} lies down by the fire. As if this was home!`, `And ${ctx.dog} lies down beside the fire, as if this was not the first time.`); hide();
   const done = await choose<Camp>(o, 'hero', o.by('What do I do now?', 'Nobody is here. Nobody would see it. What do I do?'), [{ id: 'wait', icon: '⏳', name: 'Sit down and wait' }, ...(warm ? [{ id: 'take' as const, icon: '📓', name: 'Take the notebook' }] : []), { id: 'leave', icon: '👣', name: 'Touch nothing and go' }, { id: 'thanks', icon: '🎁', name: cap ? 'Leave something as thanks for the cap' : 'Leave something here' }]);
   ctx.tell({ camp: done }); const SAY: Record<Camp, [string, string]> = {
