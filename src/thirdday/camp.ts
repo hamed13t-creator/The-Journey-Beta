@@ -13,7 +13,7 @@ import { moored } from './hill';
 
 const AT: Spot2 = { x: NOOK.x - 0.3, z: NOOK.z + 0.2 }, WAY: Spot2[] = [{ x: 33, z: -122.6 }, { x: 28.6, z: -124.6 }, { x: 24.6, z: -121.6 }, { x: BRANCHES.x + 0.3, z: BRANCHES.z - 1.5 }];
 /** It stands there from the first day in the north. Nobody sees it who does not walk around the rib. */
-export function campStands(o: Outside): void { const c = camp(!did(o.ctx.tale(), 'home')); c.position.set(AT.x, o.isle.ground.land(AT.x, AT.z), AT.z); o.isle.scene.add(c); }
+export function campStands(o: Outside): void { const c = camp(!did(o.ctx.tale(), 'home')); c.position.set(AT.x, o.isle.ground.land(AT.x, AT.z), AT.z); o.isle.crag.behind.add(c); }
 /** An old sail over a pole, stones around ashes, fish in a row, and everything in its place. `warm`: she has only just gone, and the book still lies there. */
 function camp(warm: boolean): THREE.Group {
   const g = grp(), wood = M('#8A6B49'), sail = M('#CDBB95', { side: THREE.DoubleSide }), stone = M('#7E7A72'), steel = M('#8B9296', { metalness: 0.5, roughness: 0.4 });

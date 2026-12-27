@@ -15,7 +15,7 @@ import { Body, type Stop } from './body';
 import { Buildings } from './buildings';
 import { Companion } from './companion';
 import { Columns } from './columns';
-import { CRAG, Crag } from './crag';
+import { CRAG, Crag, NOOK } from './crag';
 import { Film } from './film';
 import { Follow } from './follow';
 import { Green } from './green';
@@ -102,7 +102,7 @@ export class OpenIsland implements Set3D {
     if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = this.ride; } else this.stride(dt, time);
     this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt);
     f.update(dt, new THREE.Vector3(b.x, b.y + this.dy, b.z), H.heading, b.speed, this.want.y, this.want.x); this.film.update(dt, time, this.sea.uWild.value * 0.035); H.obj.visible = !f.close || this.film.on;
-    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -105 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -98 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.crag.behind.visible = Math.hypot(C.x - NOOK.x, C.z - NOOK.z) < 18; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position, m = this.film.on ? C : H.at; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }
