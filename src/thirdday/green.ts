@@ -38,7 +38,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), SPOT 
 export class Green extends Place {
   private t = { value: 0 }; /** Where the camera looks, and which way: rock in front of that is not drawn, so one sees into the room. */ private aimed = { value: new THREE.Vector3() }; private ahead = { value: new THREE.Vector3() }; private pics: THREE.Texture[] = []; private grid: Uint8Array; private f: Head['floor'];
   constructor(look: Look, d: Hollow) {
-    super(look, { half: HALF, yaw: 0.12, pitch: 0.36, dist: 7.6, y: 1.35, x: [-3.4, 3], z: [-3, 2.6] });
+    super(look, { half: HALF, yaw: 0.12, pitch: 0.36, dist: 7.6, y: 1.35, x: [-3.4, 3], z: [-3, 2.6], eyes: true });
     const s = this.scene, { head, buf, at } = d; this.f = head.floor; this.grid = new Uint8Array(buf, at + this.f.at, this.f.w * this.f.d); s.background = new THREE.Color('#10160F'); s.add(new THREE.HemisphereLight('#DCEBCB', '#4C5A3C', 2.3)); const sun = new THREE.DirectionalLight('#FFF0C4', 1.5); sun.position.set(2, 8, 1); s.add(sun);
     const tex = new Map([...d.pics].map(([k, b]) => { const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = /rock|wall/.test(k) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; this.pics.push(t); return [k, t] as const; }));
     for (const p of head.parts) s.add(this.part(p, buf, at, tex.get(p.tex)!));
@@ -50,6 +50,7 @@ export class Green extends Place {
     // the fig tree on the dry side
     for (const p of head.parts) if (/NormalTree/.test(p.tex)) s.add(this.part(p, buf, at, tex.get(p.tex)!, true)); s.add(plantsOf([{ m: 'clover', x: 2.7, y: this.ground(2.7, 3.2), z: 3.2, ry: 1, s: 0.6 }])); const y = this.ground(TREE.x, TREE.z);
     for (let i = 0; i < 9; i++) { const a = i * 2.4; add(SPH(0.045, 8, 6), M('#5B3A66'), TREE.x + Math.cos(a) * 0.42, y + 1.35 + chance(i) * 0.8, TREE.z - 0.15 + Math.sin(a) * 0.6, s); } const shade = blobShadow(1.8, 1.5); shade.position.set(TREE.x, y + 0.03, TREE.z); s.add(shade);
+    const sky = new THREE.Mesh(new THREE.CircleGeometry(7, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#A9CBDD', toneMapped: false })); sky.geometry.userData.own = true; sky.position.set(HOLE.x, 11.5, HOLE.z); s.add(sky);      // what one sees through the roof
     this.ray(); this.hero.put(GAP.x, GAP.z, 2.6); this.dog.put(-3.6, 2.2, 0.4); this.stand(); this.cut();
   }
   private mat(uniforms: Record<string, { value: unknown }>, vertexShader: string, fragment: string, more: THREE.ShaderMaterialParameters = {}) { return new THREE.ShaderMaterial({ uniforms: { t: this.t, ...uniforms }, vertexShader, fragmentShader: `${fragment}${OUT}`, ...more }); }
@@ -87,7 +88,9 @@ void main(){ vec2 p=w.xz; float e=.03, h0=hgt(p); vec3 N=normalize(vec3((h0-hgt(
   ground(x: number, z: number): number { const f = this.f, u = Math.min(f.w - 1.01, Math.max(0, (x - f.x0) / f.cell)), v = Math.min(f.d - 1.01, Math.max(0, (z - f.z0) / f.cell)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (m: number, n: number) => this.grid[n * f.w + m] / 70 - 2; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; }
   private stand() { for (const a of [this.hero, this.dog]) a.at.y = Math.max(-0.35, this.ground(a.at.x, a.at.z)); }
   sitDown(x: number, z: number) { this.hero.put(x, z, -0.9); this.hero.hold('sit'); }
+  /** The room is round: the camera stays on this side of the rock, and over the floor. */
+  protected override inside(p: THREE.Vector3) { const r = Math.hypot(p.x / 4.7, p.z / 4.9); if (r > 1) { p.x /= r; p.z /= r; } p.y = Math.max(p.y, Math.max(0, this.ground(p.x, p.z)) + 0.45); }
   protected solidRects() { return greenSolids(); }
-  protected live(dt: number) { this.t.value += dt; this.stand(); this.camera.getWorldDirection(this.ahead.value).setY(0).normalize(); this.aimed.value.set(this.cam.x, 0, this.cam.z); }
+  protected live(dt: number) { this.t.value += dt; this.stand(); if (this.free) this.ahead.value.set(0, 0, 0); else this.camera.getWorldDirection(this.ahead.value).setY(0).normalize(); this.aimed.value.set(this.cam.x, 0, this.cam.z); }
   dispose() { freeScene(this.scene); for (const t of this.pics) t.dispose(); }
 }

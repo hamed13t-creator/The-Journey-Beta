@@ -55,7 +55,7 @@ export class OpenIsland implements Set3D {
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); this.crag = new Crag(g); S.add(this.crag.group, this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); this.crag = new Crag(g, d.rock); S.add(this.crag.group, this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; }); this.light();
   }

@@ -64,6 +64,18 @@ export class Roam {
     const [x, y, z] = g.at; this.free(true); this.hud.setPins([{ id: g.id, icon: g.icon, label: g.sign, x, y, z, next: true }]);
     return new Promise((done) => { this.goal = { g, el, arrow, far, done }; });
   }
+  /** Things that lie around somewhere: the player walks and looks. A sign comes only near a thing; a touch on the words on top lets the dog lead the way. */
+  async seek(text: (left: number) => string, list: Pin[], found: (id: string) => Promise<void>): Promise<void> {
+    const { isle } = this, left = [...list]; let shown = '', still = 0;
+    while (left.length) {
+      const near = () => left.slice().sort((a, b) => gap(isle.body, a) - gap(isle.body, b)), lead = () => { this.quiet = 0; const [q] = near(); void isle.pal.show(q.x, q.z); hear.bark(1); void isle.walk([q]); }, el = h('button.sc-goal', { type: 'button', 'data-act': 'goal', onclick: () => { sfx.tap(); if (!this.busy) lead(); } }, h('span', `🔎 ${text(left.length)}`)); this.hud.top.replaceChildren(el); void el.offsetWidth; el.classList.add('on'); this.free(true); shown = ''; still = 0;
+      const was = this.onTick, q = await new Promise<Pin>((done) => {
+        this.pick = (id) => { const p = left.find((e) => e.id === id); if (p) void isle.walk([p]); };
+        this.onTick = (dt) => { was(dt); const l = near(), close = l.filter((p) => gap(isle.body, p) < 5.5), key = close.map((p) => p.id).join(); if (key !== shown) { shown = key; this.hud.setPins(close.map((p) => ({ ...p, next: true }))); } still = isle.body.speed > 0.3 ? 0 : still + dt; if (still > 14) { still = 0; void isle.pal.show(l[0].x, l[0].z).then(() => hear.bark(2)); } if (gap(isle.body, l[0]) < 1.5) done(l[0]); };
+      });
+      this.onTick = was; this.pick = null; el.classList.remove('on'); this.free(false); this.hud.setPins([]); left.splice(left.indexOf(q), 1); await found(q.id);
+    }
+  }
   /** What is left of the way from here, around the building. */
   private rest(g: Goal): Spot2[] { const at = this.isle.body; if (g.from) return g.from(at); const w = onward(g.way, at); return g.block ? [...around(at, w[0], g.block), ...w] : w; }
   private toGoal() { const o = this.goal; if (!o || this.busy) return; this.touched(); void this.isle.walk(this.rest(o.g)); }

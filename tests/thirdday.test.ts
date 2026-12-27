@@ -7,7 +7,8 @@ import { CORNERS, quarters } from '../src/thirdday/inkship';
 import { LOOKOUT } from '../src/terrain/columns';
 import { TO_LOOKOUT, UPHILL, toLookout } from '../src/thirdday/hill';
 import { ENOUGH, Sheet } from '../src/thirdday/rubbing';
-import { WRECK, beam, onShip } from '../src/terrain/wreck';
+import { PIECES, STANDS, WRECK, beam, onShip } from '../src/terrain/wreck';
+import { IDS, TURNED, fits } from '../src/thirdday/pieces';
 import { unpack, type Plan } from '../src/terrain/load';
 import { Ground } from '../src/terrain/ground';
 
@@ -45,6 +46,9 @@ describe('on the north side', () => {
   it('a line from post to post takes the short way, and any order closes the ring', () => {
     expect(quarters(null, 'bow')).toEqual([]); expect(quarters('stern', 'left')).toEqual([0]); expect(quarters('stern', 'right')).toEqual([3]); expect(quarters('left', 'right')).toEqual([1, 2]);
     for (const a of CORNERS) for (const b of CORNERS) if (a !== b) expect(quarters(a, b).length).toBe(Math.min(...[1, 3].includes(Math.abs(CORNERS.indexOf(a) - CORNERS.indexOf(b))) ? [1] : [2]));
+  });
+  it('every piece of the boards fits in one gap and one way only, and ends where the standing half begins', () => {
+    for (const id of IDS) { expect(TURNED[id] % 4).not.toBe(0); for (const gap of IDS) for (let t = 0; t < 4; t++) expect(fits(id, t, gap)).toBe(id === gap && t === 0); for (const [row, , end] of PIECES[id]) expect(STANDS.find((q) => q[0] === row)![1]).toBe(end); }
   });
   it('the ship is widest before her middle, narrow at the bow, and lies where the plan says', () => { expect(beam(0.42)).toBeCloseTo(WRECK.wide); expect(beam(1)).toBe(0); expect(beam(0)).toBeLessThan(beam(0.3)); expect(onShip(0, 0)).toEqual({ x: WRECK.x, z: WRECK.z }); const bow = onShip(0, WRECK.long); expect(Math.hypot(bow.x - WRECK.x, bow.z - WRECK.z)).toBeCloseTo(WRECK.long); expect(bow.z).toBeLessThan(WRECK.z); });
   it('rubbing over every line of the paper is enough, one line is not', () => { const one = new Sheet(); for (let x = 0; x <= 1; x += 0.02) one.rub(x, 0.5, 0.085); expect(one.part).toBeGreaterThan(0.08); expect(one.part).toBeLessThan(0.2); const all = new Sheet(); for (let y = 0.05; y < 1; y += 0.14) for (let x = 0; x <= 1; x += 0.02) all.rub(x, y, 0.085); expect(all.part).toBeGreaterThan(ENOUGH); });

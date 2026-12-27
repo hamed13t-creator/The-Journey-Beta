@@ -15,7 +15,7 @@ import { EVENING, LAT, POLE, star, wanders } from './stars';
 
 const Y = TOWER.top, RAD = Math.PI / 180;
 /** Where somebody makes a fire. */
-const FIRE: Spot2 = { x: 45, z: -109.6 };
+const FIRE: Spot2 = { x: 19, z: -108.4 };
 /** Smoke in still air: a thread, up to well over the mountains. `k` = how much light falls on it. */
 function smoke(at: Spot2, over: number) {
   const g = new THREE.PlaneGeometry(1, 1, 1, 40); g.userData.own = true; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 }, at: { value: new THREE.Vector3(at.x, over - 6, at.z) }, high: { value: 34 } },

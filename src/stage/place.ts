@@ -11,7 +11,7 @@ import { Actor } from './actor';
 import { ease, easeTurn, type Set3D } from './stage';
 
 export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number; /** On a wide screen: how much lower to look, so that words at the bottom do not cover it. */ low?: number; /** On an upright phone: what is different there. */ tall?: Partial<Record<'x' | 'y' | 'z' | 'dist' | 'yaw' | 'pitch', number>> }
-export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean }
+export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean; /** The player can turn the camera and look up. */ eyes?: boolean }
 
 export abstract class Place implements Set3D {
   readonly scene = new THREE.Scene();
@@ -60,14 +60,30 @@ export abstract class Place implements Set3D {
   /* ---------- the camera ---------- */
   /** Look at something (null = follow the hero again). */
   look(s: Partial<Shot> | null, soft = 1.8) { const f = this.frame; this.softness = s ? soft : 2.6; this.shot = s ? { y: 0.7, dist: 5, yaw: f.yaw, pitch: f.pitch, x: this.hero.at.x, z: this.hero.at.z, ...s } : null; }
+  /** How far the player has turned the camera (radians), and how far up; null = it stands where it always stands. */
+  private eyes: { yaw: number; up: number } | null = null; private tip = 0; private tipTo = 0;
+  /** The player turns the camera: to the left, and up. */
+  turn(yaw: number, up: number) { if (!this.frame.eyes) return; const e = (this.eyes ??= { yaw: 0, up: 0 }); e.yaw += yaw; e.up = THREE.MathUtils.clamp(e.up + up, -0.55, 1.35); }
+  /** A finger or the mouse pulls the picture. */
+  drag(dx: number, dy: number) { if (!this.shot) this.turn(-dx * 4.2, dy * 2.4); }
+  /** Back to where it always stands. */
+  straight() { this.eyes = null; }
+  /** Does the player hold the camera now? */
+  protected get free() { return !!this.eyes && !this.shot; }
+  get canTurn() { return !!this.frame.eyes; }
+  get yaw() { return this.cam.yaw; }
+  /** Keep the camera inside the walls. */
+  protected inside(_p: THREE.Vector3): void { /* the open air has none */ }
   /** Jump to where the camera wants to be, without a flight. */
-  cut() { this.aim(); Object.assign(this.cam, this.want); this.put(); }
+  cut() { this.aim(); Object.assign(this.cam, this.want); this.tip = this.tipTo; this.put(); }
   shape(a: number) { const [wide, tall] = this.frame.fov ?? [32, 40]; this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.camera.fov = a < 0.8 ? tall : wide; this.camera.updateProjectionMatrix(); }
   private aim() {
+    this.tipTo = 0;
     if (this.shot) { Object.assign(this.want, this.shot, this.narrow > 1.3 ? this.shot.tall : null); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
-    const h = this.hero.at, f = this.frame; Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
+    const h = this.hero.at, f = this.frame, e = this.eyes; if (e) { const low = 0.1; Object.assign(this.want, { x: h.x, y: h.y + 1.45, z: h.z, dist: 3.3 * this.narrow, yaw: f.yaw + e.yaw, pitch: Math.max(low, f.pitch - e.up) }); this.tipTo = Math.max(0, e.up - (f.pitch - low)); return; }
+    Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
   }
-  private put() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); this.camera.lookAt(c.x, c.y, c.z); }
+  private put() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); if (this.free) this.inside(this.camera.position); this.camera.lookAt(c.x, c.y, c.z); if (this.tip > 0.001) this.camera.rotateX(this.tip); }
 
   /** Something that changes from 0 to 1 over some seconds. */
   over(seconds: number, tick: (k: number) => void): Promise<void> { return new Promise((done) => this.anim.push({ from: this.now, until: this.now + seconds, tick, done })); }
@@ -88,7 +104,7 @@ export abstract class Place implements Set3D {
     }
     if (this.withDog) this.dog.update(dt, t); this.live(dt, t);
     for (const a of this.anim.slice()) { const k = Math.min(1, (t - a.from) / (a.until - a.from)); a.tick(k); if (k >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.done(); } }
-    this.aim(); for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], this.softness, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, this.softness, dt); this.put();
+    this.aim(); const soft = this.free ? 7 : this.softness; for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], soft, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, soft, dt); this.tip = ease(this.tip, this.tipTo, 6, dt); this.put();
   }
   /** What moves by itself here: weather, light, flames. */
   protected abstract live(dt: number, t: number): void;

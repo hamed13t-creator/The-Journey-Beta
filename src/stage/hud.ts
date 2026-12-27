@@ -24,7 +24,7 @@ export class Hud {
     this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) { sfx.tap(); this.ev.use(this.near.id); } } }) as HTMLButtonElement;
     const zero = () => { /* the camera of a scene moves by itself */ };
     this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (ev.jump) ev.jump(); else if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, ...ev.eyes, call: zero });
-    this.el = h('div.scene' + (ev.eyes ? '.open-air' : ''), this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
+    this.el = h('div.scene' + (ev.eyes ? '.open-air' : '') + (ev.jump ? '' : '.no-jump'), this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
     this.mentor.voice = voice; this.mentor.easy = easy; this.stage = new Stage(this.el); this.stage.onFrame = () => this.frame();
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && this.near && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.ev.use(this.near.id); } };
     window.addEventListener('keydown', key); this.off = () => window.removeEventListener('keydown', key);

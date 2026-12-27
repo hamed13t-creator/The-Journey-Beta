@@ -6,7 +6,7 @@ const Q = 64, FINE = 46, MID = 135;
 export const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
-export function groundMaterial(map: THREE.Texture): THREE.MeshLambertMaterial {
+export function groundMaterial(map: THREE.Texture | null = null): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'varying vec3 vW; varying vec3 vWN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal;');
