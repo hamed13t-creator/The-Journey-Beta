@@ -32,7 +32,7 @@ describe('the wind from the north', () => {
   it('the best course to a mark in the wind is as near to the wind as it pulls', () => { const b = { x: 0, z: 0, head: 40, speed: 5 }; expect(offWind(course(b, { x: 0, z: -100, r: 5 }))).toBe(48); expect(course(b, { x: 100, z: 0, r: 5 })).toBeCloseTo(90); });
 });
 describe('around the island', () => {
-  const plan = JSON.parse(readFileSync('public/art/island-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/island-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer));
+  const plan = JSON.parse(readFileSync('public/art/isle-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/isle-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer));
   const deep = (x: number, z: number) => g.land(x, z) < -DRAUGHT && plan.rocks.every(([, a, b, s]) => g.land(a, b) > 0 || Math.hypot(a - x, b - z) > s * 0.62 + 1);
   const voyage = (easy: boolean) => {
     let b: Boat = { x: -21, z: 118, head: 170, speed: 2 }, t = 0, tacks = 0, way = 0, hits = 0; const times: number[] = [];
@@ -54,7 +54,7 @@ describe('on the north side', () => {
     expect(toLookout({ x: 19.5, z: -158.6 }, false)).toHaveLength(1);
   });
   it('somebody can walk from the beach to the columns and on to the steps', () => {
-    const plan = JSON.parse(readFileSync('public/art/island-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/island-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer));
+    const plan = JSON.parse(readFileSync('public/art/isle-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/isle-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer));
     for (const way of [UPHILL, TO_LOOKOUT]) way.slice(1).forEach((b, i) => { const a = way[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5); for (let k = 0; k <= n; k++) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; expect(g.land(x, z), `${x} ${z}`).toBeGreaterThan(0.2); expect(Math.hypot(...g.rise(x, z))).toBeLessThan(0.85); } });
   });
 });

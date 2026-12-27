@@ -17,7 +17,7 @@ import { EVENING, LAT, POLE, star, wanders } from './stars';
 const Y = TOWER.top, RAD = Math.PI / 180;
 export async function starNight(o: Outside): Promise<void> {
   const { isle, hud, ctx } = o, { film } = isle, dog = ctx.dog, data = await loadIsland(), narrow = o.narrow, lampAt = out(0, CORE), floor = o.at(0, Y, CORE).y, door = CORE + ROOM.r;
-  const head = o.at(0, Y + 1.55, CORE), sweep = new Sweep(head), sky = new Heaven(hud.el, hud.stage), answer = new FarGlow(new THREE.Vector3(ANSWER.x, 31, ANSWER.z), 3.4), WAY = Math.atan2(ANSWER.x - head.x, ANSWER.z - head.z); isle.scene.add(sweep.group, sky.group, answer.group);
+  const head = o.at(0, Y + 1.55, CORE), sweep = new Sweep(head), sky = new Heaven(hud.el, hud.stage), answer = new FarGlow(isle.columns.nail, 3.4), WAY = Math.atan2(ANSWER.x - head.x, ANSWER.z - head.z); isle.scene.add(sweep.group, sky.group, answer.group);
   /** 0 = nobody looks there yet, 1 = the beam makes it flash, 2 = all the little stars fly. */ let watch = 0, met = 0; const was = o.onTick;
   o.onTick = (dt) => { was(dt); const t = hud.stage.time; sweep.update(dt); sky.update(t, isle.camera.position); if (watch && sweep.power && sweep.off(WAY) < 0.06) { if (answer.bright < 0.6) met++; answer.meet(1, watch > 1); } answer.update(dt, t, isle.camera); };
   const stand = (x: number, z: number, to: Spot2) => { const p = out(x, z); isle.put(p.x, p.z, Math.atan2(p.x - to.x, p.z - to.z), floor + 0.3); const d = out(x - 0.9, z + 0.2); isle.pal.free = false; isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(to.x, to.z); };

@@ -27,10 +27,13 @@ const LOOK: Record<Pet, { fur: string; dark: string; nose: string }> = {
   cat: { fur: '#9AA0A6', dark: '#5F6670', nose: '#E58FA0' },
 };
 
+/** The dog's red collar, in heights of the dog, and where it goes around the neck. */
+export const COLLAR: [number, number, number] = [0, 0.71, 0.482];
+export const dogCollar = () => { const c = new THREE.Mesh(TOR(0.128, 0.019, 7, 20), M('#B23A2C')); c.scale.set(0.86, 1.12, 1.5); c.rotation.x = -1.035; return c; };
 export function buildAnimal(pet: Pet): Animal {
   if (hasBeast(pet)) {
     const a = buildBeast(pet, pet);
-    if (pet === 'dog') { const c = add(TOR(0.052, 0.011, 6, 14), M('#C8402F'), 0, 0.295, 0.155, a); c.rotation.x = 1.0; }       // collar
+    if (pet === 'dog') (a.userData.beast as Beast).wear(dogCollar(), COLLAR);
     return a;
   }
   const L = LOOK[pet], fur = M(L.fur), dark = M(L.dark), eye = M('#2B2238', { roughness: 0.3 });

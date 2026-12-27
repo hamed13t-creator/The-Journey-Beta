@@ -7,7 +7,7 @@ import { sfx } from './sfx';
 import { normLook, snap, HERO0, TAMO, MIRA, type Look } from './people';
 
 export type Who = 'tamo' | 'mira' | 'hero' | 'cousin';
-const COUSIN: Look = normLook({ ...HERO0, body: 'm', skin: '#C68F62', hair: 'curly', hc: '#3B2417', tc: '#7A6A3A', bc: '#4A4038', extra: 'none' });
+const COUSIN: Look = normLook({ ...HERO0, body: 'm', skin: '#C68F62', hair: 'curly', hc: '#3B2417', top: 'hoodie', tc: '#A8752E', bc: '#3E4A5C', neck: 'none', glasses: 'round', extra: 'none' });
 const WHO: Record<Who, { name: string; role: string; look: Look; pitch: number }> = {
   tamo: { name: 'Adam', role: 'grandpa, engineer', look: TAMO, pitch: 0.8 },
   mira: { name: 'Amira', role: 'grandma, biologist', look: MIRA, pitch: 1.05 },

@@ -14,7 +14,7 @@ let once: Promise<IslandData> | null = null;
 
 export function loadIsland(): Promise<IslandData> { return (once ??= load().catch((e: unknown) => { once = null; throw e; })); }
 async function load(): Promise<IslandData> {
-  const base = import.meta.env.BASE_URL + 'art/island-', get = async (n: string) => { const r = await fetch(base + n); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r; };
+  const base = import.meta.env.BASE_URL + 'art/isle-', get = async (n: string) => { const r = await fetch(base + n); if (!r.ok) throw new Error(`${n}: ${r.status}`); return r; };
   const [plan, buf, nature, paint] = await Promise.all([get('plants.json').then((r) => r.json() as Promise<Plan>), get('heights.bin').then((r) => r.arrayBuffer()), loadNature(), new THREE.TextureLoader().loadAsync(base + 'ground.webp')]);
   if (!nature) throw new Error('The plants of the island did not arrive.');
   paint.colorSpace = THREE.SRGBColorSpace; paint.anisotropy = 8;

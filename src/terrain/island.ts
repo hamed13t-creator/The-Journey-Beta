@@ -31,8 +31,8 @@ import { Wreck } from './wreck';
 
 export interface Built { /** The roof of the house is tight again. */ dry?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
 const HEAD = 1.45, TICK = 1 / 60;
-/** North of this line one sees what stands behind the mountains. */
-const BEHIND = -70;
+/** North of this line, or from as high as the top of the lighthouse, one sees what stands behind the mountains. */
+const BEHIND = -70, OVER = 28;
 
 export class OpenIsland implements Set3D {
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(52, 1, 0.15, 1000);
@@ -101,9 +101,9 @@ export class OpenIsland implements Set3D {
     const b = this.body, H = this.hero, f = this.follow;
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * (this.flash > 0.6 ? 7 : 1.7)); this.light(); }
     if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = this.ride; } else this.stride(dt, time);
-    this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt, time);
+    this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt);
     f.update(dt, new THREE.Vector3(b.x, b.y + this.dy, b.z), H.heading, b.speed, this.want.y, this.want.x); this.film.update(dt, time, this.sea.uWild.value * 0.035); H.obj.visible = !f.close || this.film.on;
-    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = C.z < BEHIND; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = C.z < BEHIND || C.y > OVER; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position, m = this.film.on ? C : H.at; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }

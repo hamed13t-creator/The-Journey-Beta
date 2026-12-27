@@ -34,7 +34,7 @@ export function loadBeasts(): Promise<boolean> {
   }).catch(() => false));
 }
 
-const MAT = new THREE.MeshStandardMaterial({ color: '#E4DFD6', vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+const MAT = new THREE.MeshStandardMaterial({ color: '#E4DFD6', vertexColors: true, roughness: 0.9, metalness: 0 });
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
 
 export class Beast {
@@ -56,6 +56,8 @@ export class Beast {
     this.root.add(m); this.root.scale.setScalar(height);
     this.pose(0);
   }
+  /** Something it wears (a collar): `at` = its place on the resting animal (animal heights). It goes with the nearest bone. */
+  wear(o: THREE.Object3D, at: [number, number, number]) { const p = new THREE.Vector3(...at), far = (i: number) => p.distanceTo(new THREE.Vector3(...(this.k.bones[i] as [number, number, number]))); let j = 0; for (let i = 1; i < this.list.length; i++) if (far(i) < far(j)) j = i; o.position.copy(p).sub(new THREE.Vector3(...(this.k.bones[j] as [number, number, number]))); this.list[j].add(o); }
   /** How fast it walks without hurry (units per second). */
   get pace() { return (this.k.clips.walk?.v ?? 1) * this.height; }
   /** Nose to tail (units). */
