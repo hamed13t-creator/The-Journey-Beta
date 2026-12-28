@@ -21,22 +21,23 @@ async function favour(T, from) {
   };
   await play(T, until('favour'), { see });
 }
-/** `boat`: how she comes over: 'safe', 'leak' (touches one rock) or 'sunk' (looks for more of them). */
+/** `boat`: how she comes over: 'safe', 'leak' (touches one rock) or 'sunk' (looks for more of them, goes down, and starts again). */
 async function crossOver(T, boat) {
   const M = T.p.mouse; await T.until('.c-chart svg'); await T.step(1200);
   const b = await T.game(() => { const r = document.querySelector('.c-chart svg').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), at = (x, y) => [b[0] + (x / 8) * b[2], b[1] + (1 - y / 9) * b[3]];
   const draw = async (...way) => { await M.move(...at(...way[0])); await M.down(); for (const p of way.slice(1)) { await M.move(...at(...p), { steps: 14 }); await T.step(300); } await M.up(); await T.step(600); };
   await draw([2, 0.6], [3.6, 3.5]); await T.shot('rocks'); await T.press('[data-act=again]'); await draw([2, 0.6], [2.1, 4.8], [4.9, 7.9]); await T.step(1600); await T.shot('course'); await T.press('[data-act=sail]');
   await T.until('.tiller', 60000); await T.shot('the-tiller'); const wrap = (d) => ((d + 540) % 360) - 180, state = () => T.game(() => window.__island.scene().of.state), ROCK = [3.6, 3.5]; let n = 0;
-  for (; n < 2400 && await T.has('.tiller'); n++) {
-    const s = await state(), hunt = boat === 'sunk' ? s.hurt < 9 : boat === 'leak' && !s.hurt, to = hunt ? ROCK : s.y < 4.6 ? [2.1, 5] : null, want = to ? (Math.atan2(to[0] - s.x, to[1] - s.y) * 180) / Math.PI : s.best;
-    await turn(T, wrap(want - s.head)); if (s.water > 0.4 && boat !== 'sunk' && await T.has('[data-act=bail]')) for (let i = 0; i < 3; i++) await T.click('[data-act=bail]'); if (n === 60) await T.shot('at-sea'); if (s.hurt && n % 40 === 0) await T.shot('a-hole');
+  for (; n < 4800; n++) {
+    const s = await state(); if (!(await T.has('.tiller'))) { if (s.sunk && s.water >= 1) { await turn(T, 0); await T.shot('she-sinks'); await T.next(); await T.step(1200); continue; } break; }
+    const hunt = boat === 'sunk' ? !s.sunk : boat === 'leak' && !s.hurt, to = hunt ? ROCK : s.y < 4.6 ? [2.1, 5] : null, want = to ? (Math.atan2(to[0] - s.x, to[1] - s.y) * 180) / Math.PI : s.best;
+    await turn(T, wrap(want - s.head)); if (s.water > 0.4 && !hunt && await T.has('[data-act=bail]')) for (let i = 0; i < 3; i++) await T.click('[data-act=bail]'); if (n === 60) await T.shot('at-sea'); if (s.hurt && n % 40 === 0) await T.shot('a-hole');
   }
   await turn(T, 0); if (await T.has('.tiller')) throw new Error('the crossing has no end'); await play(T, until('sea'), {});
 }
 /** Into the bay, to the pier or onto the sand, and up to the house. */
 async function shore(T, to, seen) {
-  const goal = to === 'pier' ? -26 : -20; let bay = false; const see = async () => {
+  const goal = { pier: -24.2, left: -28.2, sand: -20 }[to]; let bay = false; const see = async () => {
     seen(await T.game(() => window.__island.scene()?.of.hud?.stage?.info().calls ?? 0)); if (!bay) { bay = true; await T.shot('the-bay'); }
     if (!(await T.has('.sailing'))) return false; const x = await T.game(() => window.__island.scene().of.isle.hero.at.x); await turn(T, Math.abs(goal - x) < 0.6 ? 0 : (goal - x) * 9); return true;
   };

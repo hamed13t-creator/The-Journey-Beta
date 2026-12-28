@@ -15,7 +15,7 @@ import { HARBOUR, PICTURES, type Picture } from './pictures';
 export { packing } from './packing';
 
 export interface FavourCtx { host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; tale: () => Tale; tell: (t: Partial<Tale>) => void }
-interface Beat { who: Who | null; text: [string, string]; at: string; shout?: boolean; list?: boolean; word?: string; /** The player says it. The second button asks first, and gets no answer. */ choice?: [go: string, ask?: string]; sound?: () => void }
+interface Beat { who: Who | null; text: [string, string]; /** What is said when no lantern was packed. */ dark?: [string, string]; at: string; shout?: boolean; list?: boolean; word?: string; /** The player says it. The second button asks first, and gets no answer. */ choice?: [go: string, ask?: string]; sound?: () => void }
 const LISTED: [string, string][] = [['🌿', "Amira's plant notebook"], ['⚙️', "Adam's engineering book"], ['🖼️', 'The photo album'], ['📒', 'The recipe book'], ['🔒', 'The iron box']];
 /** The words, picture by picture ({dog} is the name of the dog). `at` says where the bubble hangs. */
 const PAGE: Beat[][] = [
@@ -29,7 +29,7 @@ const PAGE: Beat[][] = [
 /** Sunrise in the harbour. */
 const PIER: Beat[][] = [
   [{ who: 'cousin', at: 'tl', text: ['It howls at night.', 'It howls at night. Everybody said it was the wind.'], sound: () => hear.bark(1) }, { who: 'cousin', at: 'tl', text: ['The wind does not keep time. This did. I counted.', 'But the wind does not keep time. This did. I counted.'] }, { who: 'hero', at: 'tl', text: ['Come with us, and show me!', 'Come with us, then, and show me.'] }],
-  [{ who: 'cousin', at: 'bl', text: ['... Take my lantern. And bring my marble back!', '... Take my lantern. And bring my marble back, if you find it.'] }],
+  [{ who: 'cousin', at: 'bl', text: ['... My lantern is in your bag! Keep it. And bring my marble back!', '... That is my lantern in your bag. I saw it. Keep it. And bring my marble back, if you find it.'], dark: ['... No lantern? Brave! And bring my marble back!', '... No lantern in that bag? You are braver than you look. Bring my marble back, if you find it in the dark.'] }],
 ];
 
 /** The table at home, for whoever sails south; and the harbour on the next morning. */
@@ -59,7 +59,7 @@ export class Favour {
     });
   }
   async play(): Promise<void> {
-    const boxes = [...this.el.querySelectorAll<HTMLElement>('.comic-box')], go = this.el.querySelector<HTMLElement>('.comic-go')!, say = (b: Beat) => (this.ctx.easy ? b.text[0] : b.text[1]).replaceAll('{dog}', this.ctx.dog); this.raf = requestAnimationFrame(this.frame);
+    const boxes = [...this.el.querySelectorAll<HTMLElement>('.comic-box')], go = this.el.querySelector<HTMLElement>('.comic-go')!, say = (b: Beat) => ((b.dark && !this.ctx.tale().pack.includes('lantern') ? b.dark : b.text)[this.ctx.easy ? 0 : 1]).replaceAll('{dog}', this.ctx.dog); this.raf = requestAnimationFrame(this.frame);
     for (let i = 0; i < this.page.length; i++) {
       const box = boxes[i], pic = this.pictures[i](this.ctx.look); this.open.push(pic); this.now = { pic, to: box.querySelector('canvas')!, t: 0 }; box.classList.add('on'); boxes.forEach((b, k) => b.classList.toggle('live', k === i)); hear.paper(); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       for (const b of this.page[i]) {

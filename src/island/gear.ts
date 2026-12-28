@@ -1,9 +1,9 @@
 /**
  * What a traveller wears over their clothes: a scarf whose ends wave in the wind, and a backpack.
- * The ring and the pack join the dressed body (wardrobe.ts); the loose ends are one small mesh on the back.
+ * The ring joins the dressed body (wardrobe.ts); the loose ends and the pack are meshes of their own on the back.
  */
 import * as THREE from 'three';
-import { RB, CYL, TOR, M, grp, add } from './kit';
+import { RB, CYL, TOR, M, grp, add, bake } from './kit';
 import type { Extra } from './wardrobe';
 
 /** Seconds, for everything made of cloth; whoever draws the picture moves it on. `gust` 0..1 is how hard the wind blows. */
@@ -19,15 +19,16 @@ export function scarfRing(bones: Joints, colour: string): Extra {
   return { obj: g, bones: (p) => (p.y > n[1] + 0.05 ? [['neck_01', 0.7], ['spine_03', 0.3]] : [['spine_03', 1]]) };
 }
 
-/** A canvas backpack with a rolled blanket on top and two straps. */
-export function packOnBack(bones: Joints): Extra {
-  const c = bones[CHEST], g = grp(0, c[1] + 0.02, c[2] - 0.2), canvas = M('#8A5A34'), flap = M('#6E4527'), strap = M('#5A3A22');
+/** A canvas backpack with a rolled blanket on top and two straps, from the chest bone: the bag that the player packs. It hangs on the back, or lies somewhere on its own. */
+export const PACK = 'pack';
+export function backpack(): THREE.Object3D {
+  const all = grp(), g = grp(0, 0.02, -0.2, all), canvas = M('#8A5A34'), flap = M('#6E4527'), strap = M('#5A3A22');
   add(RB(0.36, 0.42, 0.18, 0.06), canvas, 0, -0.04, -0.03, g);
   add(RB(0.38, 0.16, 0.2, 0.05), flap, 0, 0.13, -0.035, g);
   add(RB(0.2, 0.15, 0.06, 0.03), flap, 0, -0.12, -0.135, g);
   const roll = add(CYL(0.062, 0.062, 0.42, 10), M('#B9A57C'), 0, 0.255, -0.02, g); roll.rotation.z = Math.PI / 2;
   for (const s of [-1, 1]) { add(TOR(0.064, 0.012, 5, 12), strap, s * 0.12, 0.255, -0.02, g).rotation.y = Math.PI / 2; add(RB(0.045, 0.34, 0.03, 0.012), strap, s * 0.13, 0.04, 0.31, g).rotation.z = s * 0.1; add(RB(0.045, 0.03, 0.34, 0.012), strap, s * 0.135, 0.215, 0.14, g); }
-  return { obj: g, bones: () => [['spine_03', 1]] };
+  all.name = PACK; return bake(all);
 }
 
 const CLOTH = new Map<string, THREE.MeshStandardMaterial>();

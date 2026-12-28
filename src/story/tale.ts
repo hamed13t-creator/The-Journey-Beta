@@ -1,7 +1,7 @@
 /** What the player decided on the way, and what the sea decided. Later parts of the story look it up here. Pure. */
 export const THINGS = [
   { id: 'rope', icon: '🪢', name: 'Rope' }, { id: 'lantern', icon: '🏮', name: 'Lantern' }, { id: 'knife', icon: '🔪', name: 'Knife' }, { id: 'blanket', icon: '🛌', name: 'Blanket' }, { id: 'bread', icon: '🥖', name: 'Bread and cheese' },
-  { id: 'matches', icon: '🔥', name: 'Matches' }, { id: 'hammer', icon: '🔨', name: 'Hammer and nails' }, { id: 'aid', icon: '🩹', name: 'First aid' }, { id: 'book', icon: '📘', name: 'A book' }, { id: 'ball', icon: '🎾', name: 'The ball of the dog' },
+  { id: 'matches', icon: '🔥', name: 'Matches' }, { id: 'hammer', icon: '🔨', name: 'Hammer and nails' }, { id: 'aid', icon: '🩹', name: 'First aid' }, { id: 'book', icon: '📘', name: 'A book' }, { id: 'ball', icon: '🎾', name: 'The dog\'s ball' },
 ] as const;
 export type Thing = (typeof THINGS)[number]['id'];
 /** So many things fit into the bag. */
@@ -16,7 +16,7 @@ export type First = (typeof JOBS)[number];
 export const CAMPS = ['wait', 'take', 'leave', 'thanks'] as const;
 export type Camp = (typeof CAMPS)[number];
 /** Small things that were seen, done or said. */
-export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested', 'hand'] as const;
+export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested', 'hand', 'left'] as const;
 export type Fact = (typeof FACTS)[number];
 
 export interface Tale { pack: Thing[]; boat: BoatIs; first: First; camp: Camp | null; facts: Fact[] }

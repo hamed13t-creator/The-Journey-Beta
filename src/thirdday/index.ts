@@ -1,5 +1,5 @@
 /** The north: a boat that swims again, the way around the island, what stands behind the mountains, and an evening at home that is not quiet. */
-import { homeVisit } from '../favour';
+import { homeVisit, packing } from '../favour';
 import type { DayCtx } from '../firstday';
 import type { ThirdPart } from '../firstday/day';
 import { goOut, type OnOpen, type Outside } from '../firstday/outside';
@@ -20,11 +20,12 @@ import { aroundTheIsland } from './voyage';
 
 export async function thirdDay(ctx: DayCtx, onOpen: OnOpen, part: ThirdPart): Promise<void> {
   await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]);
-  const out = async (h: Hour) => { const o = await goOut(ctx, onOpen, h, true), { isle } = o, was = isle.onFence, thick = (x: number, z: number) => Math.hypot(x - NOOK.x, z - NOOK.z) < 9; if (part === 'mend' || part === 'voyage') isle.not = null; else campStands(o);
+  const out = async (h: Hour) => { const o = await goOut(ctx, onOpen, h, true), { isle } = o; isle.hero.pack(part !== 'mend'); const was = isle.onFence, thick = (x: number, z: number) => Math.hypot(x - NOOK.x, z - NOOK.z) < 9; if (part === 'mend' || part === 'voyage') isle.not = null; else campStands(o);
     if (part !== 'mend' && part !== 'voyage') { isle.not = part === 'camp' ? null : thick; isle.onFence = () => (thick(isle.body.x, isle.body.z) || Math.hypot(isle.body.x - NOOK.x, isle.body.z - NOOK.z) < 10 ? o.think(o.by('Too thick! No way.', 'Branches, thorns and more branches. Nobody gets through here.')) : was()); } return o; };
   const PLAY: Record<ThirdPart, () => Promise<unknown>> = {
     mend: async () => { const o = await out(MORNING); await mendTheBoat(o); o.end(); },
-    voyage: async () => { let o = await out(DAY); const to = await aroundTheIsland(o); o.end(); if (to === 'north') return; await homeVisit(ctx, (f) => onOpen({ hud: { mentor: f.mentor } as Outside['hud'], end: () => f.end() })); ctx.tell(note(ctx.tale(), 'home')); o = await out(DAY); await aroundTheIsland(o); o.end(); },
+    // what goes north has to be in the bag; whatever the sea had, there is a full shelf in the workshop
+    voyage: async () => { const bag = async () => { await packing(ctx, true); ctx.tell(note(ctx.tale(), 'finds')); }; await bag(); let o = await out(DAY); const to = await aroundTheIsland(o); o.end(); if (to === 'north') return; await homeVisit(ctx, (f) => onOpen({ hud: { mentor: f.mentor } as Outside['hud'], end: () => f.end() })); ctx.tell(note(ctx.tale(), 'home')); await bag(); o = await out(DAY); await aroundTheIsland(o); o.end(); },
     columns: async () => { const o = await out(LATE); await upTheHill(o); o.end(); },
     ship: async () => { const o = await out(LATE); await theOldShip(o); o.end(); },
     rock: async () => { const o = await out(LATE); await theRock(o); o.end(); await behindTheRock(ctx, onOpen); },

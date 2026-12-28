@@ -12,11 +12,13 @@ import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 import { buildRooms, tableModel, woodboxModel } from './rooms';
 import { buildOutside } from './outside';
-import { Carpet, GRIP, bowlModel, fillPot, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, planksModel, potModel, pictureModel, rollModel, tieModel, windowLeaf, type PotModel } from './props';
-import { THINGS, thing, type Hold, type Light } from './gale';
+import { Carpet, GRIP, blanketModel, bowlModel, chalkCross, fillPot, jugModel, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, planksModel, potModel, pictureModel, rollModel, tieModel, windowLeaf, type PotModel } from './props';
+import { BAG_AT, COLD_AT } from './doings';
+import { backpack } from '../island/gear';
+import { THINGS, thing, type Block, type Hold, type Light } from './gale';
 import { Lamp } from './lamp';
 import { Drips, Flames, Puffs, rainAround } from './weather';
-import { BOX_AWAY, CARPET, CHALK, DOORSTEP, FURNITURE, HATCH, HOUSE, PANE, TABLE_AT_PANE, solids } from './plan';
+import { BOX_AWAY, CARPET, CHALK, DOORSTEP, FURNITURE, HATCH, HOUSE, PANE, TABLE_AT_DOOR, TABLE_AT_PANE, solids } from './plan';
 import { DRIPS, POTS, byMorning, drip, pot, type DripId, type Placed, type PotId } from './leaks';
 import type { Fuel } from './night';
 
@@ -34,10 +36,12 @@ export class Inside extends Place {
   readonly drips = new Drips(); readonly flames = new Flames(0.62, 0.5); readonly steam = new Puffs(40, '#E6ECEE', 0.5); readonly smoke = new Puffs(50, '#6F6A66', 0.9);
   /** The picture of the family on the kitchen wall. */
   readonly picture = pictureModel();
+  /** The bag that was packed for this trip, by the door. */ readonly bag = backpack(); readonly jug = jugModel(); private flat = blanketModel('#A35A44', '#D9B777', false); private over_ = blanketModel('#A35A44', '#D9B777', true); private own = blanketModel('#4F6F7C', '#C9D2C4', true);
+  /** Where the mattress lies now, and how high. */ private lies = { x: 0, z: 0, turned: false, high: 0 };
   /** Told when the window makes a sound. */
   onWindow: () => void = () => {};
   /** What the pots and the bed do to the floor plan. */
-  private solid: Rect[] = solids(); private boxOff = false; private tableOff = false; private doorAt = 0; private wedged = false;
+  private solid: Rect[] = solids(); private boxOff = false; private tableAt: 'home' | 'pane' | 'door' = 'home'; private doorAt = 0; private wedged: Block | null = null; /** The lock is broken, and the wind plays with the door. */ private doorLoose = false; private mine = false;
   private hemi = new THREE.HemisphereLight('#8FA6C8', '#3E3226', 1); private sky = new THREE.DirectionalLight('#9FB8DE', 1);
   private fireLight = new THREE.PointLight('#FF9A4A', 0, 7, 1.6); private lamp: Lamp; private patch = lightPatch('#FF8A3A', 2.6, 2.2, 0);
   private out = buildOutside(); private rain = rainAround(HALF); private leaves: THREE.Group[] = []; private inStove: THREE.Object3D[] = []; private morningOnly = new THREE.Group(); private puddles = new THREE.Group();
@@ -53,14 +57,15 @@ export class Inside extends Place {
     this.fireLight.position.set(STOVE_DOOR.x + 0.35, 0.62, STOVE_DOOR.z); this.patch.position.set(STOVE_DOOR.x + 1.0, 0.02, STOVE_DOOR.z);
     this.flames.mesh.position.set(STOVE_DOOR.x - 0.06, 0.22, STOVE_DOOR.z); this.flames.mesh.rotation.y = Math.PI / 2 - 0.35; s.add(this.flames.mesh);
     for (const p of POTS) { const m = potModel(p.id); this.pots[p.id] = m; s.add(m.obj); }
-    s.add(this.kettle, this.mattress, this.carpet.mesh, this.hatch.obj, this.tie, this.supper, this.table, this.planks, this.box, this.picture, this.chalk); this.hatch.obj.position.set(HATCH.x, 0, HATCH.z); this.kettle.position.copy(PLATE);
+    s.add(this.kettle, this.mattress, this.carpet.mesh, this.hatch.obj, this.tie, this.supper, this.table, this.planks, this.box, this.picture, this.chalk, this.bag, this.jug); this.mattress.add(this.flat, this.over_, this.own); this.sleeping(null);
+    this.bag.position.set(BAG_AT.x, 0.12, BAG_AT.z); this.bag.rotation.set(-0.12, Math.PI, 0); this.bag.visible = this.jug.visible = false; this.hatch.obj.position.set(HATCH.x, 0, HATCH.z); this.kettle.position.copy(PLATE);
     for (const q of THINGS) { const m = holdModel(q.id); this.things[q.id] = m; s.add(m); this.thingHome(q.id); }
     this.tie.position.set(PANE.x, 0.57 + 1.36 * GRIP, PANE.z + 0.11); this.tie.visible = false;
     const t = FURNITURE.table; for (const [x, y, z] of [[t.x, 0.76, t.z + 0.22], [t.x - 1.15, 0, t.z + 0.6]] as const) { const b = bowlModel(); b.position.set(x, y, z); this.supper.add(b); } this.supper.visible = false;
     const w = 0.74, h = 1.36; for (const k of [0, 1]) { const l = windowLeaf(w, h); l.position.set(-1.9 + (k ? 1.48 : 0.02), 0.57, -HOUSE.d / 2 + 0.08); if (k) l.scale.x = -1; this.leaves.push(l); s.add(l); }
     const own = <T extends THREE.BufferGeometry>(g: T) => { g.userData.own = true; return g; };
     this.door = new THREE.Mesh(own(new THREE.BoxGeometry(1.0, 0.42, 0.05).translate(0.5, 0.21, 0)), new THREE.MeshStandardMaterial({ color: '#6E5136', roughness: 0.9 })); this.door.position.set(DOORSTEP.x - 0.52, 0, HOUSE.d / 2 - 0.04); s.add(this.door);
-    const stick = own(new THREE.BoxGeometry(0.2, 0.004, 0.022)), white = new THREE.MeshStandardMaterial({ color: '#EDE8DA', roughness: 1 }); for (const [x, z] of CHALK) for (const a of [0.75, -0.8]) { const c = new THREE.Mesh(stick, white); c.position.set(x, 0.012, z); c.rotation.y = a; this.chalk.add(c); }
+    const marks = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(0.2, 0.2).rotateX(-Math.PI / 2)), new THREE.MeshStandardMaterial({ map: chalkCross(), transparent: true, depthWrite: false, roughness: 1 }), CHALK.length); CHALK.forEach(([x, z], i) => marks.setMatrixAt(i, new THREE.Matrix4().compose(new V(x, 0.013, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.sin(i * 12.9) * 0.5, 0)), new V().setScalar(0.85 + ((i * 5) % 4) * 0.1)))); marks.receiveShadow = true; marks.frustumCulled = false; this.chalk.add(marks);
     this.planks.position.set(PANE.x, 0.57, PANE.z + 0.13); this.planks.visible = false; this.box.position.set(FURNITURE.woodbox.x, 0, FURNITURE.woodbox.z); this.table.position.set(t.x, 0, t.z);
     const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#6A6C70', roughness: 0.4 })); nail.geometry.userData.own = true; nail.position.set(NAIL.x, NAIL.y, NAIL.z); nail.rotation.x = 0.35; s.add(nail);
     // the morning: sun through the windows, and thin light through the holes of the roof
@@ -72,32 +77,43 @@ export class Inside extends Place {
 
   /* ------------------------------------------------------------------ light and weather */
   setHour(h: Hour) {
-    const day = h === 'morning', bg = day ? '#AFC4CC' : '#0D141C';
+    const day = h === 'morning'; if (day) this.doorLoose = false; const bg = day ? '#AFC4CC' : '#0D141C';
     this.scene.background = new THREE.Color(bg); this.scene.fog = new THREE.Fog(bg, day ? 22 : 14, day ? 60 : 34);
     this.hemi.color.set(day ? '#E4ECF2' : '#8FA6D0'); this.hemi.groundColor.set(day ? '#A88E68' : '#6B5540'); this.hemi.intensity = day ? 2.5 : 3.7;
     this.sky.color.set(day ? '#FFE3B4' : '#8FAAD6'); this.sky.intensity = day ? 3.9 : 1.45; this.sky.position.set(day ? 6.5 : 4.5, day ? 7 : 9, day ? 5 : 6.5); this.sky.shadow.needsUpdate = true;
     this.rain.visible = !day; this.drips.on = !day; this.morningOnly.visible = day; this.out.show(0, day);
     this.lamp.on = !day; if (day) this.flames.power = 0;
   }
+  /** Rain, and the drops through the roof. */
+  storm(on: boolean) { this.rain.visible = this.drips.on = on; this.drips.group.visible = on; }
+  /** The hero has a lantern; without one only the candle on the table burns. */
+  lantern(on: boolean) { this.lamp.candle = on ? null : this.table.getObjectByName('candle') ?? null; this.lamp.on = true; }
+  /** The bag lies here tonight. `rope`: the good rope is in it. */
+  packHere(on: boolean, rope: boolean) { this.bag.visible = on; this.mine = on && rope; this.thingHome('rope'); }
   /** A rainy day: grey light, no beams of sun, and the holes in the roof drip again while they are open. */
   weather(wet: boolean, holes = true) { if (!wet) return; this.rain.visible = true; this.drips.on = holes; this.morningOnly.visible = false; this.scene.background = new THREE.Color('#8D9CA4'); (this.scene.fog as THREE.Fog).color.set('#8D9CA4'); this.sky.color.set('#CDD8E0'); this.sky.intensity = 1.7; }
-  /** The front door with its broken lock: the wind plays with it until something stands under the handle. */
-  wedgeDoor(on: boolean) { this.wedged = on; if (on) { const o = this.things.stool; this.scene.attach(o); if (this.hands === o) this.carry(null); o.position.set(DOORSTEP.x + 0.12, 0, HOUSE.d / 2 - 0.3); o.rotation.set(-0.12, 0, 0); } else this.thingHome('stool'); }
+  /** The front door with its broken lock: the wind plays with it until something stands in its way. */
+  looseDoor() { this.doorLoose = true; }
+  wedge(id: Block | null) {
+    const was = this.wedged; this.wedged = id; if (was === 'table') this.tableTo('home'); else if (was && was !== id) this.thingHome(was); if (!id) return; if (id === 'table') { this.tableTo('door'); return; }
+    const o = this.things[id]; this.scene.attach(o); if (this.hands === o) this.carry(null); if (id === 'stool') { o.position.set(DOORSTEP.x + 0.12, 0, HOUSE.d / 2 - 0.3); o.rotation.set(-0.12, 0, 0); } else { o.position.set(DOORSTEP.x + 0.1, 0, HOUSE.d / 2 - 0.17); o.rotation.set(0, 0.16, 0); }
+  }
   /** What holds the window tonight (null = nothing). */
   holdBy(id: Hold | null, now = false) {
-    this.tieWindow(id === 'rope', now); this.tableTo(id === 'table'); this.planks.visible = id === 'nails'; if (!id) return; this.pushed = 0.05; if (now) this.windowAt = 0.05;
+    this.tie.visible = id === 'rope'; this.planks.visible = id === 'nails'; if (id === 'table') this.tableTo('pane'); else if (this.tableAt === 'pane') this.tableTo('home');
+    if (!id) { this.pushed = null; this.thingHome('rope'); this.thingHome('broom'); return; }
+    this.pushed = 0.05; if (now) this.windowAt = 0.05; if (id === 'rope') { if (this.hands === this.things.rope) this.carry(null); this.things.rope.visible = false; }
     if (id === 'broom') { const m = this.things.broom; this.scene.attach(m); if (this.hands === m) this.carry(null); m.rotation.set(0, 0, Math.PI / 2); m.position.set(PANE.x + 0.65, 0.57 + 1.36 * 0.46, PANE.z + 0.17); }
   }
-  private replan() { this.solid = solids({ ...(this.tableOff && { table: TABLE_AT_PANE }), ...(this.boxOff && { woodbox: BOX_AWAY }) }); }
-  private tableTo(pane: boolean) { this.tableOff = pane; const q = pane ? TABLE_AT_PANE : FURNITURE.table; this.table.position.set(q.x, 0, q.z); const p = this.pots.saucepan.obj.position, home = pot('saucepan'); if (Math.hypot(p.x - home.x, p.z - home.z) < 0.05) p.y = pane ? 0 : 0.76; this.replan(); }
+  private replan() { this.solid = solids({ ...(this.tableAt !== 'home' && { table: this.tableRect }), ...(this.boxOff && { woodbox: BOX_AWAY }) }); }
+  private get tableRect() { return this.tableAt === 'pane' ? TABLE_AT_PANE : this.tableAt === 'door' ? TABLE_AT_DOOR : FURNITURE.table; }
+  private tableTo(to: 'home' | 'pane' | 'door') { this.tableAt = to; const q = this.tableRect; this.table.position.set(q.x, 0, q.z); const p = this.pots.saucepan.obj.position, home = pot('saucepan'); if (Math.hypot(p.x - home.x, p.z - home.z) < 0.05) p.y = to === 'home' ? 0.76 : 0; this.replan(); }
   /** The heavy box beside the stove rolls away, and what it stood on can be reached. */
   async rollBox(on: boolean, now = false) { const a = this.box.position.z, b = on ? BOX_AWAY.z : FURNITURE.woodbox.z; this.boxOff = on; this.replan(); if (now) this.box.position.z = b; else await this.over(1.9, (k) => { this.box.position.z = a + (b - a) * k * k * (3 - 2 * k); }); }
   /** The kitchen window: loose in the wind, or shut for good. */
   closeWindow(on: boolean, now = false) { this.loose = on ? 0 : 1; if (now) this.windowAt = 0.12 * this.loose; }
   /** Hands (or a thing) keep the window this far open (0 = shut); null = the wind has it again. */
   hold(at: number | null) { this.pushed = at; }
-  /** The rope keeps the two halves together: they rattle, but they stay. */
-  tieWindow(on: boolean, now = false) { this.tie.visible = on; this.pushed = on ? 0.05 : null; if (now && on) this.windowAt = 0.05; this.things.rope.visible = !on; }
   get windowOpen() { return this.windowAt; }
   /** A flash far away: the tower shows for a moment. */
   lightning() { this.flash = 1; }
@@ -105,10 +121,17 @@ export class Inside extends Place {
   blow(k: number) { this.gust = k; }
 
   /* ------------------------------------------------------------------ pots, water, bed, stove */
-  /** The stool, the broom or the rope goes back to where it was found. */
-  thingHome(id: Light) { const o = this.things[id], q = thing(id); this.scene.attach(o); if (this.hands === o) this.carry(null); o.position.set(id === 'rope' ? -4.8 : q.x, id === 'rope' ? 1.25 : 0, q.z); o.rotation.set(id === 'broom' ? -0.13 : 0, id === 'rope' ? Math.PI / 2 : 0.5, 0); }
-  serve(on: boolean) { this.supper.visible = on; }
-  private potHome(id: PotId) { const p = pot(id), y = id === 'saucepan' && !this.tableOff ? 0.76 : 0; this.pots[id].obj.position.set(p.x, y, p.z); this.pots[id].obj.rotation.y = 0.6; }
+  /** The stool, the broom, the rope or the wood goes back to where it was found. */
+  thingHome(id: Light) {
+    const o = this.things[id], q = thing(id); this.scene.attach(o); if (this.hands === o) this.carry(null); o.visible = true;
+    if (id === 'rope' && this.mine) { o.position.set(BAG_AT.x + 0.3, 0.05, BAG_AT.z - 0.12); o.rotation.set(Math.PI / 2, 0, 0); return; } if (id === 'wood') { o.position.set(q.x - 0.2, 0.5, q.z); o.rotation.set(0, 1.3, 0); return; }
+    o.position.set(id === 'rope' ? -4.8 : q.x, id === 'rope' ? 1.25 : 0, q.z); o.rotation.set(id === 'broom' ? -0.13 : 0, id === 'rope' ? Math.PI / 2 : 0.5, 0);
+  }
+  /** Supper on the table, or on the bench when the table is needed somewhere else. */
+  serve(on: boolean) { this.supper.visible = on; const b = this.supper.children[0], t = FURNITURE.table, e = FURNITURE.bench; if (this.tableAt === 'home') b.position.set(t.x, 0.76, t.z + 0.22); else b.position.set(e.x + 0.42, 0.45, e.z); }
+  /** The jug: in the hands, or on the floor in the cold. */
+  jugTo(where: 'hands' | 'cold') { this.jug.visible = true; if (where === 'hands') { this.carry(this.jug, [0, -0.08, 0.06]); return; } this.scene.attach(this.jug); if (this.hands === this.jug) this.carry(null); this.jug.position.set(COLD_AT.x, 0, COLD_AT.z); this.jug.rotation.set(0, 0.5, 0); }
+  private potHome(id: PotId) { const p = pot(id), y = id === 'saucepan' && this.tableAt === 'home' ? 0.76 : 0; this.pots[id].obj.position.set(p.x, y, p.z); this.pots[id].obj.rotation.y = 0.6; }
   /** Put a pot under a drip, or back where it was found. */
   setPot(id: PotId, d: DripId | null) {
     const o = this.pots[id].obj; this.scene.attach(o); o.rotation.set(0, 0.4, 0); if (this.hands === o) this.carry(null);
@@ -130,11 +153,14 @@ export class Inside extends Place {
   }
   bedAt(at: { x: number; z: number; turned: boolean } | null) {
     if (this.hands === this.roll) this.carry(null); this.roll.visible = false; this.replan(); const m = this.mattress; m.visible = true;
-    if (!at) { const b = FURNITURE.bedA; m.position.set(b.x, 0.3, b.z); m.rotation.set(0, 0, 0); return; }
+    this.sleeping(null); const b = FURNITURE.bedA; this.lies = at ? { ...at, high: 0.005 } : { x: b.x, z: b.z, turned: false, high: 0.3 };
+    if (!at) { m.position.set(b.x, 0.3, b.z); m.rotation.set(0, 0, 0); return; }
     m.position.set(at.x, 0.005, at.z); m.rotation.set(0, at.turned ? Math.PI / 2 : 0, 0);
   }
-  /** Down on the mattress that lies here on the floor. */
-  sitDown(x: number, z: number) { this.hero.put(x, z + 0.1, 0.75, -0.27); this.hero.hold('sit'); }
+  /** Down on the mattress, on the back, with a blanket over the legs (`own`: the one from the bag). */
+  lieDown(now = false, own = false) { const b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI; this.hero.lie({ x: b.x, z: b.z, turn, high: b.high + 0.04 }, now); if (now) this.sleeping(own); else void this.over(0.95, () => {}).then(() => this.sleeping(own)); }
+  getUp() { this.sleeping(null); this.hero.lie(null, true); this.hero.put(...this.nearFree(this.lies.x + 0.8, this.lies.z + 0.2), Math.PI / 2); this.hero.hold(null); }
+  private sleeping(own: boolean | null) { this.flat.visible = own === null; this.over_.visible = own === false; this.own.visible = own === true; }
   /** Rolled up, the mattress goes in both arms. */
   rollUp() { this.mattress.visible = false; this.roll.visible = true; this.replan(); this.carry(this.roll, [0, 0.1, 0.15]); }
   setStove(f: Fuel[]) { for (const o of this.inStove) this.scene.remove(o); this.inStove = f.map((x, i) => { const m = fuelModel(x); m.position.set(STOVE_DOOR.x - 0.2 + (x === 'grass' ? 0.06 : 0), 0.21 + i * 0.015, STOVE_DOOR.z); this.scene.add(m); return m; }); }
@@ -144,7 +170,8 @@ export class Inside extends Place {
   get kettleSpout() { return PLATE.clone().add(new V(0.2, 0.25, 0)); }
 
   /* ------------------------------------------------------------------ carpet and hatch */
-  rollCarpet(on: boolean, now = false) { if (now) { this.rollTo = null; this.rolled = on ? 1 : 0; this.carpet.roll(this.rolled); } else this.rollTo = on ? 1 : 0; }
+  /** How far the carpet is rolled away (0 = flat, 1 = all of it). */
+  rollCarpet(k: number, now = false) { if (now) { this.rollTo = null; this.rolled = k; this.carpet.roll(k); } else this.rollTo = k; }
   shakeHatch() { this.shaking = 0.7; }
   openHatch(on: boolean) { this.lidTo = on ? 1 : 0; }
 
@@ -159,11 +186,12 @@ export class Inside extends Place {
     this.drips.update(dt); this.rain.material.uniforms.uT.value = t; this.out.drift(t); this.steam.update(dt); this.smoke.update(dt); this.flames.update(t);
     this.windowAt = ease(this.windowAt, this.pushed !== null ? this.pushed + this.gust * 0.035 * Math.sin(t * 23) * (this.tie.visible ? 1 : 0.4) : this.loose * (0.12 + this.gust * (0.75 + 0.5 * Math.sin(t * 1.9) + 0.2 * Math.sin(t * 5.3))), this.pushed !== null ? 7 : this.loose ? 2.2 : 14, dt); this.tie.position.z = PANE.z + 0.11 + this.windowAt * 0.5; this.leaves[0].rotation.y = -this.windowAt * 0.9; this.leaves[1].rotation.y = this.windowAt * 1.25;
     const open = this.windowAt > 0.55; if (open !== this.wasOpen) { this.wasOpen = open; this.onWindow(); }
-    this.doorAt = ease(this.doorAt, this.wedged || !this.drips.on ? 0 : 0.35 + this.gust * (0.4 + 0.3 * Math.sin(t * 2.3)), 5, dt); this.door.rotation.y = this.doorAt;
+    this.doorAt = ease(this.doorAt, this.wedged || !this.doorLoose ? 0 : 0.35 + this.gust * (0.4 + 0.3 * Math.sin(t * 2.3)), 5, dt); this.door.rotation.y = this.doorAt;
     const flick = 0.86 + 0.1 * Math.sin(t * 11) + 0.08 * Math.sin(t * 17.3 + 1) + 0.05 * Math.sin(t * 29), fp = this.flames.power; this.fireLight.intensity = ease(this.fireLight.intensity, fp * 8.5 * flick, 14, dt); (this.patch.material as THREE.MeshBasicMaterial).opacity = this.fireLight.intensity * 0.034;
     this.lamp.follow(t);
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 1.4); const k = this.flash * (0.6 + 0.4 * Math.sin(this.flash * 40)); (this.scene.background as THREE.Color).set('#0D141C').lerp(new THREE.Color('#A9BCD0'), k); this.out.show(k, false); this.sky.intensity = 0.95 + k * 3; }
-    if (this.rollTo !== null) { this.rolled += Math.sign(this.rollTo - this.rolled) * dt / 1.3; if ((this.rollTo === 1 && this.rolled >= 1) || (this.rollTo === 0 && this.rolled <= 0)) { this.rolled = this.rollTo; this.rollTo = null; } const k = this.rolled; this.carpet.roll(k * k * (3 - 2 * k)); }
+    if (this.rollTo !== null) { this.rolled += Math.sign(this.rollTo - this.rolled) * dt / 1.3; if (Math.abs(this.rolled - this.rollTo) <= dt / 1.3) { this.rolled = this.rollTo; this.rollTo = null; } const k = this.rolled; this.carpet.roll(k * k * (3 - 2 * k)); }
+    this.chalk.visible = this.rolled > 0.02;
     if (this.shaking > 0) { this.shaking -= dt; this.hatch.lid.position.y = this.shaking > 0 ? Math.abs(Math.sin(t * 38)) * 0.018 : 0; }
     if (this.lid !== this.lidTo) { this.lid = Math.min(1, Math.max(0, this.lid + Math.sign(this.lidTo - this.lid) * dt / 1.1)); const k = this.lid; this.hatch.lid.rotation.z = k * k * (3 - 2 * k) * 1.72; }
   }

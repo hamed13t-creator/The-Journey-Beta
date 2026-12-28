@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Outside } from '../firstday/outside';
 import { choose } from '../stage/hands';
 import { hear } from '../stage/sound';
-import { note } from '../story/tale';
+import { did, note } from '../story/tale';
 import { PIER } from '../terrain/places';
 import { BOARDS, LEVELS, NEEDS, RINGS, ROPES, START, ashore, covers, drips, falls, lay, moves, pull, sizes, type Ring } from './mending';
 import { LANE, Slipway } from './shore';
@@ -24,6 +24,7 @@ export async function mendTheBoat(o: Outside): Promise<void> {
   /* ---- a boat that lies there ---- */
   if (!need.haul) { s.up(); if (need.turn) s.turn(1); }
   isle.buildings.light.renew(); hud.air.set({ sea: 0.8, wind: 0.2, birds: 0.6 }); stand(PIER.x + 0.6, 98.6, X, 103); isle.put(PIER.x + 0.6, 99.4, 0, PIER.y + 0.1); hero.face(X, 104); pal(X - 1.2, 95.8); void film.shot(narrow ? { eye: [-19.2, 3, 97], look: [-24, 0.6, 102.4], s: 0 } : { eye: [-18.6, 2.6, 97.4], look: [-23.4, 0.7, 102], s: 0 }); void hud.dim(false, 1200); await o.wait(1.8);
+  if (need.haul && did(ctx.tale(), 'left')) { await o.say('I have pulled her around the pier.', 'First the easy part: around the end of the pier, on her rope. In the water she follows me like a tired horse.'); hide(); }
   if (need.haul) await o.say('Poor boat! First she must come out of the water.', need.mast ? 'A hole in her side, a broken mast. The storm did thorough work. And nobody mends a boat that is under water.' : 'The mast is whole. In her side is a hole that a rock has made. She has to come up on the beach, or every tide works against me.');
   else if (need.turn) await o.say('She lies on her side. But nothing is broken!', 'She lies on her side like a sleeping cow. The mast is whole, the hull too. Only the seams have opened a little.');
   else await o.say('Our boat is whole! I pulled her up in time.', 'High on the sand, whole, and dry. That evening I thought: only one more metre. Now that metre is worth a week.'); hide();

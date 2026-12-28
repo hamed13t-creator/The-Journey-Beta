@@ -40,7 +40,7 @@ export class Sea implements Set3D {
     const s = this.scene; s.add(this.teeth, this.friend.obj); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person(look); wind.gust.value = 0.75;
     s.add(skyDome(this.time, this.sky), this.hemi, this.sun, this.isle); this.sun.castShadow = !quality.light; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -4, near: 1, far: 30 }); this.sun.shadow.normalBias = 0.03;
     this.water = this.makeWater(); s.add(this.water); this.wake = this.makeWake(); s.add(this.wake);
-    this.rock.add(this.boat.obj); this.boat.obj.add(this.hero.obj, this.dog.obj, this.lamp); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('sit'); this.dog.put(0.05, 1.75, 0, 0.13); this.lamp.position.set(0.4, 1.56, -2.3); s.add(this.rock);
+    this.rock.add(this.boat.obj); this.boat.obj.add(this.hero.obj, this.dog.obj, this.lamp); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('sit'); this.hero.pack(true); this.dog.put(0.05, 1.75, 0, 0.13); this.lamp.position.set(0.4, 1.56, -2.3); s.add(this.rock);
     for (const a of [this.hero, this.dog]) for (const c of a.obj.children) if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).renderOrder === 1) c.visible = false;      // no round shadows on the planks
     const g = new THREE.CircleGeometry(0.5, 7); g.rotateX(-Math.PI / 2); g.userData.own = true; this.weed = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: '#6B7A3A', roughness: 1 }), 46); this.weed.frustumCulled = false; this.weed.renderOrder = OUTSIDE; s.add(this.weed);
     for (let i = 0; i < 46; i++) this.bits.push({ x: (Math.random() - 0.5) * 80, z: (Math.random() - 0.7) * 80, s: 0.3 + Math.random() * 0.75, r: Math.random() * 6 });
@@ -86,7 +86,7 @@ export class Sea implements Set3D {
     (this.scene.fog as THREE.Fog).color.copy(this.sky.low.value); this.far.air.value = mix('#A9C6CB', '#B99C98', '#5B4F68'); (this.lamp.material as THREE.SpriteMaterial).opacity = Math.max(0, k - 0.35) * 1.1;
   }
   /** Just above the port, for its sign. */
-  get port() { return new THREE.Vector3(0.6, 2.6, 4.6).applyMatrix4(this.isle.matrixWorld); }
+  get port() { return new THREE.Vector3(0, 1.6, 0).applyMatrix4(this.isle.matrixWorld); }
   shape(a: number) { this.wide = a < 0.8 ? 1.35 : 1; this.camera.fov = a < 0.8 ? 52 : 42; this.camera.updateProjectionMatrix(); }
 
   update(dt: number, t: number) {

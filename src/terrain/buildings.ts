@@ -35,8 +35,8 @@ export class Buildings {
   private bleach(name: string, m: THREE.Material): THREE.Material { const c = BLEACH[name]; if (!c) return m; let n = this.bleached.get(m); if (!n) { n = m.clone(); (n as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(...c)); this.bleached.set(m, n); } return n; }
   private solid(x: number, z: number, w: number, d: number, y: number, y1: number, turn = 0) { this.g.addWall({ x, z, w, d, turn, y, y1 }); }
 
-  /** 0 = the door of the house is shut, 1 = wide open; it moves on stiff hinges. */
-  push(k: number) { this.want = -1.45 * k; } private want = 0;
+  /** 0 = the door of the house is shut, 1 = wide open; it moves on stiff hinges, into the house. */
+  push(k: number) { this.want = 1.45 * k; } private want = 0;
   /** The same for the door of the lighthouse. */
   open(k: number, now = false) { this.gate = -1.75 * k; if (now) this.light.leaf.rotation.y = this.gate; } private gate = 0;
   tick(dt: number) {

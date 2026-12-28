@@ -5,7 +5,7 @@
  */
 import { Adult, boneNames, hasAdult, loadAdults, packed } from './adults';
 import { assemble, headFit, type Extra, type Fit } from './wardrobe';
-import { packOnBack, scarfRing, scarfTail } from './gear';
+import { backpack, scarfRing, scarfTail } from './gear';
 import { naturalColours } from './natural';
 import * as THREE from 'three';
 
@@ -23,7 +23,7 @@ export const LOOKS: Record<string, string[]> = {
   hat: ['none', 'cap', 'beanie', 'hijab', 'bow', 'band', 'headphones', 'straw'],
   hatc: ['#FF5A5F', '#FFD23F', '#3DDC84', '#2EC4B6', '#4D9BFF', '#7C5CFF', '#FF7AA2', '#FFFFFF', '#2F3E66'],
   glasses: ['none', 'round', 'square', 'sun'],
-  extra: ['none', 'scarf', 'backpack', 'bag'],
+  extra: ['none', 'scarf'],
   xc: ['#FF5A5F', '#FFD23F', '#3DDC84', '#4D9BFF', '#7C5CFF', '#FF7AA2', '#FFFFFF'],
 };
 
@@ -36,8 +36,8 @@ export function normLook(o: Partial<Look> | null | undefined): Look {
   if (o && L.body !== 'kid' && !o.neck) L.bc = '#6B5236';       // a hero saved before trousers had a colour of their own keeps the brown ones
   return L as Look;
 }
-/** The hero the player starts from: teal coat, red scarf, brown boots, a backpack for the road. */
-export const HERO0: Look = normLook({ body: 'f', skin: '#D09A6E', hair: 'spiky', hc: '#2A1A14', top: 'ranger', tc: '#245F6B', bottom: 'pants', neck: 'scarf', bc: '#6B5236', shoes: '#7C4A21', extra: 'backpack', xc: '#C4553A' });
+/** The hero the player starts from: teal coat, red scarf, brown boots. */
+export const HERO0: Look = normLook({ body: 'f', skin: '#D09A6E', hair: 'spiky', hc: '#2A1A14', top: 'ranger', tc: '#245F6B', bottom: 'pants', neck: 'scarf', bc: '#6B5236', shoes: '#7C4A21', xc: '#C4553A' });
 /** The grandparents, and the first islander (always the same look). */
 export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#A8A49B', top: 'tunic', tc: '#3F6F73', bottom: 'pants', bc: '#334155', shoes: '#2A2A2A', glasses: 'square' });
 export const MIRA: Look = normLook({ skin: '#E7B48A', hair: 'long', hc: '#B4AFA6', top: 'ranger', tc: '#5F7A45', bottom: 'pants', bc: '#7C4A21', shoes: '#7C4A21', extra: 'scarf', xc: '#C99A4A' });
@@ -96,7 +96,6 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
   const onlyHead = (): [string, number][] => [['Head', 1]];
   const bones = packed(who)!.bones;
   if (hero ? L.neck === 'scarf' : L.extra === 'scarf') extras.push(scarfRing(bones, L.xc));
-  if (hero && L.extra === 'backpack') extras.push(packOnBack(bones));
   if (!kid && !hero) {
     if (L.glasses !== 'none') glassesOf(L, specs);
     extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
@@ -166,6 +165,7 @@ export function buildPerson(look: Partial<Look> | null | undefined, world = fals
   if (hasAdult(who)) {                             // someone with a real skeleton: the view plays clips instead of turning arms and legs
     const a = new Adult(who, dressed(who, L)), g = grp(), e = () => grp(); a.pose(0.4); g.add(a.root);
     if (who.startsWith('hero') && L.neck === 'scarf') a.bone.spine_03.add(scarfTail(packed(who)!.bones, L.xc));
+    if (who.startsWith('hero')) { const b = backpack(); b.visible = false; b.userData.part = true; a.bone.spine_03.add(b); }
     g.userData = { body: e(), head: e(), arms: [e(), e()], legs: [e(), e()], eyes: e(), look: L, adult: a, who };
     return g as Person;
   }
@@ -212,8 +212,6 @@ export function buildPerson(look: Partial<Look> | null | undefined, world = fals
   hatOf(L, head, body);
   if (L.glasses !== 'none') glassesOf(L, head);
   if (L.extra === 'scarf') { const r = add(TOR(.18, .065, 8, 20), M(L.xc), 0, 1.21, 0, body); r.rotation.x = Math.PI / 2; add(RB(.12, .3, .05, .04), M(L.xc), .12, 1.03, .23, body).rotation.z = .15; }
-  if (L.extra === 'backpack') { add(RB(.42, .48, .2, .1), M(L.xc), 0, .88, -.3, body); add(RB(.3, .18, .06, .05), M(shade(L.xc, .85)), 0, .76, -.41, body); [-1, 1].forEach((s) => add(RB(.05, .5, .04, .02), M(shade(L.xc, .7)), s * .15, .9, .2, body)); }
-  if (L.extra === 'bag') { const b = grp(0, 0, 0, arms[1]); add(RB(.22, .24, .1, .05), M(L.xc), .02, -.62, .05, b); add(TOR(.07, .015, 5, 12, Math.PI), M(shade(L.xc, .7)), .02, -.5, .05, b); }
   k.userData = { body, head, arms, legs, eyes, look: L };
   inWorld = false;
   return k as Person;

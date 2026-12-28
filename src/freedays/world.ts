@@ -5,6 +5,7 @@ import { FRONT } from '../firstday/places';
 import type { HouseCtx } from '../house/houseplay';
 import { loadBeasts } from '../island/beasts';
 import { BOX, CYL, M, add, bake, grp } from '../island/kit';
+import { backpack } from '../island/gear';
 import { loadPeople } from '../island/people';
 import { loadNature } from '../stage/outdoors';
 import { hear } from '../stage/sound';
@@ -30,7 +31,7 @@ export type OutCtx = RoamCtx & HouseCtx & { day: number };
 export interface Stageful { hud: Wander['hud']; end(): void }
 /** What was in the bag, where the waves have left it. */
 const LOST: Spot2 = { x: -31.5, z: 94.2 };
-function washedUp(): THREE.Group { const g = grp(), c = M('#8A7350'), r = M('#C9B283'); add(BOX(0.6, 0.34, 0.4), c, 0, 0.16, 0, g).rotation.set(0.12, 0.5, 0.1); add(CYL(0.12, 0.12, 0.5, 10), M('#6E5A3C'), 0.5, 0.11, 0.35, g).rotation.set(Math.PI / 2, 0, 0.7); add(CYL(0.02, 0.02, 0.9, 6), r, -0.5, 0.04, 0.3, g).rotation.set(0, 0.8, Math.PI / 2); add(BOX(0.2, 0.05, 0.28), M('#3E6E8E'), 0.15, 0.04, 0.6, g).rotation.y = 0.4; return bake(g) as THREE.Group; }
+function washedUp(): THREE.Group { const g = grp(), p = backpack(); p.position.y = 0.16; p.rotation.set(Math.PI / 2 - 0.15, 0, 0.7); g.add(p); const l = grp(); add(CYL(0.02, 0.02, 0.9, 6), M('#C9B283'), -0.5, 0.04, 0.3, l).rotation.set(0, 0.8, Math.PI / 2); add(BOX(0.2, 0.05, 0.28), M('#3E6E8E'), 0.15, 0.04, 0.6, l).rotation.y = 0.4; g.add(bake(l)); return g; }
 
 /** `still`: the hour of the story (null = the day goes by). `shut`: the stone still lies in front of the tower. */
 export async function world(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, keep: (f: Free) => void, still: Hour | null = null, shut = false) {
@@ -64,7 +65,7 @@ export async function errand(ctx: OutCtx, onOpen: (p: Stageful) => void, e: Erra
 export async function leave(o: Wander) { o.hud.mentor.hide(); await o.hud.dim(true, 600); o.end(); }
 
 async function finds(o: Wander, bag: THREE.Object3D) {
-  const { isle, hud, ctx } = o, pack = ctx.tale().pack, names = THINGS.filter((t) => pack.includes(t.id)); isle.hero.face(LOST.x, LOST.z); isle.pose = 'pick'; await o.wait(0.8); hear.splash(); bag.visible = false; for (const t of names) { hud.word(t.icon, isle.eyes.setY(isle.eyes.y + 0.4), { ms: 500 }); hear.drop('wood', 0.4); await o.wait(0.3); } isle.pose = null; isle.pal.dog.joy();
+  const { isle, hud, ctx } = o, pack = ctx.tale().pack, names = THINGS.filter((t) => pack.includes(t.id)); isle.hero.face(LOST.x, LOST.z); isle.pose = 'pick'; await o.wait(0.8); hear.splash(); bag.visible = false; isle.hero.pack(true); for (const t of names) { hud.word(t.icon, isle.eyes.setY(isle.eyes.y + 0.4), { ms: 500 }); hear.drop('wood', 0.4); await o.wait(0.3); } isle.pose = null; isle.pal.dog.joy();
   ctx.tell(note(ctx.tale(), 'finds')); await o.say('My things! The sea gives them back.', `The sea has taken my bag, and now it gives it back. ${names.map((t) => t.name).join(', ')}. All of it a little salty.`); if (pack.includes('book')) await o.say('My book is wet. "Safe sailing"! Haha.', '"Safe Sailing for Beginners." Very funny, sea.'); hud.mentor.hide();
 }
 async function berries(o: Wander) {

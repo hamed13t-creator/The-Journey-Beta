@@ -41,16 +41,17 @@ export const FURNITURE = {
   bigbed: { x: 3.75, z: 1.45, w: 2.1, d: 1.75 },
   desk: { x: 1.75, z: 3.55, w: 1.5, d: 0.62 },
   wardrobe: { x: 1.55, z: 0.68, w: 1.1, d: 0.55 },
+  bookcase: { x: 0.025, z: 0.1, w: 0.29, d: 1 },
 } satisfies Record<string, Rect>;
 export type Piece = keyof typeof FURNITURE;
-/** Where the table stands when it holds the window, and where the wood box rolls to: under it lies the way down. */
-export const TABLE_AT_PANE: Rect = { x: -1.15, z: -3.36, w: 1.5, d: 0.85 }, BOX_AWAY: Rect = { ...FURNITURE.woodbox, z: 1.72 };
+/** Where the table stands when it holds the window or the door, and where the wood box rolls to: under it lies the way down. */
+export const TABLE_AT_PANE: Rect = { x: -1.15, z: -3.36, w: 1.5, d: 0.85 }, /** ... and the front door. */ TABLE_AT_DOOR: Rect = { x: -3.08, z: 3.42, w: 1.5, d: 0.85 }, BOX_AWAY: Rect = { ...FURNITURE.woodbox, z: 1.72 };
 /** The carpet in the kitchen (somebody rolled it up). */
 export const CARPET: Rect = { x: -2.35, z: 2.05, w: 2.3, d: 1.55 };
 export const HATCH: Rect = { x: -4.24, z: 0.42, w: 1.06, d: 1.06 };
-/** Somebody counted the floorboards: a chalk cross on every second one, from the split wall to the west. They stop before the stove. */
-export const CHALK: [number, number][] = Array.from({ length: 14 }, (_, k): [number, number] => [-0.15 - (k % 7) * 0.5, k < 7 ? 1.27 : 2.62]);
-/** Where the things on the list always lay. Somebody took them: only clean places in the dust are left. */
+/** Somebody counted the floorboards: a chalk cross on every second one. The carpet lies over them again; nobody should see it. */
+export const CHALK: [number, number][] = Array.from({ length: 12 }, (_, k): [number, number] => [CARPET.x + 0.72 - (k % 4) * 0.46 + ((k * 7) % 5 - 2) * 0.03, 1.535 + Math.floor(k / 4) * 0.54]);
+/** Where the things on the list always were. Somebody took them. What is left is easy to miss: a gap, a pale spot, a scratch. */
 export const PLACES = {
   recipes: { x: -3.75, y: 1.16, z: -3.5, turn: 0.3, w: 0.19, d: 0.25, stand: [-4.35, -2.95] }, plants: { x: 1.5, y: 1.14, z: 0.72, turn: 0.5, w: 0.19, d: 0.25, stand: [0.92, 1.3] },
   engine: { x: 1.35, y: 0.74, z: 3.48, turn: -0.25, w: 0.26, d: 0.32, stand: [1.4, 2.95] }, photos: { x: 2.72, y: 0.51, z: -3.55, turn: 0.15, w: 0.26, d: 0.32, stand: [2.1, -2.95] },

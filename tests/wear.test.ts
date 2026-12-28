@@ -11,10 +11,10 @@ describe('what the hero can wear', () => {
     }
   });
   it('keeps what the player chose: trousers have a colour, and the scarf comes off', () => {
-    const l = normLook({ ...boy, bc: '#4F6B45', neck: 'none', extra: 'none' }); expect([l.bc, l.neck, l.extra]).toEqual(['#4F6B45', 'none', 'none']); expect(normLook(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    const l = normLook({ ...boy, bc: '#4F6B45', neck: 'none' }); expect([l.bc, l.neck]).toEqual(['#4F6B45', 'none']); expect(normLook(JSON.parse(JSON.stringify(l)))).toEqual(l);
   });
   it('a hero saved before there was a choice still wears the scarf and the brown trousers', () => {
-    const l = normLook({ body: 'f', top: 'ranger', bc: '#334155', extra: 'backpack', tc: '#245F6B' }); expect(l.neck).toBe('scarf'); expect(l.bc).toBe('#6B5236'); expect(l.extra).toBe('backpack');
+    const l = normLook({ body: 'f', top: 'ranger', bc: '#334155', extra: 'backpack', tc: '#245F6B' }); expect(l.neck).toBe('scarf'); expect(l.bc).toBe('#6B5236'); expect(l.extra).toBe('none');       // the backpack is no piece of clothing any more: it is the bag
   });
   it('an outfit changes the clothes, not the person, and shows that it is worn', () => {
     for (const o of OUTFITS) for (const who of [girl, boy]) { const l = wear(who, o); expect([l.body, l.skin, l.hair, l.hc, l.glasses]).toEqual([who.body, who.skin, who.hair, who.hc, who.glasses]); expect(wears(l, o)).toBe(true); expect(fits(l)).toEqual(l); }

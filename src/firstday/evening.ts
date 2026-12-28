@@ -5,6 +5,7 @@ import { goToBed, indoors, sleepAt } from '../house/indoors';
 import { LETTER, openLetter } from '../house/letter';
 import { FURNITURE } from '../house/plan';
 import { remember } from '../memory';
+import { carries } from '../story/tale';
 import type { OnOpen } from './outside';
 
 const S = FURNITURE.stove, T = FURNITURE.table;
@@ -24,6 +25,6 @@ export async function secondNight(ctx: HouseCtx, onOpen: OnOpen, { dry, supper }
 }
 /** The night of the stars, and the fire that is nearly out. */
 export async function afterTheDream(ctx: HouseCtx, onOpen: OnOpen, dry: boolean): Promise<void> {
-  await remember(ctx, onOpen); const { p, s, bed } = await indoors(ctx, onOpen, { hour: 'night', dry, open: false }); s.flames.power = 0.25; s.sitDown(...bed); s.look({ x: bed[0] + 0.3, y: 0.6, z: bed[1], dist: 3.8, pitch: 0.4 }); s.cut(); void p.hud.dim(false, 1600); await p.wait(2);
+  await remember(ctx, onOpen); const { p, s, bed } = await indoors(ctx, onOpen, { hour: 'night', dry, open: false }); s.flames.power = 0.25; s.lieDown(true, carries(ctx.tale(), 'blanket')); s.look({ x: bed[0] + 0.3, y: 0.6, z: bed[1], dist: 3.8, pitch: 0.4 }); s.cut(); void p.hud.dim(false, 1600); await p.wait(2);
   await p.say('hero', p.by('The star ball! That is what hung there.', 'The star ball. That is what hung there.')); await p.wait(0.6); await p.say('hero', p.by("And Grandpa's lamp is a very, very big lamp.", "... And Grandpa's lamp is a very, very big lamp."), ['🌙']); p.hud.mentor.hide(); await p.hud.dim(true, 1400); p.end();
 }

@@ -7,6 +7,7 @@ import { buildPerson, type Look } from '../island/people';
 import { COLLAR, buildBeast, buildAnimal, dogCollar } from '../island/animals';
 import { hasBeast, type Beast, type BeastKind, type BeastMove } from '../island/beasts';
 import type { Adult, Move } from '../island/adults';
+import { PACK } from '../island/gear';
 import { blobShadow } from './light';
 import { easeTurn } from './stage';
 
@@ -62,11 +63,22 @@ export class Actor {
   hand(out: THREE.Vector3): THREE.Vector3 { const b = this.adult?.bone.hand_l; return b ? b.getWorldPosition(out) : out.copy(this.at).setY(this.at.y + 1.2); }
   private load: { o: THREE.Object3D; off: [number, number, number] } | null = null; private l = new THREE.Vector3(); private r = new THREE.Vector3();
   /** Hold a thing in both hands: it goes where they go. `off` = from the middle between the hands to its foot (null = empty hands). */
-  bear(o: THREE.Object3D | null, off: [number, number, number] = [0, 0, 0.08]) { this.load = o && { o, off }; if (this.adult) this.adult.holding = !!o; if (o) { this.obj.add(o); o.rotation.set(0, 0, 0); this.grasp(); } }
+  bear(o: THREE.Object3D | null, off: [number, number, number] = [0, 0, 0.08]) {
+    const was = this.load?.o; if (was && was !== o && was.parent === this.obj) this.obj.parent?.attach(was);        // what is put down stays there: it must not go on walking with the hero
+    this.load = o && { o, off }; if (this.adult) this.adult.holding = !!o; if (o) { this.obj.add(o); o.rotation.set(0, 0, 0); this.grasp(); }
+  }
   private grasp() {
     if (!this.load) return; const { o, off } = this.load, b = this.adult?.bone; if (b) { this.obj.updateWorldMatrix(true, true); this.obj.worldToLocal(b.hand_l.getWorldPosition(this.l)).add(this.obj.worldToLocal(b.hand_r.getWorldPosition(this.r))).multiplyScalar(0.5); } else this.l.set(0, 0.9, 0.3);
     o.position.set(this.l.x + off[0], this.l.y + off[1], this.l.z + off[2]);
   }
+  /** The packed bag is on the back, or it is not. */
+  pack(on: boolean) { const b = this.obj.getObjectByName(PACK); if (b) b.visible = on; }
+  /** Down on the back, the head this way (radians), or up again. `at` = the middle of the bed; `high` = how high it is. */
+  lie(at: { x: number; z: number; turn: number; high: number } | null, now = false) {
+    this.down = at ? 1 : 0; if (now) this.flat = this.down; if (!at) return;
+    const half = (BODY * this.scale) / 2; this.put(at.x - Math.sin(at.turn) * half, at.z - Math.cos(at.turn) * half, at.turn + Math.PI, at.high); this.held = null;
+  }
+  private down = 0; private flat = 0;
   /** Hold a movement until the next order (null = stand). */
   hold(m: Move | null) { this.held = m; }
   /** Play a movement for some seconds, then stand again. */
@@ -77,7 +89,8 @@ export class Actor {
   joy(seconds = 1.4) { this.hopUntil = this.now + seconds; }
 
   update(dt: number, time: number) {
-    this.now = time;
+    this.now = time; if (this.flat !== this.down) { this.flat += Math.sign(this.down - this.flat) * Math.min(dt / 0.9, Math.abs(this.down - this.flat)); }
+    if (this.adult) { const k = this.flat * this.flat * (3 - 2 * this.flat); this.obj.children[0].rotation.x = -k * Math.PI / 2; this.obj.children[0].position.y = k * 0.13; }
     let speed = this.drive; if (this.adult) this.adult.holding = !!this.load && (!this.held || this.held === 'carry');
     if (this.path.length) {
       const to = this.path[0], dx = to.x - this.at.x, dz = to.z - this.at.z, d = Math.hypot(dx, dz), last = this.path.length === 1;

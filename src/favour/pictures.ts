@@ -18,6 +18,7 @@ function picture(fov: number, side: number, from: [number, number, number], to: 
   camera.userData.side = side; camera.position.set(...from); camera.lookAt(at);
   return { scene, camera, style, tick: (dt, t) => { wind.time.value = t; for (const a of actors) a.update(dt, t); camera.position.set(from[0] + Math.sin(t * 0.5) * 0.03, from[1] + Math.sin(t * 0.7) * 0.015, from[2] - Math.min(0.35, t * 0.05)); camera.lookAt(at); extra?.(t); }, dispose: () => freeScene(scene) };
 }
+const packed = (a: Actor) => { a.pack(true); return a; };
 const person = (l: Look, tall: number, x: number, z: number, turn: number, move: Parameters<Actor['hold']>[0] = null) => { const a = Actor.person(l, tall).put(x, z, turn); a.hold(move); return a; };
 
 /** The room of the grandparents: a table with the old chart on it, a window to the sea, plants and tools. */
@@ -39,7 +40,6 @@ function pier(): THREE.Object3D {
   const g = grp(), wood = M('#9A7350'), dark = M('#5E4330'); for (let i = -7; i <= 7; i++) add(BOX(0.38, 0.06, 3), wood, i * 0.4, -0.03, 0, g); for (const x of [-2.2, 2.3]) { add(CYL(0.12, 0.13, 1.1, 10), dark, x, 0.45, -1.2, g); add(TOR(0.15, 0.03, 6, 16), M('#E2CDA0'), x, 0.8, -1.2, g).rotation.x = Math.PI / 2; }
   add(CYL(0.05, 0.07, 4, 8), dark, 1.5, 2, -2, g); add(BOX(1.3, 2.3, 0.03), M('#F3E8CC'), 0.8, 2.1, -2.05, g); return bake(g);
 }
-const lantern = () => { const g = grp(); add(CYL(0.05, 0.06, 0.03, 10), M('#3E444A'), 0, -0.07, 0, g); add(CYL(0.04, 0.04, 0.12, 10), M('#FFD98A'), 0, 0, 0, g); add(CYL(0.02, 0.055, 0.04, 10), M('#3E444A'), 0, 0.08, 0, g); return bake(g); };
 
 /** Every picture leaves its upper left side to the words: people stand to the right of it or below it. */
 export const PICTURES: ((hero: Look) => Picture)[] = [
@@ -50,6 +50,6 @@ export const PICTURES: ((hero: Look) => Picture)[] = [
   () => picture(15, 24, [0.1, 1.55, 3.0], [0.02, 1.54, 0], { back: 'dots', a: '#2F7480', b: '#1F525C', x: 0.5, y: 0.5 }, [person(TAMO, TALL.tamo, 0.06, 0, 0.95), person(MIRA, TALL.mira, 0.5, 0.05, -0.95)]),
 ];
 export const HARBOUR: ((hero: Look) => Picture)[] = [
-  (hero) => picture(30, 44, [0.2, 1.6, 4.8], [0.1, 1.35, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.35, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, -0.5, 0, 0.9, 'talk'), person(hero, TALL.hero, 0.75, 0, -0.9), Actor.dog().put(1.5, 0.3, -0.9)], [pier()]),
-  () => { const l = lantern(); l.position.set(-0.2, 1.22, 0.5); return picture(22, 26, [0.05, 1.5, 2.8], [0, 1.42, 0], { back: 'glow', a: '#4F7F92', b: '#F9DE9A', x: 0.4, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, 0.25, 0, -0.55, 'use')], [l]); },
+  (hero) => picture(30, 44, [0.2, 1.6, 4.8], [0.1, 1.35, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.35, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, -0.5, 0, 0.9, 'talk'), packed(person(hero, TALL.hero, 0.75, 0, -0.9)), Actor.dog().put(1.5, 0.3, -0.9)], [pier()]),
+  () => picture(22, 26, [0.05, 1.5, 2.8], [0, 1.42, 0], { back: 'glow', a: '#4F7F92', b: '#F9DE9A', x: 0.4, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, 0.25, 0, -0.55, 'talk')]),
 ];

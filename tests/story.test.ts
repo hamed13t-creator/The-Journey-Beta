@@ -1,26 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { solids, HOUSE, HATCH, FURNITURE, PLACES } from '../src/house/plan';
-import { holds } from '../src/house/gale';
+import { blocks, holds } from '../src/house/gale';
 import { free, lay, route } from '../src/stage/walk';
-import { doings, nudge, isPot } from '../src/house/doings';
+import { doings, nudge, isPot, type Bag } from '../src/house/doings';
 import { allMet, cleanNight, newNight, nextTask, type Beat, type Night } from '../src/house/night';
 import { LIST, allLooked, cleanMorning, lookAt, newMorning, type Morning } from '../src/house/morning';
 import { nextPart } from '../src/firstday/day';
 import { cleanStory, loadStory, newStory, saveStory, STORY_KEY } from '../src/story/save';
 
 const solid = solids(), half = { w: HOUSE.w / 2, d: HOUSE.d / 2 };
-const full = (beat: Beat): Night => ({ ...newNight(), window: 'held', by: 'rope', door: true, pots: { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, bed: [-3.1, 0.4], stove: ['grass', 'sticks', 'log'], fire: true, kettle: 'safe', drunk: true, lentils: true, eaten: true, beat });
-const BAG = { hammer: false, bread: false, clock: true };
+const full = (beat: Beat): Night => ({ ...newNight(), window: 'held', by: 'rope', door: true, block: 'stool', seen: true, jug: 'cool', pots: { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, bed: [-3.1, 0.4], stove: ['grass', 'sticks', 'log'], fire: true, kettle: 'safe', drunk: true, lentils: true, eaten: true, beat });
+const BAG: Bag = { has: [], clock: true };
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
 
 /** One step of the night, the way a player who follows the big sign would do it. */
 function follow(n: Night): Night {
-  const all = doings(n, BAG), d = all.find((x) => x.id === 'door') ?? all.find((x) => x.next); const out: Night = { ...n, pots: { ...n.pots } };
+  const all = doings(n, BAG), d = all.find((x) => x.next); const out: Night = { ...n, pots: { ...n.pots } };
   if (n.hand === 'mattress') return { ...out, hand: null, bed: [-3.1, 0.4] };
   const [what, which] = d!.id.split(':');
   if (what === 'hold') out.hand = which as 'rope';
-  else if (what === 'try') { out.hand = null; if (holds(which as 'rope', n.door)) { out.window = 'held'; out.by = which as 'rope'; } else out.tried = [...n.tried, which as 'stool']; }
-  else if (what === 'door') { out.door = true; out.hand = null; }
+  else if (what === 'try') { out.hand = null; if (holds(which as 'rope', n.door, false)) { out.window = 'held'; out.by = which as 'rope'; } else out.tried = [...n.tried, which as 'stool']; }
+  else if (what === 'door') { if (blocks(which as 'stool')) { out.door = true; out.block = which as 'stool'; } out.hand = null; }
+  else if (what === 'shut') out.seen = n.door;
+  else if (what === 'pour') out.hand = 'jug';
+  else if (what === 'cool') { out.jug = 'cool'; out.hand = null; }
   else if (what === 'pot') out.hand = which as 'bucket';
   else if (what === 'drip') { out.pots[n.hand as 'bucket'] = which as 'fast'; out.hand = null; }
   else if (what === 'stove') out.fire = true;
@@ -45,7 +48,7 @@ describe('the first night always has a next step', () => {
     const states: Night[] = [newNight(), full('needs')];
     for (let n = newNight(); !allMet(n); n = follow(n)) states.push(n);
     for (const n of states) {
-      for (const d of doings(n, { hammer: true, bread: true, clock: false })) { const way = route([-3.08, 3.35], d.stand ?? [d.x, d.z], solid, half); expect(way, d.id).not.toBeNull(); const [x, z] = way![way!.length - 1]; expect(free(x, z, solid), d.id).toBe(true); expect(Math.hypot(x - d.x, z - d.z), d.id).toBeLessThan(1.6); }
+      for (const d of doings(n, { has: ['hammer', 'bread', 'book'], clock: false })) { const way = route([-3.08, 3.35], d.stand ?? [d.x, d.z], solid, half); expect(way, d.id).not.toBeNull(); const [x, z] = way![way!.length - 1]; expect(free(x, z, solid), d.id).toBe(true); expect(Math.hypot(x - d.x, z - d.z), d.id).toBeLessThan(1.6); }
       const say = nudge(n, 'Kai', BAG); expect(say, nextTask(n) ?? n.beat).not.toBeNull(); expect(say!.think.length).toBeGreaterThan(5); expect(say!.radio.length).toBeGreaterThan(5);
     }
   });

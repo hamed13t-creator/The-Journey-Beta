@@ -7,35 +7,37 @@
  * lentils sealed without air keep 10 years or more (extension.usu.edu). A swollen lid means: throw it away (cdc.gov/botulism).
  */
 import type { Stage } from '../island/placement';
-import type { Hold } from './gale';
+import { blocks, type Block, type Hold } from './gale';
 import { FURNITURE, type Room } from './plan';
 import { allCaught, DRIPS, type DripId, type Placed, type PotId } from './leaks';
 
 export type Need = 'window' | 'drops' | 'warm' | 'food' | 'bed';
 /** In the order of the evening. */
 export const NEEDS: { id: Need; icon: string; name: string }[] = [
-  { id: 'window', icon: '🪟', name: 'The window' }, { id: 'drops', icon: '🪣', name: 'The drops' }, { id: 'warm', icon: '🔥', name: 'A fire' }, { id: 'food', icon: '🍲', name: 'Water and food' }, { id: 'bed', icon: '🛏️', name: 'A dry bed' },
+  { id: 'window', icon: '🪟', name: 'Door and window' }, { id: 'drops', icon: '🪣', name: 'The drops' }, { id: 'warm', icon: '🔥', name: 'A fire' }, { id: 'food', icon: '🍲', name: 'Water and food' }, { id: 'bed', icon: '🛏️', name: 'A dry bed' },
 ];
-export type Fuel = 'grass' | 'sticks' | 'log' | 'wetlog';
+export type Fuel = 'grass' | 'sticks' | 'log' | 'wetlog' | 'shavings';
 export const FUELS: { id: Fuel; name: string; icon: string }[] = [
   { id: 'log', name: 'Dry log', icon: '🪵' }, { id: 'wetlog', name: 'Wet log', icon: '💦' }, { id: 'sticks', name: 'Thin sticks', icon: '🥢' }, { id: 'grass', name: 'Dry grass', icon: '🌾' },
 ];
+/** Who has a knife cuts thin curls from the dry log. They catch like grass and burn like sticks. */
+export const CURLS: { id: Fuel; name: string; icon: string } = { id: 'shavings', name: 'Wood shavings', icon: '🔪' };
 /** What the hero has in their hands. */
-export type Hand = PotId | Hold | 'mattress' | 'kettle' | null;
+export type Hand = PotId | Hold | 'mattress' | 'kettle' | 'jug' | null;
 export type Kettle = 'empty' | 'rain' | 'heating' | 'small' | 'rolling' | 'safe';
 export type Beat = 'needs' | 'asleep';
 /** The kitchen window: the storm opens it; something holds it. */
 export type Pane = 'loose' | 'held';
 
 export interface Night {
-  window: Pane; /** What holds it now. */ by: Hold | null; /** What did not hold it. */ tried: Hold[]; /** Something stands under the handle of the broken front door. */ door: boolean;
+  window: Pane; /** What holds it now. */ by: Hold | null; /** What did not hold it. */ tried: Hold[]; /** The front door is blocked. */ door: boolean; /** What blocks it. */ block: Block | null; /** The hero knows that the catch of the window is broken. */ seen: boolean;
   pots: Placed; hand: Hand; bed: [number, number] | null;
   /** Where the mattress was put down although it is no good place to sleep: it waits there. */
   left: [number, number] | null;
-  stove: Fuel[]; fire: boolean; kettle: Kettle; drunk: boolean; lentils: boolean; /** Bad food that was thrown away. */ bad: Food[]; cups: number; eaten: boolean;
+  stove: Fuel[]; fire: boolean; kettle: Kettle; /** Boiled water for drinking, put aside in the cold. */ jug: 'hot' | 'cool' | null; drunk: boolean; /** The finger that the window has cut. */ cut: 'open' | 'clean' | null; /** The dog got its ball. */ ball: boolean; lentils: boolean; /** Bad food that was thrown away. */ bad: Food[]; cups: number; eaten: boolean;
   beat: Beat;
 }
-export const newNight = (): Night => ({ window: 'loose', by: null, tried: [], door: false, pots: {}, hand: null, bed: null, left: null, stove: [], fire: false, kettle: 'empty', drunk: false, lentils: false, bad: [], cups: 0, eaten: false, beat: 'needs' });
+export const newNight = (): Night => ({ window: 'loose', by: null, tried: [], door: false, block: null, seen: false, pots: {}, hand: null, bed: null, left: null, stove: [], fire: false, kettle: 'empty', jug: null, drunk: false, cut: null, ball: false, lentils: false, bad: [], cups: 0, eaten: false, beat: 'needs' });
 
 /** The wind is out of the house. */
 export const calm = (n: Night) => n.window === 'held' && n.door;
@@ -44,12 +46,12 @@ export const allMet = (n: Night) => Object.values(met(n)).every(Boolean);
 
 /* ---- a dry corner ---- */
 /** How far a drip splashes, and how far the warmth of the stove reaches (metres). */
-export const SPLASH = 0.95, COSY = 2.9;
+export const SPLASH = 0.95, COSY = 2.9, /** The same with a dry blanket from the bag. */ WRAPPED = 4.3;
 export type BedTrouble = 'wet' | 'cold' | 'narrow';
 /** Is this a good place to sleep? */
-export function bedAt(x: number, z: number, room: Room, isFree: (x: number, z: number) => boolean): BedTrouble | null {
+export function bedAt(x: number, z: number, room: Room, isFree: (x: number, z: number) => boolean, cosy = COSY): BedTrouble | null {
   if (DRIPS.some((d) => Math.hypot(d.x - x, d.z - z) < SPLASH)) return 'wet';
-  if (room !== 'kitchen' || Math.hypot(x - FURNITURE.stove.x, z - FURNITURE.stove.z) > COSY) return 'cold';
+  if (room !== 'kitchen' || Math.hypot(x - FURNITURE.stove.x, z - FURNITURE.stove.z) > cosy) return 'cold';
   return isFree(x, z) ? null : 'narrow';
 }
 
@@ -58,8 +60,8 @@ export type Flame = 'nothing' | 'flash' | 'short' | 'smoke' | 'burns';
 /** A match under what lies in the stove: thin things catch, thick things need the heat of the thin ones. */
 export function light(stove: Fuel[]): Flame {
   const has = (f: Fuel) => stove.includes(f);
-  if (!has('grass')) return 'nothing';
-  if (!has('sticks')) return 'flash';
+  if (!has('grass') && !has('shavings')) return 'nothing';
+  if (!has('sticks') && !has('shavings')) return 'flash';
   if (has('wetlog') && !has('log')) return 'smoke';
   return has('log') ? 'burns' : 'short';
 }
@@ -81,14 +83,16 @@ export type Food = 'lentils' | 'jar' | 'flour' | 'beans';
 export const FOODS: { id: Food; icon: string; name: string }[] = [{ id: 'jar', icon: '🥫', name: 'The tin with the round lid' }, { id: 'flour', icon: '🌾', name: 'The bag of flour' }, { id: 'lentils', icon: '🫙', name: 'The closed jar of lentils' }, { id: 'beans', icon: '🫘', name: 'The dry beans' }];
 
 /** What helps most now. The player may do the things in another order, or leave them. */
-export type Task = 'window' | 'pots' | 'fire' | 'fill' | 'boil' | 'drink' | 'shelf' | 'cook' | 'mattress';
+export type Task = 'door' | 'window' | 'pots' | 'fire' | 'fill' | 'boil' | 'pour' | 'drink' | 'shelf' | 'cook' | 'mattress';
 export function nextTask(n: Night): Task | null {
-  if (!calm(n)) return 'window';
+  if (!n.door) return 'door'; if (n.window !== 'held') return 'window';
   if (!allCaught(n.pots)) return 'pots';
   if (!n.fire) return 'fire';
-  if (!n.drunk) return n.kettle === 'empty' ? 'fill' : n.kettle === 'safe' ? 'drink' : 'boil';
+  if (!n.drunk && n.kettle !== 'safe') return n.kettle === 'empty' ? 'fill' : 'boil';
+  if (!n.drunk && !n.jug) return 'pour';
   if (!n.eaten) return n.lentils ? 'cook' : 'shelf';
-  return n.bed ? null : 'mattress';
+  if (!n.drunk && n.jug === 'cool') return 'drink';
+  return !n.bed ? 'mattress' : n.drunk ? null : 'drink';
 }
 /** Sleep with the storm in the kitchen or without a fire: that is a bad night. */
 export const badNight = (n: Night) => !calm(n) || !n.fire;
@@ -104,8 +108,10 @@ export function cleanNight(raw: unknown): Night {
   n.bed = spot(o.bed); n.left = n.bed ? null : spot(o.left);
   n.fire = o.fire === true; if (n.fire) n.stove = ['grass', 'sticks', 'log'];
   if (o.kettle === 'safe' || o.drunk === true) n.kettle = 'safe'; else if (typeof o.kettle === 'string' && o.kettle !== 'empty') n.kettle = 'rain';
+  n.jug = o.jug === 'hot' || o.jug === 'cool' ? o.jug : null; n.cut = o.cut === 'open' || o.cut === 'clean' ? o.cut : null; n.ball = o.ball === true;
   n.drunk = o.drunk === true; n.eaten = o.eaten === true;
-  n.window = o.window === 'held' || o.window === 'tied' ? 'held' : 'loose'; n.by = n.window === 'held' ? (['stool', 'broom', 'rope', 'table', 'nails'] as Hold[]).find((x) => x === o.by) ?? 'rope' : null; n.door = o.door === true || o.window === 'tied';
+  n.window = o.window === 'held' || o.window === 'tied' ? 'held' : 'loose'; n.by = n.window === 'held' ? (['broom', 'rope', 'table', 'nails'] as Hold[]).find((x) => x === o.by) ?? 'rope' : null; n.door = o.door === true || o.window === 'tied'; n.seen = o.seen === true || n.window === 'held';
+  if (n.door) n.block = typeof o.block === 'string' && blocks(o.block as Hold) && !(o.block === 'table' && n.by === 'table') ? (o.block as Block) : 'stool';
   n.lentils = n.eaten || o.lentils === true; if (n.bed && o.beat === 'asleep') n.beat = 'asleep';
   return n;
 }

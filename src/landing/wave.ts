@@ -7,6 +7,7 @@ import { CREST, SPEED } from './rules';
 const TO = new THREE.Vector2(-0.8, -0.6).normalize();
 export class GreatWave {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  /** 1 = it throws the boat to the west, -1 = to the east. */ private side = 1;
   constructor(private at: { x: number; z: number }, low: { value: THREE.Color }) {
     const g = new THREE.PlaneGeometry(46, 17, 46, 40); g.rotateX(-Math.PI / 2); g.userData.own = true;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uH: { value: 0 }, uBreak: { value: 0 }, uLow: low },
@@ -21,9 +22,11 @@ void main(){ float a = n21(vec2(vP.x * 0.9, vP.z * 2.2 - uT * 2.4)), b = n21(vec
 #include <colorspace_fragment>
 }` })); this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.rotation.y = Math.atan2(-TO.x, -TO.y);
   }
+  /** She lies on the other side of the pier, and the wave comes from there. */
+  turn(side: 1 | -1, x: number) { this.side = side; this.at = { ...this.at, x }; this.mesh.rotation.y = Math.atan2(-TO.x * side, -TO.y); }
   /** `t` = seconds after it was first seen (before 0 there is no wave). */
   update(t: number, time: number) {
     const m = this.mesh, u = m.material.uniforms, past = Math.max(0, t - CREST), h = Math.min(1, Math.max(0, t) / 0.9) * Math.max(0, 1 - past / 1.7); m.visible = t > 0 && h > 0.01; if (!m.visible) return;
-    const s = (t - CREST) * SPEED * (past ? 0.75 : 1); m.position.set(this.at.x + TO.x * s, 0, this.at.z + TO.y * s); u.uT.value = time; u.uH.value = 2.15 * h; u.uBreak.value = Math.min(1, past / 0.6);
+    const s = (t - CREST) * SPEED * (past ? 0.75 : 1); m.position.set(this.at.x + TO.x * this.side * s, 0, this.at.z + TO.y * s); u.uT.value = time; u.uH.value = 2.15 * h; u.uBreak.value = Math.min(1, past / 0.6);
   }
 }
