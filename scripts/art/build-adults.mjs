@@ -28,12 +28,12 @@ const FPS = 15, HEIGHT = 2.2, HEAD = 1.32, HAND = 1.15;
 
 const PEOPLE = [
   { n: 'tamo', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_SimpleParted', beard: true, body: 7000 },
-  { n: 'mira', sex: 'Female', outfit: 'Female_Ranger', hair: 'Hair_Long', skip: /Hood|Pauldron/, body: 7600 },
+  { n: 'mira', sex: 'Female', outfit: 'Female_Ranger', hair: 'Hair_Long', skip: /Hood|Pauldron/, body: 9400 },
   // the hero, eighteen to twenty years old: a woman or a man, in a travelling coat or in light clothes; hair is added in the game
-  { n: 'hero_f', outfit: 'Female_Ranger', skip: /Hood|Pauldron/, body: 6600, cut: true },
-  { n: 'hero_m', outfit: 'Male_Ranger', skip: /Hood|Pauldron/, body: 6600, cut: true },
-  { n: 'shirt_f', outfit: 'Female_Peasant', body: 5200, cut: true },
-  { n: 'shirt_m', outfit: 'Male_Peasant', skip: /Legs|Feet/, body: 4600, legs: 'Male_Ranger', cut: true },           // the straight trousers of the coat: they can be cut to shorts
+  { n: 'hero_f', outfit: 'Female_Ranger', skip: /Hood|Pauldron/, body: 9000, cut: true },
+  { n: 'hero_m', outfit: 'Male_Ranger', skip: /Hood|Pauldron/, body: 9000, cut: true },
+  { n: 'shirt_f', outfit: 'Female_Peasant', body: 6600, cut: true },
+  { n: 'shirt_m', outfit: 'Male_Peasant', skip: /Legs|Feet/, body: 5600, legs: 'Male_Ranger', cut: true },           // the straight trousers of the coat: they can be cut to shorts
   { n: 'head_f', sex: 'Female' },
   { n: 'head_m', sex: 'Male' },
   { n: 'oki', sex: 'Male', outfit: 'Male_Peasant', hair: 'Hair_Buzzed', beard: true, body: 4200 },
@@ -223,6 +223,8 @@ function zones(idx, names, src, rest, out) {
     }
   }
 }
+/** Where the joint of a relaxed finger is: every bone hangs on the one before it. */
+const joint = (n, W) => { const b = n.replace(/_0(\d)/, (_, d) => '_0' + (d - 1)).replace('_leaf', ''); return FINGERS[b] && b !== n ? plus(joint(b, W), rot(FINGERS[b], sub(W[n], W[b]))) : W[n]; };
 const pixels = new Map();
 const image = async (tex) => { const k = tex.getURI() || tex.getName(); if (!pixels.has(k)) pixels.set(k, await sharp(Buffer.from(tex.getImage())).resize(1024, 1024).ensureAlpha().raw().toBuffer()); return pixels.get(k); };
 const B = join(BASE, 'Base Characters/Godot - UE'), H = join(BASE, 'Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)');
@@ -261,7 +263,7 @@ for (const who of PEOPLE) {
           for (let k = 0; k < 4; k++) if (d[k] > 0) {
             const name = names[c[k]], bone = BONES.indexOf(keep(name)); w[bone] += d[k]; sum += d[k];
             // fingers relax the way they do when standing still
-            let q = [...a]; for (let f = name; FINGERS[f]; f = null) { const o = W[f]; q = rot(FINGERS[f], q.map((x, m) => x - o[m])).map((x, m) => x + o[m]); }
+            const q = FINGERS[name] ? plus(joint(name, W), rot(FINGERS[name], sub([...a], W[name]))) : [...a];
             v = v.map((x, m) => x + q[m] * d[k]);
           }
           v = v.map((x) => x / sum); w.forEach((x, k) => { w[k] = x / sum; });
@@ -304,7 +306,14 @@ for (const who of PEOPLE) {
     // each piece on its own, so that small ones (shoes, belts) keep their share
     const names = [];
     if (who.piece) pieces.splice(0, pieces.length, [0, idx.length, 'hair']);
-    for (const [from, count, name] of pieces) if (count) { done.push(...MeshoptSimplifier.simplifyWithAttributes(idx.slice(from, from + count), PF, 3, F, 3, [cw, cw, cw], null, Math.min(count, Math.floor((target * count) / total) * 3), 0.06, ['Prune'])[0]); while (names.length < done.length) names.push(name); }
+    // fingers and toes are small and seen from near: they keep more of their triangles than the rest, and nothing tears along the seam
+    const FINE = [[['hand_l', 'hand_r'], 0.45], [['foot_l', 'foot_r', 'ball_l', 'ball_r'], 0.5]].map(([b, k]) => [b.map(IX), k]), fine = (v) => FINE.findIndex(([b]) => b.some((x) => J[v][x] > 0.5));
+    const less = (ix, n, name, flags) => { done.push(...MeshoptSimplifier.simplifyWithAttributes(ix, PF, 3, F, 3, [cw, cw, cw], null, Math.min(ix.length, Math.floor(n) * 3), 0.06, flags)[0]); while (names.length < done.length) names.push(name); };
+    for (const [from, count, name] of pieces) if (count) {
+      const all = idx.slice(from, from + count), lots = [[], [], []]; if (kind === 'cloth') for (let t = 0; t < count; t += 3) lots[fine(all[t]) + 1].push(all[t], all[t + 1], all[t + 2]);
+      const rough = kind === 'cloth' ? Uint32Array.from(lots[0]) : all, part = rough.length < count; less(rough, (target * rough.length) / total, name, part ? ['Prune', 'LockBorder'] : ['Prune']);
+      FINE.forEach(([, k], i) => { const l = Uint32Array.from(lots[i + 1]); if (l.length) less(l, (l.length / 3) * k, name, ['LockBorder']); });
+    }
     idx = Uint32Array.from(done);
     if ((who.child || who.cut) && kind === 'cloth') { const had = index.length; zones(idx, names, { P, C, K, J }, rest.map((p) => p.map((x) => x * scale)), { pos, col, jnt, wgt, index }); const now = (index.length - had) / 3; tris += now; console.log(' ', who.n, kind, I.length / 3, '->', now); continue; }
     const map = new Map();

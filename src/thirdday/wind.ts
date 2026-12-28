@@ -32,8 +32,10 @@ export const tacked = (before: number, after: number) => Math.sign(wrap(before))
 
 /* ---- the way around the island ---- */
 export interface Mark { x: number; z: number; /** So near is near enough. */ r: number }
-/** Out of the bay, past the rocks in the south, up the east side, and around the rocks in the north to where the small bay opens. */
-export const MARKS: Mark[] = [{ x: 14, z: 208, r: 12 }, { x: 130, z: 150, r: 34 }, { x: 150, z: -190, r: 40 }, { x: 92, z: -183, r: 13 }];
+/** Out of the bay between the black rocks, around them in the south, up the east side, and in the north to the one opening in the ring of rocks, and through it. */
+export const MARKS: Mark[] = [{ x: -10, z: 212, r: 10 }, { x: 48, z: 218, r: 14 }, { x: 130, z: 150, r: 34 }, { x: 150, z: -190, r: 40 }, { x: 66, z: -188, r: 8 }, { x: 64, z: -164, r: 6 }];
+/** The mark that lies against the wind, and the opening. */
+export const UPWIND = 3, DOOR = 4;
 /** The boat needs so much water under it (metres), and out here there is only more sea. */
 export const DRAUGHT = 0.4, SEA = { x0: -176, x1: 232, z0: -236, z1: 232 };
 /** Straight to the mark if the wind lets us, otherwise the nearest course that pulls, on the side that we are on. */

@@ -30,7 +30,7 @@ describe('the way', () => {
 describe('the light', () => { it('goes from one hour to the other, and lightning makes it brighter', () => { expect(between(DAY, STORM, 0).sunK).toBe(DAY.sunK); expect(between(DAY, STORM, 1).dark).toBe(STORM.dark); expect(between(STORM, STORM, 0, 1).sunK).toBeGreaterThan(STORM.sunK + 1); expect(between(STORM, STORM, 0, 1).dark).toBeLessThan(STORM.dark); }); });
 
 describe('the real island', () => {
-  const plan = JSON.parse(readFileSync('public/art/island-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/island-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)); g.addDeck({ x: PIER.x, z: PIER.z + 4, w: PIER.wide, d: 14.1, turn: 0, y: PIER.y });
+  const plan = JSON.parse(readFileSync('public/art/isle-plants.json', 'utf8')) as Plan, raw = readFileSync('public/art/isle-heights.bin'), g = new Ground(plan.w, plan.h, plan.x0, plan.z0, unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer)); g.addDeck({ x: PIER.x, z: PIER.z + 4, w: PIER.wide, d: 14.1, turn: 0, y: PIER.y });
   it('fits its plan', () => { expect(raw.byteLength).toBe(plan.w * plan.h * 2); expect(g.land(HOUSE_AT.x, HOUSE_AT.z)).toBeCloseTo(plan.levels[0], 0); expect(g.land(PIER.x, PIER.end + 4)).toBeLessThan(-1); });
   it('one can walk from the end of the pier to the door of the house', () => {
     const b = new Body(g, PIER.x, PIER.end - 1, PIER.y + 0.2); expect(b.y).toBeCloseTo(PIER.y, 1); let t = 0;

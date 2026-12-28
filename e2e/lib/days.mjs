@@ -35,15 +35,21 @@ async function stars(T) {
 const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
 /** The tiller: as near to the wind as the sail pulls, and over to the other side at the edge of the lane. `south`: first home. */
 async function sail(T, south) {
-  const key = (k, on) => T.p.keyboard[on ? 'down' : 'up'](k), MARKS = [[14, 208, 11, 50], [130, 150, 33, 50], [150, -190, 39, 50], [92, -183, 12.5, 50]]; let held = 0, m = 0; const turn = async (d) => { if (d === held) return; if (held) await key(held < 0 ? 'ArrowLeft' : 'ArrowRight', false); if (d) await key(d < 0 ? 'ArrowLeft' : 'ArrowRight', true); held = d; };
+  const key = (k, on) => T.p.keyboard[on ? 'down' : 'up'](k), MARKS = [[-10, 212, 9, 50], [48, 218, 13, 50], [130, 150, 33, 50], [150, -190, 39, 50], [66, -188, 8, 50], [64, -164, 6, 50]]; let held = 0, m = 0; const turn = async (d) => { if (d === held) return; if (held) await key(held < 0 ? 'ArrowLeft' : 'ArrowRight', false); if (d) await key(d < 0 ? 'ArrowLeft' : 'ArrowRight', true); held = d; };
   for (let i = 0; i < 2400; i++) {
     const todo = await T.game(() => [...document.querySelectorAll('.scene .sc-act')].find((e) => !e.hidden && !e.disabled && e.getClientRects().length)?.dataset.do); if (todo) { await turn(0); await T.click(`.sc-act[data-do="${todo}"]`); await T.step(500); continue; }
     if (i > 3 && !(await T.has('.sailing .sc-goal.on'))) { await turn(0); if (!(await T.next())) { await T.step(300); } if (!(await T.game(() => !!document.querySelector('.sailing')))) return; continue; }
     if (await T.next()) { await turn(0); await T.step(200); } const q = await T.game(() => { const { hero } = window.__island.scene().of.isle; return { x: hero.at.x, z: hero.at.z, head: 180 - (hero.heading * 180) / Math.PI }; });
-    if (m < 3 && Math.hypot(q.x - MARKS[m][0], q.z - MARKS[m][1]) < MARKS[m][2]) m++; const to = south ? [0, 400] : MARKS[m]; let want = (Math.atan2(to[0] - q.x, q.z - to[1]) * 180) / Math.PI;
+    if (m < MARKS.length - 1 && Math.hypot(q.x - MARKS[m][0], q.z - MARKS[m][1]) < MARKS[m][2]) m++; const to = south ? [0, 400] : MARKS[m]; let want = (Math.atan2(to[0] - q.x, q.z - to[1]) * 180) / Math.PI;
     if (Math.abs(want) < 50) { const s = wrap(q.head) >= 0 ? 1 : -1; want = 50 * (q.x > 190 && s > 0 ? -1 : q.x < 150 && s < 0 ? 1 : s); } const d = wrap(want - q.head); await turn(Math.abs(d) < 5 ? 0 : Math.sign(d)); await T.step(100); if (i === 60 || i === 700) await T.shot(`the-tiller-${i}`);
   }
   await turn(0); throw new Error('the boat does not arrive');
+}
+/** The broken boards: a wrong try first, then every piece is turned until it fits. */
+async function boards(T) {
+  if (!(await T.has('.pz')) || await T.has('.pz [data-act=keep]')) return false; await T.shot('the-pieces'); const easy = T.easy ?? false;
+  for (let i = 0; i < 40 && !(await T.has('.pz [data-act=keep]')); i++) { const q = await T.game(() => { const p = document.querySelector('.pz-piece'); return p && [p.dataset.piece, p.classList.contains('held'), +p.getAttribute('aria-label').match(/(\d+)°/)[1]]; }); if (!q) break; if (i === 1 && !easy) await T.click(`.pz-gap[data-gap=${q[0]}]`).catch(() => {}); if (!q[1] || q[2]) await T.click(`.pz-piece[data-piece=${q[0]}]`); else await T.click(`.pz-gap[data-gap=${q[0]}]`); await T.step(150); }
+  await T.shot('it-fits'); return true;
 }
 async function rub(T) {
   if (!(await T.has('.rb .rb-sheet'))) return false; if (await T.has('.rb [data-act=fold]')) { await T.shot('the-same-sign'); await T.click('.rb [data-act=fold]'); await T.step(800); return true; }
@@ -57,7 +63,7 @@ async function part(T, name, k, { like, home, seen }) {
     if (ticks++ % 12 === 3) seen(await calls(T)); if (await T.has('.sc-rings')) { await lock(T, name === 'top' ? [2, 5, 1] : [6, 4, 5], await first('wrong', async () => {})); return true; }
     if (await T.has('.chart.on')) { if (name !== 'water') return map(T); const to = once.has('sea') ? 'well' : 'sea'; await T.click(`.chart [data-place=${to}]`); await T.step(900); once.add('sea'); await T.game(() => [...document.querySelectorAll('.chart.on button')].find((e) => e.textContent.includes('There'))?.click()); await T.step(700); return true; } if (name === 'boards' && await has('window')) return first('shop', workshop); if (name === 'stairs' && await has('boards')) return first('stairs', stairs); if (name === 'roof' && await has('ladder')) return first('roof', roof);
     if (name === 'water' && await has('stone')) return first('well', well); if (name === 'dream') return stars(T); if (name === 'wires' && await T.has('[data-port=plus]')) return first('ring', layRing); if (name === 'star') for (const id of ['dubhe', 'kochab', 'polaris']) if (!once.has(id) && await T.has(`.st-layer.on [data-star=${id}]`)) { once.add(id); await T.press(`[data-star=${id}]`); await T.step(3000); return true; }
-    if (name === 'voyage' && await T.has('.sailing .sc-goal.on')) { await sail(T, south); south = false; return true; } if (name === 'voyage' && await T.has('.comic [data-act=next]')) { await T.shot('at-the-table'); await T.click('.comic [data-act=next]'); await T.step(1300); return true; } if (name === 'ship') return rub(T); return false;
+    if (name === 'voyage' && await T.has('.sailing .sc-goal.on')) { await sail(T, south); south = false; return true; } if (name === 'voyage' && await T.has('.comic [data-act=next]')) { await T.shot('at-the-table'); await T.click('.comic [data-act=next]'); await T.step(1300); return true; } if (name === 'ship') return (await boards(T)) || rub(T); return false;
   };
   return play(T, new Function(`return JSON.parse(localStorage.getItem('journey.story.v1')).day > ${k}`), { like, see, dials: { 'How far from': -15 } });
 }

@@ -271,7 +271,7 @@ function hatOf(L: Look, head: THREE.Object3D, body: THREE.Object3D = head, wide 
 function glassesOf(L: Look, head: THREE.Object3D) {
   const fr = M(L.glasses === 'sun' ? '#1F2937' : L.glasses === 'square' ? '#2F3E66' : '#7A5236', { roughness: .4 });
   [-1, 1].forEach((s) => { const x = s * .145;
-    if (L.glasses === 'square') { add(RB(.17, .14, .02, .03), fr, x, .01, .35, head); add(RB(.13, .1, .021, .02), M('#DFF3FF', { transparent: true, opacity: .35 }), x, .01, .352, head); }
+    if (L.glasses === 'square') { for (const k of [-1, 1]) { add(RB(.17, .016, .02, .008), fr, x, .01 + k * .062, .35, head); add(RB(.016, .13, .02, .008), fr, x + k * .077, .01, .35, head); } }
     else { add(TOR(.075, .016, 6, 18), fr, x, .01, .35, head); if (L.glasses === 'sun') add(CYL(.072, .072, .01, 18), M('#1F2937', { roughness: .2 }), x, .01, .352, head).rotation.x = Math.PI / 2; }
     add(CYL(.01, .01, .3, 4), fr, s * .23, .02, .2, head).rotation.x = Math.PI / 2; });
   add(CYL(.01, .01, .08, 4), fr, 0, .03, .35, head).rotation.z = Math.PI / 2;

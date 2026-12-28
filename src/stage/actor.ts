@@ -4,10 +4,9 @@
  */
 import * as THREE from 'three';
 import { buildPerson, type Look } from '../island/people';
-import { buildBeast, buildAnimal } from '../island/animals';
+import { COLLAR, buildBeast, buildAnimal, dogCollar } from '../island/animals';
 import { hasBeast, type Beast, type BeastKind, type BeastMove } from '../island/beasts';
 import type { Adult, Move } from '../island/adults';
-import { TOR, M, add } from '../island/kit';
 import { blobShadow } from './light';
 import { easeTurn } from './stage';
 
@@ -40,7 +39,7 @@ export class Actor {
   /** The dog: a Shiba, 0.55 m from paws to ears, with its red collar. */
   static dog(tall = 0.62): Actor {
     if (!hasBeast('dog')) return new Actor('dog', buildAnimal('dog'), 1, 0.5);
-    const a = buildBeast('dog', 'dog', tall), k = tall / 0.42, c = add(TOR(0.052 * k, 0.012 * k, 7, 16), M('#C8402F'), 0, 0.295 * k, 0.155 * k, a); c.rotation.x = 1;
+    const a = buildBeast('dog', 'dog', tall), c = dogCollar(); a.userData.beast!.wear(c, COLLAR);
     return new Actor('dog', a, 1, 0.42);
   }
 

@@ -2,22 +2,22 @@
 import * as THREE from 'three';
 import type { Ground } from './ground';
 
-const Q = 64, FINE = 46, MID = 135;
+const Q = 80, FINE = 46, MID = 135;
 export const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
-export function groundMaterial(map: THREE.Texture): THREE.MeshLambertMaterial {
+export function groundMaterial(map: THREE.Texture | null = null): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'varying vec3 vW; varying vec3 vWN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal;');
     s.fragmentShader = `varying vec3 vW; varying vec3 vWN;\n${NOISE}\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-{ float far = distance(vW, cameraPosition), near = 1.0 - smoothstep(12.0, 60.0, far), mid = 1.0 - smoothstep(60.0, 260.0, far); vec3 N = normalize(vWN); float steep = smoothstep(0.80, 0.66, N.y);
+{ float far = distance(vW, cameraPosition), near = 1.0 - smoothstep(12.0, 60.0, far), mid = 1.0 - smoothstep(60.0, 260.0, far), wide = 1.0 - smoothstep(180.0, 480.0, far); vec3 N = normalize(vWN); float steep = smoothstep(0.80, 0.66, N.y);
   float a = n21(vW.xz * 1.7), b = n21(vW.xz * 6.3 + 9.0), c = n21(vW.xz * 21.0);
   float soft = 1.0 + mid * (a - 0.5) * 0.16 + near * ((b - 0.5) * 0.18 + (c - 0.5) * 0.16);
   // rock: layers that lie a little tilted, with cracks
   vec2 side = abs(N.x) > abs(N.z) ? vW.zy : vW.xy; float warp = n21(side * 0.35) * 1.6, lay = n21(vec2(side.x * 0.22 + 3.0, side.y * 1.5 + side.x * 0.22 + warp)), fine = n21(vec2(side.x * 0.9, side.y * 5.0 + side.x * 0.8 + warp * 3.0)), blocks = n21(side * vec2(2.3, 1.7) + warp);
   float edge = smoothstep(0.10, 0.0, abs(lay - 0.42)) * 0.15 * blocks;
-  float hard = 1.04 + mid * ((lay - 0.5) * 0.42 - edge + (blocks - 0.5) * 0.16) + near * ((fine - 0.5) * 0.30 + (n21(side * 14.0) - 0.5) * 0.18);
+  float hard = 1.04 + wide * (n21(vec2(side.x * 0.05 + 7.0, side.y * 0.42 + side.x * 0.06 + warp * 0.5)) - 0.5) * 0.34 + mid * ((lay - 0.5) * 0.42 - edge + (blocks - 0.5) * 0.16) + near * ((fine - 0.5) * 0.30 + (n21(side * 14.0) - 0.5) * 0.18);
   diffuseColor.rgb *= mix(soft, hard, steep); }`);
   };
   return m;

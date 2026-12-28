@@ -16,7 +16,7 @@ export type First = (typeof JOBS)[number];
 export const CAMPS = ['wait', 'take', 'leave', 'thanks'] as const;
 export type Camp = (typeof CAMPS)[number];
 /** Small things that were seen, done or said. */
-export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested'] as const;
+export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested', 'hand'] as const;
 export type Fact = (typeof FACTS)[number];
 
 export interface Tale { pack: Thing[]; boat: BoatIs; first: First; camp: Camp | null; facts: Fact[] }

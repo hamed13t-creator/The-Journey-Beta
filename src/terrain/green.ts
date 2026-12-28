@@ -1,5 +1,6 @@
 /** Everything that grows, and the rocks: the full models near the hero, simple shapes far away, and grass only around the feet. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Nature, dropNature, type ModelName, type Spot } from '../island/nature';
 import { look } from '../island/kit';
 import type { Ground } from './ground';
@@ -7,6 +8,9 @@ import type { Ground } from './ground';
 export type Row = [ModelName, number, number, number, number, number?];
 const PINE = new Set(['pine1', 'pine2']);
 const TINTS = ['#ffffff', '#f3f0dc', '#e9f2e0', '#fff4dc', '#e4ecd8'];
+
+/** Some shapes as one, for the many trees far away. */
+function heaps(l: THREE.BufferGeometry[]): THREE.BufferGeometry { const g = mergeGeometries(l.map((o) => (o.index ? o.toNonIndexed() : o))); for (const o of l) o.dispose(); return g; }
 
 export class Green {
   readonly group = new THREE.Group(); private full: THREE.Group; private far: THREE.InstancedMesh[] = []; private grass: THREE.InstancedMesh; private at = new THREE.Vector3(1e9, 0, 0); private gx = 1e9; private gz = 1e9;
@@ -18,8 +22,8 @@ export class Green {
     this.full = nature.build([...T, ...L, ...R]); this.group.add(this.full);
     // in the open light: grey stones instead of dark ones, and trunks that are brown and not red
     for (const o of this.full.children) { const im = o as THREE.InstancedMesh, c = im.userData.tint as Float32Array, k = im.name.startsWith('rock') ? [2.15, 1.95, 2.0] : (im.material as THREE.MeshLambertMaterial).vertexColors ? [0.95, 1.25, 1.35] : null; if (k) for (let i = 0; i < c.length; i++) c[i] *= k[i % 3]; }
-    // far trees: a crown and a trunk, in the colours of the real ones
-    const crown = new THREE.IcosahedronGeometry(1, 1), cone = new THREE.ConeGeometry(1, 2.4, 7, 2), stem = new THREE.CylinderGeometry(0.09, 0.13, 1, 5), p = crown.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.86 + 0.22 * Math.abs(Math.sin(p.getX(i) * 7 + p.getY(i) * 5) * Math.cos(p.getZ(i) * 6)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.86, p.getZ(i) * k); } crown.computeVertexNormals();
+    // far trees: a crown of four round heaps or three skirts, and a trunk, in the colours of the real ones
+    const crown = heaps([[0, -0.1, 0, 0.72], [0.45, 0.02, 0.2, 0.52], [-0.4, 0.12, -0.26, 0.56], [0.02, 0.45, 0.08, 0.5]].map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z))), cone = heaps([[-0.72, 1, 1.05], [0.02, 0.76, 0.95], [0.7, 0.5, 1]].map(([y, r, h]) => new THREE.ConeGeometry(r, h, 8, 1, true).translate(0, y, 0))), stem = new THREE.CylinderGeometry(0.09, 0.13, 1, 5);
     const leaf = (a: string, b: string) => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = (s) => { s.uniforms.uA = { value: new THREE.Color(a) }; s.uniforms.uB = { value: new THREE.Color(b) }; s.vertexShader = 'varying vec3 vL;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); s.fragmentShader = 'uniform vec3 uA, uB; varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', 'float q = fract(sin(dot(floor(vL * 5.0), vec3(12.9, 78.2, 37.7))) * 43758.5); diffuseColor.rgb = mix(uA, uB, clamp(vL.y * 0.45 + 0.42 + (q - 0.5) * 0.28, 0.0, 1.0));\n#include <color_fragment>'); }; return m; };
     const mk = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.InstancedMesh(geo, m, T.length); o.frustumCulled = false; this.group.add(o); this.far.push(o); return o; };
     this.spots = { list: T, round: mk(crown, leaf('#2F6B2C', '#96B457')), pine: mk(cone, leaf('#1F5138', '#5F9E54')), trunk: mk(stem, new THREE.MeshLambertMaterial({ color: '#6b5138' })) };

@@ -22,12 +22,12 @@ function brokenLock(): THREE.Group {
 
 export class Buildings {
   readonly group = new THREE.Group(); readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
-  private door = partOf('door', '#C9A67E'); private ajar = 0; private flag: THREE.Mesh; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
+  private door = partOf('door', '#C9A67E'); private ajar = 0; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
   constructor(private g: Ground, levels: number[], o: { dry: boolean; lit: boolean }) {
     const m = new Mason(); this.house(levels[0], o.dry); this.workshop(m, levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m);
-    m.frame(null); this.group.add(m.build()); this.flag = this.summit(); this.light.shine(o.lit); this.lit = o.lit;
+    m.frame(null); this.group.add(m.build()); this.light.shine(o.lit); this.lit = o.lit;
     this.group.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) k.material = this.bleach(k.name, k.material as THREE.Material); });
   }
   private lit: boolean;
@@ -39,10 +39,9 @@ export class Buildings {
   push(k: number) { this.want = -1.45 * k; } private want = 0;
   /** The same for the door of the lighthouse. */
   open(k: number, now = false) { this.gate = -1.75 * k; if (now) this.light.leaf.rotation.y = this.gate; } private gate = 0;
-  tick(dt: number, time: number) {
+  tick(dt: number) {
     const leaf = this.light.leaf.rotation; leaf.y = ease(leaf.y, this.gate, 4, dt);
     if (this.lit) { this.spin += dt; this.light.lamp.rotation.y = this.spin; } this.ajar = ease(this.ajar, this.want, 5, dt); this.door.rotation.y = this.ajar;
-    const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(time * 5 + p.getX(i) * 4) * 0.12 * p.getX(i)); p.needsUpdate = true;
   }
 
   private house(y: number, dry: boolean) {
@@ -87,10 +86,5 @@ export class Buildings {
     const T = Math.PI / 2, L = this.light, v = new THREE.Vector3(); L.group.rotation.y = T; L.group.position.set(LIGHTHOUSE_AT.x, y, LIGHTHOUSE_AT.z); L.group.updateMatrixWorld(true); this.lightAt.copy(L.group.matrixWorld); this.group.add(L.group);
     for (const o of L.decks) { v.set(o.x, o.y, o.z).applyMatrix4(this.lightAt); this.g.addDeck({ x: v.x, z: v.z, y: v.y, w: o.w, d: o.d, turn: T, solid: o.solid }); }
     for (const o of L.walls) { v.set(o.x, o.y, o.z).applyMatrix4(this.lightAt); this.g.addWall({ x: v.x, z: v.z, y: v.y - (o.y ? 0 : 1), y1: y + o.y1, w: o.w, d: o.d, turn: T + (o.turn ?? 0) }); }
-  }
-  /** A pole with a little flag on the highest point. */
-  private summit(): THREE.Mesh {
-    const x = 33, z = -74, y = this.g.land(x, z), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 3, 6), new THREE.MeshStandardMaterial({ color: '#7a5c3d' })); pole.position.set(x, y + 1.4, z); pole.castShadow = true;
-    const c = new THREE.PlaneGeometry(1.1, 0.6, 8, 2); c.translate(0.55, 0, 0); const f = new THREE.Mesh(c, new THREE.MeshStandardMaterial({ color: '#c4553a', side: THREE.DoubleSide, roughness: 1 })); f.position.set(x, y + 2.5, z); this.group.add(pole, f); return f;
   }
 }

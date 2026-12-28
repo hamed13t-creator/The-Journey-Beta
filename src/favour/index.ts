@@ -24,7 +24,7 @@ const PAGE: Beat[][] = [
   [{ who: 'mira', at: 'bl', list: true, text: ['Four books. And the iron box. Bring it home closed!', 'Four books. Thirty years of our life. And the iron box. Bring it home closed.'] }, { who: 'hero', at: 'bl', text: ['What is in the box?', 'What is in the box?'] }, { who: 'mira', at: 'bl', text: ['Eat your soup.', 'Eat your soup.'] }],
   [{ who: 'cousin', at: 'tr', shout: true, text: ['No! That island is HAUNTED!', "Don't look at me! That island is HAUNTED. I heard it!"], sound: () => { hear.thunder(); } }],
   [{ who: 'hero', at: 'tl', choice: ["I'll go!", 'Who has written to you?'], text: ["I'll go! And {dog} comes too.", "I'll go. There in the morning, home for dinner. I have full marks in this."], word: 'WOOF!', sound: () => hear.bark(2) }],
-  [{ who: 'tamo', at: 'bc', text: ['Full marks! The sea will like that, Captain.', 'Full marks! Then the sea will be very impressed, Captain.'] }],
+  [{ who: 'tamo', at: 'bc', text: ['Full marks! The sea will like that, Captain.', 'Full marks! Then the sea will be very impressed, Captain.'] }, { who: 'mira', at: 'bc', text: ['Take your pencils! Nobody draws like you.', 'And take your pencils. You look at a thing once, and then it is on paper. Nobody else in this family can do that.'] }],
 ];
 /** Sunrise in the harbour. */
 const PIER: Beat[][] = [

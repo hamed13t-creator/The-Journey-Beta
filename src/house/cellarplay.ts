@@ -5,6 +5,7 @@ import { hear } from '../stage/sound';
 import { Cellar } from './cellar';
 import { BOARD, DOOR, FINDS, FOOT } from './cellarplan';
 import type { HousePlay } from './houseplay';
+import { openSketch } from './photo';
 
 /** `again`: the hero knows this room already, and the books are upstairs. Resolves when the hero goes up. */
 export async function goDown(p: HousePlay, again: boolean, day: boolean): Promise<void> {
@@ -32,7 +33,7 @@ export async function goDown(p: HousePlay, again: boolean, day: boolean): Promis
   p.free(true); await over; await p.hud.dim(true, 600); p.begin(); p.back(); Object.assign(p, was);
 
   async function listen(first: boolean) {
-    s.look({ x: DOOR.x - 0.02, y: 1.08, z: DOOR.z + 0.1, dist: 3.7, yaw: -0.3, pitch: 0.16, tall: { x: DOOR.x + 0.3, dist: 4.1 } }, 1.7); if (first) { await p.say('hero', p.by('A black door without a handle! And the same sign!', 'No handle, no lock. And a sign cut into it: a ring, three waves, a star. The same as on the box.')); p.hud.mentor.hide(); }
+    s.look({ x: DOOR.x - 0.02, y: 1.08, z: DOOR.z + 0.1, dist: 3.7, yaw: -0.3, pitch: 0.16, tall: { x: DOOR.x + 0.3, dist: 4.1 } }, 1.7); if (first) { await p.say('hero', p.by('A black door without a handle! And the same sign!', 'No handle, no lock. And a sign cut into it: a ring, three waves, a star. The same as on the box.')); await p.say('hero', p.by('I draw it in my book. Then I never forget it!', 'Other people take a photo. I take a pencil. What my hand has drawn once, my head keeps.')); p.hud.mentor.hide(); hear.scratch(); await openSketch(p.hud.el); }
     s.hero.hold('use'); const at = new THREE.Vector3(DOOR.x - 0.1, 1.3, DOOR.z + 0.2); for (const w of ['hhhhhh...', '...hhhhhh', 'hhhhhh...']) { hear.breath(w.startsWith('h')); p.hud.word(w, at, { cold: true, ms: 1300 }); await p.wait(1.5); }
     s.breathe(); hear.howl(1.1); p.hud.word('WHOOOOO', at, { big: true, cold: true, ms: 2600 }); hear.bark(); await p.wait(2.2); s.hero.hold(null);
     if (first) await p.say('hero', p.by('Samy! It was in the floor. You were right!', 'Samy. ... It was in the floor. You were right.')); p.hud.mentor.hide(); s.look(null);

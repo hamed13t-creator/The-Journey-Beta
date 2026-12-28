@@ -42,13 +42,14 @@ export class Body {
   /** One step in time. (wx, wz) = where the player wants to go, up to 1 long. */
   update(dt: number, wx: number, wz: number) {
     const g = this.g, push = Math.min(1, Math.hypot(wx, wz)); this.wanted -= dt; this.fell = 0; this.stop = null; if (this.under) { this.speed = 0; return; }
-    if (this.wanted > 0 && (this.grounded || this.air < 0.12) && this.vy <= 0.01) { this.vy = LEAP; this.grounded = false; this.air = 1; this.wanted = 0; this.from = this.y; }
+    // on ground that is too steep to stand on (after a jump) the feet slide down, and nobody can push off from there while the rock goes on above
+    let slip: [number, number] | null = null, held = false; if (this.grounded && g.top(this.x, this.z, this.y) <= g.land(this.x, this.z) + 0.02) { const [a, b] = g.rise(this.x, this.z), k = Math.hypot(a, b); if (k > STEEP * 1.25) { slip = [(-a / k) * 3.2, (-b / k) * 3.2]; held = g.land(this.x + (a / k) * 0.6, this.z + (b / k) * 0.6) - this.y > 0.6; } }
+    if (this.wanted > 0 && !held && (this.grounded || this.air < 0.12) && this.vy <= 0.01) { this.vy = LEAP; this.grounded = false; this.air = 1; this.wanted = 0; this.from = this.y; }
     // speed: a stroll or a run, slower uphill and in the water; in the air one keeps going and can steer a little
     let want = push < 0.05 ? 0 : push < 0.62 ? WALK * (push / 0.62) : WALK + (RUN - WALK) * ((push - 0.62) / 0.38);
     if (want && this.grounded) { const [a, b] = g.rise(this.x, this.z), k = (a * wx + b * wz) / push; if (g.top(this.x, this.z, this.y) <= g.land(this.x, this.z) + 0.05) want /= 1 + Math.max(0, k) * 1.15; if (this.y < 0) want *= Math.max(0.4, 1 + this.y * 0.9); }
     const rate = 1 - Math.exp(-(this.grounded ? 11 : 2.5) * dt), tx = push ? (wx / push) * want : 0, tz = push ? (wz / push) * want : 0; this.vx += (tx - this.vx) * rate; this.vz += (tz - this.vz) * rate;
-    // on ground that is too steep to stand on (after a jump) the feet slide down
-    if (this.grounded && g.top(this.x, this.z, this.y) <= g.land(this.x, this.z) + 0.02) { const [a, b] = g.rise(this.x, this.z), k = Math.hypot(a, b); if (k > STEEP * 1.25) { this.vx = (-a / k) * 3.2; this.vz = (-b / k) * 3.2; } }
+    if (slip) [this.vx, this.vz] = slip;
     const v = Math.hypot(this.vx, this.vz), far = v * dt; let gone = 0;
     if (far > 1e-5) {
       const ux = this.vx / v, uz = this.vz / v, why = this.refuse(ux, uz, far);

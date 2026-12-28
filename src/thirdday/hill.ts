@@ -1,4 +1,4 @@
-/** Up the hill in the north: a boat tied to an old post, stones that somebody carved long ago, the thing that answered the light, and what the posts are when one sees them from above. */
+/** Up the hill in the north: a boat tied to an old post, stones that somebody carved long ago, the thing that answered the light, and what the old wood on the beach is when one sees it from above. */
 import * as THREE from 'three';
 import type { Outside } from '../firstday/outside';
 import { StarBall } from '../memory/ball';
@@ -8,7 +8,8 @@ import { COLUMNS, LOOKOUT, lookoutFeet, onFloor } from '../terrain/columns';
 import { LATE } from '../terrain/mood';
 import { onward } from '../terrain/heading';
 import type { Spot2 } from '../terrain/places';
-import { WRECK, beam, onShip } from '../terrain/wreck';
+import { WRECK } from '../terrain/wreck';
+import { brokenBoat } from './broken';
 import { CORNERS, InkShip, quarters, type Corner } from './inkship';
 import { NEEDS } from './mending';
 import { mended } from './shore';
@@ -25,9 +26,11 @@ export function toLookout(at: Spot2, low: boolean): Spot2[] {
   return onward(TO_LOOKOUT, at);
 }
 const TO_SUN = new THREE.Vector3(...LATE.from).normalize(), BIG = 1.5, CHAIN = 1.5;
-/** The boat in the small bay: her bow is on the sand, and a rope holds her at one of the posts. */
+/** Half of a small blue boat lies on the rocks of the bay. */
+export const BROKEN = { x: 84.4, z: -160.2 };
+/** The boat in the small bay: her bow is on the sand, and a rope holds her at an old post. */
 export function moored(o: Outside): { bow: THREE.Vector3; post: THREE.Vector3; rope: Rope } {
-  const { isle } = o, boat = mended(!!NEEDS[o.ctx.tale().boat].hole).furl(), rope = new Rope(14, 0.024), p = onShip(beam(0.48) * 0.94, 0.48 * WRECK.long), post = new THREE.Vector3(p.x, Math.max(0, isle.ground.land(p.x, p.z)) + 0.75, p.z); o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); isle.scene.add(boat.obj, rope.mesh); if (did(o.ctx.tale(), 'home')) { const f = samy(); boat.obj.updateMatrixWorld(); f.at.copy(boat.obj.localToWorld(new THREE.Vector3(0, 0.06, 0.1))); f.heading = boat.obj.rotation.y; isle.scene.add(f.obj); const was = o.onTick; o.onTick = (dt) => { was(dt); f.update(dt, o.hud.stage.time); }; } isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
+  const { isle } = o, boat = mended(!!NEEDS[o.ctx.tale().boat].hole).furl(), rope = new Rope(18, 0.024), post = isle.wreck.post; o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); const half = brokenBoat(); half.position.set(BROKEN.x, Math.max(0, isle.ground.land(BROKEN.x, BROKEN.z)) + 0.35, BROKEN.z); half.rotation.set(-0.12, 2.2, 0.75, 'YXZ'); half.scale.setScalar(0.85); isle.scene.add(boat.obj, rope.mesh, half); if (did(o.ctx.tale(), 'home')) { const f = samy(); boat.obj.updateMatrixWorld(); f.at.copy(boat.obj.localToWorld(new THREE.Vector3(0, 0.06, 0.1))); f.heading = boat.obj.rotation.y; isle.scene.add(f.obj); const was = o.onTick; o.onTick = (dt) => { was(dt); f.update(dt, o.hud.stage.time); }; } isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
   return { bow: boat.obj.localToWorld(new THREE.Vector3(0, 0.72, 2.3)), post, rope };
 }
 /** Links of steel from the beam down to the ball, and the hook on which they hang. */
@@ -58,11 +61,11 @@ export async function upTheHill(o: Outside): Promise<void> {
 
   /* ---- ashore ---- */
   isle.hour(LATE); hud.air.set({ sea: 0.6, wind: 0.2, birds: 0.7 }); isle.put(SHORE.x, SHORE.z, 0.9); hero.face(tie.post.x, tie.post.z); isle.pal.put(SHORE.x + 1.3, SHORE.z + 0.7, 2.6); void film.shot(narrow ? { eye: [71.4, 4, -128], look: [64, 0.9, -144.4], s: 0 } : { eye: [70.6, 2.9, -135.4], look: [61.2, 0.7, -143], s: 0 }); void hud.dim(false, 1200); await o.wait(1.6);
-  await o.say('An old pier. But this time I land on the sand!', 'An old pier. Good. This time on the sand anyway.'); hide();
-  await o.press('tie', '🪢', o.by('Tie the boat!', 'Tie the boat to a post'), async () => { isle.pose = 'use'; hear.rope(); await o.wait(0.7); tied = true; tie.rope.hang(tie.bow, tie.post, 0.22); isle.pose = null; hear.creak(0.4); return true; }); o.well(); await o.wait(0.5); hear.bark(2); void isle.pal.show(56, -132, 5);
+  await o.say('A small beach! And old wood in the sand.', 'A small beach behind the rocks. Old wood sticks out of the sand, a post, a few boards. The sea brings such things. The post looks strong.'); hide();
+  await o.press('tie', '🪢', o.by('Tie the boat!', 'Tie the boat to the old post'), async () => { isle.pose = 'use'; hear.rope(); await o.wait(0.7); tied = true; tie.rope.hang(tie.bow, tie.post, 0.22); isle.pose = null; hear.creak(0.4); return true; }); o.well(); await o.wait(0.5); hear.bark(2); void isle.pal.show(56, -132, 5);
   o.think(o.by(`Up there it shone! Come, ${name}!`, `Up there it shone, over the hill. ${name} is already on the way.`), 3.6); look(UPHILL[1]); film.release(1.5);
-  o.passing('crag', { x: 50, z: -133.5 }, 5, 'What a funny curved rock!', `${name} barks at that curved rock over there. It is only a rock. The mountain has bent it like a wave.`, () => { hear.bark(2); dog.joy(1); }); o.passing('flat', { x: 30, z: -153 }, 5, 'Look! Stones up there!', 'The hill is flat on top. No hill is that flat by itself.');
-  await o.reach({ id: 'the-hill', icon: '✨', text: o.by('Up to the little stars!', 'Up to where it shone'), sign: 'Up the hill', at: [C.x, F + 5.2, C.z], way: UPHILL, reach: 1.8, hint: o.by('Up the hill, left of the big rock!', 'Around the posts, and then up the grass to the flat top of the hill.') });
+  o.passing('crag', { x: 50, z: -133.5 }, 5, 'What is there?', `${name} barks at the mountain over there. I see rock, ivy and a few trees. What do you see, ${name}?`, () => { hear.bark(2); dog.joy(1); }); o.passing('flat', { x: 30, z: -153 }, 5, 'Look! Stones up there!', 'The hill is flat on top. No hill is that flat by itself.');
+  await o.reach({ id: 'the-hill', icon: '✨', text: o.by('Up to the little stars!', 'Up to where it shone'), sign: 'Up the hill', at: [C.x, F + 5.2, C.z], way: UPHILL, reach: 1.8, hint: o.by('Up the hill, left of the big rock!', 'Past the old post, and then up the grass to the flat top of the hill.') });
 
   /* ---- the thing that answered ---- */
   hide(); hero.face(hung.at.x, hung.at.z); isle.pal.come(); hear.star(4); void film.shot(narrow ? { eye: [C.x + 6.5, F + 1.5, C.z + 7.8], look: [C.x + 0.1, F + 2.9, C.z - 2.6], s: 2.2 } : { eye: [C.x + 7.4, F + 1.7, C.z + 6], look: [C.x - 0.4, F + 2.5, C.z - 2.4], s: 2.2 }); for (const n of [2, 4, 7]) { await o.wait(0.7); hear.star(n, 0.7); }
@@ -82,14 +85,14 @@ export async function upTheHill(o: Outside): Promise<void> {
   await o.say('Shells! An arrow!', 'White shells, up here, so far from the beach. No bird does that. It is an arrow, and it points at the old steps.'); hide(); isle.pal.free = true; look({ x: 15, z: -165.8 }); film.release(1.4);
   await o.reach({ id: 'the-steps', icon: '🐚', text: o.by('Follow the arrow!', 'Where the arrow points'), sign: 'Up the old steps', at: [LOOKOUT.x + 0.8, lookoutFeet(isle.ground) + 1.7, LOOKOUT.z], way: TO_LOOKOUT, from: (p) => toLookout(p, isle.body.y < isle.ground.land(LOOKOUT.x, LOOKOUT.z) + 0.12), reach: 0.9, hint: o.by('Up the steps!', 'The steps that lead nowhere. I climb up to the last one.') });
 
-  /* ---- the same posts, from above ---- */
+  /* ---- the same ship, from above ---- */
   hide(); const M = { x: WRECK.x + 2.8, z: WRECK.z - 6.8 }; hero.face(M.x, M.z); await o.wait(0.4); hud.air.set({ sea: 0.7, wind: 0.35, birds: 0.4 }); void film.shot({ eye: [23, 24.5, -156.5], look: [M.x - (narrow ? 0 : 1), narrow ? -2 : 1.5, M.z], s: 4, zoom: narrow ? 0.98 : 1.55 }); await o.wait(4);
-  await o.say('My posts! Look how they stand!', 'There is my boat. And there are my posts. From down there they stood just anyhow. From up here they stand two and two, and none of them is alone.'); hide();
+  await o.say('The old wood! From here it has a shape!', 'There is my boat. And there is the old wood. But from up here it is not just wood: one long dark line under the water, and small dots on both sides of it, two and two.'); await o.say('I draw it!', 'I can draw what is there. So I can draw what is missing, too.'); hide();
   let last: Corner | null = null; const drawn = new Set<number>(), left = new Set<Corner>(CORNERS), quarter = async (q: number, back: boolean) => { if (drawn.has(q)) return; drawn.add(q); hear.star(drawn.size + 1); for (let k = 0; k < 1; k += 0.07) { ink.quarter(q, k, back); await o.wait(0.04); } ink.quarter(q, 1); };
   const to = async (c: Corner) => { const way = quarters(last, c), a0 = last && CORNERS.indexOf(last); for (const q of way) await quarter(q, way.length === 1 && q !== a0); last = c; };
-  while (left.size) { const c = (await o.signs([...left].map((id) => { const p = InkShip.corner(id, wreck.foot); return { id, icon: '✏️', label: { stern: 'The post on the beach', left: 'The post on the near side', bow: 'The post in the deepest water', right: 'The post on the far side' }[id], x: p.x, y: p.y, z: p.z }; }), o.by('From post to post! Tap the pencils!', 'In my head I pull a line from post to post, once around.'))) as Corner; left.delete(c); hear.click(); await to(c); }
+  while (left.size) { const c = (await o.signs([...left].map((id) => { const p = InkShip.corner(id, wreck.foot); return { id, icon: '✏️', label: { stern: 'The post on the beach', left: 'The dots near to me', bow: 'The end of the line, under the rocks', right: 'The dots on the other side' }[id], x: p.x, y: p.y, z: p.z }; }), o.by('I draw it! Tap the pencils!', 'My notebook, my pencil. I draw one line, from dot to dot, once around.'))) as Corner; left.delete(c); hear.click(); await to(c); }
   for (const q of [0, 1, 2, 3]) await quarter(q, false);
   await o.wait(0.5); hear.howl(0.4); hud.air.set({ sea: 0.9, wind: 0.6, birds: 0.2 }); for (let k = 0; k <= 1; k += 0.012) { ink.rise(k); if (Math.round(k / 0.012) % 9 === 0) hear.star(2 + Math.round(k * 9), 0.7); await o.wait(0.045); } ink.rise(1); await o.wait(0.6); hear.bark(3); dog.joy(1.5);
-  await o.say('That is not a pier! It is a ship!', "That's not a pier. ... That's a ship. And I have tied our boat to her ribs."); hide(); for (let k = 0; k <= 1; k += 0.05) { ink.fade(k); await o.wait(0.05); } ink.fade(1);
+  await o.say('A ship! That is a ship!', "A ship. The line is her keel, and the rocks fell on her front. She was not sailing. She was parked here."); await o.say('And our boat is tied to her!', "Three masts. That was no fishing boat. ... And I have tied our boat to her."); hide(); for (let k = 0; k <= 1; k += 0.05) { ink.fade(k); await o.wait(0.05); } ink.fade(1);
   await hud.dim(true, 900); hung.dispose();
 }

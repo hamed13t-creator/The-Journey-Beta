@@ -4,7 +4,6 @@ import { Chart } from '../firstday/chart';
 import type { Outside } from '../firstday/outside';
 import { CORE, out } from '../firstday/places';
 import { FarGlow, Sweep, TURNS } from '../repairs/tower/beams';
-import { glow } from '../stage/light';
 import { hear } from '../stage/sound';
 import { ROOM, TOWER } from '../terrain/lighthouse';
 import { loadIsland } from '../terrain/load';
@@ -15,9 +14,17 @@ import { Heaven } from './heaven';
 import { EVENING, LAT, POLE, star, wanders } from './stars';
 
 const Y = TOWER.top, RAD = Math.PI / 180;
+/** Where somebody makes a fire. */
+const FIRE: Spot2 = { x: 19, z: -108.4 };
+/** Smoke in still air: a thread, up to well over the mountains. `k` = how much light falls on it. */
+function smoke(at: Spot2, over: number) {
+  const g = new THREE.PlaneGeometry(1, 1, 1, 40); g.userData.own = true; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 0 }, at: { value: new THREE.Vector3(at.x, over - 6, at.z) }, high: { value: 34 } },
+    vertexShader: 'uniform float t,high; uniform vec3 at; varying vec2 u; void main(){ u=uv; float h=uv.y; vec4 q=viewMatrix*vec4(at.x+h*h*7.+sin(h*9.-t*.5)*.7*h,at.y+h*high,at.z,1.); q.x+=position.x*(.5+2.2*h*h); gl_Position=projectionMatrix*q; }',
+    fragmentShader: 'uniform float t,k; varying vec2 u; void main(){ float e=1.-abs(u.x*2.-1.), a=smoothstep(0.,.8,e)*(1.-smoothstep(.45,1.,u.y))*(.75+.25*sin(u.y*40.-t*2.)); gl_FragColor=vec4(.86,.88,.9,a*k*.8); }' })); m.frustumCulled = false; m.renderOrder = 6; return m;
+}
 export async function starNight(o: Outside): Promise<void> {
   const { isle, hud, ctx } = o, { film } = isle, dog = ctx.dog, data = await loadIsland(), narrow = o.narrow, lampAt = out(0, CORE), floor = o.at(0, Y, CORE).y, door = CORE + ROOM.r;
-  const head = o.at(0, Y + 1.55, CORE), sweep = new Sweep(head), sky = new Heaven(hud.el, hud.stage), answer = new FarGlow(new THREE.Vector3(ANSWER.x, 31, ANSWER.z), 3.4), WAY = Math.atan2(ANSWER.x - head.x, ANSWER.z - head.z); isle.scene.add(sweep.group, sky.group, answer.group);
+  const head = o.at(0, Y + 1.55, CORE), sweep = new Sweep(head), sky = new Heaven(hud.el, hud.stage), answer = new FarGlow(isle.columns.nail, 3.4), WAY = Math.atan2(ANSWER.x - head.x, ANSWER.z - head.z); isle.scene.add(sweep.group, sky.group, answer.group);
   /** 0 = nobody looks there yet, 1 = the beam makes it flash, 2 = all the little stars fly. */ let watch = 0, met = 0; const was = o.onTick;
   o.onTick = (dt) => { was(dt); const t = hud.stage.time; sweep.update(dt); sky.update(t, isle.camera.position); if (watch && sweep.power && sweep.off(WAY) < 0.06) { if (answer.bright < 0.6) met++; answer.meet(1, watch > 1); } answer.update(dt, t, isle.camera); };
   const stand = (x: number, z: number, to: Spot2) => { const p = out(x, z); isle.put(p.x, p.z, Math.atan2(p.x - to.x, p.z - to.z), floor + 0.3); const d = out(x - 0.9, z + 0.2); isle.pal.free = false; isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(to.x, to.z); };
@@ -56,10 +63,13 @@ export async function starNight(o: Outside): Promise<void> {
   await o.say('There! Something shines!', `There! Between the two mountains! Did you see that, ${dog}? It only shines when the light passes over it.`); hud.mentor.hide(); watch = 2; come(2.4); while (!met) await o.wait(0.05); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await o.wait(0.3); } await o.wait(1.4);
   await o.say('Little stars! The star ball! It is out there.', "Hundreds of tiny lights, like the ceiling of a children's room. The star ball. It's out there.", '…'); hud.mentor.hide(); await o.wait(1.2);
 
-  /* ---- a lantern that nobody expected ---- */
-  watch = 0; const small = glow('#FFB45E', 5, 0.95), SEA: Spot2 = { x: -150, z: -62 }, to = Math.atan2(SEA.x - head.x, SEA.z - head.z); small.position.set(SEA.x, 3, SEA.z); isle.scene.add(small); void film.shot({ eye, look: [SEA.x, 4, SEA.z], s: 2, zoom: narrow ? 1.1 : 1.5 }); sweep.angle = to - 1.1 * TURNS * Math.PI * 2 * 3; await o.wait(1.6); hear.growl(); hud.word('grrrr', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { cold: true, ms: 1600 });
-  await o.say(`A small light on the sea! ${dog} growls.`, `Down there on the black sea burns a small lantern. ${dog} growls. I have never heard ${dog} growl.`); hud.mentor.hide(); for (let w = 0; sweep.off(to) > 0.06 && w < 400; w++) await o.wait(0.05); small.visible = false; hear.click(); await o.wait(1.4);
-  await o.say('It is out! Somebody does not want to be seen.', 'The beam came round and touched it, and it went out. Nobody turns off a lantern on the open sea at night. Except somebody who does not want to be seen.'); hud.mentor.hide();
+  /* ---- a thin line that nobody expected ---- */
+  watch = 0; const line = smoke(FIRE, crest()), to = Math.atan2(FIRE.x - head.x, FIRE.z - head.z), pass = async () => { while (sweep.off(to) > 0.08) await o.wait(0.03); }, away = async () => { while (sweep.off(to) < 0.4) await o.wait(0.03); }; let fire = 1; isle.scene.add(line);
+  const lit = o.onTick; o.onTick = (dt) => { lit(dt); const m = line.material.uniforms, k = fire * Math.exp(-((sweep.off(to) / 0.13) ** 2)); m.t.value = hud.stage.time; m.k.value = Math.max(k, m.k.value - dt * 0.6); };
+  void film.shot({ eye, look: [FIRE.x, crest() + 9, FIRE.z], s: 2, zoom: narrow ? 1.5 : 2.1 }); sweep.angle = to - 1.1 * TURNS * Math.PI * 2 * 2.4; await o.wait(1.4); hear.growl(); hud.word('grrrr', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { cold: true, ms: 1600 }); await pass(); await o.wait(0.5);
+  await o.say(`A thin line in the sky! ${dog} growls.`, `Wait. A thin line stood in the sky, straight up, just while the light went over it. ${dog} growls. I have never heard ${dog} growl.`); hud.mentor.hide(); await away(); await pass(); await o.wait(0.9);
+  await o.say('Smoke! Somebody made a fire there!', 'There again. Smoke. As thin as a thread, from behind the high mountain. And where there is smoke, somebody has made a fire.'); hud.mentor.hide(); await away(); fire = 0; await pass(); await o.wait(1);
+  await o.say('It is gone! Somebody does not want to be seen.', 'The light comes round once more, and there is nothing. Nobody puts out a fire on a cold night. Except somebody who does not want to be seen.'); hud.mentor.hide(); o.onTick = lit; isle.scene.remove(line); void film.shot({ eye, look: aimAt(view.az, view.alt), s: 1.6, zoom: narrow ? 0.95 : 1.25 });
 
   /* ---- a line on the map ---- */
   isle.pose = 'use'; const chart = new Chart(hud.el, data, { easy: ctx.easy, way: 0, mentor: hud.mentor, ready: true });
@@ -67,6 +77,8 @@ export async function starNight(o: Outside): Promise<void> {
   await o.wait(0.5); chart.mark(ANSWER, '✨'); hear.star(5); await chart.last('Nobody has drawn anything there!', `${Math.round(LINE)} degrees from north, and there the paper is empty. In all those years they have never drawn one single line there. Why?`, 'Fold the map ▸'); chart.end(); isle.pose = null; hud.mentor.hide();
   await o.say(`To the north, by sea! What do you think, ${dog}?`, `Behind the mountains, and there it only goes by sea. What do you think, ${dog}?`); hud.mentor.hide(); hear.bark(3); isle.pal.dog.joy(1.6); hud.word('WOOF!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9), { big: true }); await o.wait(2); await hud.dim(true, 1500); sky.dispose(); answer.dispose();
 
+  /** How high the mountains stand in front of the smoke, seen from here. */
+  function crest() { const D = Math.hypot(FIRE.x - eye[0], FIRE.z - eye[2]); let m = -1; for (let d = 4; d < D; d += 2) m = Math.max(m, (isle.ground.land(eye[0] + ((FIRE.x - eye[0]) * d) / D, eye[2] + ((FIRE.z - eye[2]) * d) / D) - eye[1]) / d); return eye[1] + m * D; }
   async function fade(f: (k: number) => void) { for (let k = 0; k <= 1; k += 0.05) { f(k); await o.wait(0.05); } }
   /** A finger pulls the sky, the arrow keys turn the head. */
   function drag(): () => void {
