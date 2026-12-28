@@ -21,7 +21,7 @@ export async function goDown(p: HousePlay, again: boolean, day: boolean): Promis
     if (id === 'door') { await listen(first); return; }
     s.look(id === 'board' ? { x: BOARD.x, y: BOARD.y, z: -1.6, dist: 2.7, yaw: 0, pitch: 0.06, tall: { dist: 3.2 } } : { x: f.x, y: f.y - 0.1, z: f.z + 0.3, dist: 3, yaw: 0.2, pitch: 0.3 }, 2); s.hero.hold('use'); await p.wait(0.8);
     if (id === 'board') await p.say('hero', p.by('Half a map! Where is the other half?', 'Strings, dates, drawings. "20 years." And in the middle half a map: the house, the well, the forest. Where the north should be there is only a torn edge.'));
-    else if (id === 'bulbs') { hear.drop('tin', 0.3); await p.say('hero', p.by('Old bulbs! We can need them.', '"Bulbs. Some good, some not. Look!" That is Grandpa\'s writing. I put them into my bag.')); }
+    else if (id === 'bulbs') { hear.drop('tin', 0.3); await p.say('hero', p.by('Old bulbs! We can need them.', '"Bulbs. Some good, some not. Look!" That is Grandpa\'s writing. I take them with me.')); }
     else {
       sfx.badge(); (id === 'books' ? s.books : s.box).visible = false; hear.drop('wood', 0.4);
       if (id === 'box') await p.say('hero', p.by('The iron box! It has a sign.', 'The iron box, and it is closed. On its lid is a sign: a ring, three waves, a star.')); else await p.say('hero', p.by('All four books!', 'The recipes, the plants, the engineering book, the album. All four, and dry as bread.'));

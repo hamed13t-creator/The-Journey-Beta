@@ -9,14 +9,14 @@ export const FITS = 6;
 /** How the boat came through the storm: broken at the pier, pulled up and whole, turned over on the sand, a hole from a rock, or on the ground of the bay. */
 export const BOATS = ['pier', 'safe', 'turned', 'leak', 'sunk'] as const;
 export type BoatIs = (typeof BOATS)[number];
-/** Which big job comes first on the second day. `both` only goes with a hammer, and without supper. */
+/** When the roof is mended: before the tower, or on the evening after it (`both`). `tower`: only on the next day, in older saves. */
 export const JOBS = ['roof', 'tower', 'both'] as const;
 export type First = (typeof JOBS)[number];
 /** What the player did with the camp in the north. */
 export const CAMPS = ['wait', 'take', 'leave', 'thanks'] as const;
 export type Camp = (typeof CAMPS)[number];
 /** Small things that were seen, done or said. */
-export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'home', 'fig', 'wall', 'tested', 'hand', 'left'] as const;
+export const FACTS = ['chosen', 'asked', 'report', 'clock', 'badnight', 'beans', 'tea', 'finds', 'drawing', 'marble', 'chalk', 'told', 'samyknows', 'adamtold', 'cap', 'fig', 'wall', 'tested', 'hand', 'left'] as const;
 export type Fact = (typeof FACTS)[number];
 
 export interface Tale { pack: Thing[]; boat: BoatIs; first: First; camp: Camp | null; facts: Fact[] }

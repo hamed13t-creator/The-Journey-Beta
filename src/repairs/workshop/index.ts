@@ -30,7 +30,7 @@ export async function playWorkshop(ctx: PlayCtx, onOpen: (p: Play<Place>) => voi
     if (slot !== tool) { ctx.noticed('logic', false); hear.drop('tin', 0.9); hear.thud(); p.hud.word('clonk', at(SLOT[slot][0], SLOT[slot][1], -2.1), { big: true }); s.hero.hold(null); void p.think(p.by('It does not fit. Another place!', 'Not its shape. Turn it, look again.')); return; }
     s.hang(tool); empty.delete(tool); held = null; hear.drop('wood', 0.5); sfx.right(); p.hud.word('click', at(SLOT[slot][0], SLOT[slot][1] + 0.1, -2.1)); s.hero.hold(null); await p.wait(0.3); if (!empty.size) tidy();
   };
-  p.help = () => { const q = held ? { x: SLOT[held][0], z: -1.5 } : (() => { const id = [...lost][0] ?? 'saw'; return { x: LIES[id].stand?.[0] ?? LIES[id].x, z: LIES[id].stand?.[1] ?? LIES[id].z }; })(); return { ...q, think: held ? 'Where is its shape on the wall?' : p.by('Tools lie on the floor!', 'Something still lies around here, half under the bench.'), radio: held ? 'Look at the shape, not at the nail.' : 'I always put them back. It must have been the wind.' }; };
+  p.help = () => { const q = held ? { x: SLOT[held][0], z: -1.5 } : (() => { const id = [...lost][0] ?? 'saw'; return { x: LIES[id].stand?.[0] ?? LIES[id].x, z: LIES[id].stand?.[1] ?? LIES[id].z }; })(); return { ...q, think: held ? 'Where is its shape on the wall?' : p.by('Tools lie on the floor!', 'Something still lies around here, half under the bench.'), radio: held ? 'Look at the shape, not at the nail.' : 'I always put them back, Captain. That was not me.' }; };
   p.free(true); await order; p.begin(); s.dog.joy(); hear.bark(); s.look(WALL, 1.4); await p.wait(1.0);
 
   /* ---- rust ---- */

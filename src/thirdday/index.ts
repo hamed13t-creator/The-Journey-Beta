@@ -1,8 +1,8 @@
 /** The north: a boat that swims again, the way around the island, what stands behind the mountains, and an evening at home that is not quiet. */
-import { homeVisit, packing } from '../favour';
+import { packing } from '../favour';
 import type { DayCtx } from '../firstday';
 import type { ThirdPart } from '../firstday/day';
-import { goOut, type OnOpen, type Outside } from '../firstday/outside';
+import { goOut, type OnOpen } from '../firstday/outside';
 import { loadBeasts } from '../island/beasts';
 import { loadPeople } from '../island/people';
 import { loadNature } from '../stage/outdoors';
@@ -25,7 +25,7 @@ export async function thirdDay(ctx: DayCtx, onOpen: OnOpen, part: ThirdPart): Pr
   const PLAY: Record<ThirdPart, () => Promise<unknown>> = {
     mend: async () => { const o = await out(MORNING); await mendTheBoat(o); o.end(); },
     // what goes north has to be in the bag; whatever the sea had, there is a full shelf in the workshop
-    voyage: async () => { const bag = async () => { await packing(ctx, true); ctx.tell(note(ctx.tale(), 'finds')); }; await bag(); let o = await out(DAY); const to = await aroundTheIsland(o); o.end(); if (to === 'north') return; await homeVisit(ctx, (f) => onOpen({ hud: { mentor: f.mentor } as Outside['hud'], end: () => f.end() })); ctx.tell(note(ctx.tale(), 'home')); await bag(); o = await out(DAY); await aroundTheIsland(o); o.end(); },
+    voyage: async () => { await packing(ctx, true); ctx.tell(note(ctx.tale(), 'finds')); const o = await out(DAY); await aroundTheIsland(o); o.end(); },
     columns: async () => { const o = await out(LATE); await upTheHill(o); o.end(); },
     ship: async () => { const o = await out(LATE); await theOldShip(o); o.end(); },
     rock: async () => { const o = await out(LATE); await theRock(o); o.end(); await behindTheRock(ctx, onOpen); },

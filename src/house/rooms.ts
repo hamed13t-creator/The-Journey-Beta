@@ -122,6 +122,16 @@ function bed(m: Mason, r: Rect, blanket: string, pillow = 1) {
   m.frame(null);
 }
 
+/** The kitchen as one sees it through the open door of the children's room: walls and a ceiling for who looks from there, the shutters closed for the night. */
+export function kitchenView(): THREE.Group {
+  const m = new Mason(), r = ROOMS.kitchen, x0 = r.x - r.w / 2, x1 = r.x + r.w / 2 - 0.1, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2, top = HOUSE.wall, PLAIN: Paint = { tint: '#E6D8B6', shade: 0.14 }, win = WALLS[0].openings.find((o) => o.id === 'kitchen-window')!, wx = WALLS[0].ax + win.at;
+  for (let z = z0, k = 0; z < z1 - 0.01; z += 0.27, k++) m.box('wood', x0, -0.03, z, x1 + 0.1, 0, Math.min(z1, z + 0.262), { tint: '#' + new THREE.Color(FLOOR).multiplyScalar(0.84 + chance(k + 80) * 0.24).getHexString() });
+  m.box('plaster', x0 - 0.1, 0, z0, x0, top, z1, { ...PLAIN, skip: 'nswud' }).box('plaster', x0, 0, z0 - 0.1, x1, top, z0, { ...PLAIN, skip: 'newud' }).box('plaster', x0, 0, z1, x1, top, z1 + 0.1, { ...PLAIN, skip: 'sewud' }).box('wood', x0, top, z0, x1, top + 0.03, z1, { grain: 'dark', tint: '#A8967B', skip: 'nsewu' });
+  for (const x of [x0 + 1.2, x0 + 3.4]) m.box('wood', x - 0.07, top - 0.16, z0, x + 0.07, top, z1, { ...DARK, skip: 'uns' });
+  for (const x of [wx, wx + win.w / 2]) m.box('wood', x + 0.01, win.sill, z0, x + win.w / 2 - 0.01, win.top, z0 + 0.05, { grain: 'dark', tint: '#A98B60' });
+  kitchen(m); const g = new THREE.Group(), table = tableModel(), box = woodboxModel(); table.position.set(FURNITURE.table.x, 0, FURNITURE.table.z); box.position.set(FURNITURE.woodbox.x, 0, FURNITURE.woodbox.z); g.add(m.build(), table, box); return g;
+}
+
 /** The children's room as it was when children slept in it: whole, tidy, and seen from inside (the walls towards us have no backs). */
 export function childrensRoom(): THREE.Group {
   const m = new Mason(), r = ROOMS.children, x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2, top = HOUSE.wall, PLAIN: Paint = { tint: '#E9DCBB', shade: 0.14 };

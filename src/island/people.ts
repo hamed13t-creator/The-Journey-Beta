@@ -3,7 +3,7 @@
  * A look is a small object of short ids and colours: { skin, hair, hc, top, tc, bottom, bc, shoes, hat, hatc, glasses, extra, xc }.
  * Unknown ids fall back to the first choice, so saves stay safe. Original designs (toy figures).
  */
-import { Adult, boneNames, hasAdult, loadAdults, packed } from './adults';
+import { Adult, boneNames, hasAdult, loadAdults, packed, type Packed } from './adults';
 import { assemble, headFit, type Extra, type Fit } from './wardrobe';
 import { backpack, scarfRing, scarfTail } from './gear';
 import { naturalColours } from './natural';
@@ -99,7 +99,8 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
   if (!kid && !hero) {
     if (L.glasses !== 'none') glassesOf(L, specs);
     extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
-    return assemble([{ from: packed(who)!, colour: (c) => [null, L.skin, L.tc, L.hc, null, L.hatc][c] ?? null, keep: undefined }], extras, boneNames());
+    const robe = L.bottom === 'skirt' ? L.bc : null; if (robe) extras.push(skirtOf(who, bones, robe, true, .165));            // a night robe hides the gloves, belts and boots of the day
+    return assemble([{ from: packed(who)!, colour: (c) => [robe, L.skin, robe ?? L.tc, L.hc, null, L.hatc][c] ?? null, keep: undefined }], extras, boneNames());
   }
   const colour = (c: number): string | null => {
     switch (c) {
@@ -128,15 +129,15 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
   if (L.glasses !== 'none') glassesOf(L, specs);
   extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
   // skirts hang from the hips and follow both legs
-  const J = bones, [hip, knee] = [J[0][1], J[11][1]], big = hip / packed('kid')!.bones[0][1];
-  if (L.top === 'dress' || L.top === 'abaya' || L.bottom === 'skirt') {
-    const long = L.top === 'abaya', down = long ? .1 : knee - .02, top = hip + .1, w = (long ? .25 : .23) * big, waist = hero ? (sex === '_f' ? .135 : .155) : .165;
-    const g = LATHE('skirt' + long + who, [[w, down], [w * .9, (down * 2 + top) / 3], [w * .72, (down + top * 2) / 3], [waist, top]], 20), s = grp();
-    add(g, M(long || L.top === 'dress' ? L.tc : L.bc, { side: THREE.DoubleSide }), 0, 0, -.015, s).scale.z = .82;
-    extras.push({ obj: s, bones: (p) => { const u = Math.max(0, Math.min(1, (top - p.y) / (top - down))) * .8, l = Math.max(0, Math.min(1, p.x / .2 + .5)); return [['pelvis', 1 - u], ['thigh_l', u * l], ['thigh_r', u * (1 - l)]]; } });
-  }
+  const J = bones; if (L.top === 'dress' || L.top === 'abaya' || L.bottom === 'skirt') extras.push(skirtOf(who, bones, L.top === 'abaya' || L.top === 'dress' ? L.tc : L.bc, L.top === 'abaya', hero ? (sex === '_f' ? .135 : .155) : .165));
   if (L.top === 'hoodie') { const s = grp(), n = J[4]; const h = add(TOR(.085, .042, 7, 14), M(shade(L.tc, .9)), 0, n[1] + .015, n[2] - .045, s); h.rotation.x = Math.PI / 2 + .55; h.scale.set(1.15, 1, 1); [-1, 1].forEach((x) => add(CYL(.006, .006, .11, 4), M('#F4F1EA'), x * .035, n[1] - .07, n[2] + .115, s)); extras.push({ obj: s, bones: () => [['spine_03', 1]] }); }
   return assemble(pieces, extras, boneNames());
+}
+/** A skirt to the knee, or a `long` one to the feet; `waist` = its half width at the top. */
+function skirtOf(who: string, bones: Packed['bones'], colour: string, long: boolean, waist: number): Extra {
+  const [hip, knee] = [bones[0][1], bones[11][1]], down = long ? .1 : knee - .02, top = hip + .1, w = (long ? .25 : .23) * (hip / packed('kid')!.bones[0][1]), s = grp();
+  add(LATHE('skirt' + long + who, [[w, down], [w * .9, (down * 2 + top) / 3], [w * .72, (down + top * 2) / 3], [waist, top]], 20), M(colour, { side: THREE.DoubleSide }), 0, 0, -.015, s).scale.z = .82;
+  return { obj: s, bones: (p) => { const u = Math.max(0, Math.min(1, (top - p.y) / (top - down))) * .8, l = Math.max(0, Math.min(1, p.x / .2 + .5)); return [['pelvis', 1 - u], ['thigh_l', u * l], ['thigh_r', u * (1 - l)]]; } };
 }
 /** The hairstyles the packs do not have, on top of a packed base. */
 function hairExtras(L: Look, head: THREE.Group, hatOn: boolean) {

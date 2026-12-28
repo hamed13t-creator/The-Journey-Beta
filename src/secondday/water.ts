@@ -20,7 +20,7 @@ export async function whichWater(o: Outside): Promise<void> {
   const { isle, hud, ctx } = o, dog = ctx.dog, data = await loadIsland(), y = isle.ground.land(DOORSTEP.x, DOORSTEP.z);
   const home = () => { isle.put(DOORSTEP.x, DOORSTEP.z, Math.PI, y + 1.5); isle.pal.put(DOORSTEP.x + 1.1, DOORSTEP.z + 0.5, 0.6); isle.hero.face(DOORSTEP.x + 2, DOORSTEP.z + 6); return isle.film.shot(o.narrow ? { eye: [DOORSTEP.x + 1.4, y + 1.7, DOORSTEP.z + 4.6], look: [DOORSTEP.x + 0.3, y + 0.75, DOORSTEP.z], s: 0 } : { eye: [DOORSTEP.x + 2.6, y + 1.6, DOORSTEP.z + 3.9], look: [DOORSTEP.x + 0.7, y + 0.8, DOORSTEP.z], s: 0 }); };
   isle.buildings.push(1); void home(); hud.air.set({ birds: 0.9, wind: 0.1, sea: 0.25 }); void hud.dim(false, 1200); await o.wait(1.6);
-  await o.say(`My bottle is empty! And ${dog} is thirsty too.`, `A dry roof, a dry bed, and a dry throat. The last bottle is empty, and ${dog} looks at me as if I had drunk it.`);
+  await o.say(`My bottle is empty! And ${dog} is thirsty too.`, `A dry roof, and a dry throat. The last bottle is empty, and ${dog} looks at me as if I had drunk it.`);
   await o.say('And the big light is so dirty. I need water!', 'And the lamp up there: its windows are blind with salt. I need water to drink, and water to wash.', 'Unfold it ▸'); hud.mentor.hide();
   for (let first = true; ; first = false) {
     const chart = new Chart(hud.el, data, { easy: ctx.easy, way: 0, mentor: hud.mentor, ready: true }), to = (await chart.ask(WATERS, 'Water! Where do we go?', first ? 'Three times water on one map. Which way do I carry my bucket?' : 'Once more. Which way?', 'There! ▸')).id; chart.end(); hud.mentor.hide(); if (first) ctx.noticed('logic', to === 'well'); if (to === 'well') break;

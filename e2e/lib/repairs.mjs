@@ -14,12 +14,16 @@ const touch = async (T, f, a) => { const q = await T.game(`(() => { const p = wi
 export async function roof(T) {
   await T.until(`[data-do=ladder]${pins}`, 60000); await T.step(900); await T.shot('three-holes'); const n = await calls(T); await go(T, 'tiles'); await go(T, 'ladder');
   for (const out of [1.7, 0.3, 0.68]) { await T.when(() => window.__island.scene().of.set.touching === 'ladder', 90000); for (let i = 5; i > 0; i--) { await of(T, (p, [o, n]) => { const s = p.set; s.drag((s.out - o) / 5 / n); }, [out, i]); await T.step(80); } await T.step(500); await T.shot(`ladder-${out}`); await T.click('.sc-put'); if (out === 0.3) { await T.step(1500); await T.shot('too-steep'); } }
-  await T.until('.mt.on .dl [data-act=go]', 90000); await T.shot('the-hole'); for (let k = 0; k < 3; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]');
-  await T.when(() => window.__island.scene().of.set.touching === 'tiles', 60000); await T.step(1200); const { rows, cols } = await of(T, (p) => ({ rows: p.set.rows, cols: p.set.cols })), slot = (p, [r, c]) => p.set.at(r, c);
-  const lay = async (r, c) => { if (!keyboard(T)) return touch(T, slot, [r, c]); await T.game((i) => document.querySelectorAll('.sc-slots button')[i].focus(), r * cols + c); await T.p.keyboard.press('Enter'); await T.step(250); };
-  const all = async (order) => { for (const r of order) for (let c = 0; c < cols; c++) { await lay(r, c); if (await T.has('.mt.on .dl [data-act=go]')) { for (let k = 0; k < 12; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]'); await T.when(() => document.querySelector('.sc-gauge.on')); await T.step(400); await lay(r, c); } } };
-  const down = [...Array(rows).keys()]; await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700);
-  await all(down); await all(down.reverse()); await T.shot('from-the-bottom'); await T.press('.sc-put'); await T.step(1900); await T.shot('it-runs-off'); await T.when(() => window.__island.scene()?.of.set.storm && window.__island.scene().of.set.wet > 0, 60000); await T.step(3600); await T.shot('a-dry-evening'); return n;
+  const slot = (p, [r, c]) => p.set.at(r, c);
+  for (let i = 0; i < 3; i++) {
+    await T.until('.mt.on .dl [data-act=go]', 90000); await T.shot(`the-hole-${i}`); for (let k = 0; k < 3; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]');
+    await T.when(() => window.__island.scene().of.set.touching === 'tiles', 60000); await T.step(1200); const { rows, cols } = await of(T, (p) => ({ rows: p.set.rows, cols: p.set.cols }));
+    const lay = async (r, c) => { if (!keyboard(T)) return touch(T, slot, [r, c]); await T.game((k) => document.querySelectorAll('.sc-slots button')[k].focus(), r * cols + c); await T.p.keyboard.press('Enter'); await T.step(250); };
+    const all = async (order) => { for (const r of order) for (let c = 0; c < cols; c++) { await lay(r, c); if (await T.has('.mt.on .dl [data-act=go]')) { for (let k = 0; k < 12; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]'); await T.when(() => document.querySelector('.sc-gauge.on')); await T.step(400); await lay(r, c); } } };
+    const down = [...Array(rows).keys()]; if (!i) { await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700); await all(down); }
+    await all(down.reverse()); await T.shot(`from-the-bottom-${i}`); await T.press('.sc-put'); await T.step(1900); await T.shot(`it-runs-off-${i}`); await T.when(() => window.__island.scene()?.of.set.touching === 'none', 60000);
+  }
+  await T.when(() => window.__island.scene()?.of.set.lying, 60000); await T.step(3600); await T.shot('after-the-roof'); return n;
 }
 /** On a computer the robot plays with the keyboard only where it can. */
 const keyboard = (T) => T.p.viewportSize().width >= 1200;

@@ -16,7 +16,7 @@ const pick = (T, prefs, tried) => T.game(([like, old]) => {
   const goal = document.querySelector('.scene:not(.busy) .sc-goal.on'), there = free('.scene .sc-act')[0]; if (goal && !document.querySelector('.wander')) return ['goal', goal.textContent]; if ((there?.classList.contains('near') && (old[there.dataset.do] ?? 0) < 2) || (there && goal)) return ['act', there.dataset.do];
   const pins = free('.sc-pin'), next = pins.filter((e) => e.classList.contains('next')), put = free('.sc-put'); if (put.length && !next.length) return ['put', put[0].textContent];
   if (goal && !next.length) return ['goal', goal.textContent];
-  const fresh = next.filter((e) => (old[id(e)] ?? 0) < 3), b = best(fresh.length ? fresh : pins); return b ? ['pin', id(b)] : null;
+  const fresh = next.filter((e) => (old[id(e)] ?? 0) < 3), b = pins.find((e) => like.includes(id(e)) && (old[id(e)] ?? 0) < 3) ?? best(fresh.length ? fresh : pins); return b ? ['pin', id(b)] : null;
 }, [prefs, tried]);
 const walked = async (T) => { for (let i = 0; i < 300 && await T.game(() => window.__island.scene()?.of.isle?.walking); i++) await T.step(200); };
 /** Play until `done`. `like`: what to choose when there is a choice. `see` may handle something special first, and says so. Returns what was done. */

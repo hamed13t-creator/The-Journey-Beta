@@ -33,9 +33,9 @@ export interface Stageful { hud: Wander['hud']; end(): void }
 const LOST: Spot2 = { x: -31.5, z: 94.2 };
 function washedUp(): THREE.Group { const g = grp(), p = backpack(); p.position.y = 0.16; p.rotation.set(Math.PI / 2 - 0.15, 0, 0.7); g.add(p); const l = grp(); add(CYL(0.02, 0.02, 0.9, 6), M('#C9B283'), -0.5, 0.04, 0.3, l).rotation.set(0, 0.8, Math.PI / 2); add(BOX(0.2, 0.05, 0.28), M('#3E6E8E'), 0.15, 0.04, 0.6, l).rotation.y = 0.4; g.add(bake(l)); return g; }
 
-/** `still`: the hour of the story (null = the day goes by). `shut`: the stone still lies in front of the tower. */
-export async function world(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, keep: (f: Free) => void, still: Hour | null = null, shut = false) {
-  const at = { day: ctx.day, tale: ctx.tale() }, lit = litTheLamp(at), isle = new OpenIsland(await loadIsland(), ctx.look, { lit, dry: finished(at, 'roof') }), o = new Wander(ctx, isle, start, keep, still, !shut), g = isle.ground, beds = new Beds(g), nets = new Nets(g, start.nets), seal = new Seal(), life = new Life(g, start), S = isle.scene, tick = o.onTick; onOpen(o); await o.hud.dim(true, 0);
+/** `still`: the hour of the story (null = the day goes by). Until somebody has forced the door of the tower, the stone lies in front of it. */
+export async function world(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, keep: (f: Free) => void, still: Hour | null = null) {
+  const at = { day: ctx.day, tale: ctx.tale() }, lit = litTheLamp(at), isle = new OpenIsland(await loadIsland(), ctx.look, { lit, dry: finished(at, 'roof') }), o = new Wander(ctx, isle, start, keep, still, finished(at, 'way')), g = isle.ground, beds = new Beds(g), nets = new Nets(g, start.nets), seal = new Seal(), life = new Life(g, start), S = isle.scene, tick = o.onTick; onOpen(o); await o.hud.dim(true, 0);
   if (start.bridge) isle.buildings.addBridge(); S.add(beds.group, nets.group, seal.obj, life.group, wildBerries(g, BERRIES.x, BERRIES.z)); start.rows.forEach((r, i) => beds.show(i, r)); if (lit) isle.buildings.light.renew(); isle.buildings.push(1); seal.obj.visible = start.seen.includes('seal'); seal.obj.position.set(SEAL.x, g.land(SEAL.x, SEAL.z), SEAL.z); seal.obj.rotation.y = 0.9;
   o.onTick = (dt) => { tick(dt); life.update(dt, o.clock, isle.body.x, isle.body.z); if (seal.obj.visible) { const b = isle.body, a = Math.atan2(b.x - seal.obj.position.x, b.z - seal.obj.position.z) - seal.obj.rotation.y; seal.look = Math.hypot(b.x - seal.obj.position.x, b.z - seal.obj.position.z) < 16 ? Math.atan2(Math.sin(a), Math.cos(a)) : 0; seal.update(o.clock); } };
   const y = (p: Spot2, up: number) => g.land(p.x, p.z) + up, lost = () => at.tale.boat !== 'safe' && ctx.tale().pack.length > 0 && !did(ctx.tale(), 'finds'), bag = washedUp(); bag.position.set(LOST.x, y(LOST, 0), LOST.z); bag.visible = lost(); S.add(bag); const T = o.at(0, 0, FRONT + 6), tower: Spot2 = { x: T.x, z: T.z };
@@ -54,12 +54,12 @@ export async function world(ctx: OutCtx, onOpen: (p: Stageful) => void, start: F
 }
 
 /** Something that the story wants out there. Until the player does it, the rest of the island is open as on every other day. */
-export interface Errand { id: string; icon: string; /** The sign over the place, and the words at the top of the screen. */ label: string; text: string; hint: [string, string]; to: Spot2; /** So high over the ground floats the sign. */ up: number; near?: number; hour: Hour; from: Spot2; look: Spot2; /** Words when the picture opens. */ says?: [string, string]; carry?: 'boards' | 'step'; shut?: boolean; air?: Parameters<Wander['hud']['air']['set']>[0]; begin?: (o: Wander) => unknown }
-export async function errand(ctx: OutCtx, onOpen: (p: Stageful) => void, e: Errand): Promise<Wander> {
-  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); const { o, things, doing, y } = await world(ctx, onOpen, loadFree(), saveFree, e.hour, e.shut);
+export interface Errand { id: string; icon: string; /** The sign over the place, and the words at the top of the screen. */ label: string; text: string; hint: [string, string]; to: Spot2; /** So high over the ground floats the sign. */ up: number; near?: number; hour: Hour; from: Spot2; look: Spot2; /** Words when the picture opens. */ says?: [string, string]; carry?: 'boards' | 'step'; /** Another place where the story can go on today. */ or?: Pick<Errand, 'id' | 'icon' | 'label' | 'to' | 'up' | 'near'>; air?: Parameters<Wander['hud']['air']['set']>[0]; begin?: (o: Wander) => unknown }
+export async function errand(ctx: OutCtx, onOpen: (p: Stageful) => void, e: Errand): Promise<Wander & { took: string }> {
+  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); const { o, things, doing, y } = await world(ctx, onOpen, loadFree(), saveFree, e.hour);
   o.stand(e.from, e.look); o.isle.follow.cut(); o.hud.air.set(e.air ?? { birds: 0.7, wind: 0.15, sea: 0.35 }); if (e.carry) o.carry(e.carry); if (e.begin) await e.begin(o); void o.hud.dim(false, 900); if (e.says) o.think(o.by(...e.says), 4);
-  const goal: Zone = { id: e.id, icon: e.icon, label: e.label, x: e.to.x, y: y(e.to, e.up), z: e.to.z, stand: e.to, near: e.near ?? 1.8, next: true };
-  for (;;) { const id = await o.choose(() => (e.carry ? [goal] : [goal, ...things()]), () => ({ icon: e.icon, text: e.text, to: e.to, hint: o.by(...e.hint) })); if (id === e.id) { o.hud.mentor.hide(); return o; } await doing(id); }
+  const place = (q: NonNullable<Errand['or']>): Zone => ({ id: q.id, icon: q.icon, label: q.label, x: q.to.x, y: y(q.to, q.up), z: q.to.z, stand: q.to, near: q.near ?? 1.8 }), goals = [{ ...place(e), next: true }, ...(e.or ? [place(e.or)] : [])];
+  for (;;) { const id = await o.choose(() => (e.carry ? goals : [...goals, ...things()]), () => ({ icon: e.icon, text: e.text, to: e.to, hint: o.by(...e.hint) })); if (goals.some((q) => q.id === id)) { o.hud.mentor.hide(); return Object.assign(o, { took: id }); } await doing(id); }
 }
 /** The picture goes dark, and the next one may begin. */
 export async function leave(o: Wander) { o.hud.mentor.hide(); await o.hud.dim(true, 600); o.end(); }

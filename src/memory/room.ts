@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { NAIL } from '../house/inside';
 import { FURNITURE, HOUSE, ROOMS } from '../house/plan';
 import { buildOutside } from '../house/outside';
-import { childrensRoom } from '../house/rooms';
+import { childrensRoom, kitchenView } from '../house/rooms';
 import { rainAround } from '../house/weather';
 import { lanternModel } from '../house/props';
 import { look as quality } from '../island/kit';
@@ -21,6 +21,8 @@ const R = ROOMS.children, STOOL = { x: 4.05, z: -0.72, high: 0.46 };
 export const ROOM: Box = { x0: R.x - R.w / 2 + 0.01, x1: R.x + R.w / 2 - 0.01, y0: 0.005, y1: HOUSE.wall - 0.01, z0: R.z - R.d / 2 + 0.03, z1: R.z + R.d / 2 - 0.01 };
 /** Six years old: 1.15 m, the middle of the growth chart (cdc.gov/growthcharts); the cousin is a little older. */
 const TALL = { hero: 1.15, cousin: 1.24, mira: 1.62 };
+/** Grandma got out of bed: a long night robe, no scarf. */
+const NIGHT_MIRA = normLook({ ...MIRA, extra: 'none', bottom: 'skirt', bc: '#C9BFA8' });
 /** Dark, but on a phone in daylight one must still see who is there. */
 const DARK = 4.3;
 const HERO_BED = { x: FURNITURE.bedB.x + 0.8, z: FURNITURE.bedB.z + 0.9 };
@@ -31,13 +33,13 @@ export const DOOR = { x: R.x - R.w / 2 + 0.35, z: -1 }, WINDOW = { x: 2.9, y: 1.
 export type Touching = 'none' | 'lamp' | 'ball';
 
 export class OldRoom extends Place {
-  readonly cousin = Actor.person(normLook({ ...lookOf('cousin'), body: 'kid', bottom: 'pants' }), TALL.cousin); readonly mira = Actor.person(MIRA, TALL.mira);
+  readonly cousin = Actor.person(normLook({ ...lookOf('cousin'), body: 'kid', bottom: 'pants' }), TALL.cousin); readonly mira = Actor.person(NIGHT_MIRA, TALL.mira);
   readonly ball = new StarBall([NAIL.x, NAIL.y, NAIL.z]); readonly beam = new LampBeam('#FFC98A', 0.15); readonly lamp = lanternModel();
   touching: Touching = 'none';
   /** The light of the lamp: 0 = off, 1 = its little door is open and it throws a beam. */
   open = 0; points: Aim = { turn: Math.PI * 1.21, tip: 0.05 }; bright = 0;
   onPush: (speed: number) => void = () => {};
-  private hemi = new THREE.HemisphereLight('#8FA3CC', '#4A4652', DARK); private moon = new THREE.DirectionalLight('#9DB2D8', 1.1); private warm = new THREE.PointLight('#FFB060', 0, 9, 1.5); private fromBall = new THREE.PointLight('#FFE3B8', 0, 8, 1.2); private halo = glow('#FFC27A', 0.7, 0);
+  private hemi = new THREE.HemisphereLight('#8FA3CC', '#4A4652', DARK); private moon = new THREE.DirectionalLight('#9DB2D8', 1.1); private warm = new THREE.PointLight('#FFB060', 0, 9, 1.5); private fromBall = new THREE.PointLight('#FFE3B8', 0, 8, 1.2); private halo = glow('#FFC27A', 0.7, 0); private embers = new THREE.PointLight('#FF8A3C', 9, 5.5, 1.4); private at = new THREE.Vector3();
   private out = buildOutside(); private rain = rainAround({ w: 17, d: 4 }); private far = glow('#FFE7B0', 1, 0); private sweep = lightPatch('#BFD4F2', 1.5, 2.4, 0); private keys = { x: 0, y: 0 }; private carried = false; private flash = 0; private round = 0; private rays = farRays(); private warmth = 0;
   private readonly solid: Rect[] = [...(['bedA', 'bedB', 'chest'] as const).map((k) => FURNITURE[k]), { x: STOOL.x, z: STOOL.z, w: 0.36, d: 0.36 }, ...walls()];
 
@@ -47,10 +49,10 @@ export class OldRoom extends Place {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.04, 16), oak); top.position.y = STOOL.high - 0.02; stool.add(top); for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, STOOL.high, 6), oak), a = i * 2.09; l.position.set(Math.cos(a) * 0.11, STOOL.high / 2, Math.sin(a) * 0.11); stool.add(l); }
     stool.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.userData.own = true; m.castShadow = true; } }); stool.position.set(STOOL.x, 0, STOOL.z);
     this.far.position.set(-4.2, 9.8, -35.5); this.rays.position.copy(this.far.position); this.sweep.position.set(WINDOW.x + 0.35, 0.02, WINDOW.z + 1.75);
-    s.add(childrensRoom(), stool, this.out.group, this.rain, this.far, this.rays, this.sweep, this.cousin.obj, this.mira.obj, this.lamp, this.halo, this.ball.obj, this.ball.stars, this.beam.group, this.hemi, this.moon, this.warm, this.fromBall);
+    s.add(childrensRoom(), kitchenView(), this.embers, stool, this.out.group, this.rain, this.far, this.rays, this.sweep, this.cousin.obj, this.mira.obj, this.lamp, this.halo, this.ball.obj, this.ball.stars, this.beam.group, this.hemi, this.moon, this.warm, this.fromBall);
     s.background = new THREE.Color('#0B1119'); s.fog = new THREE.Fog('#0B1119', 14, 44); this.out.show(0.2, false);
     this.moon.position.set(3.4, 6, -9); this.moon.castShadow = false; this.warm.castShadow = !quality.light; this.warm.shadow.mapSize.set(512, 512); this.warm.shadow.bias = -0.004;
-    this.lamp.scale.setScalar(1.7); this.lamp.visible = false; this.mira.obj.visible = false; this.mira.put(DOOR.x - 0.9, DOOR.z, Math.PI / 2);
+    this.embers.position.set(FURNITURE.stove.x + 1.1, 0.7, FURNITURE.stove.z); this.lamp.scale.setScalar(1.7); this.lamp.visible = false; this.mira.obj.visible = false; this.mira.put(DOOR.x - 0.9, DOOR.z, Math.PI / 2);
     this.hero.put(HERO_BED.x, HERO_BED.z, 0.6); this.cousin.put(COUSIN_BED.x, COUSIN_BED.z, -Math.PI / 2, COUSIN_BED.y); this.cousin.hold('sit'); this.cut();
   }
   get lampAt(): V3 { return [STOOL.x, STOOL.high + 0.15, STOOL.z]; }
@@ -69,8 +71,8 @@ export class OldRoom extends Place {
   hands(on: Touching) { this.touching = on; this.keys = { x: 0, y: 0 }; }
 
   /* ---------- Grandma and her lamp ---------- */
-  miraCarries() { this.carried = true; this.lamp.visible = true; this.mira.obj.visible = true; }
-  lampDown() { this.carried = false; this.lamp.position.set(STOOL.x, STOOL.high, STOOL.z); }
+  miraCarries() { this.carried = true; this.lamp.visible = true; this.mira.obj.visible = true; this.mira.bear(this.lamp, [0, -0.3, 0.1]); }
+  lampDown() { this.carried = false; this.mira.bear(null); this.lamp.rotation.set(0, 0, 0); this.lamp.position.set(STOOL.x, STOOL.high, STOOL.z); }
   readonly stool = STOOL;
   lightning() { this.flash = 1; }
   /** The big light far away looks into the window again after so many seconds. */
@@ -79,10 +81,10 @@ export class OldRoom extends Place {
   protected live(dt: number, t: number) {
     this.cousin.update(dt, t); this.mira.update(dt, t); this.rain.material.uniforms.uT.value = t; this.out.drift(t);
     if (this.touching === 'lamp') this.points = swing(this.points, -this.keys.x * dt * 0.7, this.keys.y * dt * 0.7); else if (this.touching === 'ball' && this.keys.x) this.shove(this.keys.x * dt * 0.5);
-    if (this.carried) { const m = this.mira.obj; this.lamp.position.set(m.position.x + Math.sin(m.rotation.y + 0.35) * 0.36, 0.82, m.position.z + Math.cos(m.rotation.y + 0.35) * 0.36); }
     // the lamp: a soft light all around, and when its door is open one beam that goes straight
     const flick = 0.95 + 0.05 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17), on = this.lamp.visible ? 1 : 0; this.warmth = ease(this.warmth, on * (1 - this.open * 0.62), 3, dt);
-    const L = this.lamp.position; const m0 = this.mira.obj.rotation.y, held = this.carried ? 1 : 0; this.warm.position.set(L.x - 0.12 + held * Math.sin(m0) * 0.45, L.y + 0.42 - held * 0.3, L.z + 0.1 + held * Math.cos(m0) * 0.45); this.warm.intensity = this.warmth * (9 - held * 3) * flick;          // in her hand it hangs in front of her, not in her face this.halo.position.set(L.x, L.y + 0.15, L.z); this.halo.material.opacity = on * 0.6 * flick;
+    const L = this.lamp.getWorldPosition(this.at), m0 = this.mira.obj.rotation.y, held = this.carried ? 1 : 0; this.warm.position.set(L.x - 0.12 + held * Math.sin(m0) * 0.45, L.y + 0.42 - held * 0.3, L.z + 0.1 + held * Math.cos(m0) * 0.45); this.warm.intensity = this.warmth * (9 - held * 3) * flick;          // in her hand it hangs in front of her, not in her face
+    this.halo.position.set(L.x, L.y + 0.15, L.z); this.halo.material.opacity = on * 0.6 * flick;
     const hit = this.open * lit(this.points, this.toBall, this.ease); this.bright = ease(this.bright, hit, 9, dt); const m = this.ball.middle, at = this.lampAt, far = Math.hypot(m[0] - at[0], m[1] - at[1], m[2] - at[2]);
     this.beam.shine(at, along(this.points), ROOM, this.open * flick, hit > 0.5 ? far : undefined);
     this.ball.speed = slow(this.ball.speed, dt); this.ball.update(dt, at, this.bright, ROOM, this.camera.position);

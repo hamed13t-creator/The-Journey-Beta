@@ -17,7 +17,7 @@ import { CORE, out } from './places';
 export const CATCH = [2, 5, 1] as const;
 const PEAK: Spot2 = { x: 31, z: -76 };
 const Y = TOWER.top;
-export async function onTop(o: Outside): Promise<void> {
+export async function onTop(o: Outside, dry: boolean): Promise<void> {
   const { isle, hud, ctx, narrow } = o, hero = isle.hero, film = isle.film, data = await loadIsland(), door = CORE + ROOM.r, floor = o.at(0, Y, 0).y, stand = (x: number, z: number, to: Spot2) => { const p = out(x, z); isle.put(p.x, p.z, Math.atan2(p.x - to.x, p.z - to.z), floor + 0.1); hero.face(to.x, to.z); }, lampAt = out(0, CORE);
   hud.air.set({ wind: 0.35, sea: 0.45, birds: 0.3 }); stand(-0.5, CORE + 0.85, lampAt); isle.pal.free = false; { const d = out(0.7, CORE + 0.95); isle.pal.dog.put(d.x, d.z, 0, floor); isle.pal.dog.face(lampAt.x, lampAt.z); }
 
@@ -52,7 +52,8 @@ export async function onTop(o: Outside): Promise<void> {
   /* ---- a call ---- */
   krrr(); await o.say('"Under the star that never moves." What is that?', '"Under the star that never moves." Grandma, what does that mean?'); await hud.mentor.say('mira', o.by('Ha! No, dear. You find that out yourself.', 'Ha! No, dear. This time you work it out yourself.'), ['▸']);
   await hud.mentor.say('tamo', o.by('And is my lamp still working?', 'And tell me, is my lamp still working?'), ['▸']); hud.mentor.hide(); hear.click(); hud.word('click', o.at(0.35, Y + 1.7, CORE + 0.4)); await o.wait(1.2);
-  await hud.mentor.say('tamo', o.by('Hm. How strange. Very strange.', 'Hm. How strange. How very, very strange.'), ['▸']); await hud.mentor.say('mira', o.by('He is smiling! Sleep well, dear.', 'He is smiling. I can see it from here. Sleep well, dear. You are doing better than we did.'), ['▸']); krrr(); hud.mentor.hide(); await hud.dim(true, 800);
+  await hud.mentor.say('tamo', o.by('Hm. How strange. Very strange.', 'Hm. How strange. How very, very strange.'), ['▸']); await hud.mentor.say('mira', dry ? o.by('He is smiling! Sleep well, dear.', 'He is smiling. I can see it from here. Sleep well, dear. You are doing better than we did.') : o.by('He is smiling! And the roof, dear?', 'He is smiling. I can see it from here. You are doing better than we did, dear. ... And the roof?'), ['▸']); krrr(); hud.mentor.hide();
+  if (!dry) { hud.air.set({ wind: 0.7, sea: 0.6, birds: 0 }); await o.wait(0.6); await o.say('Dark clouds! And three holes in the roof. Home!', `Clouds from the west, black ones. And three holes over my bed. Home, ${ctx.dog}, before the rain!`); hud.mentor.hide(); } await hud.dim(true, 800);
 
   function krrr() { hear.hiss(); hud.word('krrr', isle.eyes.setY(isle.eyes.y + 0.4)); }
 }

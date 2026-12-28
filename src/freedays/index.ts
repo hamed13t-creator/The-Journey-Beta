@@ -1,5 +1,6 @@
 /** The island belongs to the player: days with a garden, a pier, a stream and a forest, and a boat that waits for whoever wants to know more. Everything is saved at once. */
 import { boatSwims, nextPart, storyOver, type ThirdPart } from '../firstday/day';
+import { h } from '../game/dom';
 import { goDown } from '../house/cellarplay';
 import { indoors } from '../house/indoors';
 import { loadBeasts } from '../island/beasts';
@@ -25,24 +26,26 @@ const BOAT: Spot2 = { x: -23.6, z: 94.6 }, ABOARD: Spot2 = { x: -25.5, z: 104.2 
 
 /** Day after day, for as long as somebody plays. `now` = the hero and the settings as they are today. The rest of the story waits at the boat; once she is on her way, it goes on until everybody is home again. */
 export async function freeDays(now: () => OutCtx & { saveDay: (n: number) => void }, onOpen: (p: Stageful) => void): Promise<never> {
-  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); let f = loadFree(), from: Out = 'home', play = false; const keep = (n: Free) => { f = n; saveFree(n); };
+  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); let f = loadFree(), from: Out = 'home', play = false, fresh = false; const keep = (n: Free) => { f = n; saveFree(n); };
   for (;;) {
     const ctx = now(), part = nextPart({ day: ctx.day, tale: ctx.tale() });
     if (play || (part && part !== 'mend' && part !== 'voyage')) {
       const { thirdDay } = await import('../thirdday'); await thirdDay(ctx, onOpen, part as ThirdPart); ctx.saveDay(ctx.day + 1);
-      if (part === 'mend') keep({ ...f, time: Math.max(f.time, 0.7) }); if (part === 'home') keep({ ...f, time: 0, basket: { fish: 0, green: 0 } }); from = part === 'mend' ? 'story' : 'home'; play = false; continue;
+      if (part === 'mend') keep({ ...f, time: Math.max(f.time, 0.7) }); if (part === 'home') keep({ ...f, time: 0, basket: { fish: 0, green: 0 } }); from = part === 'mend' ? 'story' : 'home'; play = false; fresh = part === 'home'; continue;
     }
-    const to = await oneDay(ctx, onOpen, f, from, keep); from = to; play = to === 'story';
+    const to = await oneDay(ctx, onOpen, f, from, keep, fresh); fresh = false; from = to; play = to === 'story';
     if (to === 'home') { f = await freeEvening(now(), onOpen, f, keep); keep(f); }
     else if (to === 'tower') { const { visitTower } = await import('../repairs/tower/visit'); await visitTower(ctx, onOpen, true); }
     else if (to === 'cellar') { const { p } = await indoors(ctx, onOpen, { hour: 'morning', dry: true, open: true }); await goDown(p, true, true); p.end(); }
   }
 }
 
-async function oneDay(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, from: Out, keep: (f: Free) => void): Promise<Out> {
+async function oneDay(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, from: Out, keep: (f: Free) => void, fresh: boolean): Promise<Out> {
   const { o, things, doing, tower, y } = await world(ctx, onOpen, start, keep), { isle } = o, at = { day: ctx.day, tale: ctx.tale() }, swims = boatSwims(at), over = storyOver(at);
-  if (from === 'tower') o.stand(tower, { x: LIGHTHOUSE_AT.x + 60, z: LIGHTHOUSE_AT.z }); else if (from === 'story') o.stand(BOAT, { x: PIER.x + 1, z: PIER.z + 9 }); else o.stand({ x: DOORSTEP.x + 1.8, z: DOORSTEP.z + 4.6 }, { x: PIER.x + 6, z: PIER.z + 20 }); isle.follow.cut(); hear.creak(0.9); void o.hud.dim(false, 900); await o.wait(0.8);
-  if (from === 'home') await morning(o);
+  if (from === 'tower') o.stand(tower, { x: LIGHTHOUSE_AT.x + 60, z: LIGHTHOUSE_AT.z }); else if (from === 'story') o.stand(BOAT, { x: PIER.x + 1, z: PIER.z + 9 }); else o.stand({ x: DOORSTEP.x + 1.8, z: DOORSTEP.z + 4.6 }, { x: PIER.x + 6, z: PIER.z + 20 }); isle.follow.cut();
+  if (fresh) { const card = h('div.sc-later', o.by('Before the voyage', 'The days before the voyage')); o.hud.el.append(card); await o.wait(2.2); card.remove(); }
+  hear.creak(0.9); void o.hud.dim(false, 900); await o.wait(0.8);
+  if (from === 'home') await morning(o, over);
 
   const zones = (): Zone[] => {
     const f = o.f, w = wish(f.wish), out: Zone[] = [
@@ -76,10 +79,10 @@ async function oneDay(ctx: OutCtx, onOpen: (p: Stageful) => void, start: Free, f
 }
 
 /** What one sees and thinks when the door opens. */
-async function morning(o: Wander) {
+async function morning(o: Wander, over: boolean) {
   const f = o.f, t = o.ctx.tale(), ripe = f.rows.some((r) => job(r) === 'harvest'); hear.bark();
   if (!f.seen.includes('free')) { o.save(once(f, 'free')); o.think(o.by(`Today is our day, ${o.ctx.dog}! Where do we go?`, `The light burns, and nobody waits for me. The whole island, and a whole day. Where to, ${o.ctx.dog}?`), 4.5); return; }
   if (did(t, 'adamtold') && !did(t, 'cap')) { o.ctx.tell(note(t, 'cap')); o.isle.pal.dog.joy(1.4); await o.say('My cap! It is clean and folded.', 'On the doorstep lies my cap. The one that the great wave took. Washed, dried, and folded.'); await o.say('A thief who brings things back?', 'A thief who brings things back. I don\'t like it. ... Nice folding, though.'); o.hud.mentor.hide(); return; }
   if (hensHere(f) && !f.seen.includes('hens')) { o.save(once(f, 'hens')); hear.cluck(5); o.think(o.by('Hens! They came over my bridge!', 'Hens! They must have lived in the forest all these years. And who has shown them the way over the stream? I have.'), 5); return; }
-  o.think(ripe ? o.by('Something is ripe in the garden!', 'I can smell it from here: something is ripe in the garden.') : f.rows.some((r) => r.crop && r.wet > 0.4) ? o.by('It has rained. The plants like that!', 'It has rained. Everything shines, and somebody has watered my garden for me.') : o.by('A new day!', 'Two weeks of sun and wind. What has grown, and who has come?'), 4);
+  o.think(ripe ? o.by('Something is ripe in the garden!', 'I can smell it from here: something is ripe in the garden.') : f.rows.some((r) => r.crop && r.wet > 0.4) ? o.by('It has rained. The plants like that!', 'It has rained. Everything shines, and somebody has watered my garden for me.') : o.by('A new day!', `${over ? 'Two weeks' : 'Some days'} of sun and wind. What has grown, and who has come?`), 4);
 }

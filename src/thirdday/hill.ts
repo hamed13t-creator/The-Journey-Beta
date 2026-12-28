@@ -13,8 +13,6 @@ import { brokenBoat } from './broken';
 import { CORNERS, InkShip, quarters, type Corner } from './inkship';
 import { NEEDS } from './mending';
 import { mended } from './shore';
-import { samy } from './voyage';
-import { did } from '../story/tale';
 
 /** Where the boat lies on the sand, and the way from there up to the columns. */
 const BERTH = { x: 66.6, z: -146.1 }, SHORE: Spot2 = { x: 63.4, z: -140.6 };
@@ -30,7 +28,7 @@ const TO_SUN = new THREE.Vector3(...LATE.from).normalize(), BIG = 1.5, CHAIN = 1
 export const BROKEN = { x: 84.4, z: -160.2 };
 /** The boat in the small bay: her bow is on the sand, and a rope holds her at an old post. */
 export function moored(o: Outside): { bow: THREE.Vector3; post: THREE.Vector3; rope: Rope } {
-  const { isle } = o, boat = mended(!!NEEDS[o.ctx.tale().boat].hole).furl(), rope = new Rope(18, 0.024), post = isle.wreck.post; o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); const half = brokenBoat(); half.position.set(BROKEN.x, Math.max(0, isle.ground.land(BROKEN.x, BROKEN.z)) + 0.35, BROKEN.z); half.rotation.set(-0.12, 2.2, 0.75, 'YXZ'); half.scale.setScalar(0.85); isle.scene.add(boat.obj, rope.mesh, half); if (did(o.ctx.tale(), 'home')) { const f = samy(); boat.obj.updateMatrixWorld(); f.at.copy(boat.obj.localToWorld(new THREE.Vector3(0, 0.06, 0.1))); f.heading = boat.obj.rotation.y; isle.scene.add(f.obj); const was = o.onTick; o.onTick = (dt) => { was(dt); f.update(dt, o.hud.stage.time); }; } isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
+  const { isle } = o, boat = mended(!!NEEDS[o.ctx.tale().boat].hole).furl(), rope = new Rope(18, 0.024), post = isle.wreck.post; o.berth.group.visible = false; boat.obj.position.set(BERTH.x, 0.14, BERTH.z); boat.obj.rotation.set(-0.05, 0.12, 0.05, 'YXZ'); boat.settle(); const half = brokenBoat(); half.position.set(BROKEN.x, Math.max(0, isle.ground.land(BROKEN.x, BROKEN.z)) + 0.35, BROKEN.z); half.rotation.set(-0.12, 2.2, 0.75, 'YXZ'); half.scale.setScalar(0.85); isle.scene.add(boat.obj, rope.mesh, half); isle.ground.addWall({ x: BERTH.x, z: BERTH.z, w: 1.7, d: 4.9, turn: 0.12, y: -2, y1: 1.2 }); boat.obj.updateMatrixWorld();
   return { bow: boat.obj.localToWorld(new THREE.Vector3(0, 0.72, 2.3)), post, rope };
 }
 /** Links of steel from the beam down to the ball, and the hook on which they hang. */

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { h } from '../game/dom';
 import { hear } from '../stage/sound';
-import { carries, did, note, THINGS, type Fact } from '../story/tale';
+import { carries, did, note, THINGS, type BoatIs, type Fact } from '../story/tale';
 import type { Doable, HousePlay } from './houseplay';
 import { NAIL } from './inside';
 import { call, RADIO } from './indoors';
@@ -13,13 +13,16 @@ import { byMorning, drip, holdsAllNight, pot, say as amount, type DripId, type P
 import { placeName } from './doings';
 import { lay } from '../stage/walk';
 
+/** Why nobody can sail home today. */
+const HOLE: [string, string] = ['The boat has a hole! First the key, then the boat.', 'The boat has a hole, Grandma. First the key, then the boat.'];
+const BOAT: Record<BoatIs, [string, string]> = { safe: ['Not without your books!', 'Not without your books.'], pier: HOLE, leak: HOLE, turned: ['The boat lies on its back! First the key, then the boat.', 'The boat lies on its back in the sand, Grandma. First the key, then the boat.'], sunk: ['The boat is under water! First the key, then the boat.', 'The boat lies on the ground of the bay, Grandma. First the key, then the boat.'] };
 /** What is found where a thing should be: words for small players, and for the others. */
 const LINE: Record<ListId, [string, string]> = {
   recipes: ['No recipe book! Only a stick of cinnamon.', 'Her recipe book always stood here, between the jars. Now there is a gap, and a stick of cinnamon.'],
   plants: ['Not here. Only a dry leaf.', 'Her plant notebook lay up here every summer. One dry leaf is all that it left behind.'],
   engine: ['Not here. Only a pencil.', "Grandpa's pencil. And beside it the wood is a bit paler, just as big as a book."],
   photos: ['No photos! Only a button.', 'A button. The album always lay on this chest, and now it does not.'],
-  box: ['No iron box! Only scratches.', 'Fresh scratches on old boards. Something heavy stood here, and somebody pulled it away.'],
+  box: ['No iron box! Only old scratches.', 'Scratches on the boards, grey with age. Something heavy stood here, and somebody pulled it away. A long time ago.'],
 };
 /** Things that nobody asks for, for those who look around. */
 export function curious(p: HousePlay): Doable[] {
@@ -33,7 +36,7 @@ export async function seeIt(p: HousePlay, id: string): Promise<void> {
   else if (what === 'drawing') { await openDrawing(p.hud.el); tick('drawing'); await p.say('hero', p.by('I drew that! I was six.', 'I drew that. I was six, and I drew everything that did not run away. Grandpa said it was the best fishing morning of his life. Mostly because of the boot.')); }
   else if (what === 'nail') { s.look({ x: NAIL.x, y: 1.9, z: NAIL.z, dist: 3.3, pitch: 0.3, yaw: 0.5 }, 1.8); await p.wait(1.2); await p.say('hero', p.by('What hung here?', "What hung here? ... I know this. Why don't I know this?")); }
   else if (what === 'clock') { tick('clock'); await p.say('hero', p.by('Real silver! And nobody took it?', 'Real silver. What kind of thief leaves the silver and opens the books?')); }
-  else { s.hero.hold('pick'); await p.wait(0.5); hear.star(3); tick('marble'); await p.say('hero', p.by("Samy's blue marble!", "Samy's blue marble. It waited eleven years under a bed. He will not believe it.")); }
+  else { s.hero.hold('pick'); await p.wait(0.5); hear.star(3); tick('marble'); await p.say('hero', p.by("Samy's blue marble!", "Samy's blue marble. It waited twelve years under a bed. He will not believe it.")); }
   s.hero.hold(null); p.hud.mentor.hide(); s.look(null);
 }
 
@@ -94,15 +97,17 @@ export async function playMorning(p: HousePlay): Promise<void> {
   }
   async function radio() {
     await call(p, async () => {
-      await p.say('mira', 'There you are! Are you well? Are you dry? Did you eat?'); await p.say('hero', p.by('Yes! But somebody was here. The books are gone.', `Yes, ${bad ? 'not very' : 'nearly'}, and ${n.cups ? 'lentils' : n.eaten ? 'bread' : 'no'}. Grandma, somebody has been here. The lock is broken, and the books are gone.`)); await p.wait(1.2);
-      await p.say('tamo', p.by('Are you alone now, Captain? Look around!', 'Are you alone now, Captain? Look around you before you answer.')); await p.say('hero', p.by('Only me and the dog.', 'Just me and the dog. It was some time ago, there is dust on the footprints.')); await p.say('tamo', 'Good. Now listen. Did they get into the basement?'); await p.say('hero', 'What basement?');
+      await p.say('mira', 'There you are! Are you well? Are you dry? Did you eat?'); await p.say('hero', n.cups ? 'Lentils. I cooked them myself.' : 'Bread and cheese.');
+      await p.say('hero', p.by('Grandma, somebody was here! The door was forced, and nothing from your list is left.', "Grandma, somebody has been here. The door was forced, and I couldn't find a single thing from your list.")); await p.wait(1.2);
+      await p.say('tamo', p.by('Are you alone now, Captain? Look around!', 'Are you alone now, Captain? Look around you before you answer.')); await p.say('hero', p.by('Only me and the dog. It was yesterday! But there was no other boat in the bay.', 'Just me and the dog. It was yesterday. The broken wood is still pale, and the chalk comes off on my finger. But there was no other boat in the bay.')); await p.say('tamo', '... Did they get into the basement?'); await p.say('hero', 'What basement?');
     }); asked = true;
   }
   /** Nobody has found it, and that is the best news of the morning. */
   async function answer() {
     await call(p, async () => {
       await p.say('hero', p.by('This house has no basement!', 'I have looked everywhere. This house has no basement.')); p.hud.word('pffffff', p.over(s.hero.at, 1.9), { big: true }); await p.wait(0.8); await p.say('mira', 'Oh, thank heaven.'); await p.say('hero', 'So there is one!');
-      await p.say('tamo', p.by('Yes! The second key is in my tower. Not a word more on the radio!', "Of course there is one. If you can't find it, the thief couldn't either. The second key is in my tower, in the cabinet with the electricity. And no more about it on the radio. Everybody with a radio can hear us."));
+      await p.say('tamo', p.by('Yes! The key is where the ships looked for me at night. Not a word more on the radio!', "If you can't find it, the thief couldn't either. The key is where the ships used to look for me at night. And no more on the radio. Everybody with a radio can hear us."));
+      await p.say('hero', p.by('The lighthouse!', `(quietly, to ${dog}) The lighthouse.`)); await p.say('mira', 'And then come home.'); await p.say('hero', p.by(...BOAT[p.ctx.tale().boat]));
       await p.say('mira', p.by('We will call every evening. Call us if you are afraid!', 'We will call every evening. If anything frightens you, you call us first. Promise.')); await p.say('hero', 'I promise.');
     }); asked = false; m = { ...m, called: true }; save(); p.needs.classList.remove('come');
   }

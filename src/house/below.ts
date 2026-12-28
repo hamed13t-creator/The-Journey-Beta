@@ -41,7 +41,7 @@ export async function theWoodBox(ctx: HouseCtx, onOpen: (p: HousePlay) => void, 
   p.free(true); await over; p.free(false);
   s.look({ x: HATCH.x + 0.3, y: 0.2, z: HATCH.z, dist: 3.7, pitch: 0.85 }, 2); await p.wait(0.4); await goDown(p, false, true);
   s.hero.put(...AT_HATCH, Math.PI / 2); s.dog.put(HATCH.x + 1.3, HATCH.z - 0.8, 0); s.look(null); s.cut(); void p.hud.dim(false, 800); await p.wait(1);
-  await p.say('hero', p.by('First the lamp. Then we look what is behind the door!', `The books are found, ${dog}, and I could go home. But Grandma wrote: do it again, for the whole island. And there is a box with old bulbs in my bag.`)); p.hud.mentor.hide(); await p.hud.dim(true, 700); p.end();
+  await p.say('hero', p.by('First the lamp. Then we look what is behind the door!', `The books are found, ${dog}, and I could go home. But Grandma wrote: do it again, for the whole island. And now I have a box of old bulbs.`)); p.hud.mentor.hide(); await p.hud.dim(true, 700); p.end();
 
   async function candle() {
     hints++; s.hero.hold('carry'); for (const [x, z] of [[-1.2, 1.2], [-2.6, 1.3], [-3.3, 0.9]] as const) { await s.walk(x, z); s.steam.puff(new THREE.Vector3(x - 0.2, 1, z), 0.02, 0.2, 0.08); await p.wait(0.3); } s.hero.face(W.x, W.z); hear.breath(false); p.hud.word('fffff', p.over(s.hero.at, 1.4), { cold: true, ms: 1400 }); await p.wait(1.2); s.hero.hold(null);

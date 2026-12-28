@@ -3,7 +3,7 @@ import type { First, Tale } from '../story/tale';
 
 export const TOWER = ['way', 'hole', 'boards', 'stairs', 'top'] as const, REST = ['dream', 'prints', 'below'] as const, SECOND = ['water', 'bulb', 'wires', 'star'] as const, THIRD = ['mend', 'voyage', 'columns', 'ship', 'rock', 'camp', 'home'] as const;
 export type FirstPart = (typeof TOWER)[number] | (typeof REST)[number] | 'roof' | 'night'; export type SecondPart = (typeof SECOND)[number]; export type ThirdPart = (typeof THIRD)[number]; export type Part = FirstPart | SecondPart | ThirdPart;
-/** All parts in the order in which this player lives them: the roof comes before the tower, on the same evening, or only when it has rained into the bed. */
+/** All parts in the order in which this player lives them: the roof comes before the tower, or on the same evening before the rain. (`tower`: only in older saves, where it rained into the bed first.) */
 export function order(first: First): Part[] {
   const days: FirstPart[] = first === 'roof' ? ['roof', ...TOWER, 'night', ...REST] : first === 'both' ? [...TOWER, 'roof', 'night', ...REST] : [...TOWER, 'night', ...REST, 'roof'];
   return [...days, ...SECOND, ...THIRD];

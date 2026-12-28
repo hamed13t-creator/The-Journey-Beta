@@ -119,7 +119,7 @@ export async function playNight(p: HousePlay): Promise<void> {
     if (bad) {                                                     // it lies there now, and the hero feels why it cannot stay
       s.bedAt(at); hear.thud(); n.left = [at.x, at.z]; save(); if (bad === 'wet') p.ctx.noticed('logic', false); await s.walk(at.x, at.z); s.lieDown(); await p.wait(1.5);
       if (bad === 'wet') { hear.drop('wood'); p.hud.word('PLOC', p.over(s.hero.at, 1.75), { cold: true }); await p.say('hero', p.by('A drop on my nose! Not here.', 'I lie down, and a drop lands on my nose. Not here.')); }
-      else { hear.whine(); await p.say('hero', n.fire ? p.by('Brrr! Too far from the fire.', 'I can see my own breath here. Closer to the stove.') : p.by('Brrr! Cold here. Near the stove is better.', 'It is cold here. The only warm place will be near the stove.')); }
+      else { hear.whine(); await p.say('hero', n.fire ? p.by('Brrr! Too far from the fire.', 'The wind comes in through every crack here. Closer to the stove.') : p.by('Brrr! Cold here. Near the stove is better.', 'It is cold here. The only warm place will be near the stove.')); }
       s.getUp(); p.hud.mentor.hide(); return;
     }
     s.bedAt(at); hear.thud(); n.bed = [at.x, at.z]; colder(); p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();

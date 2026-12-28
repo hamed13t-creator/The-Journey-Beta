@@ -15,7 +15,7 @@ import { HARBOUR, PICTURES, type Picture } from './pictures';
 export { packing } from './packing';
 
 export interface FavourCtx { host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; tale: () => Tale; tell: (t: Partial<Tale>) => void }
-interface Beat { who: Who | null; text: [string, string]; /** What is said when no lantern was packed. */ dark?: [string, string]; at: string; shout?: boolean; list?: boolean; word?: string; /** The player says it. The second button asks first, and gets no answer. */ choice?: [go: string, ask?: string]; sound?: () => void }
+interface Beat { who: Who; text: [string, string]; /** What is said when no lantern was packed. */ dark?: [string, string]; at: string; shout?: boolean; list?: boolean; word?: string; /** The player says it. The second button asks first, and gets no answer. */ choice?: [go: string, ask?: string]; sound?: () => void }
 const LISTED: [string, string][] = [['🌿', "Amira's plant notebook"], ['⚙️', "Adam's engineering book"], ['🖼️', 'The photo album'], ['📒', 'The recipe book'], ['🔒', 'The iron box']];
 /** The words, picture by picture ({dog} is the name of the dog). `at` says where the bubble hangs. */
 const PAGE: Beat[][] = [
@@ -30,13 +30,6 @@ const PAGE: Beat[][] = [
 const PIER: Beat[][] = [
   [{ who: 'cousin', at: 'tl', text: ['It howls at night.', 'It howls at night. Everybody said it was the wind.'], sound: () => hear.bark(1) }, { who: 'cousin', at: 'tl', text: ['The wind does not keep time. This did. I counted.', 'But the wind does not keep time. This did. I counted.'] }, { who: 'hero', at: 'tl', text: ['Come with us, and show me!', 'Come with us, then, and show me.'] }],
   [{ who: 'cousin', at: 'bl', text: ['... My lantern is in your bag! Keep it. And bring my marble back!', '... That is my lantern in your bag. I saw it. Keep it. And bring my marble back, if you find it.'], dark: ['... No lantern? Brave! And bring my marble back!', '... No lantern in that bag? You are braver than you look. Bring my marble back, if you find it in the dark.'] }],
-];
-
-/** The table at home, for whoever sails south; and the harbour on the next morning. */
-const HOME: Beat[][] = [
-  [{ who: 'hero', at: 'tl', text: ['The wave, the window, the four steps, the light!', 'And then the great wave, and the window, and four steps that nobody had told me about.'] }, { who: 'mira', at: 'tl', text: ['And you ate enough?', 'And did you eat enough?'] }, { who: 'tamo', at: 'tl', text: ['Good stories. And the other side?', 'Good stories. The house, the tower, the forest. And the other side?'] }, { who: 'hero', at: 'tl', text: ['Which other side?', 'Which other side?'] }, { who: 'tamo', at: 'tl', text: ['Hm. More soup?', 'Hm. More soup?'] }],
-  [{ who: null, at: 'bc', text: ['Far away over the black sea a light turns.', 'Far away over the black sea a light turns, and comes back, and turns.'] }, { who: 'hero', at: 'tl', text: ['You never asked why I did not go there!', "... You never asked me to go there. You only never asked why I didn't."] }],
-  [{ who: 'cousin', at: 'bl', text: ['If you laugh, I get out.', 'If you laugh, I get out.'] }, { who: 'hero', at: 'bl', text: ['I am not laughing.', 'I am not laughing.'], sound: () => hear.bark(1) }, { who: 'cousin', at: 'bl', text: ['This is not fear. This is statistics.', 'This is not fear. This is statistics.'] }],
 ];
 
 export class Favour {
@@ -65,7 +58,7 @@ export class Favour {
       for (const b of this.page[i]) {
         if (b.choice) { go.hidden = true; await this.choose(box, b.choice); go.hidden = false; }
         box.querySelectorAll('.says').forEach((x) => x.classList.add('old')); if (b.list) box.append(h('ul.comic-list', ...LISTED.map(([e, t], k) => h('li', { style: { animationDelay: `${k * 0.28}s` } }, h('span', e), t))));
-        const text = say(b); box.append(h(`div.says.${b.at}${b.shout ? '.shout' : ''}${b.who ? '' : '.told'}`, text)); b.sound?.(); if (b.word) box.append(h('div.comic-word', b.word)); if (b.who) this.mentor.speak(text, b.who); else this.mentor.hush();
+        const text = say(b); box.append(h(`div.says.${b.at}${b.shout ? '.shout' : ''}`, text)); b.sound?.(); if (b.word) box.append(h('div.comic-word', b.word)); this.mentor.speak(text, b.who);
         await this.tap();
       }
       if (i < this.page.length - 1) { this.now = null; pic.dispose(); this.open.splice(this.open.indexOf(pic), 1); }
@@ -76,4 +69,3 @@ export class Favour {
 /** `onOpen` gets the running page, so that the game can close it early. */
 export async function favour(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx); onOpen(f); await f.play(); f.end(); }
 export async function harbour(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx, PIER, HARBOUR); onOpen(f); await f.play(); f.end(); }
-export async function homeVisit(ctx: FavourCtx, onOpen: (f: Favour) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const f = new Favour(ctx, HOME, [PICTURES[0], PICTURES[3], HARBOUR[0]]); onOpen(f); await f.play(); f.end(); }
