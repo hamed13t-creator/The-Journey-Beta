@@ -6,18 +6,18 @@ import { choose, holdUntil, type Gauge } from '../../stage/hands';
 import type { Doable } from '../../stage/play';
 import { hear } from '../../stage/sound';
 import { climb, follow, slip, type TowerPlay } from './climb';
-import { AT, FLOORS, LAST, STAIR, at, spot } from './plan';
+import { AT, FLOORS, LAST, STAIR, STEPS, at, spot } from './plan';
 import { GAP, GOOD, POSTS, RISES, builds, feels, fitsNext, split } from './rules';
 
 /** Through the door for the first time: so high, and it howls. */
 export async function comeIn(p: TowerPlay): Promise<void> {
   const s = p.set, { mentor } = p.hud, dog = p.ctx.dog;
   s.stand(0, 340, 1.35, 2.9); s.look({ x: 0, y: 6.6, z: 0, dist: 11, yaw: 0.35, pitch: -0.12, tall: { dist: 10 } }, 9); s.cut(); p.hud.air.set({ wind: 0.6, birds: 0.25 }); void p.hud.dim(false, 900); await p.wait(0.5); s.look({ x: 0, y: 1.5, z: 0, dist: 8.2, yaw: 0.12, pitch: 0.12, tall: { dist: 6.6 } }, 0.75); await p.wait(1.6); hear.howl(0.8); p.hud.word('WHOOOOO', new THREE.Vector3(-1.2, 4.3, -1), { big: true, cold: true, ms: 2600 }); await p.wait(2.0); hear.whine();
-  await p.say('hero', p.by(`So high! Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${RISES} more to the lamp. It is quiet in here. If anything howls on this island, it does not live here. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
+  await p.say('hero', p.by(`So high! Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${STEPS[1]} more to the lamp. It is quiet in here. If anything howls on this island, it does not live here. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
 }
 /** Up to the last good step, and one further: the wood is rotten. The hero takes the step that fell down to the workshop. */
 export async function hole(p: TowerPlay): Promise<void> {
-  const s = p.set, { mentor } = p.hud, foot = spot(STAIR.from, STAIR.r), door = spot(300, 1.45), up = () => new THREE.Vector3(LAST.x, s.hero.at.y + 1.7, LAST.z); s.boards.visible = false; s.weaken(); await comeIn(p);
+  const s = p.set, { mentor } = p.hud, foot = spot(STAIR.from, STAIR.r), door: [number, number] = [0, 1.75], up = () => new THREE.Vector3(LAST.x, s.hero.at.y + 1.7, LAST.z); s.boards.visible = false; s.weaken(); await comeIn(p);
   const one = async (d: Doable, help: ReturnType<TowerPlay['help']>) => { let go: () => void = () => {}; const done = new Promise<void>((r) => { go = r; }); p.list = () => [{ ...d, next: true }]; p.help = () => help; p.act = async () => { go(); }; p.free(true); await done; p.begin(); };
   await one({ id: 'stairs', icon: '⬆️', label: 'Climb the stairs', x: foot[0], y: 1, z: foot[1], stand: foot }, { x: foot[0], z: foot[1], think: p.by('Up the stairs!', 'The lamp is up there. So up.'), radio: 'Always one hand on the wall, dear.' });
   s.step(0, 0); s.foldLanding(true); follow(p, 2); await climb(p, GOOD); s.look({ x: -0.95, y: 3, z: -1, dist: 4.9, yaw: 0.16, pitch: 0.12, low: 0.35, tall: { dist: 3.9, x: -0.95 } }, 1.6); await p.wait(0.8); hear.creak(1);

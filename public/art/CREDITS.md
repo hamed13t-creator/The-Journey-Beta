@@ -1,9 +1,10 @@
 Nature models and leaf textures: "Stylized Nature MegaKit" by Quaternius (quaternius.com), CC0 1.0.
 People: "Universal Base Characters", "Modular Character Outfits - Fantasy" and "Universal Animation Library" by Quaternius, CC0 1.0.
 Dog, donkey and ox: "Ultimate Animated Animals" by Quaternius, CC0 1.0. Hen, goat and cat: made with Higgsfield.
-Walls, roofs, windows, furniture and tools of the old house and the tower, and their textures: "Medieval Village MegaKit" by Quaternius, CC0 1.0.
+Walls, roofs, windows, furniture and tools of the old house and the tower: "Medieval Village MegaKit" by Quaternius, CC0 1.0.
 Letterings: Bangers and Caveat, SIL Open Font License 1.1 (texts in public/fonts).
 Packed for phones with scripts/art/build-village.mjs, scripts/art/build-nature.mjs, scripts/art/build-adults.mjs and scripts/art/build-animals.mjs.
 The island (island-heights.bin, island-ground.webp, island-plants.json): its heights, the painted ground and the places of trees and rocks were made for this game.
 The pictures behind the menu (menu-wide.webp, menu-tall.webp): taken inside the game, with a little light added.
 The books, crockery and other small things in the house (house.bin, house.webp, house-dust.webp): made for this game in Blender.
+The surfaces of stone, plaster, limewash, bricks, wood, rock and tiles (v-*.webp), the workshop (workshop.bin) and the lighthouse (lighthouse.bin): made for this game with scripts/art/surfaces.py and, in Blender, scripts/art/workshop.py and scripts/art/lighthouse.py.

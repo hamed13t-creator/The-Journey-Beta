@@ -5,18 +5,18 @@ import { hear } from '../../stage/sound';
 import type { Place } from '../../stage/place';
 import { TURNS } from './beams';
 import { follow, type TowerPlay } from './climb';
-import { FLOORS, STAIR, TOP, at, spot } from './plan';
-import { RISES, tone } from './rules';
+import { FLOORS, STAIR, STEPS, TOP, at, spot } from './plan';
+import { tone } from './rules';
 import { FAR_WAY, Shaft } from './shaft';
 
-const DOOR: [number, number] = spot(300, 1.45), FOOT = spot(STAIR.from, STAIR.r), HEAD = spot(TOP + 8, STAIR.r), RAIL: [number, number] = [-0.35, 2.6], STEPS_A_SECOND = 3.2;
+const DOOR: [number, number] = [0, 1.75], FOOT = spot(STAIR.from, STAIR.r), HEAD = spot(TOP + 8, STAIR.r), RAIL: [number, number] = [-0.35, 2.6], PACE = [3.4, 5.5];
 /** The three bottles on the trunk: how much air each one has. */
 const AIR = [0.5, 0.28, 1], SONG = ['huuuu', 'hiiii', 'HOOOOO'];
 
 /** `fresh` = the lamp burns with the bulb of the second day. */
 export async function visitTower(ctx: PlayCtx, onOpen: (p: Play<Place>) => void, fresh = false): Promise<void> {
   const s = new Shaft(ctx.look), p: TowerPlay = new Play(ctx, s, 'wood'), { mentor } = p.hud; onOpen(p); await p.hud.dim(true, 0);
-  s.finished(fresh); s.watched = true; s.stand(0, 300, 1.45, 2.4); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
+  s.finished(fresh); s.watched = true; s.stand(0, 0, 1.6, Math.PI); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
   let leave: () => void = () => {}, blown = 0, night = false; const over = new Promise<void>((r) => { leave = r; });
   const sign = (id: string, icon: string, label: string, [x, z]: [number, number], y = 1, next = false): Doable => ({ id, icon, label, x, y: FLOORS[s.level] + y, z, stand: [x, z], next }), down = () => sign('down', '⬇️', 'Go down', HEAD), up = () => sign('up', '⬆️', s.level ? 'Climb to the lamp' : 'Climb the stairs', FOOT, 1, true);
   p.list = () => {
@@ -37,8 +37,8 @@ export async function visitTower(ctx: PlayCtx, onOpen: (p: Play<Place>) => void,
 
   /** One storey up or down the stairs, with the camera. */
   async function travel(storey: number, way: 1 | -1) {
-    s.step(storey, way > 0 ? 0 : RISES, way < 0); s.foldLanding(storey === 0); let t = p.clock; const q = s.climbing!;
-    while (way > 0 ? q.u < RISES : q.u > 0) { await p.wait(1 / 60); s.climb((p.clock - t) * STEPS_A_SECOND * way); t = p.clock; follow(p, 1.8); }
+    const all = STEPS[storey]; s.step(storey, way > 0 ? 0 : all, way < 0); s.foldLanding(storey === 0); let t = p.clock; const q = s.climbing!;
+    while (way > 0 ? q.u < all : q.u > 0) { await p.wait(1 / 60); s.climb((p.clock - t) * PACE[storey] * way); t = p.clock; follow(p, 1.8); }
     s.foldLanding(false); if (way > 0) s.stand(storey + 1, TOP + 8, STAIR.r, 0); else s.stand(storey, STAIR.from - 8, STAIR.r, 0); s.look(null);
   }
 }

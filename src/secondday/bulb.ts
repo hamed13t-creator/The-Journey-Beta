@@ -6,7 +6,7 @@ import type { Mentor } from '../island/mentor';
 import { sfx } from '../island/sfx';
 import type { TowerPlay } from '../repairs/tower/climb';
 import { GLASS_ROOM, SWITCH, cleanGlass } from '../repairs/tower/handwork';
-import { FLOORS, STAIR, TOP, spot } from '../repairs/tower/plan';
+import { FLOORS, STAIR, TOP, at, spot } from '../repairs/tower/plan';
 import { PER_NIGHT } from '../repairs/tower/rules';
 import type { Shaft } from '../repairs/tower/shaft';
 import { holdUntil } from '../stage/hands';
@@ -33,11 +33,11 @@ function pick(m: Mentor, text: string, list: Bulb[], gone: Set<string>): Promise
 
 export async function newBulb(ctx: PlayCtx, onOpen: Open): Promise<void> {
   const { s, p } = await lampRoom(ctx, onOpen, false), { mentor } = p.hud, dog = ctx.dog, up = new THREE.Vector3(0, Y + 2, 0);
-  const card = h('div.sc-later', p.by('🪣 Up the hill!', '🪣 Up the hill, up 32 steps, and still almost full')); p.hud.el.append(card); for (let i = 0; i < 6; i++) { hear.step('wood'); await p.wait(0.3); } card.remove(); void p.hud.dim(false, 900); await s.walk(-0.62, 1.25, [0, 0]);
+  const card = h('div.sc-later', p.by('🪣 Up the hill!', '🪣 Up the hill, up 64 steps, and still almost full')); p.hud.el.append(card); for (let i = 0; i < 6; i++) { hear.step('wood'); await p.wait(0.3); } card.remove(); void p.hud.dim(false, 900); await s.walk(-0.62, 1.25, [0, 0]);
   await p.say('hero', p.by('So dirty! And there is a panel for the sun.', `Salt and seagulls on every window, and on the panel out there too. No sun goes in, no light comes out. And somewhere in here is the reason why it says click.`)); mentor.hide(); s.look(ROOMY, 1.4);
 
   /* ---- three things to do, in any order; the switch goes off before anybody touches the lamp ---- */
-  const [px, pz] = spot(68, 2.98), [ix, iz] = spot(64, 2.5); let panel = false, off = false, bulb = false;
+  const [px, pz] = at('panel'), [ix, iz] = spot(64, 3.05); let panel = false, off = false, bulb = false;
   await cleanGlass(p, {
     shot: ROOMY,
     list: () => [...(panel ? [] : [{ id: 'panel', icon: '☀️', label: 'Wash the panel', x: px, y: Y + 1.35, z: pz, stand: [ix, iz] as [number, number], next: true }]), ...(off || bulb ? [] : [{ id: 'main', icon: '🔌', label: 'Turn the switch off', ...SWITCH }]), ...(bulb ? [] : [{ id: 'bulb', icon: '💡', label: 'Change the bulb', x: 0, y: Y + 1.9, z: 0, stand: [0.1, 0.82] as [number, number], next: true }])],

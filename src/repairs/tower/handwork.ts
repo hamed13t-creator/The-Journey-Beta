@@ -13,7 +13,7 @@ import { Board, Nights } from './wires';
 
 const Y = FLOORS[2], [BX, BZ] = at('battery');
 export const SWITCH = { x: BX * 1.12 + 0.05, y: Y + 1.5, z: BZ * 1.12, stand: [BX * 0.72, BZ * 0.72 + 0.32] as [number, number] };
-export const GLASS_ROOM = { x: 0, y: Y + 1.25, z: 0, dist: 7.4, yaw: 0.12, pitch: 0.12, tall: { dist: 5.9 } };
+export const GLASS_ROOM = { x: 0, y: Y + 1.25, z: 0, dist: 7.4, yaw: 0.12, pitch: 0.18, tall: { dist: 5.9 } };
 export const BOARD = { x: BX - 0.25, y: Y + 1.4, z: BZ + 0.2, dist: 3.35, yaw: -0.42, pitch: 0.1, low: 0.4, tall: { dist: 2.3, y: Y + 0.75 } };
 
 /** The player lays wires until the electricity finds its way home. `beside` puts something next to the board. */

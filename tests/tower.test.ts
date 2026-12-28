@@ -46,7 +46,7 @@ describe('the battery', () => {
 it('goes on at the chapter that was saved', () => { expect([undefined, 'x', -3, 1.7, 9, NaN].map(T.cleanChapter)).toEqual([0, 0, 0, 1, 3, 0]); });
 describe('the inside of the tower', () => {
   it('has room for a hero wherever the play puts them down', () => {
-    const none = { boards: true }; for (const [floor, x, z] of [[0, ...spot(340, 1.35)], [0, ...spot(300, 1.45)], [1, ...spot(TOP + 8, STAIR.r)], [1, ...spot(AT.coat[0] - 14, 1.55)], [1, ...spot(STAIR.from - 8, STAIR.r)], [2, ...spot(TOP + 8, STAIR.r)], [2, ...spot(350, 1.4)]] as const) {
+    const none = { boards: true }; for (const [floor, x, z] of [[0, ...spot(340, 1.35)], [0, 0, 1.75], [1, ...spot(TOP + 8, STAIR.r)], [1, ...spot(AT.coat[0] - 14, 1.55)], [1, ...spot(STAIR.from - 8, STAIR.r)], [2, ...spot(TOP + 8, STAIR.r)], [2, ...spot(350, 1.4)]] as const) {
       const wall = solids(floor, none), at = nearFree(x, z, wall); expect(free(...at, wall), `floor ${floor}`).toBe(true); expect(Math.hypot(at[0] - x, at[1] - z), `floor ${floor}`).toBeLessThan(0.75);
       for (const way of [[-1.2, 1], [0.3, 1.3]] as const) expect(route(at, [...way], wall, { w: 3.2, d: 3.2 }), `floor ${floor}, from ${at}`).not.toBeNull();
     }

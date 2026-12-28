@@ -5,14 +5,16 @@ import { oldHouse } from '../island/homestead';
 import { BOX, M, add } from '../island/kit';
 import { ease } from '../stage/stage';
 import { Mason } from '../stage/mason';
+import { zone } from '../stage/zone';
+import { windowShutters } from '../repairs/workshop/shed';
 import { partOf, type Stuff } from '../stage/village';
 import { buildLighthouse, type Lighthouse } from './lighthouse';
 import type { Ground } from './ground';
 import { HOUSE_AT, LIGHTHOUSE_AT, PIER } from './places';
 
 const DARK = { grain: 'dark' } as const, at = (x: number, y: number, z: number, turn = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
-/** In open daylight the painted kit is too red: roofs, boards and walls that the sun has bleached. */
-const BLEACH: Record<string, [number, number, number]> = { tiles: [0.92, 1.25, 1.25], wood: [1, 1.14, 1.2], plaster: [1.1, 1.18, 1.32], stone: [1.15, 1.18, 1.25] } satisfies Partial<Record<Stuff, [number, number, number]>>;
+/** Boards and walls that the sun has bleached. */
+const BLEACH: Record<string, [number, number, number]> = { wood: [1.12, 1.12, 1.12], plaster: [1.1, 1.14, 1.22], stone: [1.12, 1.12, 1.14] } satisfies Partial<Record<Stuff, [number, number, number]>>;
 
 /** The lock of the house door: it hangs on one screw, and the wood behind it is pale where it broke. */
 function brokenLock(): THREE.Group {
@@ -26,7 +28,7 @@ export class Buildings {
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
   constructor(private g: Ground, levels: number[], o: { dry: boolean; lit: boolean }) {
-    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(m, levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m);
+    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m);
     m.frame(null); this.group.add(m.build()); this.light.shine(o.lit); this.lit = o.lit;
     this.group.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) k.material = this.bleach(k.name, k.material as THREE.Material); });
   }
@@ -48,11 +50,10 @@ export class Buildings {
     const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); this.door.add(brokenLock()); h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
     this.solid(x, z, 10.3, 8.3, y - 2, y + 4); this.solid(x - 1.6, z + 4.45, 1.3, 0.7, y - 1, y + 0.5);
   }
-  private workshop(m: Mason, y: number) {
-    const x = -62, z = 42; m.frame(at(x, y, z)); for (const a of [-3.4, 0, 3.4]) for (const b of [-2.4, 2.4]) m.block('wood', a, -0.3, b, 0.22, 3, 0.22, DARK);
-    for (let i = 0; i < 24; i++) { m.box('wood', -3.4 + i * 0.283, 0, -2.45, -3.4 + i * 0.283 + 0.27, 2.55, -2.38); if (i < 17) for (const a of [-3.45, 3.38]) m.box('wood', a, 0, -2.4 + i * 0.283, a + 0.07, 2.55, -2.4 + i * 0.283 + 0.27); }
-    m.part('roof', 0, 2.55, 0, 0, [0.66, 0.42, 0.6]); m.box('wood', -1.4, 0.75, -2, 1.6, 0.84, -1.2, DARK); for (const a of [-1.3, 1.5]) for (const b of [-1.95, -1.25]) m.block('wood', a, 0, b, 0.1, 0.75, 0.1, DARK); m.part('crate', 2.5, 0, -1.4, 0.3, 0.8); m.part('crate', -2.6, 0, 1, 1.1, 0.7);
-    this.solid(x, z - 2.4, 7, 0.3, y - 1, y + 3); for (const s of [-1, 1]) this.solid(x + s * 3.4, z, 0.3, 5, y - 1, y + 3); this.solid(x, z - 1.6, 3, 0.9, y - 1, y + 1);
+  /** The same building as the room in which the player works (repairs/workshop/shed.ts), with its floor a step above the grass. */
+  private workshop(y: number) {
+    const x = -62, z = 42, w = zone('workshop'), f = y + 0.07; w.position.set(x, f, z); w.add(...windowShutters()); this.group.add(w); this.g.addDeck({ x, z: z + 0.25, w: 6.9, d: 5.4, y: f, turn: 0 });
+    for (const [a, b, c, d, h] of [[0, -2.6, 7.2, 0.4, 3], [-3.45, 0, 0.4, 5.2, 3], [3.45, 0, 0.4, 5.2, 3], [-2.85, 2.55, 1.2, 0.3, 3], [2.85, 2.55, 1.2, 0.3, 3], [0, 0.35, 3.2, 0.75, 1], [2.65, -1.5, 0.9, 0.7, 0.6], [2.85, 0.62, 0.55, 0.55, 2.4], [-2.95, 0.4, 0.6, 0.9, 2], [-3.45, 2.95, 2.1, 0.25, 2.4], [3.4, 2.8, 2.1, 0.25, 2.4], [3.9, -0.5, 0.7, 3.2, 1.1], [-3.78, 2.45, 0.6, 0.6, 1], [4.62, 3.55, 0.7, 1.3, 0.8]]) this.solid(x + a, z + b, c, d, y - 1, f + h);
   }
   /** A ring of stones under a little roof. */
   private well(m: Mason, y: number) {
