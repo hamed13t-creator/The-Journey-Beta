@@ -62,7 +62,6 @@ export function fuelModel(f: Fuel): THREE.Group {
   const g = grp();
   if (f === 'grass') for (let i = 0; i < 16; i++) { const s = add(CYL(0.003, 0.005, 0.26, 4), M(i % 2 ? '#C9A95E' : '#B3914B'), Math.sin(i * 2.4) * 0.05, 0.03 + (i % 4) * 0.008, Math.cos(i * 1.7) * 0.05, g); s.rotation.set(Math.PI / 2, 0, i * 0.9); }
   else if (f === 'sticks') for (let i = 0; i < 6; i++) { const s = add(CYL(0.009, 0.012, 0.36, 6), M(i % 2 ? WOOD : DARKWOOD), (i - 2.5) * 0.035, 0.06 + (i % 2) * 0.02, 0, g); s.rotation.set(Math.PI / 2, 0, (i - 2.5) * 0.14); }
-  else if (f === 'shavings') for (let i = 0; i < 12; i++) { const s = add(TOR(0.022 + (i % 3) * 0.008, 0.0045, 4, 10), M(i % 2 ? '#E2C48F' : '#CFA96C'), Math.sin(i * 2.4) * 0.06, 0.04 + (i % 4) * 0.018, Math.cos(i * 1.7) * 0.08, g); s.rotation.set(i * 1.3, i * 0.8, 0); }
   else { const wet = f === 'wetlog', s = add(CYL(0.055, 0.062, 0.4, 10), M(wet ? '#3C332C' : '#80603F', wet ? { roughness: 0.3 } : undefined), 0, 0.11, 0, g); s.rotation.x = Math.PI / 2; for (const z of [-0.2, 0.2]) add(CYL(0.045, 0.045, 0.008, 10), M(wet ? '#7A6A56' : '#D0AE7D'), 0, 0.11, z, g).rotation.x = Math.PI / 2; }
   return bake(g) as THREE.Group;
 }

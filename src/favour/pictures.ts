@@ -1,9 +1,10 @@
-/** The five pictures of the favour: who stands where, the light and the camera. The words are in index.ts. */
+/** The pictures of the soup and the harbour: who stands where, the light and the camera. The words are in index.ts. */
 import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp } from '../island/kit';
 import { MIRA, TAMO, type Look } from '../island/people';
 import { lookOf } from '../island/mentor';
 import { wind } from '../island/gear';
+import { lanternModel } from '../house/props';
 import { Actor } from '../stage/actor';
 import { freeScene } from '../stage/stage';
 import type { InkStyle } from './ink';
@@ -45,11 +46,13 @@ function pier(): THREE.Object3D {
 export const PICTURES: ((hero: Look) => Picture)[] = [
   (hero) => picture(30, 44, [0.3, 1.75, 4.9], [0, 1.42, 0], { back: 'glow', a: '#7FB4BF', b: '#FFE2A6', x: 0.5, y: 0.45 }, [person(TAMO, TALL.tamo, -1.2, 0.05, 1.0, 'talk'), person(MIRA, TALL.mira, -0.35, -0.8, 0.35), person(hero, TALL.hero, 1.3, 0.5, -1.45), person(lookOf('cousin'), TALL.cousin, 0.78, -0.72, -0.75), Actor.dog().put(1.98, -0.55, -1.2)], [home()]),
   () => { const box = ironBox(); box.position.set(0.1, 1.38, 0.3); return picture(24, 34, [0.1, 1.5, 2.7], [0, 1.4, 0], { back: 'dots', a: '#F3DDA9', b: '#E9B96A', x: 0.5, y: 0.5 }, [person(MIRA, TALL.mira, 0.52, 0, -0.35, 'talk')], [box], (t) => { box.rotation.y = 0.4 + Math.sin(t * 0.6) * 0.25; }); },
-  () => picture(33, 24, [0.1, 1.3, 2.7], [0.05, 1.62, 0], { back: 'speed', a: '#CFE0E2', b: '#17303A', x: 0.5, y: 0.35 }, [person(lookOf('cousin'), TALL.cousin, 0, 0, 0.75, 'run')]),
-  (hero) => { const d = Actor.dog().put(0.84, 0.3, -0.2, 0.72), crate = grp(); d.joy(99); add(BOX(0.62, 0.72, 0.8), M('#A8794E'), 0, 0.36, 0, crate); for (const y of [0.06, 0.66]) add(BOX(0.66, 0.1, 0.84), M('#6E4B30'), 0, y, 0, crate); crate.position.set(0.84, 0, 0.3); const p = picture(30, 26, [0.35, 1.0, 3.3], [0.45, 1.36, 0], { back: 'rays', a: '#F2BD6D', b: '#F9DE9A', x: 0.55, y: 0.5 }, [person(hero, TALL.hero, 0.16, 0, 0.15, 'idle'), d], [bake(crate)]); p.camera.userData.shift = 0.12; return p; },
+  () => picture(33, 24, [0.1, 1.3, 2.7], [0.05, 1.62, 0], { back: 'dots', a: '#B9CED2', b: '#7FA0A8', x: 0.5, y: 0.35 }, [person(lookOf('cousin'), TALL.cousin, 0, 0, 0.55, 'talk')]),
+  (hero) => { const d = Actor.dog().put(0.84, 0.3, -0.2, 0.72), crate = grp(); add(BOX(0.62, 0.72, 0.8), M('#A8794E'), 0, 0.36, 0, crate); for (const y of [0.06, 0.66]) add(BOX(0.66, 0.1, 0.84), M('#6E4B30'), 0, y, 0, crate); crate.position.set(0.84, 0, 0.3); const p = picture(30, 26, [0.35, 1.0, 3.3], [0.45, 1.36, 0], { back: 'glow', a: '#C98F5A', b: '#F9DE9A', x: 0.55, y: 0.5 }, [person(hero, TALL.hero, 0.16, 0, 0.15, 'idle'), d], [bake(crate)]); p.camera.userData.shift = 0.12; return p; },
   () => picture(15, 24, [0.1, 1.55, 3.0], [0.02, 1.54, 0], { back: 'dots', a: '#2F7480', b: '#1F525C', x: 0.5, y: 0.5 }, [person(TAMO, TALL.tamo, 0.06, 0, 0.95), person(MIRA, TALL.mira, 0.5, 0.05, -0.95)]),
 ];
 export const HARBOUR: ((hero: Look) => Picture)[] = [
-  (hero) => picture(30, 44, [0.2, 1.6, 4.8], [0.1, 1.35, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.35, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, -0.5, 0, 0.9, 'talk'), packed(person(hero, TALL.hero, 0.75, 0, -0.9)), Actor.dog().put(1.5, 0.3, -0.9)], [pier()]),
-  () => picture(22, 26, [0.05, 1.5, 2.8], [0, 1.42, 0], { back: 'glow', a: '#4F7F92', b: '#F9DE9A', x: 0.4, y: 0.6 }, [person(lookOf('cousin'), TALL.cousin, 0.25, 0, -0.55, 'talk')]),
+  (hero) => { const samy = person(lookOf('cousin'), TALL.cousin, -0.2, 0, 1.2), lamp = lanternModel(); lamp.scale.setScalar(1.5); samy.bear(lamp, [0, -0.12, 0.05]); return picture(30, 44, [0.2, 1.6, 4.8], [0.1, 1.35, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.35, y: 0.6 }, [samy, packed(person(hero, TALL.hero, 0.75, 0, -1.2)), Actor.dog().put(1.5, 0.3, -0.9)], [pier()]); },
+  () => picture(24, 30, [0.05, 1.5, 3.2], [0.1, 1.42, 0], { back: 'glow', a: '#4F7F92', b: '#F9DE9A', x: 0.4, y: 0.6 }, [person(TAMO, TALL.tamo, 0.35, 0, -0.55, 'talk'), person(MIRA, TALL.mira, 0.85, -0.6, -0.7)]),
+  // seen from the boat: three people on the pier become small, and one of them waves longer than the others
+  () => picture(22, 26, [0.4, 1.5, 13], [0.1, 1.1, 0], { back: 'glow', a: '#6FA3B8', b: '#FFCF94', x: 0.5, y: 0.6 }, [person(TAMO, TALL.tamo, 0.55, -0.3, 0), person(MIRA, TALL.mira, 1.15, -0.2, 0), person(lookOf('cousin'), TALL.cousin, -0.3, 0.2, 0, 'wave')], [pier()]),
 ];

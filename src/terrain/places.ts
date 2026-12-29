@@ -9,3 +9,7 @@ export const PIER = { x: -26, z: 98, y: 0.95, wide: 2.1, end: 109 };
 export const LIGHTHOUSE_AT = { x: -93.5, z: 148 };
 /** The way from the pier up to the door, for a hero who walks by himself after a tap. */
 export const HOME_WAY: Spot2[] = [{ x: -26, z: 98 }, { x: -26, z: 94 }, { x: -28, z: 80 }, { x: -32.5, z: 69 }, DOORSTEP];
+/** The old well behind the house. */
+export const WELL_AT: Spot2 = { x: -10, z: 44 };
+/** What answers the light lies here, behind the mountains; between their two tops there is a gap. */
+export const ANSWER: Spot2 = { x: 3.5, z: -166.9 };

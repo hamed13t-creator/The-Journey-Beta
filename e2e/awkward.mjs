@@ -3,7 +3,7 @@
 import { serve, player, ok, failures } from './lib/play.mjs';
 import { play } from './lib/bot.mjs';
 import { days } from './lib/days.mjs';
-import { seed, story } from './lib/seeds.mjs';
+import { ALL, seed, story } from './lib/seeds.mjs';
 
 const PHONE = [390, 844], SIDE = [844, 390], step = (T) => T.game(() => window.__island.profile().step);
 const at = (day) => ({ ...seed(10, 'day'), 'journey.story.v1': story(day) });
@@ -22,11 +22,11 @@ const RUNS = {
   /** An older story, saved before this chapter was written. */
   older: [{ ...seed(10, 'day'), 'journey.story.v1': { v: 1, riddle: 'understood', day: 9, night: story(0).night, morning: { woke: true, looked: ['photos'], read: true, called: true } } }, async (T, n) => { await T.until('.scene .stage3d', 60000); await T.step(3000); ok(true, `${n}: goes on`); }],
   /** The sea is not a way, and the menu lies over the running game. */
-  sea: [{ ...seed(10, 'free'), 'journey.story.v1': story(21) }, async (T, n) => {
+  sea: [{ ...seed(10, 'free'), 'journey.story.v1': story(ALL) }, async (T, n) => {
     await T.until('.wander:not(.busy) .sc-goal.on', 90000); const pos = () => T.game(() => { const b = window.__island.scene().of.isle.body; return [b.x, b.z]; }); await T.game(() => { void window.__island.scene().of.along({ x: -20, z: 170 }); }); await T.step(20000); const [x, z] = await pos(); ok(z < 125, `${n}: nobody walks on the sea (${x.toFixed(0)}, ${z.toFixed(0)})`);
     await T.click('[data-act=menu]'); await T.until('.mn [data-act=play]'); await T.click('.mn [data-act=exit]'); ok(/saved/.test(await T.text('.mn-say')), `${n}: exit says that everything is saved`); await T.click('.mn [data-act=play]'); await T.step(500); ok(!(await T.has('.mn')) && await T.has('.sc-goal'), `${n}: and "continue" goes on`);
   }],
-  ...Object.fromEntries([2, 3, 4, 7, 9, 12, 14, 15, 18, 19].map((d) => [`part${d}`, closed(d)])),
+  ...Object.fromEntries([2, 3, 4, 7, 9, 12, 14, 15, 16, 19, 20].map((d) => [`part${d}`, closed(d)])),
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4195), todo = Object.entries(RUNS).filter(([n]) => !only || only.includes(n));
 await Promise.all([0, 1, 2, 3].map(async () => {

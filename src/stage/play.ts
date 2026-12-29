@@ -1,6 +1,6 @@
 /**
  * Playing in a place on the stage: walking with the pad or by tapping, the big button for what is near, the signs, and
- * help when the player is quiet (first the dog, then a thought, then the radio).
+ * help when the player is quiet (first the dog, then a written hint).
  * What can be done, and what it does, comes from the part of the story that is running.
  */
 import * as THREE from 'three';
@@ -8,7 +8,8 @@ import { h } from '../game/dom';
 import type { Look } from '../island/people';
 import type { Tale } from '../story/tale';
 import type { Skill, Stage as AgeStage } from '../island/placement';
-import { heroIs, type Who } from '../island/mentor';
+import { heroIs } from '../island/mentor';
+import type { Talk } from '../story/script';
 import { sfx } from '../island/sfx';
 import { Hud } from './hud';
 import { hear } from './sound';
@@ -17,10 +18,10 @@ import type { Place } from './place';
 /** Who plays, and how. */
 export interface PlayCtx {
   host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; age: number; stage: AgeStage;
-  noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Partial<Tale>) => void; /** The layer for a whole page over the scene. */ pages: HTMLElement; /** Other clothes were chosen: keep them. */ wear: (look: Look) => void;
+  noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Tale) => void; /** The layer for a whole page over the scene. */ pages: HTMLElement; /** Other clothes were chosen: keep them. */ wear: (look: Look) => void;
 }
 export interface Doable { id: string; icon: string; label: string; x: number; y: number; z: number; stand?: [number, number]; next?: boolean; /** A way out: it is enough to walk there, so near (metres). */ walk?: number }
-export interface Nudge { x: number; z: number; think: string; radio: string }
+export interface Nudge { x: number; z: number; /** For who can read. */ hint: string }
 
 export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   readonly hud: Hud;
@@ -28,14 +29,14 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   list: () => Doable[] = () => []; act: (id: string) => Promise<void> = async () => {}; help: () => Nudge | null = () => null;
   /** A second button that is there while something is carried (put the mattress down here). */
   put: { label: string; go: () => Promise<void> } | null = null;
-  /** Quiet seconds before the dog, a thought and the radio (or whoever stands next to the hero) help. */
-  helpAfter = [13, 26, 44];
+  /** Quiet seconds before the dog and a written hint help. */
+  helpAfter = [13, 26];
   /** Where the hero is now: in the set of this play, or for a while somewhere else (down in the store). */
   private here: Place;
   private busy = true; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; /** Ways out that the hero has been away from; whoever comes in through a door does not go out again at once. */ private ready = new Set<string>(); private lastT = 0; protected closed = false; private part = 0;
 
   constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
-    heroIs(ctx.name, ctx.look, ctx.dog); this.here = set;
+    heroIs(ctx.name, ctx.look); this.here = set;
     this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.here.steer(x, y); }, use: (id) => void this.use(id), ...(set.canTurn ? { eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => { this.touched(); this.here.turn((d * Math.PI) / 180, 0); }, north: () => this.here.straight(), zoom: () => {} } } : {}) }, ctx.voice, ctx.easy);
     this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => { sfx.tap(); void this.run(async () => { await this.put?.go(); }); } }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
     this.settle(set, ground); this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
@@ -63,7 +64,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   private assist(n: number) {
     const w = this.help(); if (!w) return; this.hud.call(true);
     if (n === 1) { if (this.here.withDog) void this.here.dogTo(w.x, w.z, true).then(() => { if (this.helped) { hear.bark(2); this.hud.word('Woof!', this.over(this.here.dog.at, 0.8)); this.here.dog.joy(); } }); }
-    else if (n === 2) void this.hud.mentor.note('hero', w.think); else void this.hud.mentor.note('mira', w.radio);
+    else void this.hint(w.hint);
   }
   over(p: THREE.Vector3, y: number) { return new THREE.Vector3(p.x, p.y + y, p.z); }
 
@@ -86,12 +87,10 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   }
 
   /* ---- words ---- */
-  say(who: Who, text: string, buttons = ['▸']) { return this.hud.mentor.say(who, text, buttons); }
-  think(text: string) { return this.hud.mentor.note('hero', text); }
+  talk(id: Talk) { return this.hud.mentor.talk(id); }
+  hint(text: string) { return this.hud.mentor.note(text); }
   /** The player tapped a sign to hear what it is. While something plays, its own words matter more: a question must not vanish. */
-  tell(text: string) { if (!this.busy) { this.touched(); void this.think(text); } }
-  /** Two ways to say it: short for the youngest, the real thing for the others. */
-  by(short: string, full: string) { return this.easy ? short : full; }
+  tell(text: string) { if (!this.busy) { this.touched(); void this.hint(text); } }
   wait(s: number) { return this.hud.stage.wait(s); }
   /** Seconds since the scene opened; it stands still when the scene does. */
   get clock() { return this.hud.stage.time; }

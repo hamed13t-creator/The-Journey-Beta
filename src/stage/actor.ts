@@ -54,6 +54,7 @@ export class Actor {
 
   /** Walk along these points; resolves on the last one, or when something else stops the walk. */
   go(points: [number, number][], tempo: Tempo = 'walk'): Promise<void> {
+    if (this.held === 'sit') this.held = null;
     this.stop(); if (!points.length) return Promise.resolve();
     this.pace = SPEED[this.kind][tempo]; this.path = points.map(([x, z]) => new THREE.Vector3(x, this.at.y, z)); this.held = null;
     return new Promise((done) => { this.arrive = done; });

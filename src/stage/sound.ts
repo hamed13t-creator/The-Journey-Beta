@@ -1,20 +1,25 @@
 /**
- * The sound of a scene, made in code (Web Audio, no files but the voice of the dog): beds of sound that swell and fade (rain, wind, sea, fire,
- * morning birds) and single sounds (drops on wood, tin or water, a creaking door, steps, the dog, the howl of a tower).
+ * The sound of a scene: beds that swell and fade (rain, wind, sea, a storm, fire, morning birds, a harbour) and single sounds (drops on wood,
+ * tin or water, a creaking door, steps, the dog, the howl of a tower). Some are recordings (public/sound), the others are made in code.
  * Everything is quiet and follows the player's sound switch.
  */
 import { audio } from '../island/sfx';
 
-export type Bed = 'rain' | 'wind' | 'sea' | 'fire' | 'birds';
+export type Bed = 'rain' | 'wind' | 'sea' | 'fire' | 'birds' | 'harbour' | 'storm';
 interface Voice { gain: GainNode; stop: () => void }
 let NOISE: AudioBuffer | null = null;
 function noiseLoop(a: AudioContext): AudioBufferSourceNode {
   if (!NOISE || NOISE.sampleRate !== a.sampleRate) { const n = a.sampleRate * 3; NOISE = a.createBuffer(1, n, a.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
   const s = a.createBufferSource(); s.buffer = NOISE; s.loop = true; s.start(0, Math.random() * 2); return s;
 }
-const FILTER: Record<Exclude<Bed, 'birds'>, [BiquadFilterType, number, number, number, number, number]> = {   // type, frequency, Q, loudness, how fast and how far it swells
-  rain: ['bandpass', 3200, 0.4, 0.05, 0.11, 0.2], wind: ['bandpass', 420, 2.2, 0.16, 0.17, 0.75], sea: ['lowpass', 520, 0.5, 0.16, 0.13, 0.7], fire: ['bandpass', 900, 0.7, 0.03, 0.9, 0.5],
-};
+const FILTER: Record<'wind' | 'sea', [number, number, number, number, number]> = { wind: [420, 2.2, 0.16, 0.17, 0.75], sea: [520, 0.5, 0.16, 0.13, 0.7] };   // frequency, Q, loudness, how fast and how far it swells
+/** Recordings that go round: how many seconds one round has (scripts/sound/cut.py). */
+const ROUND: Record<Exclude<Bed, 'wind' | 'sea'>, number> = { rain: 20, fire: 20, birds: 22, harbour: 24, storm: 24 };
+const files = new Map<string, Promise<AudioBuffer>>();
+/** A recording, fetched once. */
+function recording(a: AudioContext, name: string): Promise<AudioBuffer> {
+  let f = files.get(name); if (!f) { f = fetch(`${import.meta.env.BASE_URL}sound/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(`sound ${name}`); return r.arrayBuffer(); }).then((b) => a.decodeAudioData(b)); f.catch(() => files.delete(name)); files.set(name, f); } return f;
+}
 
 export class Ambience {
   private beds = new Map<Bed, Voice>(); private want: Partial<Record<Bed, number>> = {}; private timers = new Set<number>(); private dead = false;
@@ -32,20 +37,15 @@ export class Ambience {
   private later(ms: number, f: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); f(); }, ms); this.timers.add(id); }
   private start(a: AudioContext, k: Bed): Voice {
     const gain = a.createGain(); gain.gain.value = 0; gain.connect(a.destination);
-    if (k === 'birds') { let on = true; const sing = () => { if (!on || this.dead) return; const n = 2 + Math.floor(Math.random() * 4), f = 2300 + Math.random() * 1700; for (let i = 0; i < n; i++) chirp(a, gain, i * 0.14, f * (1 + 0.12 * Math.sin(i * 2)), 0.018); this.later(1200 + Math.random() * 2600, sing); }; sing(); return { gain, stop: () => { on = false; gain.disconnect(); } }; }
-    const [type, freq, q, loud, rate, depth] = FILTER[k], src = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), dep = a.createGain();
-    f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = loud; lfo.frequency.value = rate; dep.gain.value = loud * depth * 0.9; lfo.connect(dep).connect(g.gain); lfo.start(); src.connect(f).connect(g).connect(gain);
+    if (k !== 'wind' && k !== 'sea') { let src: AudioBufferSourceNode | null = null, off = false; void recording(a, k).then((b) => { if (off) return; src = a.createBufferSource(); src.buffer = b; src.loop = true; src.loopStart = 0.2; src.loopEnd = 0.2 + ROUND[k]; src.connect(gain); src.start(0, Math.random() * ROUND[k]); }).catch(() => { /* offline: the scene is a little quieter */ }); return { gain, stop: () => { off = true; src?.stop(); gain.disconnect(); } }; }
+    const [freq, q, loud, rate, depth] = FILTER[k], src = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), dep = a.createGain();
+    f.type = k === 'wind' ? 'bandpass' : 'lowpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = loud; lfo.frequency.value = rate; dep.gain.value = loud * depth * 0.9; lfo.connect(dep).connect(g.gain); lfo.start(); src.connect(f).connect(g).connect(gain);
     if (k === 'wind') { const l2 = a.createOscillator(), d2 = a.createGain(); l2.frequency.value = 0.09; d2.gain.value = 190; l2.connect(d2).connect(f.frequency); l2.start(); }
-    if (k === 'fire') { const crack = () => { if (this.dead || !this.beds.has('fire')) return; burst(0, 0.025, 1500 + Math.random() * 2500, 0.05); this.later(180 + Math.random() * 1100, crack); }; this.later(600, crack); }
     return { gain, stop: () => { src.stop(); lfo.stop(); gain.disconnect(); } };
   }
   destroy() { this.dead = true; for (const t of this.timers) clearTimeout(t); this.stopAll(0.2, 900); }
 }
 
-function chirp(a: AudioContext, to: AudioNode, at: number, f: number, vol: number) {
-  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.35, t + 0.05); o.frequency.exponentialRampToValueAtTime(f * 0.9, t + 0.11);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12); o.connect(g).connect(to); o.start(t); o.stop(t + 0.14);
-}
 /** A sound that bends through some pitches: [seconds, hertz]. */
 function bend(points: [number, number][], type: OscillatorType, vol: number, cut = 6000, attack = 0.02) {
   const a = audio(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(), end = points[points.length - 1][0];
@@ -58,13 +58,13 @@ function burst(start: number, dur: number, freq: number, vol: number, q = 0.8) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(a.destination); s.stop(t + dur + 0.05);
 }
 
-/** Real dogs (public/sound). The files are fetched at the first sound of the dog, which is still the one made in code, like every sound for a player without the files. */
-const DOG = { bark: 4, whine: 2, growl: 2 }, clips: Record<keyof typeof DOG, AudioBuffer[]> = { bark: [], whine: [], growl: [] }; let asked = false;
-function recorded(kind: keyof typeof DOG, vol: number): boolean {
-  const a = audio(); if (!a) return false;
-  if (!asked) { asked = true; for (const k of Object.keys(DOG) as (keyof typeof DOG)[]) for (let n = 1; n <= DOG[k]; n++) void fetch(`${import.meta.env.BASE_URL}sound/${k}-${n}.mp3`).then((r) => { if (!r.ok) throw new Error(`${k} ${n}`); return r.arrayBuffer(); }).then((b) => a.decodeAudioData(b)).then((c) => { clips[k].push(c); }).catch(() => { /* the others and the sound made in code are enough */ }); }
-  const list = clips[kind]; if (!list.length) return false;
-  const s = a.createBufferSource(), g = a.createGain(); s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = 0.96 + Math.random() * 0.1; g.gain.value = vol; s.connect(g).connect(a.destination); s.start(); return true;
+/** Real dogs, doors and thunder. The files are fetched at the first sound of their kind, which is still the one made in code, like every sound for a player without the files. */
+const KINDS = { bark: 4, whine: 2, growl: 2, creak: 1, gate: 1, thunder: 1 }, clips = new Map<string, AudioBuffer[]>();
+function recorded(kind: keyof typeof KINDS, vol: number, wild = 0.1): boolean {
+  const a = audio(); if (!a) return false; let list = clips.get(kind);
+  if (!list) { clips.set(kind, (list = [])); for (let n = 1; n <= KINDS[kind]; n++) void recording(a, `${kind}-${n}`).then((c) => list!.push(c)).catch(() => { /* the others and the sound made in code are enough */ }); }
+  if (!list.length) return false;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = 1 - wild / 2 + Math.random() * wild; g.gain.value = vol; s.connect(g).connect(a.destination); s.start(); return true;
 }
 
 export const hear = {
@@ -72,7 +72,11 @@ export const hear = {
   drop: (on: 'wood' | 'tin' | 'water', size = 0.5, full = 0, vol = 1) => { if (on === 'wood') { bend([[0, 210], [0.05, 150]], 'sine', 0.05 * vol); burst(0, 0.03, 900, 0.025 * vol); } else if (on === 'tin') bend([[0, 1900 - size * 1000], [0.16, 1780 - size * 940]], 'triangle', 0.045 * vol, 5000, 0.004); else bend([[0, 420 + full * 380 - size * 120], [0.03, 360 + full * 340 - size * 100], [0.09, 860 + full * 420 - size * 200]], 'sine', 0.05 * vol, 4000, 0.006); },
   step: (on: 'wood' | 'sand' = 'wood') => { if (on === 'wood') { bend([[0, 118 + Math.random() * 20], [0.07, 70]], 'sine', 0.07); burst(0, 0.04, 500, 0.02); } else burst(0, 0.09, 1500, 0.02); },
   /** An old door or a window in the wind. */
-  creak: (vol = 1) => { const a = audio(); if (!a) return; const pts: [number, number][] = [[0, 190]]; for (let i = 1; i < 14; i++) pts.push([i * 0.07, 190 + Math.sin(i * 1.3) * 46 + i * 9]); bend(pts, 'sawtooth', 0.022 * vol, 1500, 0.05); burst(0, 0.8, 1100, 0.008 * vol, 6); },
+  creak: (vol = 1) => { if (vol >= 0.7 && recorded('creak', 0.7 * vol)) return; const a = audio(); if (!a) return; const pts: [number, number][] = [[0, 190]]; for (let i = 1; i < 14; i++) pts.push([i * 0.07, 190 + Math.sin(i * 1.3) * 46 + i * 9]); bend(pts, 'sawtooth', 0.022 * vol, 1500, 0.05); burst(0, 0.8, 1100, 0.008 * vol, 6); },
+  /** A loose door that the wind plays on. */
+  gate: () => { if (!recorded('gate', 0.9)) hear.creak(1); },
+  /** An old clock. */
+  tick: () => burst(0, 0.02, 3100, 0.02, 3),
   thud: () => { bend([[0, 95], [0.2, 45]], 'sine', 0.2); burst(0, 0.09, 280, 0.07); },
   drag: () => burst(0, 0.5, 420, 0.03, 1.2),
   match: () => { burst(0, 0.12, 4200, 0.05); burst(0.1, 0.5, 1800, 0.04); },
@@ -91,16 +95,20 @@ export const hear = {
   click: () => { burst(0, 0.03, 2300, 0.13); bend([[0, 320], [0.05, 160]], 'square', 0.03, 1500, 0.003); },
   /** A big lamp wakes up. */
   hum: () => { bend([[0, 60], [1.6, 98], [3.6, 98]], 'sawtooth', 0.03, 380, 0.7); bend([[0, 262], [2.2, 523]], 'sine', 0.03, 2600, 0.8); },
-  thunder: () => { burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
+  thunder: () => { if (recorded('thunder', 0.9, 0.2)) return; burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
   splash: () => { burst(0, 0.3, 1300, 0.06); burst(0.08, 0.35, 700, 0.04); },
   pour: () => { for (let i = 0; i < 5; i++) burst(i * 0.1, 0.16, 800 + i * 130, 0.035); },
   bubble: () => bend([[0, 260 + Math.random() * 200], [0.06, 560 + Math.random() * 200]], 'sine', 0.03, 3000, 0.008),
   paper: () => { burst(0, 0.14, 5200, 0.022); burst(0.16, 0.2, 4300, 0.018); },
   /** A child who cries, and the same child when it laughs. */
   sob: () => { for (const at of [0, 0.42, 0.8]) setTimeout(() => { bend([[0, 520], [0.1, 640], [0.3, 430]], 'triangle', 0.035, 1800, 0.05); burst(0, 0.12, 2400, 0.012); }, at * 1000); },
+  /** Somebody clears their throat, a little too late. */
+  cough: () => { for (const t of [0, 0.32]) { burst(t, 0.16, 620, 0.11, 1.4); bend([[t, 190], [t + 0.05, 150], [t + 0.15, 110]], 'sawtooth', 0.035, 700, 0.01); } },
   laugh: () => { for (let i = 0; i < 5; i++) setTimeout(() => bend([[0, 560 + i * 30], [0.05, 820 + i * 25], [0.12, 600]], 'triangle', 0.045, 2600, 0.008), i * 125); },
   /** One star that passes: soft notes that always sound well together. */
   star: (n: number, vol = 1) => { const f = 523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][((n % 8) + 8) % 8] / 12); bend([[0, f], [0.9, f]], 'sine', 0.03 * vol, 6000, 0.012); bend([[0, f * 2.01], [0.5, f * 2.01]], 'sine', 0.01 * vol, 8000, 0.008); },
+  /** The melody of the stars: always the same nine notes. */
+  melody: () => { [0, 2, 4, 5, 7, 4, 5, 6, 7].forEach((n, i) => setTimeout(() => hear.star(n, 1 - i * 0.05), i * 300)); },
   bleat: (small = false, vol = 1) => { const f = small ? 640 : 400, pts: [number, number][] = []; for (let i = 0; i < 14; i++) pts.push([i * 0.045, f * (1 + (i % 2 ? 0.07 : -0.05) - i * 0.008)]); bend(pts, 'sawtooth', 0.05 * vol, small ? 2200 : 1500, 0.03); },
   cluck: (n = 3, vol = 1) => { for (let i = 0; i < n; i++) setTimeout(() => bend([[0, 520 + Math.random() * 90], [0.03, 760], [0.08, 420]], 'square', 0.016 * vol, 1500, 0.006), i * (130 + Math.random() * 70)); },
   munch: () => { for (let i = 0; i < 3; i++) burst(i * 0.19, 0.07, 1500 + (i % 2) * 500, 0.035, 1.5); },

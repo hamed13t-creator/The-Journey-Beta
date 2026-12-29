@@ -41,15 +41,15 @@ export async function sow(T, i, crop, n, { much, shot } = {}) { await go(T, `row
 export async function bridge(T, { wrong = true } = {}) {
   await go(T, 'bridge'); await T.step(1500); await T.shot('the-stream'); let n = await calls(T); const stones = async (id) => { await pin(T, id); for (let i = 0; i < 3; i++) { await push(T, 'stones'); await T.step(850); } };
   if (wrong) { await stones('near'); await T.step(1300); await T.shot('too-short'); } await stones('middle'); await T.step(500); await T.shot('stones-in-the-middle');
-  if (wrong) { await T.press('[data-take=flat]', 60000); await T.step(1700); await T.shot('the-dog-goes-first'); await T.when(() => /I\.\.\.|Now me/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.next(); await T.step(1500); await T.shot('me-too'); await T.step(500); await T.shot('crack'); }
+  if (wrong) { await T.press('[data-take=flat]', 60000); await T.step(1700); await T.shot('the-dog-goes-first'); await T.step(1500); await T.shot('me-too'); await T.step(500); await T.shot('crack'); }
   await T.press('[data-take=edge]', 90000); await T.step(1700); await T.shot('on-its-edge'); await push(T, 'hammer'); await T.step(1200); await push(T, 'hammer'); await T.step(1200); await T.shot('boards-across'); await push(T, 'hammer'); await T.step(3600); await T.shot('a-bridge'); n = Math.max(n, await calls(T)); await out(T); return n;
 }
 export async function berries(T) { await go(T, 'berries'); await T.step(1300); await T.shot('red-berries'); await out(T); }
-export async function nets(T) { let n = 0; for (const i of [0, 1, 2, 3, 4]) { if ((await free(T)).nets?.includes(i)) continue; await go(T, `net${i}`); if (!i) { await T.step(200); await T.shot('an-old-net'); } if (i < 4) await out(T); } await T.when(() => /eyes|looks at us/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.shot('two-eyes'); n = await calls(T); await T.next(); await T.step(5200); await T.shot('she-comes'); await T.when(() => /seal/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.shot('the-seal'); await out(T); return n; }
-/** Home, supper, the call, and two weeks later. */
+export async function nets(T) { let n = 0; for (const i of [0, 1, 2, 3, 4]) { if ((await free(T)).nets?.includes(i)) continue; await go(T, `net${i}`); if (!i) { await T.step(200); await T.shot('an-old-net'); } if (i < 4) await out(T); } await T.step(2600); await T.shot('two-eyes'); n = await calls(T); await T.step(5200); await T.shot('she-comes'); await out(T); return n; }
+/** Home, supper, and two weeks later. */
 export async function evening(T, name) {
   const day = (await free(T)).day; await enter(T, 'home'); for (let i = 0; i < 40 && !(await T.has('[data-do=radio].sc-pin, [data-do=supper].sc-pin')); i++) { if (await T.has('[data-do=home].sc-pin')) await pin(T, 'home'); await T.next(); await T.step(300); }
-  if (await T.has('[data-do=supper].sc-pin')) await pin(T, 'supper'); await pin(T, 'radio'); await T.step(2500); if (name) await T.shot(name); await pin(T, 'sleep'); await T.when((d) => JSON.parse(localStorage.getItem('journey.free.v1')).day > d, 60000, day); await out(T);
+  if (await T.has('[data-do=supper].sc-pin')) await pin(T, 'supper'); await T.step(2500); if (name) await T.shot(name); await pin(T, 'sleep'); await T.when((d) => JSON.parse(localStorage.getItem('journey.free.v1')).day > d, 60000, day); await out(T);
 }
 /** A quiet day: a fish, a row in the garden, and the evening. Returns the most draw calls that were seen. */
 export async function livingHere(T) { let n = 0; const look = async () => { n = Math.max(n, await calls(T)); }; await look(); await fishing(T, [{}]); await look(); await sow(T, 0, 'lettuce', 16); await look(); await evening(T); await T.step(1500); await look(); return n; }

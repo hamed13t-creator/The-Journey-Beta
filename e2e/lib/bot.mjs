@@ -21,7 +21,7 @@ const pick = (T, prefs, tried) => T.game(([like, old]) => {
 }, [prefs, tried]);
 const walked = async (T) => { for (let i = 0; i < 300 && await T.game(() => window.__island.scene()?.of.isle?.walking); i++) await T.step(200); };
 /** Play until `done`. `like`: what to choose when there is a choice. `see` may handle something special first, and says so. Returns what was done. */
-export async function play(T, done, { like = [], see = async () => false, max = 700, dials = {} } = {}) {
+export async function play(T, done, { like = [], see = async () => false, max = 1400, dials = {} } = {}) {
   const tried = {}, did = []; let quiet = 0;
   for (let k = 0; k < max; k++) {
     if (await T.game(done).catch(() => false)) return did; if (await T.next()) { await T.step(150); quiet = 0; continue; } if (await see(did)) { quiet = 0; continue; }
@@ -32,5 +32,5 @@ export async function play(T, done, { like = [], see = async () => false, max = 
     else { const n = Object.entries(dials).find(([q]) => id.includes(q))?.[1] ?? tried[id] % 9; for (let i = 0; i < Math.abs(n); i++) await T.game((q) => document.querySelector(`.mt.on .dl [data-act=${q}]`)?.click(), n < 0 ? 'less' : 'more'); await T.click('.mt.on .dl [data-act=go]'); }
     await T.step(400);
   }
-  throw new Error(`still waiting for ${done}; last: ${did.slice(-6)}`);
+  throw new Error(`still waiting for ${done}; last: ${did.slice(-6)}; all: ${JSON.stringify(did.reduce((c, d) => ({ ...c, [d]: (c[d] ?? 0) + 1 }), {}))}`);
 }

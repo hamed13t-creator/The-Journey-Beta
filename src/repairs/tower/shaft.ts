@@ -5,9 +5,10 @@ import type { Look } from '../../island/people';
 import { beam, glow } from '../../stage/light';
 import { Mason } from '../../stage/mason';
 import { chance } from '../../stage/outdoors';
+import { Actor } from '../../stage/actor';
 import { Place } from '../../stage/place';
 import { ease, freeScene } from '../../stage/stage';
-import { ANSWER } from '../../secondday/bearing';
+import { ANSWER } from '../../terrain/places';
 import { DAY, DUSK, NIGHT, between, type Hour } from '../../terrain/mood';
 import { LIGHTHOUSE_AT } from '../../terrain/places';
 import { viewOf, type Vista } from '../../terrain/vista';
@@ -17,7 +18,7 @@ import { BigLamp, FarGlow, nightStars } from './beams';
 import { Cupboard } from './cupboard';
 import { RoofDoor } from './roofdoor';
 import { LIGHT, buildTower, wallAt } from './masonry';
-import { AT, BOOK, BOTTLES, FLOORS, GATE, HALF, R, STAIR, STEPS, WALLS, WINDWARD, at, inHole, onStairs, outside, solids, spot } from './plan';
+import { AT, BOTTLES, FLOORS, GATE, HALF, R, STAIR, STEPS, WALLS, WINDWARD, at, inHole, onStairs, outside, solids, spot } from './plan';
 import { GOOD, RISES, split } from './rules';
 
 const RAD = Math.PI / 180, V = THREE.Vector3;
@@ -97,14 +98,15 @@ export class Shaft extends Place {
   posts(list: number[]) { this.clearSteps(); const m = new Mason(), y0 = onStairs(GOOD, 0).y; list.forEach((cm, i) => { const deg = STAIR.from + (GOOD + 1 + i) * STAIR.turn, y = y0 + cm / 100; fresh(m, i, y, deg); post(m, deg, y0, y); }); ledge(m, y0); this.trial.add(m.build()); }
   clearSteps() { for (const o of [...this.trial.children]) { o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); o.removeFromParent(); } }
 
-  /** The step after the last good one is rotten: it lies there until a foot tries it, and then it falls down to the floor. */
+  /** Somebody took four steps out, neatly: their nails lie in a row on the last good one, and one old step lies at the foot of the stairs. */
   private rot: THREE.Mesh | null = null; get rotten() { const p = this.rot!.position; return { x: p.x, z: p.z }; }
-  weaken() { const deg = STAIR.from + (GOOD + 1) * STAIR.turn, g = new THREE.BoxGeometry(0.3, 0.045, STAIR.wide + 0.1); g.userData.own = true; this.rot = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#7A5D40', roughness: 1 })); this.rot.castShadow = true; this.rot.applyMatrix4(wallAt(deg, STAIR.r + 0.08, onStairs(GOOD + 1, 0).y - 0.022)); this.scene.add(this.rot); }
-  async crumble() { const m = this.rot!, from = m.position.clone(), [x, z] = spot(228, 1.0), to = new V(x, 0.04, z); await this.over(0.75, (k) => { m.position.lerpVectors(from, to, k); m.position.y = from.y + (to.y - from.y) * k * k; m.rotation.x += 0.09; m.rotation.z += 0.05; }); m.rotation.set(0, 0.6, 0); }
+  weaken() {
+    const g = new THREE.BoxGeometry(0.3, 0.045, STAIR.wide + 0.1); g.userData.own = true; this.rot = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#7A5D40', roughness: 1 })); this.rot.castShadow = true; const [x, z] = spot(228, 1.0); this.rot.position.set(x, 0.04, z); this.rot.rotation.y = 0.6; this.scene.add(this.rot);
+    const pin = new THREE.CylinderGeometry(0.006, 0.006, 0.09, 6).rotateZ(Math.PI / 2), nails = new THREE.InstancedMesh(pin, new THREE.MeshStandardMaterial({ color: '#8A8D92', roughness: 0.4, metalness: 0.5 }), 8); pin.userData.own = true; for (let i = 0; i < 8; i++) nails.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, 0, (i - 3.5) * 0.07));
+    nails.applyMatrix4(wallAt(STAIR.from + GOOD * STAIR.turn, STAIR.r + 0.08, onStairs(GOOD, 0).y + 0.012)); this.scene.add(nails);
+  }
   pick() { this.rot!.visible = false; }
   /** The notebook lies on a step of the upper stairs, in the way of whoever climbs to the lamp. */
-  readonly book = notebook();
-  shelve() { const { x, y, z } = BOOK; this.book.position.set(x, y + 0.01, z); this.book.rotation.y = 0.9; this.scene.add(this.book); }
 
   /* ---------- the lamp ---------- */
   /** Everything is repaired: steps, the door to the roof, and the glass. `fresh` = with a new bulb out of the old box, and wires that somebody has laid in a ring. */
@@ -112,7 +114,9 @@ export class Shaft extends Place {
   /** The near half of the landing makes room, so that the player sees the stairs below it; or it comes back. */
   foldLanding(away: boolean) { this.folded = away; }
 
+  /** Other people who are up here, only while the hero remembers them. */ readonly people: Actor[] = [];
   protected live(dt: number, t: number) {
+    for (const a of this.people) a.update(dt, t);
     const q = this.stairs, h = this.hero, d = this.dog, n = this.late, sun = this.sun;
     if (q) { q.moving = Math.max(0, q.moving - dt); const p = onStairs(q.u, q.storey), b = onStairs(q.down ? Math.min(STEPS[q.storey], q.u + 2.3) : Math.max(-0.6, q.u - 2.3), q.storey), back = q.down ? Math.PI : 0; h.at.set(p.x, p.y, p.z); h.heading = p.heading + back; d.at.set(b.x, Math.max(FLOORS[q.storey], b.y), b.z); d.heading = b.heading + back; d.drive = q.moving > 0 ? 0.8 : 0; if (q.moving > 0 && Math.floor(q.u * 1.0001) !== this.lastWay) { this.lastWay = Math.floor(q.u * 1.0001); this.onStep(); } this.floor = p.y; }
     else { d.drive = 0; h.at.y = d.at.y = FLOORS[this.level]; this.floor = FLOORS[this.level]; }
@@ -155,10 +159,6 @@ function smears(): THREE.Texture {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = 'rgba(128,118,96,.62)'; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 150; i++) { const x = chance(i) * 256, y = chance(i * 3) * 256, r = 6 + chance(i * 5) * 34, k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, i % 3 ? 'rgba(92,82,64,.34)' : 'rgba(224,220,206,.42)'); k.addColorStop(1, 'rgba(120,110,90,0)'); g.fillStyle = k; g.fillRect(0, 0, 256, 256); }
   for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(232,228,214,${0.16 + chance(i) * 0.3})`; g.lineWidth = 2 + chance(i * 7) * 6; g.beginPath(); const x = chance(i * 11) * 256; g.moveTo(x, 0); g.bezierCurveTo(x + 8, 60, x - 8, 130, x + 4, 120 + chance(i * 13) * 130); g.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-/** A thick book with a red ribbon and a folded sheet that looks out of it. */
-function notebook(): THREE.Group {
-  const g = grp(); add(BOX(0.2, 0.012, 0.27), M('#5E3A28'), 0, 0.006, 0, g); add(BOX(0.185, 0.035, 0.255), M('#EADDBD'), 0.004, 0.03, 0, g); add(BOX(0.2, 0.012, 0.27), M('#6B4330'), 0, 0.053, 0, g); add(BOX(0.05, 0.006, 0.2), M('#F4EAD0'), 0.11, 0.034, 0.02, g); add(BOX(0.012, 0.004, 0.32), M('#C4553A'), -0.04, 0.061, 0.02, g); bake(g); return g;
 }
 /** An old bottle of green glass; `water` = how full it is. */
 function bottle(r: number, tall: number, water: number): THREE.Group {

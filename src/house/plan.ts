@@ -53,12 +53,8 @@ export const CARPET: Rect = { x: -2.35, z: 2.05, w: 2.3, d: 1.55 };
 export const HATCH: Rect = { x: -4.24, z: 0.42, w: 1.06, d: 1.06 };
 /** Somebody counted the floorboards: a chalk cross on every second one. The carpet lies over them again; nobody should see it. */
 export const CHALK: [number, number][] = Array.from({ length: 12 }, (_, k): [number, number] => [CARPET.x + 0.72 - (k % 4) * 0.46 + ((k * 7) % 5 - 2) * 0.03, 1.535 + Math.floor(k / 4) * 0.54]);
-/** Where the things on the list always were. Somebody took them. What is left is easy to miss: a gap, a pale spot, a scratch. */
-export const PLACES = {
-  recipes: { x: -3.75, y: 1.16, z: -3.5, turn: 0.3, w: 0.19, d: 0.25, stand: [-4.35, -2.95] }, plants: { x: 1.5, y: 1.14, z: 0.72, turn: 0.5, w: 0.19, d: 0.25, stand: [0.92, 1.3] },
-  engine: { x: 1.35, y: 0.74, z: 3.48, turn: -0.25, w: 0.26, d: 0.32, stand: [1.4, 2.95] }, photos: { x: 2.72, y: 0.51, z: -3.55, turn: 0.15, w: 0.26, d: 0.32, stand: [2.1, -2.95] },
-  box: { x: 3.4, y: 0.004, z: 2.72, turn: 0.1, w: 0.42, d: 0.3, stand: [2.75, 2.8] },
-} satisfies Record<string, { x: number; y: number; z: number; turn: number; w: number; d: number; /** Where the hero looks from, beside it. */ stand: [number, number] }>;
+/** The four books always stood here. Now there is a gap. */
+export const BOOKS = { x: FURNITURE.bookcase.x + 0.1, y: 1.1, z: FURNITURE.bookcase.z, stand: [-0.6, 0.1] as [number, number] };
 /** Small things that are only seen by those who look: the family on the kitchen wall, the silver clock, a drawing, a marble under a bed. */
 export const SEEN = {
   picture: { x: -2.75, y: 1.55, z: -3.86, stand: [-2.75, -3.2] }, clock: { x: -4.45, y: 2.05, z: -3.62, stand: [-3.95, -2.95] }, drawing: { x: 1.91, y: 1.89, z: -3.86, stand: [1.9, -3.1] }, marble: { x: 1.66, y: 0.02, z: -2.35, stand: [2.05, -2.1] },

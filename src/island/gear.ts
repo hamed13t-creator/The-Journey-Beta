@@ -3,7 +3,7 @@
  * The scarf itself is a piece of clothing (wardrobe.ts); the loose ends and the pack are meshes of their own on the back.
  */
 import * as THREE from 'three';
-import { RB, CYL, TOR, M, grp, add, bake } from './kit';
+import { RB, CYL, SPH, TOR, M, grp, add, bake } from './kit';
 
 /** Seconds, for everything made of cloth; whoever draws the picture moves it on. `gust` 0..1 is how hard the wind blows. */
 export const wind = { time: { value: 0 }, gust: { value: 0.35 } };
@@ -49,3 +49,5 @@ export function scarfTail(bones: Joints, colour: string, back = 0.135): THREE.Ob
   g.userData.part = true;
   return g;
 }
+/** The cap that the sea takes, and that comes back. */
+export function capModel(): THREE.Object3D { const g = grp(), cloth = M('#C4553A'); const top = add(SPH(0.115, 16, 10), cloth, 0, 0.02, 0, g); top.scale.set(1, 0.72, 1.12); const peak = add(CYL(0.1, 0.1, 0.014, 18), cloth, 0, -0.02, 0.1, g); peak.scale.set(0.95, 1, 1.05); add(SPH(0.014, 8, 6), M('#8C3A28'), 0, 0.105, 0, g); return bake(g); }

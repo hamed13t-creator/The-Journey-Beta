@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { solids, HOUSE, HATCH, FURNITURE, PLACES } from '../src/house/plan';
+import { solids, HOUSE, HATCH, FURNITURE, BOOKS } from '../src/house/plan';
 import { blocks, holds } from '../src/house/gale';
 import { free, lay, route } from '../src/stage/walk';
-import { doings, nudge, isPot, type Bag } from '../src/house/doings';
+import { doings, nudge, isPot } from '../src/house/doings';
 import { allMet, cleanNight, newNight, nextTask, type Beat, type Night } from '../src/house/night';
-import { LIST, allLooked, cleanMorning, lookAt, newMorning, type Morning } from '../src/house/morning';
+import { cleanMorning, newMorning } from '../src/house/morning';
 import { nextPart } from '../src/firstday/day';
 import { cleanStory, loadStory, newStory, saveStory, STORY_KEY } from '../src/story/save';
 
 const solid = solids(), half = { w: HOUSE.w / 2, d: HOUSE.d / 2 };
 const full = (beat: Beat): Night => ({ ...newNight(), window: 'held', by: 'rope', door: true, block: 'stool', seen: true, jug: 'cool', pots: { bucket: 'fast', stewpot: 'steady', saucepan: 'slow' }, bed: [-3.1, 0.4], stove: ['grass', 'sticks', 'log'], fire: true, kettle: 'safe', drunk: true, lentils: true, eaten: true, beat });
-const BAG: Bag = { has: [], clock: true };
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
 
 /** One step of the night, the way a player who follows the big sign would do it. */
 function follow(n: Night): Night {
-  const all = doings(n, BAG), d = all.find((x) => x.next); const out: Night = { ...n, pots: { ...n.pots } };
+  const all = doings(n, true), d = all.find((x) => x.next); const out: Night = { ...n, pots: { ...n.pots } };
   if (n.hand === 'mattress') return { ...out, hand: null, bed: [-3.1, 0.4] };
   const [what, which] = d!.id.split(':');
   if (what === 'hold') out.hand = which as 'rope';
-  else if (what === 'try') { out.hand = null; if (holds(which as 'rope', n.door, false)) { out.window = 'held'; out.by = which as 'rope'; } else out.tried = [...n.tried, which as 'stool']; }
+  else if (what === 'try') { out.hand = null; if (holds(which as 'rope', n.door)) { out.window = 'held'; out.by = which as 'rope'; } else out.tried = [...n.tried, which as 'stool']; }
   else if (what === 'door') { if (blocks(which as 'stool')) { out.door = true; out.block = which as 'stool'; } out.hand = null; }
   else if (what === 'shut') out.seen = n.door;
   else if (what === 'pour') out.hand = 'jug';
@@ -48,11 +47,11 @@ describe('the first night always has a next step', () => {
     const states: Night[] = [newNight(), full('needs')];
     for (let n = newNight(); !allMet(n); n = follow(n)) states.push(n);
     for (const n of states) {
-      for (const d of doings(n, { has: ['hammer', 'bread', 'book'], clock: false })) { const way = route([-3.08, 3.35], d.stand ?? [d.x, d.z], solid, half); expect(way, d.id).not.toBeNull(); const [x, z] = way![way!.length - 1]; expect(free(x, z, solid), d.id).toBe(true); expect(Math.hypot(x - d.x, z - d.z), d.id).toBeLessThan(1.6); }
-      const say = nudge(n, 'Kai', BAG); expect(say, nextTask(n) ?? n.beat).not.toBeNull(); expect(say!.think.length).toBeGreaterThan(5); expect(say!.radio.length).toBeGreaterThan(5);
+      for (const d of doings(n, false)) { const way = route([-3.08, 3.35], d.stand ?? [d.x, d.z], solid, half); expect(way, d.id).not.toBeNull(); const [x, z] = way![way!.length - 1]; expect(free(x, z, solid), d.id).toBe(true); expect(Math.hypot(x - d.x, z - d.z), d.id).toBeLessThan(1.6); }
+      const say = nudge(n, true); expect(say, nextTask(n) ?? n.beat).not.toBeNull(); expect(say!.hint.length).toBeGreaterThan(5);
     }
   });
-  it('shows no signs when the hero sleeps, and the bed is the next thing when all is done', () => { expect(doings(full('asleep'), BAG)).toEqual([]); expect(doings(full('needs'), BAG).filter((d) => d.next).map((d) => d.id)).toEqual(['sleep']); });
+  it('shows no signs when the hero sleeps, and the bed is the next thing when all is done', () => { expect(doings(full('asleep'), true)).toEqual([]); expect(doings(full('needs'), true).filter((d) => d.next).map((d) => d.id)).toEqual(['sleep']); });
   it('knows a pot from other things in the hand', () => { expect(isPot('bucket')).toBe(true); expect(isPot('kettle')).toBe(false); expect(isPot(null)).toBe(false); });
   it('hides the way down: the wood box stands on the hatch, and no carpet lies there', () => { const w = FURNITURE.woodbox; expect(Math.abs(HATCH.x - w.x)).toBeLessThan((HATCH.w + w.w) / 2); expect(Math.abs(HATCH.z - w.z)).toBeLessThan((HATCH.d + w.d) / 2); });
   it('finds floor for a mattress, or says that there is none', () => {
@@ -64,27 +63,17 @@ describe('the first night always has a next step', () => {
 });
 
 describe('the morning after', () => {
-  it('ends the search when all five places were seen, in any order, and counts no place twice', () => {
-    for (const from of [0, 1, 2, 3, 4]) {
-      let m: Morning = newMorning(); const ids = LIST.map((q) => q.id); const order = [...ids.slice(from), ...ids.slice(0, from)];
-      for (const id of order) { expect(allLooked(m)).toBe(false); m = lookAt(lookAt(m, id), id); }
-      expect(allLooked(m)).toBe(true); expect(m.looked).toEqual(order);
-    }
-  });
-  it('every place on the list has a clean shape in the dust', () => { expect(LIST.map((l) => l.id).sort()).toEqual(Object.keys(PLACES).sort()); });
-  it('the hero can walk to every place, and stands near enough to look', () => {
-    for (const q of Object.values(PLACES)) { const way = route([-3.08, 3.35], q.stand, solid, half); expect(way).not.toBeNull(); expect(free(q.stand[0], q.stand[1], solid)).toBe(true); expect(Math.hypot(q.stand[0] - q.x, q.stand[1] - q.z)).toBeLessThan(1); }
-  });
+  it('the hero can walk to the gap in the shelf, and stands near enough to look', () => { const way = route([-3.08, 3.35], BOOKS.stand, solid, half); expect(way).not.toBeNull(); expect(free(...BOOKS.stand, solid)).toBe(true); expect(Math.hypot(BOOKS.stand[0] - BOOKS.x, BOOKS.stand[1] - BOOKS.z)).toBeLessThan(1); });
 });
 
 describe('the story on the device', () => {
   it('comes back as it was, at every beat', () => {
-    for (const beat of ['needs', 'asleep'] as Beat[]) { const st = memory(), s = { ...newStory(), night: full(beat), morning: { ...lookAt(newMorning(), 'plants'), woke: true } }; saveStory(s, st); expect(loadStory(st)).toEqual(s); }
+    for (const beat of ['needs', 'asleep'] as Beat[]) { const st = memory(), s = { ...newStory(), night: full(beat), morning: { ...newMorning(), looked: true, woke: true } }; saveStory(s, st); expect(loadStory(st)).toEqual(s); }
   });
   it('starts again from good values when a save is damaged', () => {
     for (const bad of ['nope', 'null', '7', '[]', '{"night":4,"morning":"x"}', '{"night":{"beat":"asleep"}}']) { const st = memory(); st.m.set(STORY_KEY, bad); expect(loadStory(st)).toEqual(newStory()); }
-    expect(cleanStory({ morning: { called: true, looked: ['nope'] } }).morning).toEqual(newMorning());
-    expect(cleanMorning({ looked: ['plants', 'plants', 4], called: true })).toEqual({ ...newMorning(), looked: ['plants'] });
+    expect(cleanStory({ morning: { called: 1, looked: ['nope'] } }).morning).toEqual(newMorning());
+    expect(cleanMorning({ looked: 'all', called: true })).toEqual({ ...newMorning(), looked: true, called: true });
   });
   it('never puts one drip into two pots, or a hand full of something that is gone', () => {
     const n = cleanNight({ pots: { bucket: 'fast', stewpot: 'fast' }, hand: 'bucket' }); expect(Object.values(n.pots)).toEqual(['fast']); expect(n.hand).toBeNull();

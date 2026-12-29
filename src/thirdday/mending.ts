@@ -2,13 +2,6 @@
  * The broken boat, as rules: logs under the keel, a board over the hole, water that finds its way out, and a mast that
  * stands between ropes. Pure.
  */
-import type { Stage } from '../island/placement';
-import { did, type BoatIs, type Tale } from '../story/tale';
-
-/** What the storm has left for the player to do. */
-export const NEEDS: Record<BoatIs, { turn?: boolean; haul?: boolean; hole?: boolean; mast?: boolean }> = { safe: {}, turned: { turn: true }, leak: { haul: true, hole: true }, pier: { haul: true, hole: true, mast: true }, sunk: { haul: true, hole: true, mast: true } };
-/** A boat that was hurt and never filled with water lets the sea in, far from the beach. */
-export const leaksAtSea = (t: Tale) => t.boat !== 'safe' && !did(t, 'tested');
 
 /* ---- logs ---- */
 /** Kilograms of an open wooden boat of five metres (a Wayfarer dinghy: 169), and what somebody of 60 kilograms can pull with their heels in the sand. */
@@ -54,5 +47,3 @@ export function falls(tied: Ring[]): number | null {
 }
 /** The fewest ropes that can hold it. */
 export const ROPES = 3;
-/** Numbers are only for those who like them. */
-export const sizes = (s: Stage) => s !== 'helper';

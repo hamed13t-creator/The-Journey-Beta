@@ -13,7 +13,7 @@ const files = [];
   }
 })(dist);
 
-const list = files.filter((f) => !['sw.js', 'sw.template.js'].includes(f) && !f.endsWith('.map') && !/^voices\/\d+\.bin$/.test(f));      // the voices are many megabytes: each file is kept when it was heard once
+const list = files.filter((f) => !['sw.js', 'sw.template.js'].includes(f) && !f.endsWith('.map'));
 const hash = createHash('sha256');
 for (const f of list.sort()) hash.update(f).update(readFileSync(join(dist, f)));
 const version = hash.digest('hex').slice(0, 12);

@@ -66,18 +66,3 @@ export function flow(wires: Wire[], parts: Part[]): Flow {
   const around = (p: Part) => wires.some((w) => same(w, [PARTS[p][0], PARTS[p][1]])), meets = (way: Port[], p: Part) => way.includes(PARTS[p][0]) && way.includes(PARTS[p][1]) && !around(p), without = (p: Part) => (parts.includes(p) ? home.find((w) => !meets(w, p)) : undefined);
   const short = without('lamp'); if (short) return { is: 'short', way: short }; const on = without('switch'); if (on) return { is: 'always', way: on }; const bare = without('fuse'); return bare ? { is: 'bare', way: bare } : { is: 'ring', way: home[0] };
 }
-
-/* ---- dark nights ---- */
-export const LAMP_W = 12, VOLT = 12, AMP_H = 60, NIGHT_H = 14.5;
-export const FULL = VOLT * AMP_H, HALF = FULL / 2, PER_NIGHT = LAMP_W * NIGHT_H;
-/** What is left of the battery (0..1) after so many nights without any wind. */
-export const left = (nights: number) => Math.max(0, 1 - (nights * PER_NIGHT) / FULL);
-/** Whole nights before the battery is emptied below its half. */
-export const SAFE_NIGHTS = Math.floor(HALF / PER_NIGHT);
-export type Nights = 'good' | 'tired' | 'dark' | 'few';
-export const lasts = (nights: number): Nights => (nights < SAFE_NIGHTS ? 'few' : nights === SAFE_NIGHTS ? 'good' : left(nights) > 0 ? 'tired' : 'dark');
-
-/** The tower is a long day's work: it is saved after every part, and goes on there. */
-export const CHAPTERS = ['stairs', 'howl', 'lamp', 'light'] as const;
-export type Chapter = (typeof CHAPTERS)[number];
-export const cleanChapter = (raw: unknown): number => (typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(raw))) : 0);

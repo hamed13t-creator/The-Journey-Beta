@@ -1,7 +1,7 @@
 // The free days after the story, played by a robot player of each age, and with the strange things that people do.
 // Run after `BASE=/ npm run build`: node e2e/freedays.mjs   (ONLY=age6,closed PORT=4210 for a part of it)
 import { serve, player, ok, failures } from './lib/play.mjs';
-import { seed, story } from './lib/seeds.mjs';
+import { ALL, seed, story } from './lib/seeds.mjs';
 import { berries, bridge, care, enter, evening, fishing, free, go, near, nets, out, pin, push, sow } from './lib/freedays.mjs';
 import { calls } from './lib/days.mjs';
 
@@ -9,7 +9,7 @@ const row = (crop, n, grown, more = {}) => ({ crop, n, grown, food: 0.8, wet: 0.
 const at = (T) => T.game(() => { const b = window.__island.scene().of.isle.body; return [b.x, b.z]; }), under = (n, name) => ok(n < 120, `${name}: ${n} draw calls (under 120)`);
 /** Every wish of the cousin, one after the other, by the ways that somebody of this age finds. */
 async function wishes(T, name) {
-  const got = await fishing(T, [{ how: 'early' }, { how: 'greedy' }, { shots: true }, {}]); let f = await free(T); ok(got.some((g) => g !== 'gone') && Object.keys(f.best).length > 0, `${name}: caught (${got.join(' | ')})`); await evening(T, 'the-call'); f = await free(T); ok(f.wish === 1 && f.day === 2, `${name}: the first wish is told on the radio, and two weeks go by`);
+  const got = await fishing(T, [{ how: 'early' }, { how: 'greedy' }, { shots: true }, {}]); let f = await free(T); ok(got.some((g) => g !== 'gone') && Object.keys(f.best).length > 0, `${name}: caught (${got.join(' | ')})`); await evening(T, 'the-evening'); f = await free(T); ok(f.wish === 1 && f.day === 2, `${name}: the first wish has come true, and two weeks go by`);
   await sow(T, 0, 'radish', 48, { shot: 'radishes' }); await sow(T, 1, 'radish', 96, { much: 700 }); await sow(T, 2, 'tomato', 5, { shot: 'tomatoes', much: 4000 }); f = await free(T); ok(f.rows[0].crop === 'radish' && f.rows[2].wet > 0.8, `${name}: three rows are sown, one of them is a lake`); under(await calls(T), `${name}, the garden`); await evening(T); ok((await free(T)).rows[0].grown === 1 && (await free(T)).rows[2].grown === 0.5, `${name}: what has water and air grows faster`);
   await care(T, 0); await care(T, 1); under(await bridge(T), `${name}, the bridge`); await evening(T); await T.shot('the-hens'); f = await free(T); ok(f.bridge && f.wish === 3 && f.seen.includes('hens'), `${name}: over the stream, and the hens come back the same way`); under(await calls(T), `${name}, the hens`);
   await berries(T); await care(T, 0, 'harvest'); await care(T, 1); f = await free(T); ok(f.berries && f.crops.radish > 0 && f.record.radish.n === 48, `${name}: ${f.record.radish.got} radishes from 48 plants, more than from 96`); await evening(T);
@@ -30,7 +30,7 @@ const RUNS = {
   }],
   /** Closed while the seal swims ashore: she lives on the beach from now on. A tap on the roof and a shower that was too short. */
   shy: [9, DESK, { v: 1, day: 5, time: 0.2, nets: [0, 1, 2, 3], wish: 4, seen: ['free', 'called'] }, async (T, name) => {
-    await go(T, 'net4'); await T.when(() => /eyes|looks at us/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.reload(); await out(T); ok(await T.game(() => { let seen = false; window.__island.scene().of.isle.scene.traverse((o) => { if (o.geometry?.type === 'BufferGeometry' && o.position.y > 0.4 && o.position.z > 0.9 && o.position.z < 1.05) for (let p = o, on = true; p; p = p.parent) { on = on && p.visible; if (!p.parent) seen = seen || on; } }); return seen; }), `${name}: the seal is not lost`);
+    await go(T, 'net4'); await T.step(3000); await T.reload(); await out(T); ok(await T.game(() => { let seen = false; window.__island.scene().of.isle.scene.traverse((o) => { if (o.geometry?.type === 'BufferGeometry' && o.position.y > 0.4 && o.position.z > 0.9 && o.position.z < 1.05) for (let p = o, on = true; p; p = p.parent) { on = on && p.visible; if (!p.parent) seen = seen || on; } }); return seen; }), `${name}: the seal is not lost`);
     await near(T, -32, 60); const [hx, hz] = await at(T); ok(Math.hypot(hx + 32, hz - 60) < 9 && Math.hypot(hx + 32, hz - 60) > 3, `${name}: a tap on the roof leads to the wall of the house, and not into it (${hx.toFixed(1)}, ${hz.toFixed(1)})`);
     await go(T, 'row0'); await T.press('[data-take=radish]', 60000); await T.press('.mt.on .dl [data-act=go]', 60000); await T.until('[data-hold=pour]', 60000); await T.game(() => document.querySelector('[data-hold=pour]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await T.step(300); await T.game(() => document.querySelector('[data-hold=pour]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))); await T.when(() => /dust|Only a little/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.reload(); await out(T); ok(!(await free(T)).rows[0].watered, `${name}: a row that is still dry can be watered again`);
   }],
@@ -46,7 +46,7 @@ const RUNS = {
   /** The second morning: the story wants water, and still every door is open. */
   errand: [13, DESK, null, async (T, name) => {
     await near(T, -34, 71); for (const id of ['home', 'shop', 'tower']) { await enter(T, id); await T.until('[data-do=out].sc-pin', 90000); await T.step(1500); await T.shot(`errand-${id}`); await pin(T, 'out'); await out(T); await T.step(600); await T.shot(`errand-out-of-${id}`); ok(true, `${name}: in and out, ${id}`); }
-  }, 9, { first: 'tower' }],
+  }, 'water'],
   /** Somebody who has been here for months. */
   lived: [9, SIDE, lived, async (T, name) => {
     await T.step(1500); await T.shot('months-later'); await near(T, 14, 60); await T.shot('a-full-garden'); under(await calls(T), `${name}, a full garden`); await care(T, 0, 'strawberries'); await care(T, 1, 'beans'); const f = await free(T); ok(f.rows[1].food > 0.95 && f.crops.bean > 0, `${name}: beans leave the earth better than it was`); await near(T, -36, 90); await T.step(800); await T.shot('the-seal-on-the-beach'); under(await calls(T), `${name}, the beach`);
@@ -54,9 +54,9 @@ const RUNS = {
   }],
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4210);
-await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play, day = 21, more = {}]]) => {
+await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play, day = ALL]]) => {
   if (only && !only.includes(name)) return;
-  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, day < 21 ? 'day' : 'free'), 'journey.story.v1': story(day, { facts: ['chosen', 'finds', 'adamtold', 'cap'], ...more }), ...(save ? { 'journey.free.v1': save } : {}) } });
+  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, day === ALL ? 'free' : 'day'), 'journey.story.v1': story(day, ['cap']), ...(save ? { 'journey.free.v1': save } : {}) } });
   try { await out(T, 120000); await play(T, name); } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
   ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
 }));

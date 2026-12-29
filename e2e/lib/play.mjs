@@ -38,8 +38,9 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
     has: (q) => p.evaluate(usable, q),
     text: (q) => p.evaluate((s) => document.querySelector(s)?.textContent ?? '', q),
     click: async (q) => { if (film?.on) await film.tap(T, q); await p.evaluate((s) => { const e = document.querySelector(s); if (!e) throw new Error('not there: ' + s); e.click(); }, q); },
-    /** Answer a line that has one button, as a player does after reading it. */
+    /** Go on after a spoken line, or answer a question that has one button, as a player does after reading it. */
     next: async () => {
+      const line = await p.evaluate(() => (document.querySelector('.mt.on .mt-on') ? document.querySelector('.mt.on .mt-text').textContent : null)); if (line !== null && T.said.at(-1) !== line) { T.said.push(line); if (T.said.length % 3) { await T.click('.mt.on .mt-on'); return true; } }      // every third line is heard to its end
       const q = '.mt.on:not(.note) .mt-btns .mt-btn', t = await p.evaluate((s) => { const b = document.querySelectorAll(s); return b.length === 1 && !b[0].disabled && !document.querySelector('.mt.on .mt-extra, .mt.on .dl') ? document.querySelector('.mt.on .mt-text').textContent : null; }, q);
       if (t === null) return false; T.said.push(t); if (film?.on) await T.step(Math.min(3400, 900 + t.length * 38)); await T.click(q); return true;
     },
@@ -53,7 +54,7 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
       if (await p.evaluate((s) => !!document.querySelector(s)?.closest('.scene.choosing, .scene.still'), q)) { let r = await T.reach(q); for (let i = 0; i < 12 && r !== 'ok' && r !== 'gone'; i++) { await T.step(250); r = await T.reach(q); } if (r !== 'ok') { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be pressed: ${r}`); } }
       else if (/sc-pin/.test(q) && (await T.reach(q)) !== 'ok') {                                        // outside the picture, but the hero can walk: go there, and the big button has to offer it
         const id = await p.evaluate((s) => { const o = window.__island.scene().of, id = document.querySelector(s)?.dataset.do, d = o.now?.find?.((x) => x.id === id); if (!d) return null; if (o.here) void o.here.walk(...(d.stand ?? [d.x, d.z])); else void o.along(d.stand); return id; }, q);
-        if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 40 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r === 'gone' && !(await there())) return;      // the story went on meanwhile
+        if (id) { const there = () => p.evaluate((i) => { const b = document.querySelector('.scene .sc-act'); return !!b && !b.hidden && b.dataset.do === i; }, id); let r = 'far'; for (let i = 0; i < 160 && r !== 'ok' && !(await there()); i++) { await T.step(250); r = await T.reach(q); } if (r === 'gone' && !(await there())) return;      // the story went on meanwhile
           if (r !== 'ok' && !(await there())) { await T.shot('out-of-reach'); ok(false, `${tag}: ${q} can be reached: ${r}`); } }
       }
       await T.click(q);

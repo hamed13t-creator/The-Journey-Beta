@@ -8,6 +8,7 @@ import { wind } from '../island/gear';
 import { skyDome } from '../island/sky';
 import { M, add, bake, grp, look as quality } from '../island/kit';
 import type { Look } from '../island/people';
+import { capModel } from '../island/gear';
 import { Actor } from '../stage/actor';
 import { glow } from '../stage/light';
 import { ease, easeTurn, freeScene, type Set3D } from '../stage/stage';
@@ -36,8 +37,11 @@ export class Sea implements Set3D {
 
   /** The rocks of the chart, and the dolphin that comes along on the first part of the way. */ private teeth = teeth(); readonly friend = new Dolphin(); /** Water in the boat (0..1), and a knock that shakes her. */ flood = 0; jolt = 0;
 
+  /** On the head of the hero, until the great wave takes it (seconds since then). */ private cap = capModel(); private lost = -1;
+  takeCap() { this.lost = 0; }
+
   constructor(look: Look) {
-    const s = this.scene; s.add(this.teeth, this.friend.obj); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person(look); wind.gust.value = 0.75;
+    const s = this.scene; s.add(this.teeth, this.friend.obj); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person({ ...look, hat: look.hat === 'hijab' ? 'hijab' : 'none' }); wind.gust.value = 0.75;
     s.add(skyDome(this.time, this.sky), this.hemi, this.sun, this.isle); this.sun.castShadow = !quality.light; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -4, near: 1, far: 30 }); this.sun.shadow.normalBias = 0.03;
     this.water = this.makeWater(); s.add(this.water); this.wake = this.makeWake(); s.add(this.wake);
     this.rock.add(this.boat.obj); this.boat.obj.add(this.hero.obj, this.dog.obj, this.lamp); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('sit'); this.hero.pack(true); this.dog.put(0.05, 1.75, 0, 0.13); this.lamp.position.set(0.4, 1.56, -2.3); s.add(this.rock);
@@ -97,7 +101,7 @@ export class Sea implements Set3D {
     this.headNow = easeTurn(this.headNow, -a + Math.PI, 5, dt); const turn = Math.atan2(Math.sin(-a + Math.PI - this.headNow), Math.cos(-a + Math.PI - this.headNow));
     this.jolt = Math.max(0, this.jolt - dt * 1.4); this.teeth.position.set(-v.x * SQUARE, 0, v.y * SQUARE); this.teeth.children.forEach((c, i) => { c.visible = Math.hypot(REEFS[i].x - v.x, REEFS[i].y - v.y) < 4.6; }); this.friend.update(dt, 0, 0, v.head + 16);
     this.rock.position.y = h * 0.8 - 0.14 - this.flood * 0.42; this.rock.rotation.y = this.headNow; this.boat.obj.rotation.x = -Math.atan2(hb - h, 2) * 0.8; this.boat.obj.rotation.z = Math.atan2(hs - h, 0.8) * 0.35 + 0.05 + turn * 0.5 + Math.sin(t * 31) * this.jolt * 0.16; this.boat.blow(t, 0.8); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, -turn * 2.4, 6, dt);
-    this.hero.update(dt, t); this.dog.update(dt, t);
+    this.hero.update(dt, t); this.dog.update(dt, t); this.wear(dt);
     // foam and seaweed: they swim in the water, so they slide east together with the boat
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(); this.bits.forEach((b, i) => { b.x -= sx; b.z -= sz; if (b.z > 22) { b.z -= 82; b.x = (Math.random() - 0.5) * 80; } if (Math.abs(b.x) > 46) b.x = -Math.sign(b.x) * 44; const y = waveAt(b.x + x, b.z + z, t) + 0.03; q.setFromEuler(new THREE.Euler(0, b.r, 0)); m.compose(new THREE.Vector3(b.x, y, b.z), q, new THREE.Vector3(b.s, 1, b.s * 0.45)); this.weed.setMatrixAt(i, m); }); this.weed.instanceMatrix.needsUpdate = true;
     this.moveWake(sx, sz, a, t, x, z);
@@ -110,6 +114,10 @@ export class Sea implements Set3D {
     for (const k of ['dist', 'up', 'side', 'look'] as const) this.cam[k] = ease(this.cam[k], this.shot[k], 1.5, dt);
     const look = Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(dir), Math.cos(dir)))); this.yaw = easeTurn(this.yaw, look, 1.1, dt); const c = this.cam, r = c.dist * this.wide;
     this.camera.position.set(-Math.sin(this.yaw) * r + Math.cos(this.yaw) * c.side, c.up * this.wide + this.rock.position.y * 0.3, Math.cos(this.yaw) * r + Math.sin(this.yaw) * c.side); this.camera.lookAt(Math.sin(this.yaw) * 3, c.look, -Math.cos(this.yaw) * 3);
+  }
+  private wear(dt: number) {
+    const c = this.cap, head = this.hero.adult?.bone.Head; if (this.lost < 0) { if (head && c.parent !== this.scene) this.scene.add(c); if (head) { head.getWorldPosition(c.position); c.position.y += 0.17; c.rotation.y = this.rock.rotation.y; } else c.visible = false; return; }
+    this.lost += dt; const k = this.lost; c.position.x += dt * 2.6; c.position.z += dt * 1.1; c.position.y = Math.max(0.15, c.position.y + dt * (1.5 - k * 2.4)); c.rotation.x += dt * 5; c.rotation.z += dt * 3;
   }
   private moveWake(sx: number, sz: number, a: number, t: number, ox: number, oz: number) {
     for (const p of this.trail) { p.x -= sx; p.z -= sz; } const stern = { x: -Math.sin(a) * 1.9, z: Math.cos(a) * 1.9 }, l = this.trail[0]; if (!l || Math.hypot(l.x - stern.x, l.z - stern.z) > 0.55) this.trail.unshift({ ...stern }); if (this.trail.length > 40) this.trail.pop();

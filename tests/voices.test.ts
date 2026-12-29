@@ -1,16 +1,14 @@
+// @ts-expect-error the game has no types for Node; only this test reads files
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { keyOf, sentences } from '../src/island/lines';
+import { LETTER, RIDDLE, SCRIPT, keyOf, type Line } from '../src/story/script';
 
+const lines: Line[] = [...Object.values(SCRIPT).flat(), ...[...LETTER, ...RIDDLE].map((t): Line => ['mira', t])];
 describe('what is said aloud', () => {
-  it('goes sentence by sentence, and leaves the names and the pictures out', () => {
-    expect(sentences('hero', 'Run, Pip! I can smell the rain already. 🌧️', 'Pip', 'Zed')).toEqual(['Run!', 'I can smell the rain already.']);
-    expect(sentences('hero', '(quietly, to Pip) Pip has a way of Pip\'s own.', 'Pip', 'Zed')).toEqual(['My dog has a way of its own.']);
-    expect(sentences('tamo', 'Krrr... Let Pip run, Zed. It is 6.1 metres. Krrr...', 'Pip', 'Zed')).toEqual(['Let the dog run, Captain.', 'It is 6.1 metres.']);
+  it('has one recording for every line of the script, the hero twice, and none that nobody says', () => {
+    const need = new Set(lines.flatMap(([who, text]) => (who === 'hero' ? ['girl', 'boy'] : [who]).map((v) => `${keyOf(v, text)}.mp3`)));
+    expect((readdirSync('public/voices') as string[]).sort(), 'run scripts/voices/lines.mjs and record.py').toEqual([...need].sort());
   });
-  it('takes a name only where it stands alone, whatever signs are in it', () => {
-    expect(sentences('hero', 'The pipe and Pi.p', 'Pi.p', '')).toEqual(['The pipe and my dog']); expect(sentences('hero', 'A pip.', 'Pip', '')).toEqual(['A pip.']); expect(sentences('hero', '...!', 'Pip', '')).toEqual([]);
-  });
-  it('finds a recording again, however the words are written, but not that of somebody else', () => {
-    expect(keyOf('girl', 'It holds. I hold.')).toBe(keyOf('girl', 'It holds, I hold.')); expect(keyOf('girl', 'It holds.')).not.toBe(keyOf('boy', 'It holds.')); expect(keyOf('girl', 'It holds?')).not.toBe(keyOf('girl', 'It holds.'));
-  });
+  it('has no name in it that only the player knows, and no picture', () => { for (const [, text] of lines) expect(text).not.toMatch(/[{}$<>]|\p{Extended_Pictographic}/u); });
+  it('gives different people and different words a file of their own', () => { expect(keyOf('girl', 'It holds.')).not.toBe(keyOf('boy', 'It holds.')); expect(keyOf('girl', 'It holds?')).not.toBe(keyOf('girl', 'It holds.')); });
 });

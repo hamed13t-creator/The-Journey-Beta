@@ -38,11 +38,6 @@ describe('the ring of the electricity', () => {
   it('takes a wire away when it is laid twice', () => { expect(T.wire(ring, 'switchA', 'plus')).toHaveLength(2); expect(T.wire([], 'plus', 'plus')).toEqual([]); });
   it('gives every end of the youngest a colour with exactly one partner', () => { const c = Object.values(T.COLOURS); for (const q of c) expect(c.filter((x) => x === q)).toHaveLength(2); });
 });
-describe('the battery', () => {
-  it('lasts two long winter nights without going below its half', () => { expect(T.FULL).toBe(720); expect(T.PER_NIGHT).toBe(174); expect(T.SAFE_NIGHTS).toBe(2); expect(T.left(2)).toBeGreaterThan(0.5); expect(T.left(3)).toBeLessThan(0.5); });
-  it('says what happens when somebody hopes for more', () => { expect([1, 2, 3, 4, 5].map(T.lasts)).toEqual(['few', 'good', 'tired', 'tired', 'dark']); });
-});
-it('goes on at the chapter that was saved', () => { expect([undefined, 'x', -3, 1.7, 9, NaN].map(T.cleanChapter)).toEqual([0, 0, 0, 1, 3, 0]); });
 describe('the inside of the tower', () => {
   it('has room for a hero wherever the play puts them down', () => {
     const none = { boards: true }; for (const [floor, x, z] of [[0, ...spot(340, 1.35)], [0, 0, 1.75], [1, ...spot(TOP + 8, STAIR.r)], [1, ...spot(300, 1.45)], [1, ...spot(...AT.gate)], [1, ...spot(STAIR.from - 8, STAIR.r)], [2, ...spot(TOP + 8, STAIR.r)], [2, ...spot(350, 1.4)]] as const) {

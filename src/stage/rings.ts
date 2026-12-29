@@ -11,6 +11,6 @@ export function rings(hud: Hud, words: string, answer: readonly number[], other:
     const row = h('div.sc-rings', ...faces.map((f, i) => h('div', h('button.mt-btn', { type: 'button', 'data-ring': `${i}+`, 'aria-label': `Ring ${i + 1}, one up`, onclick: () => turn(i, 1) }, '▲'), f, h('button.mt-btn', { type: 'button', 'data-ring': `${i}-`, 'aria-label': `Ring ${i + 1}, one down`, onclick: () => turn(i, -1) }, '▼'))));
     const end = (ok: boolean) => { hud.mentor.hide(); done(ok); };
     const pull = h('button.mt-btn.go', { type: 'button', 'data-act': 'pull', onclick: () => { if (answer.every((n, i) => n === at[i])) { hear.lock(); sfx.right(); end(true); } else { hear.lock(); row.classList.remove('no'); void row.offsetWidth; row.classList.add('no'); } } }, 'Pull ▸');
-    void hud.mentor.say('hero', words, [], h('div.mt-extra.col', row, h('div.mt-btns', h('button.mt-btn', { type: 'button', 'data-act': 'other', onclick: () => { sfx.tap(); end(false); } }, other), pull)));
+    void hud.mentor.ask(words, [], h('div.mt-extra.col', row, h('div.mt-btns', h('button.mt-btn', { type: 'button', 'data-act': 'other', onclick: () => { sfx.tap(); end(false); } }, other), pull)));
   });
 }

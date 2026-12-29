@@ -7,8 +7,8 @@ import type { Shaft } from './shaft';
 export type TowerPlay = Play<Shaft>;
 /** Steps per second; on the long stairs the feet know after a while how it goes. */
 const PACE = [2.6, 4.2];
-export async function climb(p: TowerPlay, to: number, label = p.by('Up!', 'Climb')): Promise<void> {
-  const s = p.set, q = s.climbing!, b = holdButton(p, '⬆️', label, 'climb'); s.touching = 'climb'; s.push = 0; p.list = () => []; p.help = () => ({ x: s.hero.at.x, z: s.hero.at.z, think: p.by('Up the stairs!', 'One step after the other. The steps do not come to me.'), radio: 'Always one hand on the wall, dear.' }); p.free(true); let t = p.clock;
+export async function climb(p: TowerPlay, to: number, label = 'Up!'): Promise<void> {
+  const s = p.set, q = s.climbing!, b = holdButton(p, '⬆️', label, 'climb'); s.touching = 'climb'; s.push = 0; p.list = () => []; p.help = () => ({ x: s.hero.at.x, z: s.hero.at.z, hint: 'Up the stairs!' }); p.free(true); let t = p.clock;
   try { while (q.u < to) { await p.wait(1 / 60); const dt = p.clock - t; t = p.clock; if (b.held() || s.push) s.climb(Math.min(dt * PACE[q.storey], to - q.u)); follow(p, 1.8); } } finally { b.end(); s.touching = 'none'; s.push = 0; } p.begin();
 }
 /** The camera goes up with the hero, and looks a little ahead; near the top it waits under the gallery, and then above it. */

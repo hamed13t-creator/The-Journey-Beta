@@ -11,10 +11,10 @@
 .mt-row { display: flex; gap: 10px; align-items: flex-start; }
 .mt-pic { width: 56px; height: 56px; border-radius: 50%; background: #d8f0f8; flex: none; object-fit: cover; }
 .mt-noimg { display: grid; place-items: center; font-weight: 900; font-size: 1.4rem; }
-.mt-body { flex: 1; }
-.mt-name { font-weight: 900; } .mt-name small { font-weight: 600; color: #667; }
+.mt-body { flex: 1; } .mt-on { align-self: flex-end; flex: none; }
+.mt-name { font-weight: 900; }
 .mt-text { margin: 2px 0 0; font-size: 1.05rem; line-height: 1.35; }
-.mt-hear { border: none; background: #eef6f9; border-radius: 50%; width: 44px; height: 44px; font-size: 1.1rem; flex: none; }
+
 .mt-btns, .mt-extra { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .mt-extra.col { flex-direction: column; align-items: stretch; }
 .mt-btn { border: none; border-radius: 16px; min-height: 50px; padding: 0 18px; font-weight: 800; font-size: 1rem; background: #eef1f4; box-shadow: 0 3px 0 #0002; }
@@ -22,9 +22,6 @@
 .mt-btn.big { font-size: 1.15rem; min-height: 58px; }
 
 @keyframes flash { from { transform: scale(.6); opacity: 0; } 30% { transform: scale(1.1); opacity: 1; } }
-.task-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.task-choices.arrows { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.task-choice { border: none; border-radius: 16px; min-height: 60px; font-size: 1.6rem; font-weight: 900; background: #e6f4ff; box-shadow: 0 3px 0 #0002; }
 
 /* ---------- M2: pages (parent setup, profile, gate, parent area) ---------- */
 .ob-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
@@ -62,9 +59,6 @@
 .is-job { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; border: none; border-radius: 22px; min-height: 54px; padding: 0 22px; font-size: 1.05rem; font-weight: 900; background: #1e88e5; color: #fff; box-shadow: 0 4px 0 #1565c0, 0 6px 16px #0003; white-space: nowrap; }
 .is-job[hidden], .is-home[hidden], .is-build[hidden] { display: none; }
 
-.task-choices.wide { grid-template-columns: 1fr; }
-.task-choices.wide .task-choice { font-size: 1.1rem; min-height: 54px; }
-
 .pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; }
 
 @keyframes grow { from { transform: scaleX(.1); } }
@@ -76,11 +70,7 @@
 
 /* ---------- M4: journal, library ---------- */
 
-/* ---------- story beta S1: board, goal line, map ---------- */
-
-.task-choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.task-choice.big { font-size: 1.05rem; min-height: 70px; }
-.task-choice.big span { font-size: 1.6rem; }
+/* ---------- story beta S1: board, goal line{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* ---------- S2: hut planner, storm ---------- */
 
@@ -103,10 +93,10 @@
 .is-job { background: linear-gradient(#e8ad4f, var(--brass)); color: #2b1d08; box-shadow: 0 4px 0 var(--brass2), 0 8px 20px #0004, inset 0 1px 0 #fff8; border-radius: 16px; }
 .mt { background: linear-gradient(#fbf3df, #f1e3c2); border-radius: 18px; box-shadow: 0 10px 30px #0006, inset 0 0 0 2px #d9c290; }
 .mt-pic { background: radial-gradient(circle at 50% 30%, #f6d9a0, #7fa6a0); box-shadow: 0 0 0 3px var(--brass); } .mt-name { font-family: Georgia, 'Times New Roman', serif; }
-.mt-hear { background: #e6d5ae; }
+
 .ob-page { background: linear-gradient(#17323fE8, #3b5a4bE8); } .ob-card { background: linear-gradient(#fbf4e2, #f3e6c8); box-shadow: 0 14px 40px #0007, inset 0 0 0 2px #d9c290; border-radius: 18px; } .ob-card h1, .ob-card h2 { font-family: Georgia, 'Times New Roman', serif; }
-.ob-chip, .task-choice { background: #ecdcb6; color: var(--ink); } .ob-chip[aria-pressed=true] { border-color: var(--brass2); background: #ffe3a1; }
-.ob-input { border-color: var(--line); background: #fffaf0; } .task-choice { box-shadow: 0 3px 0 #0002, inset 0 1px 0 #fff9; border-radius: 13px; }
+.ob-chip{ background: #ecdcb6; color: var(--ink); } .ob-chip[aria-pressed=true] { border-color: var(--brass2); background: #ffe3a1; }
+.ob-input { border-color: var(--line); background: #fffaf0; }
 .storm { background: linear-gradient(#0b1424f2, #22354ad9); }
 
 /* ---------- act first: piles instead of number pads ---------- */
@@ -120,10 +110,8 @@
 .dl-num { min-width: 112px; text-align: center; font: 700 1.25rem Georgia, 'Times New Roman', serif; }
 .dl-live { margin: 0; text-align: center; font-weight: 600; min-height: 1.3em; }
 .mt-btn.big { font-size: 1.08rem; padding: 12px 22px; }
-.mt.easy .mt-text { font-size: 1.22rem; line-height: 1.4; } .mt.easy .mt-hear { transform: scale(1.25); }
+.mt.easy .mt-text { font-size: 1.22rem; line-height: 1.4; }
 .wob { animation: wob .4s; } @keyframes wob { 20%, 60% { transform: rotate(-5deg); } 40%, 80% { transform: rotate(5deg); } }
-.task-choice.crate { background: repeating-linear-gradient(90deg, #a8743f 0 26px, #9a6836 26px 28px); color: #fff3d6; font-weight: 700; letter-spacing: .03em; border: 3px solid #6e4b2a; min-height: 62px; text-shadow: 0 1px 2px #0008; }
-.task-choice.stone { flex: 0 0 auto; width: 104px; justify-self: center; border-radius: 50% / 46%; min-width: 76px; min-height: 60px; background: linear-gradient(#b9b5aa, #8d897e); color: #2b2620; font-size: 1.35rem; font-weight: 700; }
 
 /* ---------- drawing on the land, and the room ---------- */
 

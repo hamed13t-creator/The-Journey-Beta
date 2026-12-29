@@ -21,7 +21,6 @@ export function onStairs(u: number, storey: number): { x: number; y: number; z: 
   const deg = STAIR.from + u * turnOf(storey), [x, z] = spot(deg, STAIR.r); return { x, y: FLOORS[storey] + (u * RISE) / 100, z, heading: (deg + 90) * RAD };
 }
 /** The notebook lies on the third step of the upper stairs. */
-export const BOOK = onStairs(3, 1);
 /** The floors above have a hole where the stairs come up. */
 export const HOLE = { from: 168, to: TOP - STAIR.turn / 2, in: 1.36, out: R };
 export const inHole = (x: number, z: number) => { const r = Math.hypot(x, z), d = degOf(x, z); return r > HOLE.in && r < HOLE.out + 0.1 && d > HOLE.from && d < HOLE.to; };

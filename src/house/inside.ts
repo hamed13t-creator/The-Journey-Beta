@@ -13,6 +13,7 @@ import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 import { buildRooms, tableModel, woodboxModel } from './rooms';
 import { buildOutside } from './outside';
+import { SEEN } from './plan';
 import { Carpet, GRIP, blanketModel, bowlModel, chalkCross, fillPot, jugModel, fuelModel, hatchModel, holdModel, kettleModel, mattressModel, planksModel, potModel, pictureModel, rollModel, tieModel, windowLeaf, type PotModel } from './props';
 import { BAG_AT, COLD_AT } from './doings';
 import { backpack } from '../island/gear';
@@ -37,14 +38,19 @@ export class Inside extends Place {
   /** What may hold the window, the rope when it does, and the supper on the table. */
   readonly things = {} as Record<Light, THREE.Group>; private readonly table = tableModel(); private readonly planks = planksModel(); private readonly box = woodboxModel(); private readonly door: THREE.Mesh; private readonly chalk = new THREE.Group(); private readonly tie = tieModel(); private readonly supper = new THREE.Group();
   readonly drips = new Drips(); readonly flames = new Flames(0.62, 0.5); readonly steam = new Puffs(40, '#E6ECEE', 0.5); readonly smoke = new Puffs(50, '#6F6A66', 0.9);
+  /** Somebody has taken the picture off its nail: a pale square is left, and it lies on the desk in the next room. */
+  lastFrame() {
+    const p = SEEN.picture, pale = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshStandardMaterial({ color: '#E9DDBF', roughness: 1 })); pale.geometry.userData.own = true; pale.position.set(p.x, p.y, p.z + 0.004); const nail = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshStandardMaterial({ color: '#4A4744' })); nail.geometry.userData.own = true; nail.position.set(p.x, p.y + 0.2, p.z + 0.012); this.scene.add(pale, nail);
+    this.picture.position.set(FURNITURE.desk.x - 0.2, 0.79, FURNITURE.desk.z); this.picture.rotation.set(-Math.PI / 2, 0, 0.3); this.picture.visible = true;
+  }
   /** The picture of the family on the kitchen wall. */
   readonly picture = pictureModel();
-  /** The bag that was packed for this trip, by the door. */ readonly bag = backpack(); readonly jug = jugModel(); private flat = blanketModel('#A35A44', '#D9B777', false); private over_ = blanketModel('#A35A44', '#D9B777', true); private own = blanketModel('#4F6F7C', '#C9D2C4', true);
+  /** The bag that was packed for this trip, by the door. */ readonly bag = backpack(); readonly jug = jugModel(); private flat = blanketModel('#A35A44', '#D9B777', false); private over_ = blanketModel('#A35A44', '#D9B777', true);
   /** Where the mattress lies now, and how high. */ private lies = { x: 0, z: 0, turned: false, high: 0 };
   /** Told when the window makes a sound. */
   onWindow: () => void = () => {};
   /** What the pots and the bed do to the floor plan. */
-  private solid: Rect[] = solids(); private boxOff = false; private tableAt: 'home' | 'pane' | 'door' = 'home'; private doorAt = 0; private wedged: Block | null = null; /** The lock is broken, and the wind plays with the door. */ private doorLoose = false; private mine = false;
+  private solid: Rect[] = solids(); private boxOff = false; private tableAt: 'home' | 'pane' | 'door' = 'home'; private doorAt = 0; private wedged: Block | null = null; /** The lock is broken, and the wind plays with the door. */ private doorLoose = false;
   private hemi = new THREE.HemisphereLight('#8FA6C8', '#3E3226', 1); private sky = new THREE.DirectionalLight('#9FB8DE', 1);
   private fireLight = new THREE.PointLight('#FF9A4A', 0, 7, 1.6); private lamp: Lamp; private patch = lightPatch('#FF8A3A', 2.6, 2.2, 0);
   private out = buildOutside(); private rain = rainAround(HALF); private leaves: THREE.Group[] = []; private inStove: THREE.Object3D[] = []; private morningOnly = new THREE.Group(); private puddles = new THREE.Group();
@@ -64,7 +70,7 @@ export class Inside extends Place {
     this.fireLight.position.set(STOVE_DOOR.x + 0.35, 0.62, STOVE_DOOR.z); this.patch.position.set(STOVE_DOOR.x + 1.0, 0.02, STOVE_DOOR.z);
     this.flames.mesh.position.set(STOVE_DOOR.x - 0.06, 0.22, STOVE_DOOR.z); this.flames.mesh.rotation.y = Math.PI / 2 - 0.35; s.add(this.flames.mesh);
     for (const p of POTS) { const m = potModel(p.id); this.pots[p.id] = m; s.add(m.obj); }
-    s.add(this.kettle, this.mattress, this.carpet.mesh, this.hatch.obj, this.tie, this.supper, this.table, this.planks, this.box, this.picture, this.chalk, this.bag, this.jug); this.mattress.add(this.flat, this.over_, this.own); this.sleeping(null);
+    s.add(this.kettle, this.mattress, this.carpet.mesh, this.hatch.obj, this.tie, this.supper, this.table, this.planks, this.box, this.picture, this.chalk, this.bag, this.jug); this.mattress.add(this.flat, this.over_); this.sleeping(false);
     this.bag.position.set(BAG_AT.x, 0.12, BAG_AT.z); this.bag.rotation.set(-0.12, Math.PI, 0); this.bag.visible = this.jug.visible = false; this.hatch.obj.position.set(HATCH.x, 0, HATCH.z); this.kettle.position.copy(PLATE);
     for (const q of THINGS) { const m = holdModel(q.id); this.things[q.id] = m; s.add(m); this.thingHome(q.id); }
     this.tie.position.set(PANE.x, 0.57 + 1.36 * GRIP, PANE.z + 0.11); this.tie.visible = false;
@@ -93,10 +99,8 @@ export class Inside extends Place {
   }
   /** Rain, and the drops through the roof. */
   storm(on: boolean) { this.rain.visible = this.drips.on = on; this.drips.group.visible = on; }
-  /** The hero has a lantern; without one only the candle on the table burns. */
-  lantern(on: boolean) { this.lamp.candle = on ? null : this.table.getObjectByName('candle') ?? null; this.lamp.on = true; }
-  /** The bag lies here tonight. `rope`: the good rope is in it. */
-  packHere(on: boolean, rope: boolean) { this.bag.visible = on; this.mine = on && rope; this.thingHome('rope'); }
+  /** The bag lies here tonight, with the rope on top. */
+  packHere() { this.bag.visible = true; this.thingHome('rope'); }
   /** A rainy day: grey light, no beams of sun, and the holes in the roof drip again while they are open. */
   weather(wet: boolean, holes = true) { if (!wet) return; this.rain.visible = true; this.drips.on = holes; this.morningOnly.visible = false; this.scene.background = new THREE.Color('#8D9CA4'); (this.scene.fog as THREE.Fog).color.set('#8D9CA4'); this.sky.color.set('#CDD8E0'); this.sky.intensity = 1.7; }
   /** The front door with its broken lock: the wind plays with it until something stands in its way. */
@@ -130,9 +134,9 @@ export class Inside extends Place {
   /* ------------------------------------------------------------------ pots, water, bed, stove */
   /** The stool, the broom, the rope or the wood goes back to where it was found. */
   thingHome(id: Light) {
-    const o = this.things[id], q = thing(id); this.scene.attach(o); if (this.hands === o) this.carry(null); o.visible = true;
-    if (id === 'rope' && this.mine) { o.position.set(BAG_AT.x + 0.3, 0.05, BAG_AT.z - 0.12); o.rotation.set(Math.PI / 2, 0, 0); return; } if (id === 'wood') { o.position.set(q.x - 0.2, 0.5, q.z); o.rotation.set(0, 1.3, 0); return; }
-    o.position.set(id === 'rope' ? -4.8 : q.x, id === 'rope' ? 1.25 : 0, q.z); o.rotation.set(id === 'broom' ? -0.13 : 0, id === 'rope' ? Math.PI / 2 : 0.5, 0);
+    const o = this.things[id], q = thing(id); this.scene.attach(o); if (this.hands === o) this.carry(null); o.visible = id !== 'rope' || this.bag.visible;
+    if (id === 'rope') { o.position.set(BAG_AT.x + 0.3, 0.05, BAG_AT.z - 0.12); o.rotation.set(Math.PI / 2, 0, 0); return; } if (id === 'wood') { o.position.set(q.x - 0.2, 0.5, q.z); o.rotation.set(0, 1.3, 0); return; }
+    o.position.set(q.x, 0, q.z); o.rotation.set(id === 'broom' ? -0.13 : 0, 0.5, 0);
   }
   /** Supper on the table, or on the bench when the table is needed somewhere else. */
   serve(on: boolean) { this.supper.visible = on; const b = this.supper.children[0], t = FURNITURE.table, e = FURNITURE.bench; if (this.tableAt === 'home') b.position.set(t.x, 0.76, t.z + 0.22); else b.position.set(e.x + 0.42, 0.45, e.z); }
@@ -160,14 +164,14 @@ export class Inside extends Place {
   }
   bedAt(at: { x: number; z: number; turned: boolean } | null) {
     if (this.hands === this.roll) this.carry(null); this.roll.visible = false; this.replan(); const m = this.mattress; m.visible = true;
-    this.sleeping(null); const b = FURNITURE.bedA; this.lies = at ? { ...at, high: 0.005 } : { x: b.x, z: b.z, turned: false, high: 0.3 };
+    this.sleeping(false); const b = FURNITURE.bedA; this.lies = at ? { ...at, high: 0.005 } : { x: b.x, z: b.z, turned: false, high: 0.3 };
     if (!at) { m.position.set(b.x, 0.3, b.z); m.rotation.set(0, 0, 0); return; }
     m.position.set(at.x, 0.005, at.z); m.rotation.set(0, at.turned ? Math.PI / 2 : 0, 0);
   }
-  /** Down on the mattress, on the back, with a blanket over the legs (`own`: the one from the bag). */
-  lieDown(now = false, own = false) { const b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI; this.hero.lie({ x: b.x, z: b.z, turn, high: b.high + 0.04 }, now); if (now) this.sleeping(own); else void this.over(0.95, () => {}).then(() => this.sleeping(own)); }
-  getUp() { this.sleeping(null); this.hero.lie(null, true); this.hero.put(...this.nearFree(this.lies.x + 0.8, this.lies.z + 0.2), Math.PI / 2); this.hero.hold(null); }
-  private sleeping(own: boolean | null) { this.flat.visible = own === null; this.over_.visible = own === false; this.own.visible = own === true; }
+  /** Down on the mattress, on the back, with a blanket over the legs. */
+  lieDown(now = false) { const b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI; this.hero.lie({ x: b.x, z: b.z, turn, high: b.high + 0.04 }, now); if (now) this.sleeping(true); else void this.over(0.95, () => {}).then(() => this.sleeping(true)); }
+  getUp() { this.sleeping(false); this.hero.lie(null, true); this.hero.put(...this.nearFree(this.lies.x + 0.8, this.lies.z + 0.2), Math.PI / 2); this.hero.hold(null); }
+  private sleeping(on: boolean) { this.flat.visible = !on; this.over_.visible = on; }
   /** Rolled up, the mattress goes in both arms. */
   rollUp() { this.mattress.visible = false; this.roll.visible = true; this.replan(); this.carry(this.roll, [0, 0.1, 0.15]); }
   setStove(f: Fuel[]) { for (const o of this.inStove) this.scene.remove(o); this.inStove = f.map((x, i) => { const m = fuelModel(x); m.position.set(STOVE_DOOR.x - 0.2 + (x === 'grass' ? 0.06 : 0), 0.21 + i * 0.015, STOVE_DOOR.z); this.scene.add(m); return m; }); }

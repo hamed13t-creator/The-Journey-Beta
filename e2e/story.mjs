@@ -5,8 +5,8 @@ import { opening } from './lib/opening.mjs';
 import { days, saved } from './lib/days.mjs';
 
 const RUNS = {
-  age6: { age: 6, size: [390, 844], boat: 'safe', berth: 'pier', like: ['the-roof'] }, age10: { age: 10, size: [844, 390], boat: 'safe', berth: 'sand', like: ['wait'], again: true },
-  age13: { age: 13, size: [1280, 720], boat: 'leak', berth: 'sand', like: ['take'] }, age18: { age: 18, size: [390, 844], boat: 'sunk', berth: 'left', like: ['door:table', 'leave'] },
+  age6: { age: 6, size: [390, 844], boat: 'safe', like: ['the-roof'] }, age10: { age: 10, size: [844, 390], boat: 'safe', like: ['wait'], again: true },
+  age13: { age: 13, size: [1280, 720], boat: 'leak', like: ['take'] }, age18: { age: 18, size: [390, 844], boat: 'sunk', like: ['door:table', 'leave'] },
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4180);
 await Promise.all(Object.entries(RUNS).filter(([n]) => !only || only.includes(n)).map(async ([name, run]) => {

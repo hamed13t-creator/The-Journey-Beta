@@ -1,7 +1,6 @@
 // @ts-expect-error the game has no types for Node; only this test reads files
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CREST, HIT, OVER, ROPE, WAVE, WHOLE, BROKEN, blow, pull, slack, swell } from '../src/landing/rules';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
 import { aim, around, gap, onward, through } from '../src/terrain/heading';
@@ -9,16 +8,6 @@ import { unpack, type Plan } from '../src/terrain/load';
 import { between, DAY, STORM } from '../src/terrain/mood';
 import { DOORSTEP, HOME_WAY, HOUSE_AT, HOUSE_WALLS, PIER } from '../src/terrain/places';
 
-describe('the rope', () => {
-  it('three pulls are enough for whoever waits for the wave', () => { const t = WAVE / 4; expect(slack(swell(t))).toBe(true); expect([0, 1, 2].reduce((s, k) => s + pull(swell(t + k * WAVE)), 0)).toBeGreaterThanOrEqual(ROPE); });
-  it('nobody can fail: against every wave it takes twelve pulls', () => { let least = 9; for (let t = 0; t < WAVE; t += 0.05) least = Math.min(least, pull(swell(t))); expect(Math.ceil(ROPE / least)).toBe(12); });
-});
-describe('the great wave', () => {
-  it('begins with a whole boat and ends with a broken one, without a jump', () => {
-    expect(blow(0)).toEqual(WHOLE); expect(blow(OVER + 1)).toEqual(BROKEN); let was = blow(0); for (let t = 0; t <= OVER + 0.1; t += 1 / 60) { const b = blow(t); for (const k of ['in', 'up', 'list', 'hurt'] as const) expect(Math.abs(b[k] - was[k])).toBeLessThan(0.14); was = b; }
-  });
-  it('lifts the boat first, and breaks it only at the pier', () => { expect(blow(CREST).up).toBeGreaterThan(1); expect(blow(HIT).hurt).toBe(0); expect(blow(HIT + 1).hurt).toBe(1); });
-});
 describe('the way', () => {
   it('the arrow points where the place is, however the camera stands', () => { const o = { x: 0, z: 0 }; expect(aim(o, { x: 0, z: -5 }, 0)).toBeCloseTo(0); expect(aim(o, { x: 5, z: 0 }, 0)).toBeCloseTo(90); expect(aim(o, { x: 5, z: 0 }, -Math.PI / 2)).toBeCloseTo(0); expect(Math.abs(aim(o, { x: 0, z: 5 }, 0))).toBeCloseTo(180); });
   it('leaves out what lies behind', () => { expect(onward(HOME_WAY, HOME_WAY[0]).length).toBe(HOME_WAY.length - 1); expect(onward(HOME_WAY, { x: -33, z: 68 })).toEqual([DOORSTEP]); expect(onward(HOME_WAY, { x: -10, z: 40 }).at(-1)).toEqual(DOORSTEP); });

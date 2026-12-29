@@ -7,7 +7,7 @@ import { beam, lightPatch } from '../stage/light';
 import { carvedSign } from '../stage/sign';
 import { ease, freeScene } from '../stage/stage';
 import { zone } from '../stage/zone';
-import { BOARD, CELLAR, DOOR, FOOT, STAIRS, STORE, cellarSolids } from './cellarplan';
+import { BOARD, CELLAR, CHAIRS, DOOR, FOOT, STAIRS, STORE, cellarSolids } from './cellarplan';
 import { Lamp } from './lamp';
 
 const W = CELLAR.w / 2, D = CELLAR.d / 2, H = CELLAR.wall;
@@ -19,7 +19,14 @@ function lockedDoor(): THREE.Group {
   for (let i = 0; i < 5; i++) add(RB(DOOR.w / 5 - 0.006, DOOR.h, 0.09, 0.012), M(i % 2 ? '#2E2824' : '#27211E'), -DOOR.w / 2 + (i + 0.5) * (DOOR.w / 5), DOOR.h / 2, 0, g);
   for (const y of [0.24, DOOR.h - 0.2]) { add(RB(DOOR.w, 0.1, 0.02, 0.005), iron, 0, y, 0.053, g); for (let i = 0; i < 5; i++) add(SPH(0.018, 8, 6), iron, -DOOR.w / 2 + (i + 0.5) * (DOOR.w / 5), y, 0.066, g); }
   bake(g);
+  // hundreds of scratches, all of them around the sign
+  const M4 = new THREE.Matrix4(), cut = new THREE.BoxGeometry(1, 0.0035, 0.002); cut.userData.own = true; const marks = new THREE.InstancedMesh(cut, M('#8C8279', { roughness: 0.6 }), 260);
+  for (let i = 0; i < 260; i++) { const a = chance(i) * Math.PI * 2, r = 0.24 + chance(i + 0.3) * 0.3; marks.setMatrixAt(i, M4.makeRotationZ(chance(i + 0.6) * Math.PI).scale(new THREE.Vector3(0.05 + chance(i + 0.8) * 0.13, 1, 1)).setPosition(-0.03 + Math.cos(a) * r * 0.85, 1.17 + Math.sin(a) * r, 0.0465)); } g.add(marks);
   const s = carvedSign(); s.scale.setScalar(0.52); s.position.set(-0.03, 1.17, 0.052); g.add(s); return g;
+}
+/** Two old chairs in front of the door, and their seats are worn thin. */
+function chairs(): THREE.Group {
+  const g = grp(); for (const c of CHAIRS) { const q = grp(c.x, 0, c.z), wood = M('#6B4A2E'); add(RB(0.42, 0.03, 0.4, 0.01), wood, 0, 0.45, 0, q); add(RB(0.3, 0.006, 0.28, 0.003), M('#B08A5C'), 0, 0.466, 0, q); for (const x of [-0.18, 0.18]) { add(BOX(0.036, 0.45, 0.036), wood, x, 0.225, -0.17, q); add(BOX(0.036, 0.92, 0.036), wood, x, 0.46, 0.18, q); } for (const y of [0.62, 0.82]) add(BOX(0.36, 0.06, 0.02), wood, 0, y, 0.18, q); q.rotation.y = c.turn; g.add(q); } return bake(g) as THREE.Group;
 }
 /** The four books of the list, side by side. */
 function books(): THREE.Group { const g = grp(STORE.shelf.x - 0.15, 1.165, STORE.shelf.z); ['#8A4B2A', '#4B6B3A', '#39465C', '#7A3B2E'].forEach((c, i) => { add(BOX(0.05, 0.25 - i * 0.012, 0.19), M(c), -0.12 + i * 0.075, 0.125, 0, g); add(BOX(0.042, 0.235 - i * 0.012, 0.192), M('#EADFC2'), -0.12 + i * 0.075, 0.125, -0.004, g); }); return bake(g) as THREE.Group; }
@@ -47,7 +54,7 @@ export class Cellar extends Place {
     super(look, { half: { w: W, d: D }, yaw: 0.3, pitch: 0.55, dist: 6.6, y: 1.08, x: [-1.1, 1.0], z: [-0.7, 0.8], eyes: true });
     const s = this.scene; s.background = new THREE.Color('#0A0806'); s.fog = new THREE.Fog('#0A0806', 9, 20);
     this.cover(zone('cellar', (p) => p === 'high')); s.add(zone('cellar', (p) => p !== 'high'), this.door, new THREE.HemisphereLight('#98A0B8', '#5A4836', 2.6)); this.lamp = new Lamp(s, this.hero, 11, 9);
-    this.box.position.set(STORE.shelf.x + 0.2, 0.645, STORE.shelf.z); s.add(this.books, this.box, board());
+    this.box.position.set(STORE.shelf.x + 0.2, 0.645, STORE.shelf.z); s.add(this.books, this.box, board(), chairs());
     // the light of the kitchen (or of the day) falls down the steps
     const top = new THREE.Vector3(STAIRS.x + 0.05, H + 0.5, STAIRS.z - 0.7), col = day ? '#FFEBC0' : '#FFAE62', l = new THREE.SpotLight(col, day ? 26 : 15, 7, 0.62, 0.7, 1.3); l.position.copy(top); l.target.position.set(STAIRS.x + 0.5, 0, STAIRS.z + 0.9); l.castShadow = !quality.light; l.shadow.mapSize.set(512, 512); l.shadow.normalBias = 0.03; s.add(l, l.target);
     this.dust = beam(top, new THREE.Vector3(STAIRS.x + 0.45, 0, STAIRS.z + 0.9), 0.35, 0.8, col, day ? 0.2 : 0.12); s.add(this.dust); const p = lightPatch(col, 1.7, 1.7, 0.22); p.position.set(FOOT.x, 0.02, FOOT.z - 0.1); s.add(p);
