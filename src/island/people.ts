@@ -112,7 +112,7 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
 /** The loose ends of a hero's scarf. */
 function tail(a: Adult, frame: string, who: string, L: Look) {
   const was = a.hangs; a.hangs = null; if (was) { was.removeFromParent(); was.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
-  if (who.startsWith('hero') && L.neck === 'scarf') { const t = scarfTail(bonesOf(frame), L.xc, frame === 'm' ? 0.165 : 0.135); a.bone.spine_03.add(t); a.hangs = t; }
+  if (who.startsWith('hero') && L.neck === 'scarf') { const t = scarfTail(bonesOf(frame), L.xc, frame === 'm' ? 0.19 : 0.155); a.bone.spine_03.add(t); a.hangs = t; }
 }
 /** Other clothes for somebody who already stands there. The body stays the same. */
 export function redress(p: THREE.Object3D, look: Look) {
@@ -124,7 +124,7 @@ export function redress(p: THREE.Object3D, look: Look) {
 export function buildPerson(look: Partial<Look> | null | undefined, world = false): Person {
   const L = normLook(look), who = adultOf(L);
   if (hasPeople()) {                             // someone with a real skeleton: the view plays clips instead of turning arms and legs
-    const f = FRAME[who], a = new Adult(f, dressed(who, L)), g = grp(), e = () => grp(); a.pose(0.4); g.add(a.root);
+    const f = FRAME[who], a = new Adult(f, dressed(who, L)), g = grp(), e = () => grp(), eyes = headFit(f).eye.y; a.face.mask.value.set(eyes, f === 'kid' ? 0.03 : 0.0284, f === 'm' ? 0.531 : 0.5245, f === 'm' ? 0.767 : 0.751); a.face.lid.value.set(L.skin); a.pose(0.4); g.add(a.root);
     tail(a, f, who, L);
     if (who.startsWith('hero')) { const b = backpack(); b.visible = false; b.userData.part = true; a.bone.spine_03.add(b); }
     g.userData = { body: e(), head: e(), arms: [e(), e()], legs: [e(), e()], eyes: e(), look: L, adult: a, who };

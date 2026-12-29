@@ -23,7 +23,7 @@ import { Ground, rockShape, type RockShape } from './ground';
 import type { IslandData } from './load';
 import { DAY, between, type Hour } from './mood';
 import type { No } from './path';
-import type { Spot2 } from './places';
+import { DOORSTEP, type Spot2 } from './places';
 import { Surface, groundMaterial } from './surface';
 import { seaAround, stream } from './water';
 import { Wild } from './wild';
@@ -114,15 +114,17 @@ export class OpenIsland implements Set3D {
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }
+  /** What the feet stand on: beach, meadow, or rock and the stones in front of the house. */
+  private under(): 'sand' | 'grass' | 'stone' { const b = this.body, y = this.ground.land(b.x, b.z); return b.y > y + 0.1 || Math.hypot(b.x - DOORSTEP.x, b.z - DOORSTEP.z) < 2.2 ? 'stone' : y < 1.4 ? 'sand' : 'grass'; }
   private stride(dt: number, time: number) {
     const b = this.body, H = this.hero, s = Math.sin(this.follow.yaw), c = Math.cos(this.follow.yaw), calm = this.follow.room ? 0.62 : this.pose === 'carry' ? 0.8 : 1, was = b.y, up = b.grounded; let wx = (this.want.x * c - this.want.y * s) * calm, wz = (-this.want.x * s - this.want.y * c) * calm; if (this.way) { [wx, wz] = this.pull(dt); if (this.pose === 'carry') { wx *= 0.94; wz *= 0.94; } }
     const x0 = b.x, z0 = b.z; const n = Math.max(1, Math.ceil(dt / TICK - 0.05)); let fell = 0; for (let i = 0; i < n; i++) { b.update(dt / n, wx, wz); fell = Math.max(fell, b.fell); } b.speed = dt > 0 ? Math.hypot(b.x - x0, b.z - z0) / dt : 0; this.fenced -= dt;
     if (this.fence || this.not) { const q = this.fence, r = q ? Math.hypot(b.x - q.x, b.z - q.z) : 0; if ((q && r > q.r && r > Math.hypot(x0 - q.x, z0 - q.z)) || (this.not?.(b.x, b.z) && !this.not(x0, z0))) { b.x = x0; b.z = z0; b.y = Math.max(b.y, this.ground.top(x0, z0, b.y)); b.speed = 0; this.halt(false); if (this.fenced < 0) { this.fenced = 6; this.onFence(); } } }
     if (up && b.grounded) this.dy += was - b.y; this.dy *= Math.exp(-(b.grounded ? 13 : 33) * dt);                                                // a step up or down is soft for the eye
     const push = Math.hypot(wx, wz); H.at.set(b.x, b.y + this.dy, b.z); if (push > 0.05) H.heading = Math.atan2(wx, wz); H.drive = b.grounded ? b.speed : 0; if (this.pose) { if (push > 0.05 && this.pose !== 'carry') this.pose = null; } H.hold(b.grounded ? this.pose : 'jump'); H.update(dt, time);
-    if (this.leapt) { this.leapt = false; hear.step('sand'); } if (!up && b.grounded) { hear.step('sand'); if (fell > 0.9) hear.thud(); this.onLand(fell); }
+    if (this.leapt) { this.leapt = false; hear.step(this.under(), 1); } if (!up && b.grounded) { hear.step(this.under(), 1); if (fell > 0.9) hear.thud(); this.onLand(fell); }
     if (b.splash) { b.splash = false; hear.splash(); this.onSplash(); }
-    if (b.grounded && b.speed > 0.4) { this.foot += dt * b.speed; if (this.foot > (b.speed > 3 ? 1.25 : 0.72)) { this.foot = 0; const wood = b.y > this.ground.land(b.x, b.z) + 0.2 && this.ground.rock(b.x, b.z) < b.y - 0.1; if (b.y < 0.02) hear.splash(); else hear.step(wood ? 'wood' : 'sand'); } }
+    if (b.grounded && b.speed > 0.4) { this.foot += dt * b.speed; if (this.foot > (b.speed > 3 ? 1.25 : 0.72)) { this.foot = 0; const wood = b.y > this.ground.land(b.x, b.z) + 0.2 && this.ground.rock(b.x, b.z) < b.y - 0.1; if (b.y < 0.02) hear.splash(); else hear.step(wood ? 'wood' : this.under(), b.speed / 5); } }
     // tell once why it does not go on, after a moment of trying
     if (push > 0.3 && b.stop && b.speed < 0.5) { this.refusedFor += dt; if (this.refusedFor > 0.35 && this.refused !== b.stop) { this.refused = b.stop; this.onStop(b.stop); } } else if (b.speed > 1) { this.refusedFor = 0; this.refused = null; }
   }

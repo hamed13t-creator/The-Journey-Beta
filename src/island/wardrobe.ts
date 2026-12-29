@@ -30,11 +30,17 @@ export function assemble(who: string, worn: Worn[], extra?: THREE.Object3D): THR
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); P.push(v.x, v.y, v.z); v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); C.push(col.r, col.g, col.b); T.push(0.5, 0.5, METAL); J.push(HEAD, 0, 0, 0); W.push(255, 0, 0, 0); }
     if (g.index) for (let i = 0; i < g.index.count; i++) I.push(at + g.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(at + i);
   });
-  if (who === 'kid') shrink(P, J, W);
+  flesh(sex, P, J, W); if (who === 'kid') shrink(P, J, W);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('cloth', new THREE.Float32BufferAttribute(T, 3));
   g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(J, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(W), 4, true)); g.setIndex(I); g.userData.own = true;
   return g;
+}
+/** The bodies of the pack are thin: every limb gets rounder about its own bone. [x, y, z]; arms rest along x, legs and back along y. */
+const FULL = (b: string, m: boolean) => (/upperarm|lowerarm/.test(b) ? [1, 1.2, 1.2] : /thigh/.test(b) ? [1.17, 1, 1.17] : /calf/.test(b) ? [1.2, 1, 1.18] : b === 'neck_01' ? [1.16, 1, 1.12] : b === 'pelvis' || /spine/.test(b) ? [m ? 1.1 : 1.08, 1, m ? 1.17 : 1.14] : /clavicle/.test(b) ? [1.03, 1.08, 1.14] : /hand/.test(b) ? [1, 1.1, 1.08] : [1, 1, 1]);
+function flesh(sex: string, P: number[], J: number[], W: number[]) {
+  const at = bonesOf(sex), k = boneNames().map((b) => FULL(b, sex === 'm'));
+  for (let i = 0; i < P.length / 3; i++) for (let m = 0; m < 3; m++) { let s = 0; for (let q = 0; q < 4; q++) s += (W[i * 4 + q] / 255) * k[J[i * 4 + q]][m]; const o = [0, 1, 2, 3].reduce((n, q) => n + (W[i * 4 + q] / 255) * at[J[i * 4 + q]][m] * k[J[i * 4 + q]][m], 0); P[i * 3 + m] = P[i * 3 + m] * s + [0, 1, 2, 3].reduce((n, q) => n + (W[i * 4 + q] / 255) * at[J[i * 4 + q]][m], 0) - o; }
 }
 /** Every point shrinks towards the bones that carry it. */
 function shrink(P: number[], J: number[], W: number[]) {

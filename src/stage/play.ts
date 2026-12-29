@@ -12,7 +12,7 @@ import { heroIs } from '../island/mentor';
 import type { Talk } from '../story/script';
 import { sfx } from '../island/sfx';
 import { Hud } from './hud';
-import { hear } from './sound';
+import { hear, type Ground } from './sound';
 import type { Place } from './place';
 
 /** Who plays, and how. */
@@ -35,19 +35,19 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   private here: Place;
   private busy = true; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; /** Ways out that the hero has been away from; whoever comes in through a door does not go out again at once. */ private ready = new Set<string>(); private lastT = 0; protected closed = false; private part = 0;
 
-  constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
+  constructor(readonly ctx: C, readonly set: P, ground: Ground = 'wood') {
     heroIs(ctx.name, ctx.look); this.here = set;
     this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.here.steer(x, y); }, use: (id) => void this.use(id), ...(set.canTurn ? { eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => { this.touched(); this.here.turn((d * Math.PI) / 180, 0); }, north: () => this.here.straight(), zoom: () => {} } } : {}) }, ctx.voice, ctx.easy);
     this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => { sfx.tap(); void this.run(async () => { await this.put?.go(); }); } }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
     this.settle(set, ground); this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
     this.hud.play(false);
   }
-  private settle(place: Place, ground: 'wood' | 'sand') {
+  private settle(place: Place, ground: Ground) {
     place.onStep = () => hear.step(ground);
     place.onTap = (at) => { this.touched(); if (this.busy) return; const hit = this.now.find((d) => Math.hypot(d.x - at.x, d.z - at.z) < 0.55); if (hit) void this.use(hit.id); else void this.here.walk(at.x, at.z); };
   }
   /** Go on in another place while this one waits. Call `back` afterwards: it frees that place. */
-  enter(place: Place, ground: 'wood' | 'sand' = 'wood') { this.settle(place, ground); this.here = place; this.hud.stage.show(place, true); }
+  enter(place: Place, ground: Ground = 'wood') { this.settle(place, ground); this.here = place; this.hud.stage.show(place, true); }
   back() { const other = this.here; if (other === this.set) return; this.here = this.set; this.hud.stage.show(this.set, true); other.dispose(); }
   get easy() { return this.ctx.easy; }
 
