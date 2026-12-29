@@ -3,7 +3,7 @@ import type { Ground } from './ground';
 import type { Spot2 } from './places';
 
 /** Narrower than the room on the pier, so that one of the lines always leads over it. */
-const CELL = 1, HIGH = 0.36, SLOPE = 0.82, WET = -0.35, ROOM = 0.42, /** Half as wide as the way has to be, and how even it is there. */ SIDE = 0.45, EVEN = 0.4, MOST = 24000, PIECE = 700;
+const CELL = 1, HIGH = 0.36, /** How far a pier may stand over the ground where a foot goes up to it: a body that slides along its edge goes down with the beach. */ SIDEWAYS = 0.24, SLOPE = 0.82, WET = -0.35, ROOM = 0.42, /** Half as wide as the way has to be, and how even it is there. */ SIDE = 0.45, EVEN = 0.4, MOST = 24000, PIECE = 700;
 /** `not` = where nobody may go today. */
 export type No = (x: number, z: number) => boolean;
 const NEXT: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -11,7 +11,8 @@ const NEXT: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 
 /** Can somebody whose feet are at `y` walk straight from a to b? The height of their feet there, or null. */
 export function straight(g: Ground, a: Spot2, y: number, b: Spot2, not?: No): number | null {
   const far = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(far / 0.5)), sx = (-(b.z - a.z) / (far || 1)) * SIDE, sz = ((b.x - a.x) / (far || 1)) * SIDE, uneven = (x: number, z: number, top: number) => Math.abs(g.top(x + sx, z + sz, top) - top) > EVEN || Math.abs(g.top(x - sx, z - sz, top) - top) > EVEN; let feet = y;
-  for (let i = 1; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n, top = g.top(x, z, feet), d = far / n; if (top < WET || Math.abs(top - feet) > Math.max(HIGH, d * SLOPE) || g.shut(x, z, top, ROOM) || (i < n && uneven(x, z, top)) || not?.(x, z)) return null; feet = top; }
+  let onLand = y < g.land(a.x, a.z) + 0.1;
+  for (let i = 1; i <= n; i++) { const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n, top = g.top(x, z, feet), d = far / n; if (top < WET || (top - feet > 0.1 && top - g.land(x, z) > SIDEWAYS && onLand) || Math.abs(top - feet) > Math.max(HIGH, d * SLOPE) || g.shut(x, z, top, ROOM) || (i < n && uneven(x, z, top)) || not?.(x, z)) return null; feet = top; onLand = top < g.land(x, z) + 0.1; }
   return feet;
 }
 /** Somebody points at a house or a cliff: the nearest place where feet can stand, rather on this side of it. */

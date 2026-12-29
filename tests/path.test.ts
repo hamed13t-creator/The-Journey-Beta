@@ -23,6 +23,10 @@ describe('the way over the island', () => {
   it('finds the narrow pier from wherever somebody sets out', () => {
     const g = island(), end = { x: PIER.x, z: 108.3 }; for (let i = 0; i < 8; i++) { const from = { x: DOORSTEP.x + i * 0.21, z: DOORSTEP.z + 3.4 + i * 0.17 }, w = path(g, from, g.land(from.x, from.z), end); expect(w, `${i}`).not.toBeNull(); expect(walk(g, from, w!), `${i}`).toBeLessThan(0.6); }
   });
+  it('goes up to the pier from the front, not over its side, where a foot slides off', () => {
+    const g = island(), boat = { x: -25.15, z: 104.2 }; g.addWall({ x: PIER.x, z: PIER.z + 5, w: PIER.wide - 0.1, d: 12, turn: 0, y: -4, y1: PIER.y - 0.02 });
+    for (const from of [{ x: -50, z: 95.58 }, { x: -77.78, z: 137.74 }, { x: 0.74, z: 91.74 }, { x: 0, z: 98.12 }]) expect(walk(g, from, path(g, from, g.land(from.x, from.z), boat)!), `${from.x}`).toBeLessThan(0.6);
+  });
   it('goes around the house, and straight where nothing stands in the way', () => { const g = island(), a = { x: -36, z: 67 }, b = { x: -30, z: 53 }; expect(straight(g, a, g.land(a.x, a.z), b)).toBeNull(); expect(path(g, a, g.land(a.x, a.z), b)!.length).toBeGreaterThan(1); expect(path(g, a, g.land(a.x, a.z), { x: -38, z: 70 })).toHaveLength(1); });
   it('comes as near as it can to a place that nobody can reach', () => { const g = island(), y = g.land(DOORSTEP.x, DOORSTEP.z), inside = { x: -32, z: 60 }, way = path(g, DOORSTEP, y, inside); if (way) { const e = way[way.length - 1]; expect(g.shut(e.x, e.z, g.land(e.x, e.z))).toBe(false); expect(walk(g, DOORSTEP, way)).toBeLessThan(0.6); } const top = path(g, DOORSTEP, y, { x: 0, z: -60 })!, e = top[top.length - 1]; expect(Math.hypot(e.x, e.z + 60)).toBeLessThan(60); });
   it('looks for a long way in small pieces, so that no picture has to wait', () => { const g = island(), s = search(g, DOORSTEP, g.land(DOORSTEP.x, DOORSTEP.z), { x: 0, z: -60 }); let n = 0, most = 0; for (;;) { const t = performance.now(), r = s.next(); most = Math.max(most, performance.now() - t); if (r.done) break; n++; } expect(n).toBeGreaterThan(5); expect(n).toBeLessThan(40); expect(most).toBeLessThan(120); });
