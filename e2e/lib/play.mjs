@@ -1,7 +1,7 @@
 // A robot player on a virtual clock: it opens the built game, steps time, taps what a player would tap, and takes pictures.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 export const OUT = process.env.SHOTS || 'e2e/shots'; mkdirSync(OUT, { recursive: true });
@@ -24,7 +24,8 @@ export async function player(browser, url, { size: [width, height], seed = {}, d
   await ctx.addInitScript({ path: 'e2e/lib/clock.js' });
   await ctx.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); }, { 'journey.look': 'full', ...seed });
   const p = await ctx.newPage(), errors = []; let shots = 0;
-  p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1] ?? ''}`)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1] ?? ''}`)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); if (process.env.UNSAID && m.text().startsWith('unsaid ')) appendFileSync(process.env.UNSAID, m.text().slice(7) + '\n'); });      // UNSAID=file: the sentences that nobody has recorded, for scripts/voices/lines.mjs
+  if (process.env.UNSAID) await p.addInitScript(() => addEventListener('unsaid', (e) => console.debug('unsaid ' + JSON.stringify(e.detail))));
   if (before) await before(p);
   await p.goto(url); await p.waitForFunction(() => window.__island, null, { timeout: 40000, polling: 200 });
   const gone = () => p.addStyleTag({ content: '#splash { display: none !important; }' });       // the logo fades on the real clock, which nobody waits for

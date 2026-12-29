@@ -11,7 +11,7 @@ const LINES: Lines = [
 export function openBook(host: HTMLElement, m: Mentor, lines = LINES, name = 'The notebook from the tower', go = 'Take it with me ▸'): Promise<void> {
   return new Promise((done) => {
     const ps = lines.map(([who, t], i) => h(`p.${who}`, { style: { animationDelay: `${0.4 + i * 0.7}s` } }, t)); for (const p of ps) p.addEventListener('animationstart', () => p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-    const all = lines.map(([, t]) => t).join(' '), page = h('div.letter', { role: 'dialog', 'aria-label': name }, h('div.letter-paper.two-hands', { onclick: () => page.classList.add('all') }, ...ps), h('div.letter-btns', h('button.mt-btn', { type: 'button', onclick: () => m.speak(all, lines[0][0]) }, '🔊 Read it to me'), h('button.mt-btn.go', { type: 'button', 'data-act': 'keep', onclick: () => { m.hush(); hear.paper(); page.remove(); done(); } }, go)));
-    host.append(page); hear.paper(); m.speak(all, lines[0][0]);
+    const page = h('div.letter', { role: 'dialog', 'aria-label': name }, h('div.letter-paper.two-hands', { onclick: () => page.classList.add('all') }, ...ps), h('div.letter-btns', h('button.mt-btn', { type: 'button', onclick: () => m.read(lines) }, '🔊 Read it to me'), h('button.mt-btn.go', { type: 'button', 'data-act': 'keep', onclick: () => { m.hush(); hear.paper(); page.remove(); done(); } }, go)));
+    host.append(page); hear.paper(); m.read(lines);
   });
 }

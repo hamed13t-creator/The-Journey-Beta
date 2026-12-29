@@ -14,8 +14,10 @@ export const sound = { on: true };
 
 /** The one audio engine of the game, or null when the sound is off (`anyway` = to fade something out). */
 export const audio = (anyway = false): AudioContext | null => (anyway ? ctx : ac());
-function ac(): AudioContext | null {
-  if (!sound.on) return null;
+/** The same engine for the voices, which have their own switch. */
+export const engine = (): AudioContext | null => ac(true);
+function ac(always = false): AudioContext | null {
+  if (!sound.on && !always) return null;
   try {
     const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!A) return null;

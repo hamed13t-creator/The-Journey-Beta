@@ -24,7 +24,7 @@ const FAST = 0.06, SLOW = 0.036;
 export class Crossing {
   readonly hud: Hud; readonly sea: Sea; private closed = false; private push = 0; private s: Sail = { x: 0, y: 0, head: 0, hours: 0 }; private speed = 0; private small: SmallChart | null = null; private legs: P[] = []; private last = 0; private planned = 1; private quiet = 0;
   constructor(private ctx: CrossingCtx) {
-    heroIs(ctx.name, ctx.look); this.hud = new Hud(ctx.host, { steer: (x) => { this.push = x; if (x) this.quiet = 0; }, use: () => { /* nothing to pick up at sea */ } }, ctx.voice, ctx.easy); this.hud.el.classList.add('at-sea'); this.hud.el.querySelector('.cp-knob')!.textContent = '⛵'; this.hud.play(false);
+    heroIs(ctx.name, ctx.look, ctx.dog); this.hud = new Hud(ctx.host, { steer: (x) => { this.push = x; if (x) this.quiet = 0; }, use: () => { /* nothing to pick up at sea */ } }, ctx.voice, ctx.easy); this.hud.el.classList.add('at-sea'); this.hud.el.querySelector('.cp-knob')!.textContent = '⛵'; this.hud.play(false);
     this.sea = new Sea(ctx.look); this.hud.stage.show(this.sea); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
   }
   end() { if (this.closed) return; this.closed = true; this.hud.destroy(); }

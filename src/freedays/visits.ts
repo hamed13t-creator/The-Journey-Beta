@@ -21,7 +21,7 @@ export async function visitHouse(ctx: OutCtx, onOpen: Opened, evening: boolean):
   const at = { day: ctx.day, tale: ctx.tale() }, cellar = finished(at, 'below'), { p } = await indoors(ctx, onOpen, { hour: 'morning', dry: finished(at, 'roof'), open: cellar }), s = p.inside, S = FURNITURE.stove; void p.hud.dim(false, 700);
   return new Promise((done) => {
     const leave = async (to: 'out' | 'home') => { hear.creak(1); await p.hud.dim(true, 500); p.end(); done(to); };
-    p.list = () => [way('Go outside', MAT.x, MAT.z + 0.2), ...curious(p), ...(cellar ? [{ id: 'cellar', icon: '🪜', label: 'Down into the basement', x: HATCH.x + 0.2, y: 0.35, z: HATCH.z, stand: [HATCH.x + 0.95, HATCH.z] as [number, number] }] : []), ...(evening ? [{ id: 'home', icon: '🌙', label: 'Supper and bed', x: S.x, y: 1.2, z: S.z, stand: [S.x + 0.75, S.z + 0.35] as [number, number] }] : [])];
+    p.list = () => [{ ...way('Go outside', MAT.x, MAT.z + 0.2), next: !evening }, ...curious(p), ...(cellar ? [{ id: 'cellar', icon: '🪜', label: 'Down into the basement', x: HATCH.x + 0.2, y: 0.35, z: HATCH.z, stand: [HATCH.x + 0.95, HATCH.z] as [number, number] }] : []), ...(evening ? [{ id: 'home', icon: '🌙', label: 'Supper and bed', x: S.x, y: 1.2, z: S.z, stand: [S.x + 0.75, S.z + 0.35] as [number, number] }] : [])];
     p.help = () => ({ x: MAT.x, z: MAT.z - 0.4, think: p.by('Out again, into the sun!', 'Nobody has to sit inside on a day like this.'), radio: 'Krrr... go and get some air, dear... krrr...' });
     p.act = async (id) => { if (id === 'out' || id === 'home') await leave(id); else if (id === 'cellar') { await goDown(p, true, true); s.look(null); s.cut(); void p.hud.dim(false, 700); p.free(true); } else await seeIt(p, id); };
     p.free(true);
@@ -33,7 +33,7 @@ export async function visitWorkshop(ctx: OutCtx, onOpen: Opened): Promise<void> 
   const tidy = finished({ day: ctx.day, tale: ctx.tale() }, 'boards'), s = new Shed(ctx.look), p = new Play(ctx, s, 'wood'); onOpen(p); p.hud.air.set({ wind: 0.15, birds: 0.25 }); await p.hud.dim(true, 0);
   if (tidy) { s.light(1); s.clean(); (Object.keys(SLOT) as ToolId[]).forEach((id) => s.hang(id)); } s.hero.put(1.5, 1.2, -2.6); s.cut(); void p.hud.dim(false, 700);
   await new Promise<void>((done) => {
-    p.list = () => [way('Go outside', 1.5, 2.1), { id: 'wall', icon: '🧰', label: "Look at Adam's wall", x: 0, y: 2, z: -2.2, stand: [0.1, -1.5] }];
+    p.list = () => [{ ...way('Go outside', 1.5, 2.1), next: true }, { id: 'wall', icon: '🧰', label: "Look at Adam's wall", x: 0, y: 2, z: -2.2, stand: [0.1, -1.5] }];
     p.help = () => ({ x: 1.5, z: 1.7, think: p.by('Out again!', tidy ? 'Everything hangs where it belongs. Out again.' : 'Here I can do nothing now. Out again.'), radio: 'Leave the saw where it is, dear.' });
     p.act = async (id) => {
       if (id === 'out') { await p.hud.dim(true, 500); p.end(); done(); return; }

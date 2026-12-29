@@ -14,7 +14,7 @@ const pick = (T, prefs, tried) => T.game(([like, old]) => {
   const held = free('[data-hold]'); if (held.length) return ['hold', held[0].dataset.hold];
   if (document.querySelector('.scene.busy:not(.choosing)')) return null;
   const liked = free('.sc-pin').find((e) => like.includes(id(e)) && (old[id(e)] ?? 0) < 3); if (liked) return ['pin', id(liked)];
-  const goal = document.querySelector('.scene:not(.busy) .sc-goal.on'), there = free('.scene .sc-act')[0]; if (goal && !document.querySelector('.wander')) return ['goal', goal.textContent]; if ((there?.classList.contains('near') && (old[there.dataset.do] ?? 0) < 2) || (there && goal)) return ['act', there.dataset.do];
+  const goal = document.querySelector('.scene:not(.busy) .sc-goal.on'), there = free('.scene .sc-act').filter((e) => !['home', 'shop', 'tower'].includes(e.dataset.do))[0]; if (goal && !document.querySelector('.wander')) return ['goal', goal.textContent]; if ((there?.classList.contains('near') && (old[there.dataset.do] ?? 0) < 2) || (there && goal)) return ['act', there.dataset.do];
   const pins = free('.sc-pin'), next = pins.filter((e) => e.classList.contains('next')), put = free('.sc-put'); if (put.length && !next.length) return ['put', put[0].textContent];
   if (goal && !next.length) return ['goal', goal.textContent];
   const fresh = next.filter((e) => (old[id(e)] ?? 0) < 3), b = best(fresh.length ? fresh : pins); return b ? ['pin', id(b)] : null;

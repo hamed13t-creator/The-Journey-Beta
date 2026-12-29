@@ -13,7 +13,9 @@ export async function go(T, id) {
   await T.press(`${sign}, .sc-act[data-do="${id}"]`, 60000); await T.when(() => document.querySelector('.scene.busy') || !document.querySelector('.wander'), 90000); await T.step(400);
 }
 /** Walk in through an open door, without a sign and without a button. */
-export async function enter(T, id) { await out(T); const s = await T.game((q) => window.__island.scene().of.now.find((z) => z.id === q)?.stand, id); if (!s) throw new Error(`no door here: ${id}`); await T.game((p) => { void window.__island.scene().of.along(p); }, s); await T.when(() => document.querySelector('.scene.busy') || !document.querySelector('.wander'), 120000); await T.step(400); }
+export async function enter(T, id) { await out(T); if (await T.has(`.sc-act[data-do="${id}"]`)) await push(T, id); // just came out of it
+  else await walkIn(T, id); await T.when(() => document.querySelector(".scene.busy") || !document.querySelector(".wander"), 120000); await T.step(400); }
+async function walkIn(T, id) { const s = await T.game((q) => window.__island.scene().of.now.find((z) => z.id === q)?.stand, id); if (!s) throw new Error(`no door here: ${id}`); await T.game((p) => { void window.__island.scene().of.along(p); }, s); }
 /** Walk near a place that has no sign yet. */
 export async function near(T, x, z) { await out(T); await T.game(([a, b]) => { void window.__island.scene().of.along({ x: a, z: b }); }, [x, z]); await T.when(() => !window.__island.scene().of.isle.walking, 90000); await T.step(400); }
 

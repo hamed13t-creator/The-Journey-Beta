@@ -28,7 +28,7 @@ export class Arrival {
     const { g } = this; this.el.append(h('button.is-chip.sc-menu', { type: 'button', 'data-act': 'menu', 'aria-label': 'Menu', onclick: this.menu }, '☰')); (this.el.firstElementChild as HTMLElement).classList.add('on');
     for (;;) {
       if (g.profile.step === 'profile') { await whoAreYou({ root: g.pages, profile: () => g.profile, save: g.setProfile }); continue; }
-      heroIs(g.name(), normLook(g.profile.look ?? HERO0));
+      heroIs(g.name(), normLook(g.profile.look ?? HERO0), g.dog());
       try { await this.play(g.profile.step); } catch (e) { console.error(e); this.lost(); return new Promise(() => {}); }
       this.scene = null;
     }

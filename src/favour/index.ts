@@ -35,7 +35,7 @@ const PIER: Beat[][] = [
 export class Favour {
   private el: HTMLElement; readonly mentor = new Mentor(); private ink = new Ink(); private raf = 0; private now: { pic: Picture; to: HTMLCanvasElement; t: number } | null = null; private last = 0; private closed = false; private next: (() => void) | null = null; private open: Picture[] = [];
   constructor(private ctx: FavourCtx, private page = PAGE, private pictures = PICTURES) {
-    heroIs(ctx.name, ctx.look); this.mentor.voice = ctx.voice;
+    heroIs(ctx.name, ctx.look, ctx.dog); this.mentor.voice = ctx.voice;
     this.el = h('div.comic' + (ctx.easy ? '.easy' : ''), { onclick: (e: Event) => { if (!(e.target as HTMLElement).closest('button')) this.next?.(); } }, h(`div.comic-page${page.length < 5 ? '.pier' : ''}`, ...page.map((_, i) => h(`div.comic-box.b${i + 1}`, h('canvas')))), h('div.comic-go', h('button.mt-btn.go', { type: 'button', 'data-act': 'next', onclick: () => this.next?.() }, '▸'))); ctx.host.append(this.el);
   }
   end() { if (this.closed) return; this.closed = true; cancelAnimationFrame(this.raf); this.mentor.hush(); for (const p of this.open) p.dispose(); this.ink.dispose(); this.el.remove(); }

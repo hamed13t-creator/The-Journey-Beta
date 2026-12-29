@@ -25,7 +25,7 @@ export class Roam {
   /** Called with every picture (seconds since the last one). */ onTick: (dt: number) => void = () => {};
 
   constructor(readonly ctx: RoamCtx, readonly isle: OpenIsland) {
-    heroIs(ctx.name, ctx.look); const f = isle.follow;
+    heroIs(ctx.name, ctx.look, ctx.dog); const f = isle.follow;
     this.hud = new Hud(ctx.host, { steer: (x, y) => { if (x || y) this.touched(); if (!this.busy) isle.steer(x, y); }, use: (id) => { if (this.pick) this.pick(id); else this.toGoal(); }, jump: () => { if (!this.busy) { this.touched(); isle.jump(); } },
       eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => f.turn(d * TURN), north: () => f.turn(-f.yaw), zoom: (k) => f.zoom(k) } }, ctx.voice, ctx.easy);
     this.act = h('button.sc-act', { type: 'button', hidden: true }) as HTMLButtonElement; this.hud.el.append(this.act); this.hud.stage.show(isle); this.pinch(); this.hud.play(false);

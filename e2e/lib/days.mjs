@@ -59,8 +59,8 @@ async function rub(T) {
 /** One part, until it is saved. */
 async function part(T, name, k, { like, seen }) {
   const has = (id) => T.has(`[data-do="${id}"].sc-pin`), once = new Set(), first = async (id, f) => { if (once.has(id)) return false; once.add(id); await f(T); return true; }; let ticks = 0;
-  const see = async () => {
-    if (ticks++ % 12 === 3) seen(await calls(T)); if (await T.has('.sc-rings')) { await lock(T, name === 'top' ? [2, 5, 1] : [6, 4, 5], await first('wrong', async () => {})); return true; }
+  const see = async (did) => {
+    if (ticks++ % 12 === 3) seen(await calls(T), `${name}, ${did.slice(-2)}`); if (await T.has('.sc-rings')) { await lock(T, name === 'top' ? [2, 5, 1] : [6, 4, 5], await first('wrong', async () => {})); return true; }
     if (await T.has('.chart.on')) { if (name !== 'water') return map(T); const to = once.has('sea') ? 'well' : 'sea'; await T.click(`.chart [data-place=${to}]`); await T.step(900); once.add('sea'); await T.game(() => [...document.querySelectorAll('.chart.on button')].find((e) => e.textContent.includes('There'))?.click()); await T.step(700); return true; } if (name === 'boards' && await has('window')) return first('shop', workshop); if (name === 'stairs' && await has('boards')) return first('stairs', stairs); if ((name === 'roof' || name === 'way') && await has('ladder')) return first('roof', roof);
     if (name === 'water' && await has('stone')) return first('well', well); if (name === 'dream') return stars(T); if (name === 'wires' && await T.has('[data-port=plus]')) return first('ring', layRing); if (name === 'star') for (const id of ['dubhe', 'kochab', 'polaris']) if (!once.has(id) && await T.has(`.st-layer.on [data-star=${id}]`)) { once.add(id); await T.press(`[data-star=${id}]`); await T.step(3000); return true; }
     if (name === 'voyage' && await T.has('.pk-thing')) { await T.shot('what-do-i-need'); await T.press('[data-act=packed]'); await T.step(1200); return true; }
@@ -70,7 +70,7 @@ async function part(T, name, k, { like, seen }) {
 }
 /** The workshop, and then every part from `from` up to `to`. Returns the most draw calls that were seen. */
 export async function days(T, { from = 0, to = 21, like = [], ok = () => {}, name = '' } = {}) {
-  let n = 0; const seen = (c) => { n = Math.max(n, c); };
+  let n = 0; const seen = (c, at = '') => { if (c > 112 && c > n) console.log(`     ${c} draw calls ${at}`); n = Math.max(n, c); };
   for (let k = from; k < to; k++) { const q = order((await saved(T)).tale.first)[k], did = await part(T, q, k, { like, seen }); ok(true, `${name}: "${q}" is played and saved (${did.length} things done)`); if (process.env.TELL) console.log('     ' + did.join(' | ').slice(0, +process.env.TELL)); }
   return n;
 }
