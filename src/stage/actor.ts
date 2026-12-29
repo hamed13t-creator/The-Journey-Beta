@@ -3,7 +3,7 @@
  * and carries things; whoever directs the scene only says what should happen.
  */
 import * as THREE from 'three';
-import { buildPerson, type Look } from '../island/people';
+import { buildPerson, redress, type Look } from '../island/people';
 import { COLLAR, buildBeast, buildAnimal, dogCollar } from '../island/animals';
 import { hasBeast, type Beast, type BeastKind, type BeastMove } from '../island/beasts';
 import type { Adult, Move } from '../island/adults';
@@ -71,6 +71,8 @@ export class Actor {
     if (!this.load) return; const { o, off } = this.load, b = this.adult?.bone; if (b) { this.obj.updateWorldMatrix(true, true); this.obj.worldToLocal(b.hand_l.getWorldPosition(this.l)).add(this.obj.worldToLocal(b.hand_r.getWorldPosition(this.r))).multiplyScalar(0.5); } else this.l.set(0, 0.9, 0.3);
     o.position.set(this.l.x + off[0], this.l.y + off[1], this.l.z + off[2]);
   }
+  /** Other clothes, wherever the person stands. */
+  dress(look: Look) { redress(this.obj.children[0], look); }
   /** The packed bag is on the back, or it is not. */
   pack(on: boolean) { const b = this.obj.getObjectByName(PACK); if (b) b.visible = on; }
   /** Down on the back, the head this way (radians), or up again. `at` = the middle of the bed; `high` = how high it is. */

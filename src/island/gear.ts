@@ -1,23 +1,14 @@
 /**
  * What a traveller wears over their clothes: a scarf whose ends wave in the wind, and a backpack.
- * The ring joins the dressed body (wardrobe.ts); the loose ends and the pack are meshes of their own on the back.
+ * The scarf itself is a piece of clothing (wardrobe.ts); the loose ends and the pack are meshes of their own on the back.
  */
 import * as THREE from 'three';
 import { RB, CYL, TOR, M, grp, add, bake } from './kit';
-import type { Extra } from './wardrobe';
 
 /** Seconds, for everything made of cloth; whoever draws the picture moves it on. `gust` 0..1 is how hard the wind blows. */
 export const wind = { time: { value: 0 }, gust: { value: 0.35 } };
 type Joints = number[][];
 const NECK = 4, CHEST = 3;
-
-export function scarfRing(bones: Joints, colour: string): Extra {
-  const n = bones[NECK], g = grp(), r = add(TOR(0.105, 0.05, 7, 18), M(colour), 0, n[1] + 0.03, n[2] + 0.012, g);
-  r.rotation.x = Math.PI / 2 - 0.16; r.scale.set(1.1, 1.02, 1.15);
-  const second = add(TOR(0.112, 0.034, 6, 18), M('#' + new THREE.Color(colour).multiplyScalar(0.8).getHexString()), 0, n[1] - 0.012, n[2] + 0.014, g);
-  second.rotation.x = Math.PI / 2 - 0.26; second.scale.set(1.14, 1.05, 1);
-  return { obj: g, bones: (p) => (p.y > n[1] + 0.05 ? [['neck_01', 0.7], ['spine_03', 0.3]] : [['spine_03', 1]]) };
-}
 
 /** A canvas backpack with a rolled blanket on top and two straps, from the chest bone: the bag that the player packs. It hangs on the back, or lies somewhere on its own. */
 export const PACK = 'pack';
@@ -49,12 +40,12 @@ function cloth(colour: string): THREE.MeshStandardMaterial {
   CLOTH.set(colour, m); return m;
 }
 /** The two loose ends, hanging down the back from the chest bone. */
-export function scarfTail(bones: Joints, colour: string): THREE.Object3D {
-  const n = bones[NECK], c = bones[CHEST], g = grp(0.05, n[1] - c[1] + 0.02, n[2] - c[2] - 0.1);
+export function scarfTail(bones: Joints, colour: string, back = 0.135): THREE.Object3D {
+  const n = bones[NECK], c = bones[CHEST], g = grp(0.05, n[1] - c[1] + 0.05, n[2] - c[2] - back);
   for (const [x, len, turn] of [[-0.045, 0.6, 0.1], [0.045, 0.46, -0.12]]) {
     const p = new THREE.PlaneGeometry(0.1, len, 2, 9); p.translate(x, -len / 2, 0); p.userData.own = true;
     const m = new THREE.Mesh(p, cloth(colour)); m.rotation.z = turn; m.castShadow = true; m.frustumCulled = false; g.add(m);
   }
-  g.position.z -= 0.13; g.userData.part = true;
+  g.userData.part = true;
   return g;
 }

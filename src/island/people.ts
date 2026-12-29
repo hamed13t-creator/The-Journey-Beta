@@ -1,11 +1,11 @@
 /**
  * Toy people and the choices of the avatar maker, ported from MyShop's people3d.js (same author).
- * A look is a small object of short ids and colours: { skin, hair, hc, top, tc, bottom, bc, shoes, hat, hatc, glasses, extra, xc }.
+ * A look is a small object of short ids and colours: { skin, hair, hc, top, tc, bottom, bc, feet, shoes, hat, hatc, glasses, extra, xc }.
  * Unknown ids fall back to the first choice, so saves stay safe. Original designs (toy figures).
  */
-import { Adult, boneNames, hasAdult, loadAdults, packed, type Packed } from './adults';
-import { assemble, headFit, type Extra, type Fit } from './wardrobe';
-import { backpack, scarfRing, scarfTail } from './gear';
+import { Adult, bonesOf, hasPeople, hasPiece, loadAdults } from './adults';
+import { assemble, headFit, type Worn } from './wardrobe';
+import { backpack, scarfTail } from './gear';
 import { naturalColours } from './natural';
 import * as THREE from 'three';
 
@@ -14,13 +14,14 @@ export const LOOKS: Record<string, string[]> = {
   skin: ['#FFE0C8', '#F6CBA6', '#E7B48A', '#D09A6E', '#B47B52', '#8C5A3A', '#6B4430'],
   hair: ['short', 'buzz', 'spiky', 'bob', 'long', 'pony', 'buns', 'braids', 'curly', 'afro'],
   hc: ['#2A1A14', '#4A2C20', '#7C4A21', '#B5652B', '#E8A33D', '#F3D27A', '#9A9A9A', '#E85D8A', '#5B6CFF'],
-  top: ['tunic', 'ranger', 'tee', 'stripes', 'hoodie', 'jacket', 'dress', 'abaya'],
+  top: ['tunic', 'ranger', 'tee', 'stripes', 'hoodie', 'jumper', 'raincoat', 'cardigan', 'waistcoat', 'dress', 'abaya'],
   tc: ['#FF5A5F', '#FF9F1C', '#FFD23F', '#3DDC84', '#2EC4B6', '#4D9BFF', '#7C5CFF', '#FF7AA2', '#FFFFFF', '#2F3E66'],
-  bottom: ['pants', 'shorts', 'skirt'],
+  bottom: ['pants', 'shorts', 'skirt', 'dungarees'],
   neck: ['scarf', 'none'],                                    // heroes only; looks saved before there was a choice wear the scarf
   bc: ['#2F5DA8', '#334155', '#7C4A21', '#2F3E66', '#E8B57A', '#FF7AA2', '#3DDC84'],
+  feet: ['boots', 'sneakers', 'wellies'],
   shoes: ['#FFFFFF', '#FF4D6D', '#FFD23F', '#4D9BFF', '#2A2A2A', '#3DDC84'],
-  hat: ['none', 'cap', 'beanie', 'hijab', 'bow', 'band', 'headphones', 'straw'],
+  hat: ['none', 'cap', 'beanie', 'hijab', 'band', 'straw'],
   hatc: ['#FF5A5F', '#FFD23F', '#3DDC84', '#2EC4B6', '#4D9BFF', '#7C5CFF', '#FF7AA2', '#FFFFFF', '#2F3E66'],
   glasses: ['none', 'round', 'square', 'sun'],
   extra: ['none', 'scarf'],
@@ -39,12 +40,14 @@ export function normLook(o: Partial<Look> | null | undefined): Look {
 /** The hero the player starts from: teal coat, red scarf, brown boots. */
 export const HERO0: Look = normLook({ body: 'f', skin: '#D09A6E', hair: 'spiky', hc: '#2A1A14', top: 'ranger', tc: '#245F6B', bottom: 'pants', neck: 'scarf', bc: '#6B5236', shoes: '#7C4A21', xc: '#C4553A' });
 /** The grandparents, and the first islander (always the same look). */
-export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#A8A49B', top: 'tunic', tc: '#3F6F73', bottom: 'pants', bc: '#334155', shoes: '#2A2A2A', glasses: 'square' });
-export const MIRA: Look = normLook({ skin: '#E7B48A', hair: 'long', hc: '#B4AFA6', top: 'ranger', tc: '#5F7A45', bottom: 'pants', bc: '#7C4A21', shoes: '#7C4A21', extra: 'scarf', xc: '#C99A4A' });
+export const TAMO: Look = normLook({ skin: '#B47B52', hair: 'short', hc: '#A8A49B', top: 'waistcoat', tc: '#3F6F73', bottom: 'pants', bc: '#6B5D4C', shoes: '#4A3426', glasses: 'square' });
+export const MIRA: Look = normLook({ skin: '#E7B48A', hair: 'long', hc: '#B4AFA6', top: 'cardigan', tc: '#5F7A45', bottom: 'pants', bc: '#7A5A42', shoes: '#7C4A21', extra: 'scarf', xc: '#C99A4A' });
 
 export type Person = THREE.Group & { userData: { body: THREE.Group; head: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[]; eyes: THREE.Group; look: Look; adult?: Adult; who?: string } };
-/** Which packed body plays this person: the older people of the story have their own, a hero has a woman's or a man's, everyone else is a child. */
+/** Who plays this person: the grandparents have old faces, a hero is a woman or a man, everyone else is a child. */
 const adultOf = (L: Look): string => { if (L.body !== 'kid') return 'hero_' + L.body; for (const [n, p] of [['tamo', TAMO], ['mira', MIRA]] as const) if (L.skin === p.skin && L.hc === p.hc && L.top === p.top && L.tc === p.tc) return n; return 'kid'; };
+/** The skeleton that this person has. */
+const FRAME: Record<string, string> = { hero_f: 'f', hero_m: 'm', tamo: 'm', mira: 'f', kid: 'kid' };
 
 /* ---- tiny kit: shared geometries and materials ---- */
 const GC = new Map<string, THREE.BufferGeometry>(), MC = new Map<string, THREE.Material>();
@@ -85,87 +88,44 @@ let loading: Promise<boolean> | null = null;
 export const loadPeople = (): Promise<boolean> => (loading ??= loadAdults().then((ok) => { SNAP.clear(); return ok; }));
 
 /* ---- people with a real skeleton ---- */
-const UP = new THREE.Vector3(0, 1, 0);
-const HAIR: Record<string, string[]> = { short: ['hair_parted'], buzz: ['hair_buzz'], spiky: ['hair_buzz'], bob: ['hair_long'], long: ['hair_long'], pony: ['hair_swept'], buns: ['hair_swept', 'hair_buns'], braids: ['hair_swept'], curly: ['hair_buzz'], afro: ['hair_buzz'] };
-/** Dress a packed body the way a look says. Grown-ups keep their own clothes and hair, in the look's colours. */
+const SHORT = ['tee', 'tunic', 'dress', 'waistcoat'], CM = 0.0115;                   // sleeves that show the arms; one centimetre of a body
+/** Dress a body the way a look says. */
 function dressed(who: string, L: Look): THREE.BufferGeometry {
-  const kid = who === 'kid', hero = who.startsWith('hero'), sex = who.slice(-2), fit = headFit(who), sun = shade(L.tc, .72), onHead = grp(), specs = grp(), extras: Extra[] = [], bare = L.bottom === 'shorts' || L.bottom === 'skirt', short = L.top === 'tee' || L.top === 'stripes' || L.top === 'dress', plain = L.top !== 'tunic' && L.top !== 'ranger', whole = plain || (who === 'hero_m' && L.top === 'tunic');
-  // the hats, curls and glasses are made for a head of HEAD's size around zero: move them onto this head
-  const size = [fit.size.x / HEAD.w, fit.size.y / HEAD.h, fit.size.z / HEAD.d]; onHead.scale.set(size[0], size[1], size[2]); onHead.position.copy(fit.centre);
-  const k = fit.eye.x / .145; specs.scale.set(k, k * 1.05, k); specs.position.set(0, fit.eye.y - .012 * k, fit.eye.z + .032 - .35 * k);
-  const onlyHead = (): [string, number][] => [['Head', 1]];
-  const bones = packed(who)!.bones;
-  if (hero ? L.neck === 'scarf' : L.extra === 'scarf') extras.push(scarfRing(bones, L.xc));
-  if (!kid && !hero) {
-    if (L.glasses !== 'none') glassesOf(L, specs);
-    extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
-    const robe = L.bottom === 'skirt' ? L.bc : null; if (robe) extras.push(skirtOf(who, bones, robe, true, .165));            // a night robe hides the gloves, belts and boots of the day
-    return assemble([{ from: packed(who)!, colour: (c) => [robe, L.skin, robe ?? L.tc, L.hc, null, L.hatc][c] ?? null, keep: undefined }], extras, boneNames());
-  }
-  const colour = (c: number): string | null => {
-    switch (c) {
-      case 1: return L.skin; case 3: return L.hc; case 5: return L.hatc; case 6: return L.top === 'abaya' ? sun : L.bc; case 7: return L.shoes === '#FFFFFF' ? null : L.shoes;                              // white means nobody chose: leather boots
-      case 2: return L.tc; case 8: return L.top === 'stripes' ? '#F4F1EA' : L.tc; case 11: return L.top === 'jacket' ? '#F4F1EA' : L.tc; case 12: return L.top === 'jacket' || L.top === 'stripes' ? '#F4F1EA' : L.tc;
-      case 9: return short ? L.skin : plain ? L.tc : null; case 13: return short ? L.skin : L.tc; case 10: return bare && L.top !== 'abaya' ? L.skin : L.top === 'abaya' ? sun : L.bc;
-      case 15: if (L.top === 'stripes') return '#F4F1EA'; return whole ? L.tc : null; case 0: case 14: return whole ? L.tc : null; default: return null;
-    }
-  };
-  // clothes: the packed body wears the same head as everyone; the ranger coat brings its own clothes only
-  const pieces: Parameters<typeof assemble>[0] = [{ from: packed(hero ? (L.top === 'ranger' ? 'hero' : 'shirt') + sex : L.top === 'ranger' ? 'kid_ranger' : 'kid')!, colour, tuck: hero && L.top !== 'ranger' ? (c, y) => (c === 6 && y > bones[0][1] - .06 ? .022 : 0) : undefined }];
-  if (hero) pieces.push({ from: packed('head' + sex)!, colour });
-  // the loose hair was packed for a child's head, which is a little bigger
-  const onto: Fit | undefined = hero ? { from: packed('kid')!.bones[5], to: bones[5], k: 0.985 } : undefined;
-  if (L.top === 'ranger' && !hero) pieces.push({ from: packed('kid_head')!, colour });
-  const cover = L.hat === 'cap' || L.hat === 'beanie' || L.hat === 'straw', brim = fit.centre.y + .13 * size[1], chin = fit.centre.y - .4 * fit.size.y;
-  if (L.hat === 'hijab') {                                 // the hood, a band under it that covers the hair, and the drape around the neck
-    const under = shade(L.hatc, .82), s = grp(), n = bones[4], big = hero ? 1.22 : 1, c = M(under, { side: THREE.DoubleSide });
-    pieces.push({ from: packed('hood')!, colour, fit: onto }, { from: packed('hair_buzz')!, colour: () => under, fit: onto });
-    add(LATHE('kiddrape', [[.15, -.07], [.13, -.01], [.088, .035], [.082, .1], [.1, .15]], 18), c, 0, n[1], n[2] + .008, s).scale.set(big, big, big * .9);
-    extras.push({ obj: s, bones: (p) => (p.y > n[1] + .06 ? [['Head', .6], ['neck_01', .4]] : [['neck_01', .5], ['spine_03', .5]]) });
-  }
-  else for (const n of HAIR[L.hair]) pieces.push({ from: packed(n)!, colour, fit: onto, keep: cover ? (y) => y < brim : L.hair === 'bob' ? (y) => y > chin : undefined });
-  if (L.hat !== 'hijab') hairExtras(L, onHead, cover);
-  if (L.hat !== 'none' && L.hat !== 'hijab') hatOf(L, onHead, onHead, 1.62);
-  if (L.glasses !== 'none') glassesOf(L, specs);
-  extras.push({ obj: onHead, bones: onlyHead }, { obj: specs, bones: onlyHead });
-  // skirts hang from the hips and follow both legs
-  const J = bones; if (L.top === 'dress' || L.top === 'abaya' || L.bottom === 'skirt') extras.push(skirtOf(who, bones, L.top === 'abaya' || L.top === 'dress' ? L.tc : L.bc, L.top === 'abaya', hero ? (sex === '_f' ? .135 : .155) : .165));
-  if (L.top === 'hoodie') { const s = grp(), n = J[4]; const h = add(TOR(.085, .042, 7, 14), M(shade(L.tc, .9)), 0, n[1] + .015, n[2] - .045, s); h.rotation.x = Math.PI / 2 + .55; h.scale.set(1.15, 1, 1); [-1, 1].forEach((x) => add(CYL(.006, .006, .11, 4), M('#F4F1EA'), x * .035, n[1] - .07, n[2] + .115, s)); extras.push({ obj: s, bones: () => [['spine_03', 1]] }); }
-  return assemble(pieces, extras, boneNames());
+  const frame = FRAME[who], sex = frame === 'm' ? '_m' : '_f', old = who === 'tamo' || who === 'mira', night = old && L.bottom === 'skirt', top = night ? 'abaya' : L.top, gown = top === 'dress' || top === 'abaya', bib = L.bottom === 'dungarees' && ['tee', 'tunic', 'stripes'].includes(top), bare = top === 'dress' || (!gown && (L.bottom === 'shorts' || L.bottom === 'skirt')), feet = night ? 'sneakers' : L.feet;
+  const colours: Record<number, string> = { 1: L.skin, 2: night ? L.bc : L.tc, 3: L.hc, 4: '#EFE6D2', 5: L.hatc, 6: L.bc, 7: night ? '#A8937A' : L.shoes === '#FFFFFF' && feet !== 'sneakers' ? '#7C4A21' : L.shoes, 10: L.xc }, dye = (k: number) => colours[k] ?? '#FFFFFF';          // white boots mean that nobody chose: brown leather
+  const worn: Worn[] = [], put = (name: string, more: Partial<Worn> = {}) => worn.push({ name, dye, ...more });
+  put('head' + sex, { old }); put('hands' + sex); if (SHORT.includes(top)) put('arms' + sex); if (bare) put('legs' + sex);
+  put('top_' + top + sex, { keep: bib ? (y) => y > 99 * CM : undefined }); const scarf = who.startsWith('hero') ? L.neck === 'scarf' : L.extra === 'scarf'; if (!scarf && hasPiece('collar_' + top + sex)) put('collar_' + top + sex);
+  if (!gown) { const long = L.bottom === 'pants' || L.bottom === 'dungarees', tall = feet === 'wellies' ? 26 * CM : 0; put((long ? (feet === 'sneakers' ? 'pants' : 'tucked') : L.bottom) + sex, { keep: long && tall ? (y) => y > tall : undefined }); }
+  if (bib) put('bib' + sex);
+  put('feet_' + feet + sex); if (scarf) put('scarf' + sex);
+  // a hat covers the hair above its brim
+  const eye = headFit('f').eye.y, cover = L.hat === 'cap' || L.hat === 'beanie' || L.hat === 'straw', keep = cover ? (y: number, z: number) => y < eye + 0.058 + z * 0.15 : undefined;
+  if (L.hat !== 'hijab') put('hair_' + (cover && L.hair === 'spiky' ? 'buzz' : L.hair), { onHead: true, keep });
+  if (who === 'tamo') put('beard', { onHead: true });
+  if (L.hat !== 'none') put('hat_' + L.hat, { onHead: true });
+  if (L.glasses === 'none') return assemble(frame, worn);
+  const specs = grp(), f = headFit(frame === 'kid' ? 'f' : frame), k = f.eye.x / .145; specs.scale.set(k, k * 1.05, k); specs.position.set(0, f.eye.y - .012 * k, f.eye.z + .032 - .35 * k); glassesOf(L, specs);
+  return assemble(frame, worn, specs);
 }
-/** A skirt to the knee, or a `long` one to the feet; `waist` = its half width at the top. */
-function skirtOf(who: string, bones: Packed['bones'], colour: string, long: boolean, waist: number): Extra {
-  const [hip, knee] = [bones[0][1], bones[11][1]], down = long ? .1 : knee - .02, top = hip + .1, w = (long ? .25 : .23) * (hip / packed('kid')!.bones[0][1]), s = grp();
-  add(LATHE('skirt' + long + who, [[w, down], [w * .9, (down * 2 + top) / 3], [w * .72, (down + top * 2) / 3], [waist, top]], 20), M(colour, { side: THREE.DoubleSide }), 0, 0, -.015, s).scale.z = .82;
-  return { obj: s, bones: (p) => { const u = Math.max(0, Math.min(1, (top - p.y) / (top - down))) * .8, l = Math.max(0, Math.min(1, p.x / .2 + .5)); return [['pelvis', 1 - u], ['thigh_l', u * l], ['thigh_r', u * (1 - l)]]; } };
+
+/** The loose ends of a hero's scarf. */
+function tail(a: Adult, frame: string, who: string, L: Look) {
+  const was = a.hangs; a.hangs = null; if (was) { was.removeFromParent(); was.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  if (who.startsWith('hero') && L.neck === 'scarf') { const t = scarfTail(bonesOf(frame), L.xc, frame === 'm' ? 0.165 : 0.135); a.bone.spine_03.add(t); a.hangs = t; }
 }
-/** The hairstyles the packs do not have, on top of a packed base. */
-function hairExtras(L: Look, head: THREE.Group, hatOn: boolean) {
-  const hair = M(L.hc), tie = M('#D9566B');
-  // the hero's hair in the logo: thick locks swept up and back, a few falling over the forehead
-  if (L.hair === 'spiky' && !hatOn && L.body !== 'kid') {
-    for (const [n, up, len, w, dy] of [[7, .1, .34, .13, .2], [8, .55, .4, .15, .26], [6, .95, .42, .15, .3], [3, 1.3, .4, .14, .33]] as const) for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + ((i + (n % 2 ? 0 : .5)) / n - .5) * Math.PI * (up < .3 ? 1.35 : 1.75), out = Math.cos(up), dir = new THREE.Vector3(Math.cos(a) * out, Math.sin(up) + .15, Math.sin(a) * out);
-      const c = add(CONE(w, len, 5), hair, dir.x * .3, dy + .03 * ((i * 7) % 3), dir.z * .28 - .02, head); dir.add(new THREE.Vector3(.12 * ((i % 2) * 2 - 1), .1, -.35)).normalize(); c.quaternion.setFromUnitVectors(UP, dir); c.scale.z = .62;
-    }
-    for (const [x, turn, len] of [[-.2, .5, .26], [-.05, .22, .3], [.1, -.15, .27], [.23, -.5, .24]]) { const c = add(CONE(.1, len, 5), hair, x, .27, .3, head); c.rotation.set(Math.PI - .62, 0, turn); c.scale.z = .55; }
-    return;
-  }
-  if (L.hair === 'spiky' && !hatOn) for (let i = 0; i < 19; i++) { const a = i * 2.4, r = Math.sqrt(i / 19) * .3, c = add(CONE(.085, .24, 5), hair, Math.cos(a) * r, .33 - r * r * 1.1, Math.sin(a) * r - .03, head); c.rotation.set(Math.sin(a) * r * 2.4 + .12, 0, -Math.cos(a) * r * 2.4); }
-  if (L.hair === 'pony') { add(TOR(.05, .022, 6, 12), tie, 0, .16, -.4, head).rotation.x = .5; [[.16, .1, -.47, .1], [.0, .115, -.52, .2], [-.16, .1, -.53, .1], [-.3, .065, -.5, .0]].forEach(([y, r, z]) => add(SPH(r, 7, 5), hair, 0, y, z, head).scale.y = 1.35); }
-  if (L.hair === 'braids') [-1, 1].forEach((s) => { for (let i = 0; i < 6; i++) add(SPH(.075 - i * .005, 7, 5), hair, s * (.3 + Math.sin(i * .6) * .03), -.2 - i * .115, -.1 + i * .035, head).rotation.y = i; add(SPH(.04, 6, 4), tie, s * .32, -.88, .1, head); });
-  if (L.hair === 'curly' || L.hair === 'afro') {
-    const big = L.hair === 'afro', n = big ? 70 : 54, R = big ? .47 : .385, r = big ? .17 : .115;
-    for (let i = 0; i < n; i++) { const y = 1 - (i / (n - 1)) * 1.35, q = Math.sqrt(1 - y * y), a = i * 2.39996, x = Math.cos(a) * q, z = Math.sin(a) * q; if ((z > .35 && y < .5) || (hatOn && y > .15)) continue; add(SPH(r * (.85 + ((i * 7) % 5) * .07), 6, 5), hair, x * R, y * R * 1.02 + .05, z * R - .03, head).rotation.set(i, i * 2, 0); }
-  }
+/** Other clothes for somebody who already stands there. The body stays the same. */
+export function redress(p: THREE.Object3D, look: Look) {
+  const { adult: a, who } = (p as Person).userData; if (!a || !who || adultOf(look) !== who) return;
+  a.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.geometry.dispose(); o.geometry = dressed(who, look); } }); tail(a, FRAME[who], who, look); (p as Person).userData.look = look;
 }
 
 /* a person (about 2.2 units tall): userData {body, head, arms, legs, eyes} for the animations */
 export function buildPerson(look: Partial<Look> | null | undefined, world = false): Person {
   const L = normLook(look), who = adultOf(L);
-  if (hasAdult(who)) {                             // someone with a real skeleton: the view plays clips instead of turning arms and legs
-    const a = new Adult(who, dressed(who, L)), g = grp(), e = () => grp(); a.pose(0.4); g.add(a.root);
-    if (who.startsWith('hero') && L.neck === 'scarf') a.bone.spine_03.add(scarfTail(packed(who)!.bones, L.xc));
+  if (hasPeople()) {                             // someone with a real skeleton: the view plays clips instead of turning arms and legs
+    const f = FRAME[who], a = new Adult(f, dressed(who, L)), g = grp(), e = () => grp(); a.pose(0.4); g.add(a.root);
+    tail(a, f, who, L);
     if (who.startsWith('hero')) { const b = backpack(); b.visible = false; b.userData.part = true; a.bone.spine_03.add(b); }
     g.userData = { body: e(), head: e(), arms: [e(), e()], legs: [e(), e()], eyes: e(), look: L, adult: a, who };
     return g as Person;
@@ -186,7 +146,6 @@ export function buildPerson(look: Partial<Look> | null | undefined, world = fals
     if (L.top === 'stripes') [.66, .8, .94].forEach((y) => { const r = add(TOR(.275, .022, 6, 24), M('#FFFFFF'), 0, y, 0, body); r.rotation.x = Math.PI / 2; r.scale.y = .8; });
     if (L.top === 'hoodie') { add(TOR(.18, .08, 8, 18), top, 0, 1.17, -.13, body).rotation.x = Math.PI / 2 + .5; add(RB(.34, .15, .05, .05), M(shade(L.tc, .85)), 0, .68, .23, body);
       [-1, 1].forEach((s) => add(CYL(.012, .012, .16, 4), M('#FFFFFF'), s * .06, 1.04, .25, body)); }
-    if (L.top === 'jacket') { add(RB(.05, .58, .03, .02), M(shade(L.tc, .7)), 0, .84, .24, body); [-1, 1].forEach((s) => add(RB(.14, .2, .04, .04), M(shade(L.tc, .85)), s * .1, 1.08, .23, body).rotation.z = s * .5); add(RB(.15, .14, .03, .03), M('#FFFFFF'), 0, 1.06, .22, body); }
     if (L.bottom === 'skirt') { const sk = add(LATHE('skirt', [[0, .42], [.36, .43], [.37, .47], [.3, .58], [.27, .64], [0, .65]]), bot, 0, 0, 0, body); sk.scale.z = .85; }
     else { const w = add(LATHE('waist', [[0, .5], [.27, .5], [.28, .54], [.27, .6], [0, .6]]), bot, 0, 0, 0, body); w.scale.z = .8; }
   }
@@ -257,9 +216,7 @@ function hatOf(L: Look, head: THREE.Object3D, body: THREE.Object3D = head, wide 
   const c = M(L.hatc);
   if (L.hat === 'cap') { add(SPH(.44, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, .14, -.02, head).scale.set(1, .6, 1); add(RB(.5, .045, .3, .02), c, 0, .15, .42, head).rotation.x = -.1; add(SPH(.045, 8, 6), M(shade(L.hatc, .8)), 0, .41, -.02, head); }
   if (L.hat === 'beanie') { add(SPH(.43, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, .12, -.02, head).scale.set(1, .85, .98); const r = add(TOR(.4, .06, 8, 26), M(shade(L.hatc, .85)), 0, .13, -.02, head); r.rotation.x = Math.PI / 2; r.scale.y = .95; add(SPH(.09, 10, 8), M('#FFFFFF'), 0, .52, -.02, head); }
-  if (L.hat === 'bow') { const b = grp(.2, .33, .12, head); b.rotation.z = -.4; [-1, 1].forEach((s) => add(CONE(.08, .16, 8), c, s * .09, 0, 0, b).rotation.z = s * Math.PI / 2); add(SPH(.045, 8, 6), c, 0, 0, 0, b); }
   if (L.hat === 'band') { const big = L.hair === 'afro' ? wide : L.hair === 'curly' || L.hair === 'buns' ? 1.15 : 1, r = add(TOR(.4 * big, .04, 6, 28, Math.PI * 1.1), c, 0, .08, .02, head); r.rotation.set(-.45, 0, -Math.PI * .05); r.scale.set(.98, .95, 1); }   // ear to ear over the top
-  if (L.hat === 'headphones') { add(TOR(.42, .03, 6, 26, Math.PI), M('#2F3E66'), 0, .02, 0, head); [-1, 1].forEach((s) => add(CYL(.11, .11, .08, 16), c, s * .41, -.02, 0, head).rotation.z = Math.PI / 2); }
   if (L.hat === 'straw') { add(CYL(.62, .62, .03, 24), c, 0, .2, 0, head); add(CYL(.3, .36, .26, 18), c, 0, .33, -.02, head); add(CYL(.37, .37, .05, 18), M('#E53935'), 0, .23, -.02, head); }
   if (L.hat === 'hijab') {
     cap(head, c, 2.45, 1.55, .9, .88, .84, .03, -.03);                 // around the head, the face stays open
@@ -268,10 +225,10 @@ function hatOf(L: Look, head: THREE.Object3D, body: THREE.Object3D = head, wide 
   }
 }
 function glassesOf(L: Look, head: THREE.Object3D) {
-  const fr = M(L.glasses === 'sun' ? '#1F2937' : L.glasses === 'square' ? '#2F3E66' : '#7A5236', { roughness: .4 });
+  const fr = M(L.glasses === 'sun' ? '#1F2937' : L.glasses === 'square' ? '#3A3230' : '#7A5236', { roughness: .4 });
   [-1, 1].forEach((s) => { const x = s * .145;
-    if (L.glasses === 'square') { for (const k of [-1, 1]) { add(RB(.17, .016, .02, .008), fr, x, .01 + k * .062, .35, head); add(RB(.016, .13, .02, .008), fr, x + k * .077, .01, .35, head); } }
-    else { add(TOR(.075, .016, 6, 18), fr, x, .01, .35, head); if (L.glasses === 'sun') add(CYL(.072, .072, .01, 18), M('#1F2937', { roughness: .2 }), x, .01, .352, head).rotation.x = Math.PI / 2; }
+    if (L.glasses === 'square') { for (const k of [-1, 1]) { add(RB(.17, .011, .016, .005), fr, x, .01 + k * .062, .35, head); add(RB(.011, .13, .016, .005), fr, x + k * .077, .01, .35, head); } }
+    else { add(TOR(.078, .01, 6, 20), fr, x, .01, .35, head); if (L.glasses === 'sun') add(CYL(.072, .072, .01, 18), M('#1F2937', { roughness: .2 }), x, .01, .352, head).rotation.x = Math.PI / 2; }
     add(CYL(.01, .01, .3, 4), fr, s * .23, .02, .2, head).rotation.x = Math.PI / 2; });
   add(CYL(.01, .01, .08, 4), fr, 0, .03, .35, head).rotation.z = Math.PI / 2;
 }
@@ -289,7 +246,7 @@ export function snap(look: Partial<Look>, o: { w?: number; h?: number; frame?: '
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#FFFFFF', '#B89A80', 2.1)); const d = new THREE.DirectionalLight('#FFE7C4', 2.2); d.position.set(-3, 5, 6); sc.add(d);
     const p = buildPerson(look); p.rotation.y = ry; sc.add(p);
     const cam = new THREE.PerspectiveCamera(frame === 'full' ? 24 : 22, w / h, .1, 50);
-    if (frame === 'full') { const tall = p.userData.who === 'kid' ? .74 : 1; cam.position.set(0, 1.7 * tall, 6.6 * tall); cam.lookAt(0, 1.08 * tall, 0); } else if (p.userData.adult) { const f = headFit(p.userData.who!), y = f.centre.y + f.size.y * .04, d = f.size.y * 4.3; cam.position.set(0, y + d * .04, d); cam.lookAt(0, y, 0); } else { cam.position.set(0, 1.95, 3.25); cam.lookAt(0, 1.72, 0); }
+    if (frame === 'full') { const tall = p.userData.who === 'kid' ? .74 : 1; cam.position.set(0, 1.7 * tall, 6.6 * tall); cam.lookAt(0, 1.08 * tall, 0); } else if (p.userData.adult) { const f = headFit(FRAME[p.userData.who!]), y = f.centre.y + f.size.y * .04, d = f.size.y * 4.3; cam.position.set(0, y + d * .04, d); cam.lookAt(0, y, 0); } else { cam.position.set(0, 1.95, 3.25); cam.lookAt(0, 1.72, 0); }
     SR.setSize(w, h, false); SR.setClearColor(0, 0); SR.render(sc, cam);
     const url = SR.domElement.toDataURL('image/png');
     p.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { m.geometry.dispose(); m.skeleton.dispose(); } });

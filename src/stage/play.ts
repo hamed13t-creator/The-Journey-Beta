@@ -17,7 +17,7 @@ import type { Place } from './place';
 /** Who plays, and how. */
 export interface PlayCtx {
   host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; age: number; stage: AgeStage;
-  noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Partial<Tale>) => void;
+  noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Partial<Tale>) => void; /** The layer for a whole page over the scene. */ pages: HTMLElement; /** Other clothes were chosen: keep them. */ wear: (look: Look) => void;
 }
 export interface Doable { id: string; icon: string; label: string; x: number; y: number; z: number; stand?: [number, number]; next?: boolean; /** A way out: it is enough to walk there, so near (metres). */ walk?: number }
 export interface Nudge { x: number; z: number; think: string; radio: string }

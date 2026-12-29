@@ -9,7 +9,7 @@ const pick = (T, prefs, tried) => T.game(([like, old]) => {
   const best = (list) => list.find((e) => like.includes(id(e))) ?? list.slice().sort((a, b) => (old[id(a)] ?? 0) - (old[id(b)] ?? 0))[0];
   const take = free('.mt.on [data-take]'); if (take.length) return ['take', id(best(take))];
   if (free('.mt.on .dl [data-act=go]').length) return ['dial', document.querySelector('.mt.on .mt-text')?.textContent ?? ''];
-  const page = free('[data-act=fold], [data-act=keep], [data-act=close-page]'), end = document.querySelector('[data-act=end]'); if (end) page.push(end); if (page.length) return ['page', page[0].dataset.act];
+  const page = free('.av [data-act=done], [data-act=fold], [data-act=keep], [data-act=close-page]'), end = document.querySelector('[data-act=end]'); if (end) page.push(end); if (page.length) return ['page', page[0].dataset.act];
   const act = free('.scene .sc-act'); if (act.length && !free('.sc-goal.on').length && ((old[act[0].dataset.do] ?? 0) < 3 || !free('.sc-pin').some((e) => (old[id(e)] ?? 0) < 3))) return ['act', act[0].dataset.do];
   const held = free('[data-hold]'); if (held.length) return ['hold', held[0].dataset.hold];
   if (document.querySelector('.scene.busy:not(.choosing)')) return null;

@@ -1,12 +1,13 @@
 /** The morning after, played: what the rain did, the list of the grandparents, and a call on the radio about a basement that nobody can find. */
 import * as THREE from 'three';
 import { h } from '../game/dom';
+import { avatarPage } from '../island/avatarpage';
 import { hear } from '../stage/sound';
 import { carries, did, note, THINGS, type BoatIs, type Fact } from '../story/tale';
 import type { Doable, HousePlay } from './houseplay';
 import { NAIL } from './inside';
 import { call, RADIO } from './indoors';
-import { CARPET, CHALK, DOORSTEP, FURNITURE, PLACES, SEEN } from './plan';
+import { CARPET, CHALK, CLOTHES, DOORSTEP, FURNITURE, PLACES, SEEN } from './plan';
 import { openDrawing, openPicture } from './photo';
 import { LIST, allLooked, lookAt, type ListId, type Morning } from './morning';
 import { byMorning, drip, holdsAllNight, pot, say as amount, type DripId, type PotId } from './leaks';
@@ -26,7 +27,7 @@ const LINE: Record<ListId, [string, string]> = {
 };
 /** Things that nobody asks for, for those who look around. */
 export function curious(p: HousePlay): Doable[] {
-  const t = p.ctx.tale(), out: Doable[] = [{ id: 'see:picture', icon: '🖼️', label: 'Look at the picture', ...SEEN.picture }, { id: 'see:drawing', icon: '🖍️', label: 'Look at the drawing', ...SEEN.drawing }, { id: 'see:nail', icon: '📌', label: 'Look at the nail', x: NAIL.x, y: 1.3, z: NAIL.z, stand: [NAIL.x, NAIL.z + 0.5] }];
+  const t = p.ctx.tale(), out: Doable[] = [{ id: 'see:picture', icon: '🖼️', label: 'Look at the picture', ...SEEN.picture }, { id: 'see:drawing', icon: '🖍️', label: 'Look at the drawing', ...SEEN.drawing }, { id: 'see:nail', icon: '📌', label: 'Look at the nail', x: NAIL.x, y: 1.3, z: NAIL.z, stand: [NAIL.x, NAIL.z + 0.5] }, { id: 'see:clothes', icon: '👕', label: 'Change clothes', ...CLOTHES }];
   if (!did(t, 'clock')) out.push({ id: 'see:clock', icon: '🕰️', label: 'Look at the clock', ...SEEN.clock }); if (!did(t, 'marble')) out.push({ id: 'see:marble', icon: '🔵', label: 'Something blue under the bed', ...SEEN.marble });
   return out;
 }
@@ -35,6 +36,10 @@ export async function seeIt(p: HousePlay, id: string): Promise<void> {
   if (what === 'picture') { await openPicture(p.hud.el); await p.say('hero', p.by('All of us in the kitchen!', 'That was the last summer here. Everybody is smiling, even the old dog.')); }
   else if (what === 'drawing') { await openDrawing(p.hud.el); tick('drawing'); await p.say('hero', p.by('I drew that! I was six.', 'I drew that. I was six, and I drew everything that did not run away. Grandpa said it was the best fishing morning of his life. Mostly because of the boot.')); }
   else if (what === 'nail') { s.look({ x: NAIL.x, y: 1.9, z: NAIL.z, dist: 3.3, pitch: 0.3, yaw: 0.5 }, 1.8); await p.wait(1.2); await p.say('hero', p.by('What hung here?', "What hung here? ... I know this. Why don't I know this?")); }
+  else if (what === 'clothes') {
+    hear.creak(0.6); await p.say('hero', p.by('Clothes for sun and for rain! They fit me!', 'Grandma never threw anything away. Eleven years between lavender, and it all fits me. Sun, rain, work. What does this day need?'));
+    const look = await avatarPage(p.ctx.pages, p.ctx.look, { title: 'The wardrobe', done: 'Wear this ▸', back: '◂ Leave it', clothes: true }); if (look) { p.ctx.look = look; p.ctx.wear(look); s.hero.dress(look); }
+  }
   else if (what === 'clock') { tick('clock'); await p.say('hero', p.by('Real silver! And nobody took it?', 'Real silver. What kind of thief leaves the silver and opens the books?')); }
   else { s.hero.hold('pick'); await p.wait(0.5); hear.star(3); tick('marble'); await p.say('hero', p.by("Samy's blue marble!", "Samy's blue marble. It waited twelve years under a bed. He will not believe it.")); }
   s.hero.hold(null); p.hud.mentor.hide(); s.look(null);

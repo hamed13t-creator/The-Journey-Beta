@@ -35,7 +35,7 @@ export class Arrival {
   }
   /** What every scene needs to know about the player, as it is now. */
   private base(): CrossingCtx { const { g } = this, p = g.profile; return { host: this.el, look: normLook(p.look ?? HERO0), name: g.name(), dog: g.dog(), voice: p.voice, easy: g.easy(), stage: g.stage(), noticed: g.noticed, tale: () => g.story.tale, tell: (t) => g.setStory({ tale: { ...g.story.tale, ...t } }) }; }
-  private days(): DayCtx { const { g } = this; return { ...this.base(), age: g.age(), night: g.story.night, morning: g.story.morning, saveNight: (night) => g.setStory({ night }), saveMorning: (morning) => g.setStory({ morning }), day: g.story.day, saveDay: (day) => g.setStory({ day }) }; }
+  private days(): DayCtx { const { g } = this; return { ...this.base(), age: g.age(), night: g.story.night, morning: g.story.morning, saveNight: (night) => g.setStory({ night }), saveMorning: (morning) => g.setStory({ morning }), day: g.story.day, saveDay: (day) => g.setStory({ day }), pages: g.pages, wear: (look) => { g.setProfile({ ...g.profile, look }); heroIs(g.name(), look, g.dog()); } }; }
 
   private async play(step: Isle['profile']['step']): Promise<void> {
     const { g } = this, open = (p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) => this.on(p);
