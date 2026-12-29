@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HOUSE } from '../house/plan';
 import { oldHouse } from '../island/homestead';
-import { BOX, M, add } from '../island/kit';
+import { BOX, M, add, bake } from '../island/kit';
 import { ease } from '../stage/stage';
 import { Mason } from '../stage/mason';
 import { zone } from '../stage/zone';
@@ -19,7 +19,7 @@ const BLEACH: Record<string, [number, number, number]> = { wood: [1.12, 1.12, 1.
 /** The lock of the house door: it hangs on one screw, and the wood behind it is pale where it broke. */
 function brokenLock(): THREE.Group {
   const g = new THREE.Group(), pale = M('#A9845A'); g.position.set(0.84, 1.02, 0.07); for (const [x, y, w, t] of [[0.03, 0.04, 0.05, 0.3], [0, -0.03, 0.035, -0.25], [0.06, -0.1, 0.03, 0.12]]) add(BOX(w, 0.16, 0.02), pale, x, y, 0, g).rotation.z = t;
-  const iron = add(BOX(0.12, 0.17, 0.045), M('#3B3F42', { metalness: 0.6, roughness: 0.5 }), -0.02, -0.13, 0.04, g); iron.rotation.z = 0.75; return g;
+  const iron = add(BOX(0.12, 0.17, 0.045), M('#3B3F42', { metalness: 0.6, roughness: 0.5 }), -0.02, -0.13, 0.04, g); iron.rotation.z = 0.75; bake(g, false); return g;
 }
 
 export class Buildings {
