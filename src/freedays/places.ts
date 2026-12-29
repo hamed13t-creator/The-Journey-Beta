@@ -9,6 +9,11 @@ export function streamAt(z: number): number { const l = STREAM; if (z <= l[0][1]
 /** Behind the stream lies the forest, and only a bridge leads there; behind the mountains lies the bay that one reaches by boat. */
 export const closed = (bridge: boolean): No => (x, z) => z < -80 || (!bridge && x > streamAt(z));
 
+/** Where one walks in: the door of the old house, the open front of the workshop. */
+export const HOME_IN: Spot2 = { x: -35.6, z: 64.95 }, SHOP_IN: Spot2 = { x: -62, z: 44.4 };
+/** Where the boat was washed up, and where the hero steps into her when she lies at the pier. */
+export const BOAT: Spot2 = { x: -23.6, z: 94.6 }, ABOARD: Spot2 = { x: -25.15, z: 104.2 };
+
 /** The last board of the pier: here one fishes, and looks south. */
 export const ANGLER: Spot2 = { x: -26, z: 108.3 };
 /** Before the stream, where the old bridge stood: its two banks, and where the way goes on. */

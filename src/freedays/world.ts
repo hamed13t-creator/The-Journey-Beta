@@ -1,7 +1,7 @@
 /** The new island with everything one can do on it, for the days of the story and for the free days after it. */
 import * as THREE from 'three';
 import { finished, litTheLamp } from '../firstday/day';
-import { FRONT } from '../firstday/places';
+import { FRONT, GATE, SILL, BENCH, out as outside } from '../firstday/places';
 import type { HouseCtx } from '../house/houseplay';
 import { loadBeasts } from '../island/beasts';
 import { BOX, CYL, M, add, bake, grp } from '../island/kit';
@@ -14,7 +14,7 @@ import { THINGS, did, note } from '../story/tale';
 import { OpenIsland } from '../terrain/island';
 import { loadIsland } from '../terrain/load';
 import type { Hour } from '../terrain/mood';
-import { PIER, type Spot2 } from '../terrain/places';
+import { DOORSTEP, PIER, type Spot2 } from '../terrain/places';
 import type { RoamCtx } from '../terrain/roam';
 import { Beds, wildBerries } from './beds';
 import { buildBridge } from './bridging';
@@ -23,8 +23,9 @@ import { loadFree, saveFree, type Free } from './free';
 import { ROWS } from './garden';
 import { JOBS, job, workOn } from './gardening';
 import { Life } from './life';
-import { ANGLER, BANK, BEDS, BERRIES, NET_AT, SEAL } from './places';
+import { ANGLER, BANK, BEDS, BERRIES, BOAT, HOME_IN, NET_AT, SEAL, SHOP_IN } from './places';
 import { Nets, Seal, takeNet } from './seal';
+import { visitHouse, visitWorkshop } from './visits';
 import { Wander, type Zone } from './wander';
 
 export type OutCtx = RoamCtx & HouseCtx & { day: number };
@@ -49,17 +50,32 @@ export async function world(ctx: OutCtx, onOpen: (p: Stageful) => void, start: F
     NET_AT.forEach((p, i) => { if (!f.nets.includes(i)) out.push({ id: `net${i}`, icon: '🕸️', label: 'Pull out the old net', x: p.x, y: y(p, 0.75), z: p.z, stand: p, near: 1.6, far: 16, next: wished === 'nets' && i === [0, 1, 2, 3, 4].find((k) => !f.nets.includes(k)) }); });
     return out;
   };
+  /** The open doors of the island. `shut`: why the hero does not go in just now. */
+  const doors = (shut?: [string, string]): Zone[] => { const door = (id: string, label: string, p: Spot2, walk: number, no?: [string, string]): Zone => ({ id, icon: '🚪', label, x: p.x, y: y(p, 1.5), z: p.z, stand: p, near: walk + 0.7, walk, shut: shut ?? no });
+    return [door('home', 'Go in', HOME_IN, 0.7), door('shop', 'Into the workshop', SHOP_IN, 1.4), door('tower', 'Into the tower', SILL, 0.9, finished(at, 'stairs') ? undefined : ['The stairs are broken. First the workshop!', 'Four steps are missing in there. First the workshop.'])]; };
   const doing = async (id: string) => { if (id === 'fish') await goFishing(o); else if (id === 'lost') await finds(o, bag); else if (id === 'bridge') await buildBridge(o); else if (id.startsWith('row')) await workOn(o, beds, Math.min(ROWS - 1, +id.slice(3))); else if (id.startsWith('net')) await takeNet(o, nets, seal, +id.slice(3)); else if (id === 'berries') await berries(o); };
-  return { o, things, doing, tower, y };
+  return { o, things, doors, doing, tower, y };
 }
 
 /** Something that the story wants out there. Until the player does it, the rest of the island is open as on every other day. */
-export interface Errand { id: string; icon: string; /** The sign over the place, and the words at the top of the screen. */ label: string; text: string; hint: [string, string]; to: Spot2; /** So high over the ground floats the sign. */ up: number; near?: number; hour: Hour; from: Spot2; look: Spot2; /** Words when the picture opens. */ says?: [string, string]; carry?: 'boards' | 'step'; /** Another place where the story can go on today. */ or?: Pick<Errand, 'id' | 'icon' | 'label' | 'to' | 'up' | 'near'>; air?: Parameters<Wander['hud']['air']['set']>[0]; begin?: (o: Wander) => unknown }
+export interface Errand { id: string; icon: string; /** The sign over the place, and the words at the top of the screen. */ label: string; text: string; hint: [string, string]; to: Spot2; /** So high over the ground floats the sign. */ up: number; near?: number; /** Walking there is enough, so near (metres). */ walk?: number; hour: Hour; from: Spot2; look: Spot2; /** Words when the picture opens. */ says?: [string, string]; carry?: 'boards' | 'step'; /** Another place where the story can go on today. */ or?: Pick<Errand, 'id' | 'icon' | 'label' | 'to' | 'up' | 'near' | 'walk'>; /** Nobody goes in anywhere else meanwhile: why. */ shut?: [string, string]; air?: Parameters<Wander['hud']['air']['set']>[0]; begin?: (o: Wander) => unknown }
+/** Into one of the houses and out again, and where the hero stands then: the place, and what lies ahead. */
+export async function visit(id: string, ctx: OutCtx, onOpen: (p: Stageful) => void): Promise<[Spot2, Spot2]> {
+  if (id === 'shop') { await visitWorkshop(ctx, onOpen); return [BENCH, { x: BENCH.x + 4, z: BENCH.z + 20 }]; }
+  if (id === 'tower') { const { visitTower } = await import('../repairs/tower/visit'); await visitTower(ctx, onOpen, litTheLamp({ day: ctx.day, tale: ctx.tale() })); return [GATE, outside(0, FRONT + 60)]; }
+  await visitHouse(ctx, onOpen, false); return [DOORSTEP, { x: PIER.x, z: PIER.z }];
+}
 export async function errand(ctx: OutCtx, onOpen: (p: Stageful) => void, e: Errand): Promise<Wander & { took: string }> {
-  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); const { o, things, doing, y } = await world(ctx, onOpen, loadFree(), saveFree, e.hour);
-  o.stand(e.from, e.look); o.isle.follow.cut(); o.hud.air.set(e.air ?? { birds: 0.7, wind: 0.15, sea: 0.35 }); if (e.carry) o.carry(e.carry); if (e.begin) await e.begin(o); void o.hud.dim(false, 900); if (e.says) o.think(o.by(...e.says), 4);
-  const place = (q: NonNullable<Errand['or']>): Zone => ({ id: q.id, icon: q.icon, label: q.label, x: q.to.x, y: y(q.to, q.up), z: q.to.z, stand: q.to, near: q.near ?? 1.8 }), goals = [{ ...place(e), next: true }, ...(e.or ? [place(e.or)] : [])];
-  for (;;) { const id = await o.choose(() => (e.carry ? goals : [...goals, ...things()]), () => ({ icon: e.icon, text: e.text, to: e.to, hint: o.by(...e.hint) })); if (goals.some((q) => q.id === id)) { o.hud.mentor.hide(); return Object.assign(o, { took: id }); } await doing(id); }
+  await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); const shut: [string, string] | undefined = e.shut ?? (e.carry ? ['My arms are full!', 'Not with my arms full of wood.'] : undefined);
+  for (let first = true, from = e.from, ahead = e.look; ; first = false) {
+    const { o, things, doors, doing, y } = await world(ctx, onOpen, loadFree(), saveFree, e.hour), { boat } = ctx.tale();
+    o.stand(from, ahead); o.isle.follow.cut(); o.hud.air.set(e.air ?? { birds: 0.7, wind: 0.15, sea: 0.35 }); if (e.carry) o.carry(e.carry); if (first && e.begin) await e.begin(o); void o.hud.dim(false, 900); if (first && e.says) o.think(o.by(...e.says), 4);
+    const place = (q: NonNullable<Errand['or']>): Zone => ({ id: q.id, icon: q.icon, label: q.label, x: q.to.x, y: y(q.to, q.up), z: q.to.z, stand: q.to, near: q.near ?? 1.8, walk: q.walk }), goals = [{ ...place(e), next: true }, ...(e.or ? [place(e.or)] : [])];
+    const wreck: Zone = { id: 'boat', icon: '⛵', label: 'My boat', x: BOAT.x, y: y(BOAT, 1.5), z: BOAT.z, stand: BOAT, walk: 1.8, shut: boat === 'safe' ? ['Sleep, little boat! I come back.', 'She sleeps on the sand. Not today.'] : ['My poor boat!', 'My poor boat. She needs wood, tools and a whole day. First the light.'] };
+    const open = [...doors(shut).filter((d) => !goals.some((q) => q.walk && Math.hypot(q.stand.x - d.stand.x, q.stand.z - d.stand.z) < 4)), wreck];
+    let id = ''; while (!open.some((d) => d.id === id)) { id = await o.choose(() => (e.carry ? [...goals, ...open] : [...goals, ...open, ...things()]), () => ({ icon: e.icon, text: e.text, to: e.to, hint: o.by(...e.hint) })); if (goals.some((q) => q.id === id)) { o.hud.mentor.hide(); return Object.assign(o, { took: id }); } if (!open.some((d) => d.id === id)) await doing(id); }
+    await leave(o); [from, ahead] = await visit(id, ctx, onOpen);
+  }
 }
 /** The picture goes dark, and the next one may begin. */
 export async function leave(o: Wander) { o.hud.mentor.hide(); await o.hud.dim(true, 600); o.end(); }

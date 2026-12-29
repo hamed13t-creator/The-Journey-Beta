@@ -2,7 +2,7 @@
 // Run after `BASE=/ npm run build`: node e2e/freedays.mjs   (ONLY=age6,closed PORT=4210 for a part of it)
 import { serve, player, ok, failures } from './lib/play.mjs';
 import { seed, story } from './lib/seeds.mjs';
-import { berries, bridge, care, evening, fishing, free, go, near, nets, out, pin, sow } from './lib/freedays.mjs';
+import { berries, bridge, care, enter, evening, fishing, free, go, near, nets, out, pin, push, sow } from './lib/freedays.mjs';
 import { calls } from './lib/days.mjs';
 
 const row = (crop, n, grown, more = {}) => ({ crop, n, grown, food: 0.8, wet: 0.3, watered: false, ...more }), PHONE = [390, 844], SIDE = [844, 390], DESK = [1280, 720];
@@ -26,7 +26,7 @@ const RUNS = {
   /** Closed in the middle of the work: nothing is lost, and nobody is stuck. */
   torn: [12, PHONE, null, async (T, name) => {
     await go(T, 'fish'); await T.until('[data-hold=throw]', 60000); await T.reload(); await out(T); ok(true, `${name}: with the rod in the hand`); await go(T, 'bridge'); await pin(T, 'middle'); await T.press('.sc-act[data-do=stones]', 60000); await T.reload(); await out(T); ok(!(await free(T)).bridge, `${name}: a heap of stones is no bridge`); await go(T, 'row1'); await T.press('[data-take=bean]', 60000); await T.reload(); await out(T); ok((await free(T)).rows[1].crop === null, `${name}: seeds in the hand are not sown`);
-    await near(T, -34, 69); await T.press('.sc-act[data-do=home], [data-do=home].sc-pin', 60000); for (let i = 0; i < 40 && !(await T.has('[data-take=out]')); i++) await T.step(250); await T.click('[data-take=out]'); await out(T); ok(true, `${name}: out again before the evening`); await evening(T); ok((await free(T)).day === 2, `${name}: an evening without a catch`); await T.game(() => localStorage.setItem('journey.free.v1', '{"rows":7,"day":"x","wish":99,"nets":"?"')); await T.reload(); await out(T); ok(true, `${name}: a broken save becomes a new day`);
+    await enter(T, 'home'); await pin(T, 'out'); await out(T); ok(true, `${name}: out again before the evening`); await evening(T); ok((await free(T)).day === 2, `${name}: an evening without a catch`); await T.game(() => localStorage.setItem('journey.free.v1', '{"rows":7,"day":"x","wish":99,"nets":"?"')); await T.reload(); await out(T); ok(true, `${name}: a broken save becomes a new day`);
   }],
   /** Closed while the seal swims ashore: she lives on the beach from now on. A tap on the roof and a shower that was too short. */
   shy: [9, DESK, { v: 1, day: 5, time: 0.2, nets: [0, 1, 2, 3], wish: 4, seen: ['free', 'called'] }, async (T, name) => {
@@ -34,16 +34,29 @@ const RUNS = {
     await near(T, -32, 60); const [hx, hz] = await at(T); ok(Math.hypot(hx + 32, hz - 60) < 9 && Math.hypot(hx + 32, hz - 60) > 3, `${name}: a tap on the roof leads to the wall of the house, and not into it (${hx.toFixed(1)}, ${hz.toFixed(1)})`);
     await go(T, 'row0'); await T.press('[data-take=radish]', 60000); await T.press('.mt.on .dl [data-act=go]', 60000); await T.until('[data-hold=pour]', 60000); await T.game(() => document.querySelector('[data-hold=pour]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await T.step(300); await T.game(() => document.querySelector('[data-hold=pour]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))); await T.when(() => /dust|Only a little/.test(document.querySelector('.mt.on')?.textContent ?? ''), 60000); await T.reload(); await out(T); ok(!(await free(T)).rows[0].watered, `${name}: a row that is still dry can be watered again`);
   }],
+  /** In and out of every place, by walking only: the house and the room under it, the workshop, the tower, the boat. */
+  doors: [13, DESK, { v: 1, day: 3, time: 0.1, seen: ['free', 'called'] }, async (T, name) => {
+    const leave = async () => { await T.until('[data-do=out].sc-pin', 90000); await T.step(700); await T.game(() => { const p = window.__island.scene().of, d = p.now.find((q) => q.id === 'out'); p.set.dog.stop?.(); void (async () => { await p.set.walk(d.stand[0] + 0.1, d.stand[1] - 1.4); await p.set.walk(d.stand[0], d.stand[1]); })(); }); await out(T); };
+    ok(!(await T.has('[data-do=home].sc-pin, [data-do=tower].sc-pin, [data-do=shop].sc-pin, [data-do=sail].sc-pin')), `${name}: no signs over open doors`);
+    await enter(T, 'home'); await T.until('[data-do=cellar].sc-pin', 90000); await T.step(700); await T.shot('the-house-by-day'); under(await calls(T), `${name}, the house by day`); await pin(T, 'cellar'); await T.until('[data-do=up].sc-pin', 90000); await T.step(900); await T.shot('the-basement'); under(await calls(T), `${name}, the basement`); await pin(T, 'up'); await leave(); ok(true, `${name}: in and out of the house`);
+    await enter(T, 'shop'); await T.until('[data-do=wall].sc-pin', 90000); await T.step(2500); await T.shot('the-workshop'); under(await calls(T), `${name}, the workshop`); await leave(); ok(true, `${name}: in and out of the workshop`);
+    await enter(T, 'tower'); await T.until('[data-do=up].sc-pin', 90000); await T.step(900); await T.shot('the-tower'); await leave(); ok(true, `${name}: in and out of the tower`);
+    await enter(T, 'sail'); await T.until('.sc-act[data-do=ashore]', 60000); await T.step(1500); await T.shot('in-the-boat'); await push(T, 'ashore'); await out(T); await T.step(800); await T.shot('on-the-pier'); ok((await free(T)).day === 3, `${name}: into the boat and back on the pier`);
+  }],
+  /** The second morning: the story wants water, and still every door is open. */
+  errand: [13, DESK, null, async (T, name) => {
+    await near(T, -34, 71); for (const id of ['home', 'shop', 'tower']) { await enter(T, id); await T.until('[data-do=out].sc-pin', 90000); await T.step(1500); await T.shot(`errand-${id}`); await pin(T, 'out'); await out(T); await T.step(600); await T.shot(`errand-out-of-${id}`); ok(true, `${name}: in and out, ${id}`); }
+  }, 9, { first: 'tower' }],
   /** Somebody who has been here for months. */
   lived: [9, SIDE, lived, async (T, name) => {
     await T.step(1500); await T.shot('months-later'); await near(T, 14, 60); await T.shot('a-full-garden'); under(await calls(T), `${name}, a full garden`); await care(T, 0, 'strawberries'); await care(T, 1, 'beans'); const f = await free(T); ok(f.rows[1].food > 0.95 && f.crops.bean > 0, `${name}: beans leave the earth better than it was`); await near(T, -36, 90); await T.step(800); await T.shot('the-seal-on-the-beach'); under(await calls(T), `${name}, the beach`);
-    await near(T, 56, 34); await T.shot('over-the-bridge'); await near(T, 84, 32); await T.step(500); await T.shot('in-the-forest'); under(await calls(T), `${name}, the forest`); const before = (await free(T)).time; await go(T, 'tower'); await T.until('[data-do=out].sc-pin, [data-do=down].sc-pin', 90000); await T.step(1200); await T.shot('in-the-tower'); await pin(T, 'out'); await out(T); ok((await free(T)).time > before, `${name}: up into the tower, and the day has gone on meanwhile`);
+    await near(T, 56, 34); await T.shot('over-the-bridge'); await near(T, 84, 32); await T.step(500); await T.shot('in-the-forest'); under(await calls(T), `${name}, the forest`); const before = (await free(T)).time; await enter(T, 'tower'); await T.until('[data-do=out].sc-pin, [data-do=down].sc-pin', 90000); await T.step(1200); await T.shot('in-the-tower'); await pin(T, 'out'); await out(T); ok((await free(T)).time > before, `${name}: up into the tower, and the day has gone on meanwhile`);
   }],
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4210);
-await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play]]) => {
+await Promise.all(Object.entries(RUNS).map(async ([name, [age, size, save, play, day = 21, more = {}]]) => {
   if (only && !only.includes(name)) return;
-  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, 'free'), 'journey.story.v1': story(21, { facts: ['chosen', 'finds', 'adamtold', 'cap'] }), ...(save ? { 'journey.free.v1': save } : {}) } });
+  const t0 = Date.now(), T = await player(S.browser, S.url, { size, tag: `free-${name}`, seed: { ...seed(age, day < 21 ? 'day' : 'free'), 'journey.story.v1': story(day, { facts: ['chosen', 'finds', 'adamtold', 'cap'], ...more }), ...(save ? { 'journey.free.v1': save } : {}) } });
   try { await out(T, 120000); await play(T, name); } catch (e) { ok(false, `${name}: ${e.message}`); await T.shot('failed').catch(() => {}); }
   ok(!T.errors.length, `${name}: no errors on the page ${T.errors.slice(0, 3).join(' | ')}`); console.log(`     ${name}: robot time ${((Date.now() - t0) / 1000).toFixed(0)} s`); await T.close();
 }));

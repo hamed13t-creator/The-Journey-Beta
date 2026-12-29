@@ -19,7 +19,7 @@ export interface PlayCtx {
   host: HTMLElement; look: Look; name: string; dog: string; voice: boolean; easy: boolean; age: number; stage: AgeStage;
   noticed: (skill: Skill, ok: boolean) => void; tale: () => Tale; tell: (t: Partial<Tale>) => void;
 }
-export interface Doable { id: string; icon: string; label: string; x: number; y: number; z: number; stand?: [number, number]; next?: boolean }
+export interface Doable { id: string; icon: string; label: string; x: number; y: number; z: number; stand?: [number, number]; next?: boolean; /** A way out: it is enough to walk there, so near (metres). */ walk?: number }
 export interface Nudge { x: number; z: number; think: string; radio: string }
 
 export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
@@ -32,7 +32,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   helpAfter = [13, 26, 44];
   /** Where the hero is now: in the set of this play, or for a while somewhere else (down in the store). */
   private here: Place;
-  private busy = true; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; private lastT = 0; protected closed = false; private part = 0;
+  private busy = true; private held: [number, number] = [0, 0]; private quiet = 0; private helped = 0; private putBtn: HTMLButtonElement; private now: Doable[] = []; /** Ways out that the hero has been away from; whoever comes in through a door does not go out again at once. */ private ready = new Set<string>(); private lastT = 0; protected closed = false; private part = 0;
 
   constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
     heroIs(ctx.name, ctx.look); this.here = set;
@@ -57,6 +57,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
     const p = this.here.hero.at; let best: Doable | null = null, bd = 1.15;
     for (const d of this.now) { const [x, z] = d.stand ?? [d.x, d.z], k = Math.hypot(x - p.x, z - p.z) - (d.next ? 0.15 : 0); if (k < bd) { bd = k; best = d; } }
     this.hud.setNear(best);
+    for (const d of this.now) if (d.walk) { const [x, z] = d.stand ?? [d.x, d.z], k = Math.hypot(x - p.x, z - p.z); if (k > d.walk + 0.4) this.ready.add(d.id); else if (k < d.walk && this.ready.delete(d.id)) { void this.use(d.id); return; } }
     this.quiet += dt; if (this.helped < this.helpAfter.length && this.quiet > this.helpAfter[this.helped]) { this.helped++; this.assist(this.helped); }
   }
   private assist(n: number) {

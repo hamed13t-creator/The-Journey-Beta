@@ -18,11 +18,11 @@ export async function visitTower(ctx: PlayCtx, onOpen: (p: Play<Place>) => void,
   const s = new Shaft(ctx.look), p: TowerPlay = new Play(ctx, s, 'wood'), { mentor } = p.hud; onOpen(p); await p.hud.dim(true, 0);
   s.finished(fresh); s.watched = true; s.stand(0, 0, 1.6, Math.PI); s.look(null); s.cut(); p.hud.air.set({ wind: 0.2, sea: 0.3, birds: 0.35 }); void p.hud.dim(false, 800);
   let leave: () => void = () => {}, blown = 0, night = false; const over = new Promise<void>((r) => { leave = r; });
-  const sign = (id: string, icon: string, label: string, [x, z]: [number, number], y = 1, next = false): Doable => ({ id, icon, label, x, y: FLOORS[s.level] + y, z, stand: [x, z], next }), down = () => sign('down', '⬇️', 'Go down', HEAD), up = () => sign('up', '⬆️', s.level ? 'Climb to the lamp' : 'Climb the stairs', FOOT, 1, true);
+  const sign = (id: string, icon: string, label: string, [x, z]: [number, number], y = 1, next = false, walk = 0): Doable => ({ id, icon, label, x, y: FLOORS[s.level] + y, z, stand: [x, z], next, walk }), down = () => sign('down', '⬇️', 'Go down', HEAD), up = () => sign('up', '⬆️', s.level ? 'Climb to the lamp' : 'Climb the stairs', FOOT, 1, true);
   p.list = () => {
-    if (s.level === 0) return [sign('out', '🚪', 'Go outside', DOOR, 1.2), up()];
+    if (s.level === 0) return [sign('out', '🚪', 'Go outside', DOOR, 0.2, false, 0.4), up()];
     if (s.level === 1) { const [x, z] = at('trunk'); return [down(), up(), { id: 'bottle', icon: '🍾', label: 'Blow over a bottle', x, y: FLOORS[1] + 1.1, z, stand: [x - 0.62, z + 0.12] }]; }
-    return [down(), sign('sea', '👀', 'Look out over the sea', RAIL, 1.1), { id: 'hour', icon: night ? '☀️' : '🌙', label: night ? 'Wait for the morning' : 'Wait for the dark', x: 0, y: FLOORS[2] + 2, z: 0.4, stand: [0.1, 0.9] }];
+    return [down(), sign('sea', '👀', 'Look out over the sea', RAIL, 1.1), ...(fresh ? [{ id: 'hour', icon: night ? '☀️' : '🌙', label: night ? 'Wait for the morning' : 'Wait for the dark', x: 0, y: FLOORS[2] + 2, z: 0.4, stand: [0.1, 0.9] as [number, number] }] : [])];
   };
   p.help = () => s.level < 2 ? { x: FOOT[0] - 0.2, z: FOOT[1], think: p.by('Up to the lamp!', 'From up there I see the whole island.'), radio: 'Slowly on the stairs, dear.' } : { x: RAIL[0], z: RAIL[1], think: p.by('How far I can see!', 'The best place on the whole island is out here at the railing.'), radio: 'Hold on to the railing, dear. We can hear the wind.' };
   p.act = async (id) => {

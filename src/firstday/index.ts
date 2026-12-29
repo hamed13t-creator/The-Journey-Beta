@@ -24,7 +24,7 @@ import { newStairs, toTheHole } from './tower';
 import { onTop } from './top';
 
 export interface DayCtx extends RoamCtx, HouseCtx { day: number; saveDay: (n: number) => void }
-const COVE: Spot2 = { x: -74, z: 112 }, TOWERS = { id: 'the-tower', icon: '🗼', to: GATE, up: 4.2, near: 1.8 }, SHOP = { id: 'the-workshop', icon: '🪚', to: BENCH, up: 3.4, near: 1.8 }, LADDER = { id: 'the-roof', icon: '🏠', to: EAVES, up: 5.4, near: 2 };
+const COVE: Spot2 = { x: -74, z: 112 }, TOWERS = { id: 'the-tower', icon: '🗼', to: GATE, up: 4.2, near: 1.8, walk: 1.3 }, SHOP = { id: 'the-workshop', icon: '🪚', to: BENCH, up: 3.4, near: 1.8, walk: 1.5 }, LADDER = { id: 'the-roof', icon: '🏠', to: EAVES, up: 5.4, near: 2 };
 
 export async function firstDay(ctx: DayCtx, onOpen: OnOpen, part: FirstPart): Promise<void> {
   await Promise.all([loadVillage(), loadPeople(), loadBeasts(), loadNature()]); const { first } = ctx.tale(), dry = finished({ day: ctx.day, tale: ctx.tale() }, 'roof'), door = { from: GATE, look: out(0, FRONT + 6) };
@@ -47,7 +47,7 @@ export async function firstDay(ctx: DayCtx, onOpen: OnOpen, part: FirstPart): Pr
     top: async () => { const o = await goOut(ctx, onOpen, LATE, true); await onTop(o, dry); o.end(); },
     roof: async () => {
       const rain = first === 'both', begin = (o: Wander) => { if (!rain) return; let wet = 0; const tick = o.onTick; o.onTick = (dt) => { tick(dt); wet += dt; if (wet > 14) o.isle.raining = Math.min(0.35, (wet - 14) / 40); }; };
-      await leave(await errand(ctx, onOpen, { ...LADDER, label: 'To the ladder at the house', text: 'The roof', hint: ['The ladder is at our house!', 'The ladder lies on the south side of the house.'], begin, ...(rain ? { hour: DUSK, ...door, air: { wind: 0.7, sea: 0.6 }, says: ['Run, before the rain!', `Run, ${ctx.dog}! I can smell the rain already.`] as [string, string] } : { hour: DAY, from: DOORSTEP, look: PIER, says: ['Now the roof!', 'Three holes over my bed. Today they are closed.'] as [string, string] }) }));
+      await leave(await errand(ctx, onOpen, { ...LADDER, label: 'To the ladder at the house', text: 'The roof', hint: ['The ladder is at our house!', 'The ladder lies on the south side of the house.'], begin, ...(rain ? { hour: DUSK, shut: ['No time! The rain comes.', 'No time for that. The rain is almost here.'] as [string, string], ...door, air: { wind: 0.7, sea: 0.6 }, says: ['Run, before the rain!', `Run, ${ctx.dog}! I can smell the rain already.`] as [string, string] } : { hour: DAY, from: DOORSTEP, look: PIER, says: ['Now the roof!', 'Three holes over my bed. Today they are closed.'] as [string, string] }) }));
       await playRoof(ctx, onOpen, rain);
     },
     night: () => secondNight(ctx, onOpen, dry), dream: () => afterTheDream(ctx, onOpen, dry), prints: async () => { const o = await goOut(ctx, onOpen, MORNING, true); await freshPrints(o); o.end(); }, below: () => theWoodBox(ctx, onOpen, dry),
