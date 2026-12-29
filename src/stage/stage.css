@@ -57,9 +57,9 @@
 
 .letter-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
-@media (max-width: 420px) { .sc-need { min-width: 0; flex: 1 1 0; padding: 3px 2px; } .sc-need small { font-size: .56rem; } .sc-needs { gap: 4px; width: 100%; max-width: 330px; } .sc-top { left: 60px; right: 8px; } }
+@media (max-width: 420px) { .sc-top { left: 60px; right: 8px; } }
 @media (max-height: 460px) and (orientation: landscape) {
-  .is-screen .mt { max-width: 560px; padding: 8px 12px; gap: 6px; } .is-screen .mt.note { top: calc(env(safe-area-inset-top) + 60px); } .sc-item { min-height: 58px; } .sc-item span { font-size: 1.2rem; } .sc-need { min-height: 42px; } .sc-need small { display: none; } .is-screen .mt-btn { min-height: 44px; } .sc-act { min-height: 56px; }
+  .is-screen .mt { max-width: 560px; padding: 8px 12px; gap: 6px; } .is-screen .mt.note { top: calc(env(safe-area-inset-top) + 60px); } .sc-item { min-height: 58px; } .sc-item span { font-size: 1.2rem; } .is-screen .mt-btn { min-height: 44px; } .sc-act { min-height: 56px; }
   .letter { flex-direction: row; } .letter-paper { max-height: 100%; } .letter-btns { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { .sc-pin.next span, .is-screen .mt-btn.go.ready { animation: none; } .letter-paper p { animation-duration: .01s; animation-delay: 0s !important; } }
