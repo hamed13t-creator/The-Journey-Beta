@@ -43,7 +43,7 @@ export class Arrival {
   private async play(step: Isle['profile']['step']): Promise<void> {
     const { g } = this, open = (p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) => this.on(p);
     if (step === 'favour') { const { favour, harbour } = await import('../favour'), on = (f: Scene) => { this.scene = f; }; await favour(this.base(), on); await harbour(this.base(), on); this.next('sea'); return; }
-    if (step === 'sea') { const { crossing } = await import('../crossing'); void import('../landing').then((m) => m.warm(), () => { /* asked for again on arrival */ }); await crossing(this.base(), open); this.next('shore'); return; }
+    if (step === 'sea') { const { crossing } = await import('../crossing'); void import('../landing').then((m) => m.warm(), () => { /* asked for again on arrival */ }); await crossing(this.base(), open); const l = this.look(); if (['cap', 'beanie', 'straw'].includes(l.hat)) this.days().wear({ ...l, hat: 'none' }); this.next('shore'); return; }      // whatever was on the head, the great wave took it
     if (step === 'shore') { const { landing } = await import('../landing'); await landing({ ...this.base(), age: g.age() }, open); this.next('house'); return; }
     if (step === 'house') { const { firstNight } = await import('../house'); await firstNight(this.days(), open); this.next('day'); return; }
     if (step === 'day') {
