@@ -13,7 +13,6 @@ import { search } from '../terrain/path';
 import { PIER, type Spot2 } from '../terrain/places';
 import type { RoamCtx } from '../terrain/roam';
 import type { Sailboat } from '../crossing/sailboat';
-import { NEEDS } from '../thirdday/mending';
 import { mended } from '../thirdday/shore';
 import type { Free } from './free';
 import { boatSwims } from '../firstday/day';
@@ -32,7 +31,7 @@ export class Wander extends Outside {
   /** The boat that was mended, tied up at the pier. */ readonly boat: Sailboat;
   /** While the story runs, it says how late it is, and the day does not go by. */
   constructor(ctx: RoamCtx & { day: number }, isle: OpenIsland, public free1: Free, private keep: (f: Free) => void, private still: Hour | null = null, open = true) {
-    super(ctx, isle, still ?? MORNING, open); this.boat = mended(!!NEEDS[ctx.tale().boat].hole).furl(); isle.not = closed(free1.bridge); this.hud.top.append(this.chip); if (!still) this.hud.side.append(this.sun); this.hud.el.classList.add('wander');
+    super(ctx, isle, still ?? MORNING, open); this.boat = mended(ctx.tale().boat).furl().settle(); isle.not = closed(free1.bridge); this.hud.top.append(this.chip); if (!still) this.hud.side.append(this.sun); this.hud.el.classList.add('wander');
     const swims = boatSwims({ day: ctx.day, tale: ctx.tale() }); this.berth.group.visible = !swims; this.boat.obj.visible = swims; this.boat.obj.position.set(PIER.x + 2.15, 0.02, 104.2); this.boat.obj.rotation.order = 'YXZ'; isle.scene.add(this.boat.obj); isle.onFence = () => this.think(isle.body.z < -70 ? this.by('To the north only by boat!', 'Too steep. To the north side it only goes by sea.') : this.by(...this.stay));
     isle.onTap = (at) => { if (this.busy) return; this.touched(); const z = this.now.find((q) => gap(at, q) < 1.8); if (z) void this.go(z.id); else void this.along(at); };
     const was = this.onTick; this.onTick = (dt) => { was(dt); this.pass(dt); const s = this.clock, b = this.boat.obj; b.position.y = 0.02 + Math.sin(s * 1.9) * 0.04; b.rotation.set(Math.sin(s * 1.7) * 0.017, Math.PI + 0.05, Math.sin(s * 1.35) * 0.024); };

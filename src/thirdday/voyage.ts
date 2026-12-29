@@ -13,7 +13,7 @@ import { aim } from '../terrain/heading';
 import { loadIsland } from '../terrain/load';
 import { DAY } from '../terrain/mood';
 import { Log } from './log';
-import { NEEDS, leaksAtSea } from './mending';
+import { leaksAtSea } from './mending';
 import { mended } from './shore';
 import { Dolphin, Wake, WindSigns } from './water';
 import { DOOR, DRAUGHT, MARKS, SEA, TOP, UPWIND, deadZone, drive, leeward, offWind, sail, tacked, wrap, zigzag, type Boat } from './wind';
@@ -24,7 +24,7 @@ const LONG = 130;
 type Told = 'flaps' | 'tack' | 'bump';
 
 export async function aroundTheIsland(o: Outside): Promise<void> {
-  const { isle, hud, ctx } = o, { hero, follow, film } = isle, dog = isle.pal.dog, name = ctx.dog, boat = mended(!!NEEDS[ctx.tale().boat].hole), wake = new Wake(), signs = new WindSigns(deadZone(ctx.easy)), fish = new Dolphin(), log = new Log(await loadIsland()), told = new Set<Told>(), once = (k: Told) => !told.has(k) && !!told.add(k);
+  const { isle, hud, ctx } = o, { hero, follow, film } = isle, dog = isle.pal.dog, name = ctx.dog, boat = mended(ctx.tale().boat), wake = new Wake(), signs = new WindSigns(deadZone(ctx.easy)), fish = new Dolphin(), log = new Log(await loadIsland()), told = new Set<Told>(), once = (k: Told) => !told.has(k) && !!told.add(k);
   let b: Boat = { ...START }, easy = ctx.easy, mark = 0, playing = false, heel = 0, shove = 0, lost = 0, still = 0, leg = 0, stalls = 0, tacks = 0, way = 0, since = 9, outside = 0;
   let wet = leaksAtSea(ctx.tale());
   o.berth.group.visible = false; isle.scene.add(boat.obj, wake.mesh, signs.group, fish.obj); isle.fence = null; isle.onTap = () => { /* nobody walks on the sea */ }; isle.pal.free = false; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; hud.side.append(log.el);

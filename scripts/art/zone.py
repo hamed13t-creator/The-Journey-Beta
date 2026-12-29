@@ -4,9 +4,10 @@ Bevelled edges are lighter where hands and weather have worn them, feet of walls
 Run a zone with: python3 -m venv v && v/bin/pip install bpy==5.3.1 numpy pillow && v/bin/python scripts/art/workshop.py public/art [file.blend]"""
 import sys, os, gzip, json, math, struct, random
 import numpy as np, bpy
+from strips import STRIPS, WIDE
 from mathutils import Matrix, Vector
 pi = math.pi; R = random.Random(5)
-SPAN = dict(stone=2, plaster=3, lime=3, rock=2, tiles=2, wood=2.2, brick=1.2, glass=1); STRIP = dict(light=(.015, .29), dark=(.325, .6)); IRON = (.83, .97)
+SPAN = dict(stone=2, plaster=3, lime=3, rock=2, tiles=2, wood=2.2, brick=1.2, glass=1); STRIP = dict(light=(.015, .29), dark=(.325, .6)); IRON = (.83, .97); LONGWISE = ('wood', 'boat')
 
 def hexc(s):
     """A colour as light, the way three.js multiplies it."""
@@ -26,13 +27,14 @@ class Zone:
         h['n'] += len(P); self.n += 1
     def uv(self, mat, a, b, sa, sb, grain, off):
         """Places in the picture for a side: `a` runs along it, `b` across, in metres."""
+        if mat == 'boat': s0, s1 = STRIPS[grain]; e = .004 / WIDE; s0, s1 = s0 + e, s1 - e; w = min(1, sb / WIDE / (s1 - s0)); return np.stack([a / WIDE + off * 7, s0 + (s1 - s0) * ((1 - w) * (off % 1) + w * (b / max(sb, 1e-6)))], -1)
         if mat == 'wood': s0, s1 = IRON if grain == 'iron' else STRIP[grain]; w = min(1, sb / .7); at = s0 + (s1 - s0) * (1 - w) * off; return np.stack([a / 2.2 + off * 7, at + (s1 - s0) * w * (b / max(sb, 1e-6))], -1)
         if mat == 'rock' and grain == 'slab': return np.stack([a / 2 + off, .345 + .22 * b / max(sb, 1e-6)], -1)          # one long slab
         if mat == 'rock': return np.stack([a / 2 + off, 1 - .4 * np.minimum(1, b / 1.05)], -1)
         return np.stack([a / SPAN[mat], -b / SPAN[mat]], -1)
     def box(self, mat, x0, y0, z0, x1, y1, z1, tint='#FFFFFF', grain='light', bevel=.012, skip='', cell=.5, wob=0., wear=1.22):
         """A box between two corners. `skip` = sides nobody sees (n s e w u d); `wob` = how crooked its corners are (metres)."""
-        lo, hi = np.array([x0, y0, z0], float), np.array([x1, y1, z1], float); size = hi - lo; b = min(bevel, size.min() * .32); base = hexc(tint) if isinstance(tint, str) else np.asarray(tint); off = R.random(); vary = 1 + (.2 * R.random() - .1) * (mat == 'wood'); long = int(size.argmax())
+        lo, hi = np.array([x0, y0, z0], float), np.array([x1, y1, z1], float); size = hi - lo; b = min(bevel, size.min() * .32); base = hexc(tint) if isinstance(tint, str) else np.asarray(tint); off = R.random(); vary = 1 + (.2 * R.random() - .1) * (mat in LONGWISE); long = int(size.argmax())
         off3 = np.array([[[[R.uniform(-wob, wob) for _ in range(3)] for _ in 'ab'] for _ in 'ab'] for _ in 'ab']) if wob else None
         def bend(p):
             if off3 is None: return p
@@ -43,8 +45,8 @@ class Zone:
             return out
         def places(ax, p):
             al, up = (2, 1) if ax == 0 else (0, 2) if ax == 1 else (0, 1)
-            if mat == 'wood' and long == up: al, up = up, al
-            q = p if mat not in ('wood', 'rock') else p - lo; return self.uv(mat, p[:, al], q[:, up], size[al], size[up], grain, off)
+            if mat in LONGWISE and long == up: al, up = up, al
+            q = p if mat not in ('wood', 'rock', 'boat') else p - lo; return self.uv(mat, p[:, al], q[:, up], size[al], size[up], grain, off)
         P, N, U, F, C = [], [], [], [], []; n = 0; corner = {}
         for ax in range(3):
             i, j = [k for k in range(3) if k != ax]
@@ -81,7 +83,7 @@ class Zone:
         """A shape that is turned around its axis (y): `prof` = [(radius, height)...] from the bottom up the outside."""
         prof = np.array(prof, float); k = len(prof); a = np.linspace(0, sides, n + 1); d = np.gradient(prof, axis=0); nr, ny = d[:, 1], -d[:, 0]; l = np.hypot(nr, ny) + 1e-9; nr, ny = nr / l, ny / l; ln = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(prof, axis=0).T))]); off = R.random(); P, N, U, F = [], [], [], []
         def ring(i, nx, nyy):
-            for q in a: P.append((prof[i, 0] * math.cos(q), prof[i, 1], prof[i, 0] * math.sin(q))); N.append((nx * math.cos(q), nyy, nx * math.sin(q))); r = max(prof[:, 0]); U.append(tuple(self.uv(mat, np.array(ln[i]), np.array(q * r), ln[-1], 2 * pi * r, grain, off)) if mat == 'wood' else (q * r / SPAN[mat], -ln[i] / SPAN[mat]))
+            for q in a: P.append((prof[i, 0] * math.cos(q), prof[i, 1], prof[i, 0] * math.sin(q))); N.append((nx * math.cos(q), nyy, nx * math.sin(q))); r = max(prof[:, 0]); U.append(tuple(self.uv(mat, np.array(ln[i]), np.array(q * r), ln[-1], 2 * pi * r, grain, off)) if mat in LONGWISE else (q * r / SPAN[mat], -ln[i] / SPAN[mat]))
         w = n + 1
         for i in range(k - 1):
             if smooth: 

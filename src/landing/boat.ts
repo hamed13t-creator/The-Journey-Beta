@@ -1,6 +1,6 @@
 /** The family's boat at the pier: it comes in on the waves, is pulled in on its rope, and meets the great wave. */
 import * as THREE from 'three';
-import { Sailboat } from '../crossing/sailboat';
+import { BOW, Sailboat } from '../crossing/sailboat';
 import type { Actor } from '../stage/actor';
 import { Rope } from '../stage/rope';
 import { ease } from '../stage/stage';
@@ -11,7 +11,7 @@ import { blow, swell, WHOLE, type Blow } from './rules';
 import { GreatWave } from './wave';
 
 /** Where it lies when it is tied up (its bow points to the land), and the ring on the pier. */
-const BERTH = { off: 2.15, z: 104.4, turn: 0.05 }, RING = { off: 0.92, y: PIER.y + 0.16, z: 101.6 }, BOW = new THREE.Vector3(0, 0.95, 2.35);
+const BERTH = { off: 2.15, z: 104.4, turn: 0.05 }, RING = { off: 0.92, y: PIER.y + 0.16, z: 101.6 };
 /** How far out it drifts at the end of its rope, and where it comes from. */
 const OUT = { x: 2, z: 2.4 }, FAR = { x: 7, z: 30 };
 
@@ -44,7 +44,7 @@ export class Berth {
   /** The great wave rolls in now. */
   strike() { this.since = 0; }
   /** Her keel is on the sand. She goes from here to there by herself; `now` = she lies there already. */
-  beach(to: Lies, now = false) { const q = SAND[to]; this.to = to; if (now || !this.sand) this.sand = { z: q.z, list: q.list, high: q.high }; if (now) this.boat.hurt(q.hull, -1, q.mast); this.rope.mesh.visible = false; this.update(0, this.now); }
+  beach(to: Lies, now = false) { const q = SAND[to]; this.to = to; if (now || !this.sand) this.sand = { z: q.z, list: q.list, high: q.high }; if (now) this.boat.hurt(q.hull, -1, q.mast); this.boat.wear([], ['moored', ...(to === 'turned' ? ['gear'] : [])]); this.rope.mesh.visible = false; this.update(0, this.now); }
   /** Higher up the beach by this many metres. */
   haul(m: number) { if (this.sand) this.sand.z = Math.max(SAND.safe.z, this.sand.z - m); return !!this.sand && this.sand.z <= SAND.safe.z; }
   /** The day after: it lies where the wave left it. */

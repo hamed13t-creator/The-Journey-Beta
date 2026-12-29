@@ -10,7 +10,6 @@ import { TOWER } from '../terrain/lighthouse';
 import { DUSK, LATE, NIGHT } from '../terrain/mood';
 import { LIE, WRECK, type PieceId } from '../terrain/wreck';
 import { moored } from './hill';
-import { NEEDS } from './mending';
 import { IDS, putTogether } from './pieces';
 import { rub } from './rubbing';
 import { mended } from './shore';
@@ -56,7 +55,7 @@ export async function homeInTheDark(o: Outside): Promise<void> {
   await o.say('Our light! It finds us here too!', 'There it comes over the mountain, all the way from our tower.', '⛵ ▸'); hide(); await hud.dim(true, 700); shine = 0;
 
   /* ---- home ---- */
-  const boat = mended(!!NEEDS[ctx.tale().boat].hole), wake = new Wake(); isle.scene.add(boat.obj, wake.mesh); let z = 62, heel = 0; const X = -156; isle.onTap = () => { /* nobody walks on the sea */ }; hero.hold('sit'); isle.ride = 4;
+  const boat = mended(ctx.tale().boat), wake = new Wake(); isle.scene.add(boat.obj, wake.mesh); let z = 62, heel = 0; const X = -156; isle.onTap = () => { /* nobody walks on the sea */ }; hero.hold('sit'); isle.ride = 4;
   isle.carried = (dt, t) => { z += 3.6 * dt; const x = X + Math.sin(z * 0.05) * 1.5; heel = ease(heel, Math.sin(t * 0.7) * 0.05, 2, dt); boat.obj.position.set(x, 0.04 + Math.sin(t * 1.6) * 0.06, z); boat.obj.rotation.set(Math.sin(t * 1.8) * 0.03, 0.12, heel, 'YXZ'); boat.blow(t, 0.9); boat.obj.updateMatrixWorld(); for (const [a, sx, y, sz] of [[hero, -0.3, 0.06, -1.5], [dog, 0.1, 0.13, 1.7]] as const) { a.at.copy(boat.obj.localToWorld(new THREE.Vector3(sx, y, sz))); a.heading = a.obj.rotation.y = boat.obj.rotation.y; } wake.update(x, z, 172, 0.8); };
   hud.air.set({ sea: 0.9, wind: 0.35 }); await o.wait(0.1); void film.shot({ eye: [X - 7, 3.6, z - 9], look: narrow ? [X + 12.4, 8.5, z + 27] : [X + 7, 5, z + 26], s: 0 }); void film.shot({ eye: [X - 11, 4.4, z + 16], look: narrow ? [X + 17, 11, z + 51] : [X + 10, 7, z + 58], s: 18 }); await hud.dim(false, 900); await o.wait(1.4);
   await o.say('It is dark, and I know the way home!', 'I learned everything about lighthouses at school. How high, how far, how many seconds. Nobody told me what it feels like.', '…'); hide(); await o.wait(1.2); await hud.dim(true, 1200); answer.dispose();

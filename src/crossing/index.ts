@@ -12,6 +12,7 @@ import { heroIs } from '../island/mentor';
 import type { Skill, Stage as AgeStage } from '../island/placement';
 import { Hud } from '../stage/hud';
 import { hear } from '../stage/sound';
+import { loadBoat } from '../stage/village';
 import { ease } from '../stage/stage';
 import { drawCourse, SmallChart } from './chart';
 import { aimFor, bearing, BOAT, CHART, clock, compass, CURRENT, gap, HOLD, inStream, miles, PORT, REEFS, sail, touches, track, turnTo, type P, type Sail } from './course';
@@ -104,4 +105,4 @@ export class Crossing {
   private async show() { this.hud.side.classList.add('big'); await this.hud.stage.wait(4); this.hud.side.classList.remove('big'); }
 }
 /** `onOpen` gets the running crossing, so that the game can close it early. */
-export async function crossing(ctx: CrossingCtx, onOpen: (c: Crossing) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts()]); const c = new Crossing(ctx); onOpen(c); await c.play(); c.end(); }
+export async function crossing(ctx: CrossingCtx, onOpen: (c: Crossing) => void = () => {}): Promise<void> { await Promise.all([loadPeople(), loadBeasts(), loadBoat()]); const c = new Crossing(ctx); onOpen(c); await c.play(); c.end(); }

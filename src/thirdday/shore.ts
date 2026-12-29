@@ -1,11 +1,13 @@
 /** The boat on her way up the beach: logs that roll under the keel, boards beside her, water that runs out of her, and a new mast between ropes. */
 import * as THREE from 'three';
-import { blot, plank, skin, waterline } from '../crossing/hull';
-import { Sailboat } from '../crossing/sailboat';
-import { BOX, CYL, M, add, bake, grp } from '../island/kit';
+import { skin, waterline } from '../crossing/hull';
+import { BOW, Sailboat, hinge } from '../crossing/sailboat';
+import { M, add, grp } from '../island/kit';
 import { Rope } from '../stage/rope';
+import { zone } from '../stage/zone';
+import type { BoatIs } from '../story/tale';
 import type { Ground } from '../terrain/ground';
-import { BOARDS, HOLE, LEAKS, LOGS, RINGS, type Board, type Leak, type Ring } from './mending';
+import { BOARDS, HOLE, LEAKS, LOGS, NEEDS, RINGS, type Board, type Leak, type Ring } from './mending';
 
 /** She is pulled up beside the pier. `floats` = still in the water, `stuck` = her keel sits on the sand, `up` = here she is mended. */
 export const LANE = { x: -21.6, floats: 104.4, stuck: 100.9, up: 95.3 };
@@ -16,19 +18,19 @@ const own = <T extends THREE.BufferGeometry>(g: T): T => { g.userData.own = true
 
 export class Slipway {
   readonly group = new THREE.Group(); readonly boat = new Sailboat().furl(); /** 1 = she lies on her side, 0 = upright. */ over = 0; readonly boards = new Map<Board['id'], THREE.Object3D>();
-  z = LANE.floats; private logs: THREE.Mesh[] = []; private tried: THREE.Object3D | null = null; private inside: THREE.Mesh | null = null; private jets: { leak: Leak; at: THREE.Vector3; ground: number }[] = []; private drops: THREE.InstancedMesh; private lead = new Rope(12); private pull: (() => THREE.Vector3) | null = null; private pole: THREE.Group | null = null; private stays = new Map<Ring, Rope>(); private m = new THREE.Matrix4();
+  z = LANE.floats; private logs: THREE.Mesh[] = []; private tried: THREE.Group | null = null; private inside: THREE.Mesh | null = null; private jets: { leak: Leak; at: THREE.Vector3; ground: number }[] = []; private drops: THREE.InstancedMesh; private lead = new Rope(12); private pull: (() => THREE.Vector3) | null = null; private pole: THREE.Group | null = null; private stays = new Map<Ring, Rope>(); private m = new THREE.Matrix4();
   /** Which way the mast leans (degrees from the bow), and how far (radians). */ lean = { to: 0, by: 0 };
 
   constructor(private g: Ground, hole = true, mast = true) {
-    this.boat.hurt(hole ? 1 : 0, SIDE, mast ? 1 : 0); this.group.add(this.boat.obj, this.lead.mesh);
+    this.boat.hurt(hole ? 1 : 0, SIDE, mast ? 1 : 0); this.boat.wear([], ['gear', 'moored']); this.group.add(this.boat.obj, this.lead.mesh);
     for (let i = 0; i < LOGS; i++) { const l = new THREE.Mesh(own(new THREE.CylinderGeometry(R, R * 0.92, 2.1, 11)), M(['#8A6A48', '#7C5E40', '#947350'][i])); l.castShadow = l.receiveShadow = true; l.rotation.order = 'YXZ'; const cut = new THREE.Mesh(own(new THREE.CylinderGeometry(R * 0.8, R * 0.8, 2.11, 11)), M('#D9B98A')); l.add(cut); this.logs.push(l); this.group.add(l); const x = LANE.x + 3.6 + i * 0.32, z = 92.4 + i * 0.12; l.position.set(x, this.g.land(x, z) + R * 0.8, z); l.rotation.set(0, 0.25, Math.PI / 2); }
-    BOARDS.forEach((b, i) => { const x = LANE.x + 3.1 + i * 0.25, z = 96.2 - i * 1.15, o = grp(x, 0, z), n = b.h > 40 ? 2 : 1; for (let k = 0; k < n; k++) add(BOX(b.w / 100, 0.03, b.h / 100 / n - 0.008), M(k ? '#D9BB86' : '#CFAF78'), 0, 0, (k - (n - 1) / 2) * (b.h / 100 / n), o); bake(o); o.position.y = this.g.land(x, z) + 0.05; o.rotation.set(0.12, 0.35, 0.05); this.boards.set(b.id, o); this.group.add(o); });
+    BOARDS.forEach((b, i) => { const x = LANE.x + 3.1 + i * 0.25, z = 96.2 - i * 1.15, o = zone('boat', (p) => p === `flat-${b.id}`); o.position.set(x, 0, z); o.position.y = this.g.land(x, z) + 0.05; o.rotation.set(0.12, 0.35, 0.05); this.boards.set(b.id, o); this.group.add(o); });
     this.drops = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.03, 7, 5)), new THREE.MeshStandardMaterial({ color: '#BFE3EA', roughness: 0.1, emissive: '#5E98A6', emissiveIntensity: 0.45 }), LEAKS.length * 7); this.drops.frustumCulled = false; this.drops.count = 0; this.group.add(this.drops); this.place();
   }
   /* ---- up the beach ---- */
   /** A point of the boat in the world. */
   at(x: number, y: number, z: number): THREE.Vector3 { this.boat.obj.updateMatrixWorld(); return this.boat.obj.localToWorld(new THREE.Vector3(x, y, z)); }
-  get bow() { return this.at(0, 0.95, 2.35); } get stern() { return this.at(0, 0.5, -2.6); }
+  get bow() { return this.boat.obj.updateMatrixWorld(), this.boat.obj.localToWorld(BOW.clone()); } get stern() { return this.at(0, 0.5, -2.6); }
   private get dry() { return Math.min(1, Math.max(0, (LANE.floats - this.z) / (LANE.floats - LANE.stuck))); }
   /** Tight, with a mast: from now on she floats upright. */ whole = false;
   private place() {
@@ -51,7 +53,7 @@ export class Slipway {
   /* ---- the hole ---- */
   get hole() { const [x, y, z] = skin(HOLE_AT.u, HOLE_AT.v, SIDE); return this.at(x, y, z); }
   /** Hold a board over the hole, or take it away again (null). */
-  hold(b: Board | null) { this.tried?.removeFromParent(); this.tried = null; for (const [id, o] of this.boards) o.visible = id !== b?.id; if (!b) return; const o = new THREE.Mesh(plank(HOLE_AT.u, HOLE_AT.v, along(b.w), upward(b.h), SIDE), M('#DDBE8B', { side: THREE.DoubleSide })); o.castShadow = true; this.tried = o; this.boat.obj.add(o); }
+  hold(b: Board | null) { this.tried?.removeFromParent(); this.tried = null; for (const [id, o] of this.boards) o.visible = id !== b?.id; this.boat.wear([], BOARDS.map((q) => `held-${q.id}`)); if (!b) return; this.boat.wear([`held-${b.id}`]); this.boat.obj.add((this.tried = grp())); }
   /** Nails all around, one after the other (0..1). */
   nails(k: number, b: Board) { const n = 10, now = Math.round(k * n), o = this.tried!; while (o.children.length < now) { const i = o.children.length, a = (i / n) * Math.PI * 2, [x, y, z] = skin(HOLE_AT.u + Math.cos(a) * along(b.w) * 0.44, HOLE_AT.v + Math.sin(a) * upward(b.h) * 0.42, SIDE); add(own(new THREE.SphereGeometry(0.013, 6, 5)), M('#4A4744'), x + SIDE * 0.034, y, z, o); } }
 
@@ -63,13 +65,13 @@ export class Slipway {
     this.jets = out.map((leak) => { const at = this.spot(leak); return { leak, at, ground: this.g.land(at.x + 0.12, at.z) }; });
   }
   /** Black tar on a leak. */
-  tar(l: Leak) { const blob = add(blot(l.u, l.v, 0.022, 0.085, SIDE, 0.036), M('#241E1A', { roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, this.boat.obj); blob.castShadow = false; this.jets = this.jets.filter((j) => j.leak.id !== l.id); }
+  tar(l: Leak) { this.boat.wear([`tar-${l.id}`]); this.jets = this.jets.filter((j) => j.leak.id !== l.id); }
 
   /* ---- the mast ---- */
   /** The broken mast is gone, and a new pole stands in its place. */
-  pole0() { if (this.pole) return; this.boat.mast.visible = this.boat.stump.visible = false; const p = (this.pole = grp(FOOT.x, FOOT.y, FOOT.z)); add(CYL(0.045, 0.065, TALL, 10), M('#C39A66'), 0, TALL / 2, 0, p); add(CYL(0.05, 0.05, 0.07, 10), M('#6B4A2E'), 0, TALL - 0.2, 0, p); bake(p); this.boat.obj.add(p); }
+  pole0() { if (this.pole) return; this.boat.mast.visible = false; this.boat.wear([], ['stump']); const p = (this.pole = hinge(FOOT.x, FOOT.y, FOOT.z, 'pole')); this.boat.obj.add(p); }
   /** A ring on the edge of the boat. */
-  ring(id: Ring): THREE.Vector3 { const a = (RINGS.find((r) => r.id === id)!.at * Math.PI) / 180; return id === 'bow' ? this.at(0, 0.95, 2.4) : id === 'stern' ? this.at(0, 0.85, -2.42) : this.at(-Math.sign(Math.sin(a)) * 0.84, 0.62, 0.8 + Math.cos(a) * 0.85); }
+  ring(id: Ring): THREE.Vector3 { const a = (RINGS.find((r) => r.id === id)!.at * Math.PI) / 180; return id === 'bow' ? this.at(0, 1, 2.5) : id === 'stern' ? this.at(0.52, 0.79, -2.47) : this.at(-Math.sign(Math.sin(a)) * 0.84, 0.62, 0.8 + Math.cos(a) * 0.85); }
   get top() { const v = new THREE.Vector3(0, TALL - 0.2, 0); if (this.pole) { this.pole.updateMatrix(); v.applyMatrix4(this.pole.matrix); } return this.at(v.x, v.y, v.z); }
   tie(id: Ring) { const r = new Rope(6, 0.014, '#E2CF9E'); this.stays.set(id, r); this.group.add(r.mesh); }
 
@@ -83,8 +85,7 @@ export class Slipway {
 const IDLE = new THREE.Quaternion();
 /** How wide the hole is, for the words of the hero. */
 export const WIDE = `${HOLE.w} by ${HOLE.h}`;
-/** The boat as she sails from now on: whole again, with a board of light wood and black tar on her left side. */
-export function mended(scarred = true): Sailboat {
-  const b = new Sailboat(); if (!scarred) return b; const right = BOARDS.find((q) => q.id === 'right')!, scar = grp(); add(own(plank(HOLE_AT.u, HOLE_AT.v, along(right.w), upward(right.h), SIDE)), M('#DDBE8B', { side: THREE.DoubleSide }), 0, 0, 0, scar); for (const l of LEAKS) add(blot(l.u, l.v, 0.022, 0.085, SIDE, 0.036), M('#241E1A', { roughness: 0.35, side: THREE.DoubleSide }), 0, 0, 0, scar);
-  b.obj.add(bake(scar)); return b;
+/** The boat as she sails from now on: whole again, with what the storm has left on her: boards of light wood and black tar on her left side, a new mast. */
+export function mended(was: BoatIs): Sailboat {
+  const b = new Sailboat(), { hole, mast } = NEEDS[was]; if (hole) b.wear(['sawn', 'held-right', 'nails', ...LEAKS.map((l) => `tar-${l.id}`)], ['whole']); if (mast) b.remast(); return b;
 }

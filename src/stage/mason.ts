@@ -7,7 +7,7 @@ import { pieces, stuff, type PartName, type Stuff } from './village';
 
 interface Heap { P: number[]; N: number[]; U: number[]; C: number[]; I: number[] }
 /** Metres that one picture covers on a wall. */
-const SPAN: Record<Stuff, number> = { stone: 2, plaster: 3, rock: 2, tiles: 2, lime: 3, brick: 1.2, wood: 2.2, glass: 1, vine: 1 };
+const SPAN: Record<Stuff, number> = { stone: 2, plaster: 3, rock: 2, tiles: 2, lime: 3, brick: 1.2, wood: 2.2, glass: 1, vine: 1, boat: 2.6, sail: 1 };
 /** The strips of the wood picture (top to bottom): light boards, dark boards. */
 const STRIP = { light: [0.015, 0.29], dark: [0.325, 0.6] };
 export interface Paint { tint?: string; /** Darker at the foot, like a corner that gets little light. */ shade?: number; grain?: 'light' | 'dark'; /** Leave out sides that nobody sees: any of n s e w u d. */ skip?: string }
