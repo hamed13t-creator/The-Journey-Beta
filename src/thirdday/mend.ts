@@ -77,7 +77,7 @@ export async function mendTheBoat(o: Outside): Promise<void> {
 
   /* ---- the mast ---- */
   if (need.mast) {
-    await hud.dim(true, 400); s.pole0(); const tall = (t: number) => film.shot(narrow ? { eye: [X + 11.2, 4.9, s.z + 2.8], look: [X + 0.2, 2.3, s.z], s: t } : { eye: [X + 8.6, 4.2, s.z + 3.6], look: [X, 2.35, s.z - 0.6], s: t }); void tall(0); stand(X + 1.9, s.z - 1.2, X, s.z - 0.8); pal(X + 2.6, s.z + 1.7); hud.air.set({ sea: 0.6, wind: 0.6, birds: 0.4 }); await hud.dim(false, 400);
+    await hud.dim(true, 400); s.pole0(); const tall = (t: number) => film.shot(narrow ? { eye: [X + 12, 5.1, s.z + 2.9], look: [X + 0.2, 2.3, s.z], s: t } : { eye: [X + 8.6, 4.2, s.z + 3.6], look: [X, 2.35, s.z - 0.6], s: t }); void tall(0); stand(X + 1.9, s.z - 1.2, X, s.z - 0.8); pal(X + 2.6, s.z + 1.7); hud.air.set({ sea: 0.6, wind: 0.6, birds: 0.4 }); await hud.dim(false, 400);
     await o.say('A new mast! What holds it?', 'The longest pole from the workshop, and it stands in the hole of the old one. As long as I hold it. A mast has to stand in the wind, and all I have is rope.'); hide(); let tied: Ring[] = [];
     const lean = async (to: number, by: number, t: number) => { const from = s.lean.by; s.lean.to = to; for (let k = 0; k < 1; k = Math.min(1, k + 0.05 / t)) { s.lean.by = from + (by - from) * k * k; await o.wait(0.05); if (k + 0.05 / t >= 1) break; } s.lean.by = by; };
     for (;;) {
