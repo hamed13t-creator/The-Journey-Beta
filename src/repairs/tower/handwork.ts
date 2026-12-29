@@ -8,18 +8,19 @@ import type { Doable, Nudge } from '../../stage/play';
 import type { Shot } from '../../stage/place';
 import type { TowerPlay } from './climb';
 import { FLOORS, at, spot } from './plan';
-import { AMP_H, FULL, HALF, LAMP_W, NIGHT_H, PER_NIGHT, SAFE_NIGHTS, VOLT, board, lasts, left, type Flow } from './rules';
+import { AMP_H, FULL, HALF, LAMP_W, NIGHT_H, PER_NIGHT, SAFE_NIGHTS, VOLT, board, lasts, left, type Flow, type Part, type Wire } from './rules';
 import { Board, Nights } from './wires';
 
 const Y = FLOORS[2], [BX, BZ] = at('battery');
-export const SWITCH = { x: BX * 1.12 + 0.05, y: Y + 1.5, z: BZ * 1.12, stand: [BX * 0.72, BZ * 0.72 + 0.32] as [number, number] };
+/** The red switch on the side of the cabinet, and its doors. */
+export const SWITCH = { x: BX - 0.05, y: Y + 1.25, z: BZ + 0.55, stand: [1.02, 0.72] as [number, number] }, CABINET = { x: BX - 0.2, y: Y + 1.4, z: BZ, stand: [1.12, 0.9] as [number, number] };
 export const GLASS_ROOM = { x: 0, y: Y + 1.25, z: 0, dist: 7.4, yaw: 0.12, pitch: 0.18, tall: { dist: 5.9 } };
-export const BOARD = { x: BX - 0.25, y: Y + 1.4, z: BZ + 0.2, dist: 3.35, yaw: -0.42, pitch: 0.1, low: 0.4, tall: { dist: 2.3, y: Y + 0.75 } };
+export const BOARD = { x: BX - 0.15, y: Y + 1.15, z: BZ, dist: 2.1, yaw: -0.92, pitch: 0.08, low: 0.22, tall: { dist: 1.9, y: Y + 0.75 } };
 
-/** The player lays wires until the electricity finds its way home. `beside` puts something next to the board. */
-export async function ring(p: TowerPlay, beside?: (el: HTMLElement) => void): Promise<void> {
+/** The player lays wires until the electricity finds its way home. `beside` puts something next to the board, `from` = how the wires lie at first. */
+export async function ring(p: TowerPlay, beside?: (el: HTMLElement) => void, from: (parts: Part[]) => Wire[] = () => []): Promise<void> {
   const s = p.set, { ctx } = p, { mentor } = p.hud, up = new THREE.Vector3(0, Y + 2.0, 0);
-  await s.walk(...SWITCH.stand, [SWITCH.x, SWITCH.z]); s.look(BOARD, 1.7); await p.wait(0.7); const parts = board(p.easy ? 'helper' : ctx.stage), w = new Board(parts, p.easy, p.by('⚡ Switch on', '⚡ Close the switch')); beside?.(w.el);
+  await s.walk(...CABINET.stand, [CABINET.x, CABINET.z]); s.look(BOARD, 1.7); await p.wait(0.7); const parts = board(p.easy ? 'helper' : ctx.stage), w = new Board(parts, p.easy, p.by('⚡ Switch on', '⚡ Close the switch'), from(parts)); beside?.(w.el);
   const TELL: Record<Exclude<Flow['is'], 'ring'>, [string, string]> = {
     open: ['It stops there! The way is not finished.', 'The electricity runs as far as the red circle, and there is no way on. It only moves when it can get home again.'],
     short: ['Bang! It ran home without the lamp.', 'A short way home, past the lamp! Everything rushes through at once, the wire gets hot, and the fuse gives its life for the tower.'],
@@ -27,7 +28,7 @@ export async function ring(p: TowerPlay, beside?: (el: HTMLElement) => void): Pr
     bare: ['It shines. But where is the fuse?', 'It shines, but the fuse hangs there without work. If two wires ever touch, nothing will save the lamp. It belongs into the ring.'],
   };
   for (let first = true; ; first = false) {
-    void mentor.say('hero', first ? p.by('Join the same colours. Tap one end, then the other.', 'The battery has two ends. The electricity leaves at one and wants to get home at the other. I lay the wires: tap one end, then the other.') : p.by('Once more!', 'Once more. Two taps on a wire that is there take it away.'), [], w.el); const f = await w.ask(); ctx.noticed('logic', f.is === 'ring'); w.show(f); hear.click(); const shines = f.is === 'ring' || f.is === 'always' || f.is === 'bare'; if (f.is === 'short') { hear.zap(); p.hud.word('BANG!', up, { big: true }); } s.lamp.power = shines ? 0.7 : 0; if (shines) hear.star(6); await p.wait(2.1); if (f.is === 'ring') break;
+    void mentor.say('hero', first ? p.by('First all wires off. Then join the same colours.', 'First everything off, so that I can see. Then one wire at a time: tap one end, then the other. Out at plus, and home at minus.') : p.by('Once more!', 'Once more. Two taps on a wire that is there take it away.'), [], w.el); const f = await w.ask(); ctx.noticed('logic', f.is === 'ring'); w.show(f); hear.click(); const shines = f.is === 'ring' || f.is === 'always' || f.is === 'bare'; if (f.is === 'short') { hear.zap(); p.hud.word('BANG!', up, { big: true }); } s.lamp.power = shines ? 0.7 : 0; if (shines) hear.star(6); await p.wait(2.1); if (f.is === 'ring') break;
     mentor.hide(); await p.say('hero', p.by(...TELL[f.is]), ['Again ▸']); s.lamp.power = 0;
   }
   sfx.right(); mentor.hide(); s.look(GLASS_ROOM, 1.6); await p.wait(0.8); await p.say('hero', p.by('It shines! The way is a ring.', `Out of the battery, through the switch, ${parts.includes('fuse') ? 'through the fuse, ' : ''}through the lamp, and home again. A ring. One gap anywhere, and it is dark.`)); mentor.hide(); s.lamp.power = 0; hear.click();

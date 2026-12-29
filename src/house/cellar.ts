@@ -44,9 +44,9 @@ export class Cellar extends Place {
   readonly books = books(); readonly box = ironBox();
   private lamp: Lamp; private door = lockedDoor(); private shaking = 0; private dust: THREE.Mesh;
   constructor(look: Look, day = false) {
-    super(look, { half: { w: W, d: D }, yaw: 0.3, pitch: 0.55, dist: 6.6, y: 1.08, x: [-1.1, 1.0], z: [-0.7, 0.8] });
+    super(look, { half: { w: W, d: D }, yaw: 0.3, pitch: 0.55, dist: 6.6, y: 1.08, x: [-1.1, 1.0], z: [-0.7, 0.8], eyes: true });
     const s = this.scene; s.background = new THREE.Color('#0A0806'); s.fog = new THREE.Fog('#0A0806', 9, 20);
-    s.add(zone('cellar'), this.door, new THREE.HemisphereLight('#98A0B8', '#5A4836', 2.6)); this.lamp = new Lamp(s, this.hero, 11, 9);
+    this.cover(zone('cellar', (p) => p === 'high')); s.add(zone('cellar', (p) => p !== 'high'), this.door, new THREE.HemisphereLight('#98A0B8', '#5A4836', 2.6)); this.lamp = new Lamp(s, this.hero, 11, 9);
     this.box.position.set(STORE.shelf.x + 0.2, 0.645, STORE.shelf.z); s.add(this.books, this.box, board());
     // the light of the kitchen (or of the day) falls down the steps
     const top = new THREE.Vector3(STAIRS.x + 0.05, H + 0.5, STAIRS.z - 0.7), col = day ? '#FFEBC0' : '#FFAE62', l = new THREE.SpotLight(col, day ? 26 : 15, 7, 0.62, 0.7, 1.3); l.position.copy(top); l.target.position.set(STAIRS.x + 0.5, 0, STAIRS.z + 0.9); l.castShadow = !quality.light; l.shadow.mapSize.set(512, 512); l.shadow.normalBias = 0.03; s.add(l, l.target);
@@ -55,6 +55,7 @@ export class Cellar extends Place {
   }
   breathe() { this.shaking = 1.4; }
   protected solidRects() { return cellarSolids(); }
+  protected clear(p: THREE.Vector3) { return Math.abs(p.x) < W - 0.15 && Math.abs(p.z) < D - 0.15 && p.y < H - 0.2 && p.y > 0.2; }
   protected live(dt: number, t: number) {
     this.lamp.follow(t); (this.dust.material as THREE.ShaderMaterial).uniforms.uK.value = 0.12 + 0.02 * Math.sin(t * 2.3);
     if (this.shaking > 0) this.shaking -= dt; this.door.position.z = ease(this.door.position.z, DOOR.z - 0.1 + (this.shaking > 0 ? Math.abs(Math.sin(t * 38)) * 0.004 : 0), 30, dt);

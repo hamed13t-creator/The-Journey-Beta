@@ -6,14 +6,14 @@ import { choose, holdUntil, type Gauge } from '../../stage/hands';
 import type { Doable } from '../../stage/play';
 import { hear } from '../../stage/sound';
 import { climb, follow, slip, type TowerPlay } from './climb';
-import { AT, FLOORS, LAST, STAIR, STEPS, at, spot } from './plan';
+import { FLOORS, LAST, STAIR, STEPS, at, spot } from './plan';
 import { GAP, GOOD, POSTS, RISES, builds, feels, fitsNext, split } from './rules';
 
 /** Through the door for the first time: so high, and it howls. */
 export async function comeIn(p: TowerPlay): Promise<void> {
   const s = p.set, { mentor } = p.hud, dog = p.ctx.dog;
   s.stand(0, 340, 1.35, 2.9); s.look({ x: 0, y: 6.6, z: 0, dist: 11, yaw: 0.35, pitch: -0.12, tall: { dist: 10 } }, 9); s.cut(); p.hud.air.set({ wind: 0.6, birds: 0.25 }); void p.hud.dim(false, 900); await p.wait(0.5); s.look({ x: 0, y: 1.5, z: 0, dist: 8.2, yaw: 0.12, pitch: 0.12, tall: { dist: 6.6 } }, 0.75); await p.wait(1.6); hear.howl(0.8); p.hud.word('WHOOOOO', new THREE.Vector3(-1.2, 4.3, -1), { big: true, cold: true, ms: 2600 }); await p.wait(2.0); hear.whine();
-  await p.say('hero', p.by(`So high! Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${STEPS[1]} more to the lamp. It is quiet in here. If anything howls on this island, it does not live here. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
+  await p.say('hero', p.by(`So high! And it howls in here! Stay with me, ${dog}.`, `From inside it is even higher. ${RISES} steps to the landing, ${STEPS[1]} more to the lamp. And it howls. So it was you, last night! Somewhere up there the wind comes in. Stay close, ${dog}.`)); mentor.hide(); s.look(null);
 }
 /** Up to the last good step, and one further: the wood is rotten. The hero takes the step that fell down to the workshop. */
 export async function hole(p: TowerPlay): Promise<void> {
@@ -84,6 +84,6 @@ export async function stairs(p: TowerPlay, sign: Gauge, again = false): Promise<
 
   /* ---- nails, and the first step on own boards ---- */
   s.steps(4); let n = 0, tick = 0.3; s.hero.hold('fix'); await holdUntil(p, '🔨', p.by('Hammer!', 'Nail them down'), 'nail', (dt) => { if (dt && (tick += dt) > 0.3) { tick = 0; n++; hear.drop('wood', 0.9); hear.thud(); p.hud.word(['tok', 'TOK', 'tok', 'TOK!'][(n - 1) % 4], up(), { ms: 240 }); } return n >= 8; }); s.hero.hold(null); hear.star(3); s.look(null); void p.think(p.by('Now I try my own stairs!', 'My own boards, my own nails. Now my own feet.')); sign.set(null);
-  await climb(p, RISES, p.by('Up!', 'Step on it')); s.foldLanding(false); s.stand(1, AT.coat[0] - 14, 1.55, -0.4); s.look({ x: 0, y: FLOORS[1] + 1.2, z: 0, dist: 7, yaw: 0.05, pitch: 0.16, tall: { dist: 5.6, x: -0.7 } }, 1.6); s.dog.joy(1.6); hear.bark(); sfx.badge(); await p.wait(1.2);
+  await climb(p, RISES, p.by('Up!', 'Step on it')); s.foldLanding(false); s.stand(1, 300, 1.45, -0.4); s.look({ x: 0, y: FLOORS[1] + 1.2, z: 0, dist: 7, yaw: 0.05, pitch: 0.16, tall: { dist: 5.6, x: -0.7 } }, 1.6); s.dog.joy(1.6); hear.bark(); sfx.badge(); await p.wait(1.2);
   await p.say('hero', p.by('They hold! I built stairs!', 'They hold. Nothing moves, nothing creaks. In the workshop it was a board. Now it is a way up.')); mentor.hide();
 }

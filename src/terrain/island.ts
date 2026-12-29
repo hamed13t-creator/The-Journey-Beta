@@ -104,9 +104,15 @@ export class OpenIsland implements Set3D {
     if (this.carried) { this.carried(dt, time); H.update(dt, time); b.x = H.at.x; b.z = H.at.z; b.y = H.at.y; b.speed = this.ride; } else this.stride(dt, time);
     this.pal.update(dt, time, H.heading, f.yaw); this.wild.update(dt, time, b.x, b.z); this.buildings.tick(dt);
     f.update(dt, new THREE.Vector3(b.x, b.y + this.dy, b.z), H.heading, b.speed, this.want.y, this.want.x); this.film.update(dt, time, this.sea.uWild.value * 0.035); H.obj.visible = !f.close || this.film.on;
-    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -98 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.crag.behind.visible = Math.hypot(C.x - NOOK.x, C.z - NOOK.z) < 18; this.surface.look(C); this.green.update(this.film.on ? C : H.at, C); this.sky.position.copy(C);
+    this.around(dt, time, this.film.on ? this.camera.position : H.at);
+  }
+  /** Somebody looks at the island from a building of the stage: only the land lives, nobody walks on it. */
+  watch(dt: number, time: number) { const C = this.camera.position; this.wild.update(dt, time, C.x, C.z); this.buildings.tick(dt); this.around(dt, time, C); }
+  /** What depends on where the camera is; `m` = the middle of what is seen near by. */
+  private around(dt: number, time: number, m: THREE.Vector3) {
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -98 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.crag.behind.visible = Math.hypot(C.x - NOOK.x, C.z - NOOK.z) < 18; this.surface.look(C); this.green.update(m, C); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
-    const o = this.sun.target.position, m = this.film.on ? C : H.at; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
+    const o = this.sun.target.position; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }
   private stride(dt: number, time: number) {
     const b = this.body, H = this.hero, s = Math.sin(this.follow.yaw), c = Math.cos(this.follow.yaw), calm = this.follow.room ? 0.62 : this.pose === 'carry' ? 0.8 : 1, was = b.y, up = b.grounded; let wx = (this.want.x * c - this.want.y * s) * calm, wz = (-this.want.x * s - this.want.y * c) * calm; if (this.way) { [wx, wz] = this.pull(dt); if (this.pose === 'carry') { wx *= 0.94; wz *= 0.94; } }

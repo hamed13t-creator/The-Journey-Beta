@@ -36,7 +36,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
 
   constructor(readonly ctx: C, readonly set: P, ground: 'wood' | 'sand' = 'wood') {
     heroIs(ctx.name, ctx.look, ctx.dog); this.here = set;
-    this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.here.steer(x, y); }, use: (id) => void this.use(id), ...(set.canTurn ? { eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => { this.touched(); set.turn((d * Math.PI) / 180, 0); }, north: () => set.straight(), zoom: () => {} } } : {}) }, ctx.voice, ctx.easy);
+    this.hud = new Hud(ctx.host, { steer: (x, y) => { this.touched(); if (!this.busy) this.here.steer(x, y); }, use: (id) => void this.use(id), ...(set.canTurn ? { eyes: { slide: (x, y) => { this.held = [x, y]; }, turn: (d) => { this.touched(); this.here.turn((d * Math.PI) / 180, 0); }, north: () => this.here.straight(), zoom: () => {} } } : {}) }, ctx.voice, ctx.easy);
     this.putBtn = h('button.sc-put', { type: 'button', hidden: true, onclick: () => { sfx.tap(); void this.run(async () => { await this.put?.go(); }); } }) as HTMLButtonElement; this.hud.el.append(this.putBtn);
     this.settle(set, ground); this.hud.stage.show(set); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
     this.hud.play(false);
@@ -53,7 +53,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   /* ---- the loop ---- */
   protected touched() { this.quiet = 0; if (this.helped) { this.helped = 0; this.hud.call(false); this.here.dogFree(); } }
   private tick() {
-    const t = performance.now() / 1000, dt = Math.min(0.2, t - this.lastT); this.lastT = t; if (this.set.canTurn) this.hud.turned(this.set.yaw); if (this.busy) return; const [ex, ey] = this.held; if (ex || ey) this.set.drag(-ex * dt * 0.42, -ey * dt * 0.42);
+    const t = performance.now() / 1000, dt = Math.min(0.2, t - this.lastT); this.lastT = t; if (this.set.canTurn) this.hud.turned(this.here.yaw); if (this.busy) return; const [ex, ey] = this.held; if (ex || ey) this.here.drag(-ex * dt * 0.42, -ey * dt * 0.42);
     const p = this.here.hero.at; let best: Doable | null = null, bd = 1.15;
     for (const d of this.now) { const [x, z] = d.stand ?? [d.x, d.z], k = Math.hypot(x - p.x, z - p.z) - (d.next ? 0.15 : 0); if (k < bd) { bd = k; best = d; } }
     this.hud.setNear(best);
@@ -70,7 +70,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   /** Show what can be done now. */
   refresh() { this.now = this.closed ? [] : this.list(); this.hud.setPins(this.busy ? [] : this.now); this.putBtn.hidden = this.busy || !this.put; if (this.put) this.putBtn.textContent = this.put.label; }
   /** The player may act (true), or something plays (false). */
-  free(on: boolean) { this.busy = !on; this.quiet = 0; if (!on) this.here.steer(0, 0); this.hud.play(on); this.refresh(); }
+  free(on: boolean) { this.busy = !on; this.set.theirs = this.here.theirs = on; this.quiet = 0; if (!on) this.here.steer(0, 0); this.hud.play(on); this.refresh(); }
   /** The next part of the story begins with the player's hands off; whatever still ran in the part before gives nothing back. */
   begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.here.dogFree(); this.free(false); }
   /** Do something with the player's hands off, then give the controls back. */

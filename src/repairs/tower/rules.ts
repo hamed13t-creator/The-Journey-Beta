@@ -1,5 +1,5 @@
 /**
- * The tower, as rules: steps that a foot can trust, a crack that howls, a ring for the electricity and a battery that has to
+ * The tower, as rules: steps that a foot can trust, bottles that sing, a ring for the electricity and a battery that has to
  * last through dark nights. Pure.
  *
  * Real numbers: a safe step rises at most 22 cm and goes at least 22.5 cm forward (Scottish building standards, domestic
@@ -35,15 +35,8 @@ export type Post = 'good' | 'high' | 'low';
 /** The youngest set one post after the other. */
 export const fitsNext = (post: number, set: number): Post => (post === POSTS[set] ? 'good' : post > POSTS[set] ? 'high' : 'low');
 
-/* ---- the howl ---- */
-/** Where the crack is on the landing (degrees around the tower, 0 = south, 90 = east), and other places that look guilty. */
-export const CRACK = 268;
-/** How strongly the ribbon flies at this distance from the crack (0..1). */
-export const draught = (metres: number) => Math.max(0, Math.min(1, 1.15 - metres / 1.9)) ** 1.5;
 /** The tone of a bottle, compared with an empty one: half the air sings higher (one over the root of the air that is left). */
 export const tone = (air: number) => 1 / Math.sqrt(air);
-export type Filler = 'cloth' | 'sand' | 'mortar';
-export const holds = (f: Filler) => f === 'mortar';
 
 /* ---- a ring for the electricity ---- */
 export type Port = 'plus' | 'minus' | 'switchA' | 'switchB' | 'fuseA' | 'fuseB' | 'lampA' | 'lampB';
@@ -57,6 +50,8 @@ export const COLOURS: Partial<Record<Port, string>> = { plus: '#C4553A', switchA
 const same = (a: Wire, b: Wire) => (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
 /** Put a wire between two ends, or take it away when it is there already. */
 export const wire = (wires: Wire[], a: Port, b: Port): Wire[] => (a === b ? wires : wires.some((w) => same(w, [a, b])) ? wires.filter((w) => !same(w, [a, b])) : [...wires, [a, b]]);
+/** How the wires lie when somebody has shuffled them: every one is there, and none of them is right. */
+export const shuffled = (parts: Part[]): Wire[] => [['plus', 'lampA'], ['switchA', 'switchB'], ['lampB', parts.includes('fuse') ? 'fuseA' : 'switchA']];
 export type Flow = { is: 'ring' | 'short' | 'open' | 'always' | 'bare'; /** The way of the electricity, as far as it comes. */ way: Port[] };
 /**
  * Where the electricity goes from the plus side of the battery. `ring`: through every part and home again. `short`: home

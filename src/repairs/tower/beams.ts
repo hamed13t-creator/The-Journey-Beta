@@ -1,13 +1,13 @@
-/** Everything that shines: the lamp in its turning lens, two beams over land and sea, stars, and what answers from far away. */
+/** Everything that shines: the big lamp, two beams over land and sea, stars, and what answers from far away. */
 import * as THREE from 'three';
-import { BOX, CYL, M, TOR, add, bake, grp } from '../../island/kit';
+import { CYL, M, add, bake, grp } from '../../island/kit';
 import { mirrors, type V3 } from '../../memory/light';
 import { starPicture } from '../../memory/ball';
 import { chance } from '../../stage/outdoors';
 import { glow, softRound } from '../../stage/light';
 import { ease } from '../../stage/stage';
 
-const own = <T extends THREE.BufferGeometry>(g: T): T => { g.userData.own = true; return g; }, LONG = 58;
+const own = <T extends THREE.BufferGeometry>(g: T): T => { g.userData.own = true; return g; }, LONG = 300;
 /** Turns per second of the big lens: two beams, so a flash every seven seconds. */
 export const TURNS = 1 / 14;
 
@@ -20,30 +20,24 @@ function coneMesh(g: THREE.BufferGeometry, long: number): THREE.Mesh<THREE.Buffe
         fragmentShader: 'uniform float uK, uL; varying float vD; varying float vF; void main(){ float a = pow(1.0 - clamp(vD / uL, 0.0, 1.0), 1.25) * smoothstep(0.3, 1.6, vD); gl_FragColor = vec4(1.0, 0.89, 0.62, uK * a * vF * vF * 0.5); }' })); c.frustumCulled = false; c.renderOrder = 5; return c;
 }
 export class BigLamp {
-  /** Turns: the lens and its two beams. The light looks along +z and -z. */
-  readonly obj = grp(); readonly old = grp(); readonly lens = grp(); /** A new bulb in clear glass, as the island sees it from far away. */ readonly fresh = grp();
+  /** Turns with its two beams. The light looks along +z and -z. */
+  readonly obj = grp(); readonly old = grp(); /** A new bulb in clear glass, as the island sees it from far away. */ readonly fresh = grp();
   angle = 0; speed = 0; power = 0; private now = 0;
-  private core = glow('#FFE6B0', 1.6, 0); private bulb: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private cones: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = []; readonly spots: THREE.SpotLight[] = []; private near = new THREE.PointLight('#FFD998', 0, 9, 1.3);
+  private core = glow('#FFE6B0', 1.6, 0); private bulb: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private cones: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = []; private near = new THREE.PointLight('#FFD998', 0, 9, 1.3);
   constructor(at: THREE.Vector3) {
-    this.obj.position.copy(at); const iron = M('#3E3B38'), brass = M('#A9823F', { roughness: 0.4, metalness: 0.45 }), pane = new THREE.MeshStandardMaterial({ color: '#D8E8E4', transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+    this.obj.position.copy(at); const iron = M('#3E3B38'), brass = M('#A9823F', { roughness: 0.4, metalness: 0.45 });
     add(CYL(0.1, 0.14, 0.2, 12), iron, 0, -0.34, 0, this.old); const egg = own(new THREE.SphereGeometry(0.3, 18, 14)); egg.scale(1, 1.25, 1); add(egg, M('#D6CDB2', { roughness: 0.25 }), 0, 0.1, 0, this.old); const burnt = own(new THREE.SphereGeometry(0.302, 18, 8, 0, Math.PI * 2, 0, 0.9)); burnt.scale(1, 1.25, 1); add(burnt, M('#6B5F4C', { roughness: 0.5 }), 0, 0.1, 0, this.old); bake(this.old);          // the big old lamp, brown at its top where it burnt out
-    const frame = grp(); for (const y of [-0.42, 0.42]) add(TOR(0.4, 0.022, 6, 28), brass, 0, y, 0, frame).rotation.x = Math.PI / 2; for (let i = 0; i < 8; i++) { const a = (i / 8 + 1 / 16) * Math.PI * 2; add(BOX(0.03, 0.86, 0.03), brass, Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4, frame); }
-    for (const k of [0, Math.PI]) { const eye = grp(0, 0, 0, frame); eye.rotation.y = k; for (const r of [0.09, 0.15, 0.21, 0.27]) add(TOR(r, 0.012, 6, 28), M('#CFE4DF', { roughness: 0.08, metalness: 0.1 }), 0, 0, 0.4, eye); }          // a bull's eye on each side: rings of glass that make a thin beam
-    bake(frame); const glass = new THREE.Mesh(own(new THREE.CylinderGeometry(0.385, 0.385, 0.82, 24, 1, true)), pane); glass.renderOrder = 3; this.bulb = new THREE.Mesh(own(new THREE.SphereGeometry(0.075, 14, 10)), new THREE.MeshBasicMaterial({ color: '#5A5648' })); this.core.userData.keep = true; this.lens.add(frame, glass, this.bulb); this.lens.visible = false; this.obj.add(this.old, this.lens, this.core, this.near);
-    { const shell = own(new THREE.SphereGeometry(0.3, 20, 16)); shell.scale(1, 1.25, 1); const skin = new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ color: '#EAF1EA', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false })); skin.position.y = 0.1; skin.renderOrder = 3; const neck = grp(); add(CYL(0.1, 0.14, 0.2, 12), iron, 0, -0.34, 0, neck); add(CYL(0.05, 0.07, 0.12, 12), brass, 0, -0.18, 0, neck); bake(neck); const b = new THREE.Mesh(own(new THREE.SphereGeometry(0.13, 16, 12)), this.bulb.material); this.fresh.add(neck, b, skin); this.fresh.visible = false; this.obj.add(this.fresh); }
-    for (const k of [0, Math.PI]) {
-      const g = coneOf(LONG, 3.4, 0.035, k);
-      const c = coneMesh(g, LONG); this.cones.push(c); this.obj.add(c);
-      const l = new THREE.SpotLight('#FFE2A6', 0, 0, 0.13, 0.7, 0); l.target.position.set(Math.sin(k) * 40, -4.6, Math.cos(k) * 40); this.spots.push(l); this.obj.add(l, l.target);
-    }
+    this.bulb = new THREE.Mesh(own(new THREE.SphereGeometry(0.13, 16, 12)), new THREE.MeshBasicMaterial({ color: '#5A5648' })); this.core.userData.keep = true; this.obj.add(this.old, this.core, this.near);
+    { const shell = own(new THREE.SphereGeometry(0.3, 20, 16)); shell.scale(1, 1.25, 1); const skin = new THREE.Mesh(shell, new THREE.MeshStandardMaterial({ color: '#EAF1EA', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false })); skin.position.y = 0.1; skin.renderOrder = 3; const neck = grp(); add(CYL(0.1, 0.14, 0.2, 12), iron, 0, -0.34, 0, neck); add(CYL(0.05, 0.07, 0.12, 12), brass, 0, -0.18, 0, neck); bake(neck); this.fresh.add(neck, this.bulb, skin); this.fresh.visible = false; this.obj.add(this.fresh); }
+    for (const k of [0, Math.PI]) { const c = coneMesh(coneOf(LONG, LONG * 0.05, 0.03, k), LONG); this.cones.push(c); this.obj.add(c); }
   }
   /** The new bulb is in. */
-  screwIn() { this.old.visible = this.lens.visible = false; this.fresh.visible = true; }
+  screwIn() { this.old.visible = false; this.fresh.visible = true; }
   /** Which way the first beam looks (radians, 0 = south, over the east). */
   get heading() { return this.angle; }
   update(dt: number, night: number) {
     this.now = ease(this.now, this.power, 2.4, dt); this.angle += this.speed * Math.PI * 2 * dt; this.obj.rotation.y = this.angle; this.bulb.material.color.set('#5A5648').lerp(HOT, this.now); this.core.material.opacity = this.now * (0.45 + night * 0.5); this.core.scale.setScalar(1.1 + this.now * (0.6 + night * 1.6));
-    for (const c of this.cones) { c.visible = this.now > 0.02; c.material.uniforms.uK.value = this.now * (0.1 + night * 0.9); } for (const l of this.spots) l.intensity = this.now * night * 7; this.near.intensity = this.now * (0.8 + night * 7);
+    for (const c of this.cones) { c.visible = this.now > 0.02; c.material.uniforms.uK.value = this.now * (0.1 + night * 0.9); } this.near.intensity = this.now * (0.8 + night * 7);
   }
 }
 const HOT = new THREE.Color('#FFF3D0');

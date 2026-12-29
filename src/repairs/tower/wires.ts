@@ -9,16 +9,17 @@ const NAME: Record<Port, string> = { plus: 'Battery, plus', minus: 'Battery, min
 function hang(a: Port, b: Port): string { const [x0, y0] = SPOT[a], [x1, y1] = SPOT[b], sag = 10 + Math.hypot(x1 - x0, y1 - y0) * 0.13; return `M${x0} ${y0} C${x0 + (x1 - x0) * 0.3} ${y0 + (y1 - y0) * 0.3 + sag} ${x0 + (x1 - x0) * 0.7} ${y0 + (y1 - y0) * 0.7 + sag} ${x1} ${y1}`; }
 
 export class Board {
-  readonly el: HTMLElement; wires: Wire[] = []; private from: Port | null = null; private pic = h('div.tw-pic'); private ends = new Map<Port, HTMLButtonElement>(); private go: HTMLButtonElement; private busy = false; private answer: (f: Flow) => void = () => {};
-  constructor(private parts: Part[], private coloured: boolean, label: string) {
+  readonly el: HTMLElement; private from: Port | null = null; private pic = h('div.tw-pic'); private ends = new Map<Port, HTMLButtonElement>(); private go: HTMLButtonElement; private busy = false; private answer: (f: Flow) => void = () => {};
+  private off: HTMLButtonElement;
+  constructor(private parts: Part[], private coloured: boolean, label: string, private wires: Wire[] = []) {
     const ports: Port[] = ['plus', 'minus', ...parts.flatMap((p) => [...PARTS[p]])];
     for (const p of ports) { const [x, y] = SPOT[p], b = h('button.tw-end-of', { type: 'button', 'data-port': p, 'aria-label': NAME[p], style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, ...(coloured ? { background: COLOURS[p] ?? '' } : {}) } }) as HTMLButtonElement; b.addEventListener('click', () => this.pick(p)); this.ends.set(p, b); }
     // a finger may also pull the wire from one end to the other
     let pulled: Port | null = null; const over = (e: PointerEvent) => (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-port]') as HTMLElement | null)?.dataset.port as Port | undefined;
     const face = h('div.tw-board', { onpointerdown: (e: Event) => { pulled = over(e as PointerEvent) ?? null; }, onpointerup: (e: Event) => { const to = over(e as PointerEvent); if (pulled && to && to !== pulled) { this.from = pulled; this.pick(to); } pulled = null; } }, this.pic, ...this.ends.values());
-    this.go = h('button.mt-btn.go', { type: 'button', 'data-act': 'current', onclick: () => { this.lock(true); this.pickNone(); const f = flow(this.wires, parts); this.answer(f); } }, label) as HTMLButtonElement; this.el = h('div.mt-extra.col.tw-wiring', face, h('div.mt-btns', this.go)); this.draw();
+    this.go = h('button.mt-btn.go', { type: 'button', 'data-act': 'current', onclick: () => { this.lock(true); this.pickNone(); const f = flow(this.wires, parts); this.answer(f); } }, label) as HTMLButtonElement; this.off = h('button.mt-btn', { type: 'button', 'data-act': 'all-off', onclick: () => { sfx.tap(); this.wires = []; this.pickNone(); this.draw(); } }, '✂️ All wires off') as HTMLButtonElement; this.el = h('div.mt-extra.col.tw-wiring', face, h('div.mt-btns', this.off, this.go)); this.draw();
   }
-  private lock(on: boolean) { this.busy = on; this.go.disabled = on; }
+  private lock(on: boolean) { this.busy = this.go.disabled = this.off.disabled = on; }
   private pickNone() { this.from = null; for (const b of this.ends.values()) b.classList.remove('on'); }
   private pick(p: Port) { if (this.busy) return; sfx.tap(); if (this.from === null) { this.from = p; this.ends.get(p)!.classList.add('on'); return; } this.wires = wire(this.wires, this.from, p); this.pickNone(); this.draw(); }
   /** Resolves when the player closes the switch, with the way that the electricity took. */

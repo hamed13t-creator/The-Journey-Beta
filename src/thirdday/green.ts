@@ -89,7 +89,7 @@ void main(){ vec2 p=w.xz; float e=.03, h0=hgt(p); vec3 N=normalize(vec3((h0-hgt(
   private stand() { for (const a of [this.hero, this.dog]) a.at.y = Math.max(-0.35, this.ground(a.at.x, a.at.z)); }
   sitDown(x: number, z: number) { this.hero.put(x, z, -0.9); this.hero.hold('sit'); }
   /** The room is round: the camera stays on this side of the rock, and over the floor. */
-  protected override inside(p: THREE.Vector3) { const r = Math.hypot(p.x / 4.7, p.z / 4.9); if (r > 1) { p.x /= r; p.z /= r; } p.y = Math.max(p.y, Math.max(0, this.ground(p.x, p.z)) + 0.45); }
+  protected override clear(p: THREE.Vector3) { return Math.hypot(p.x / 4.7, p.z / 4.9) < 1 && p.y > Math.max(0, this.ground(p.x, p.z)) + 0.45; }
   protected solidRects() { return greenSolids(); }
   protected live(dt: number) { this.t.value += dt; this.stand(); if (this.free) this.ahead.value.set(0, 0, 0); else this.camera.getWorldDirection(this.ahead.value).setY(0).normalize(); this.aimed.value.set(this.cam.x, 0, this.cam.z); }
   dispose() { freeScene(this.scene); for (const t of this.pics) t.dispose(); }

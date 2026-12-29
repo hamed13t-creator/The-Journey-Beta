@@ -135,6 +135,18 @@ def low(ax, at, a0, a1, h, thick, holes=(), mats=('lime', 'plaster'), s=1):
 def jamb(ax, at, a, h, thick): Z.box('wood', *((a - .055, -.01, at - thick - .045, a + .055, h, at + thick + .045) if ax == 'x' else (at - thick - .045, -.01, a - .055, at + thick + .045, h, a + .055)), tint='#A98F6E', grain='dark', bevel=.015)
 low('x', D, -W - t, W + t, .37, t, (DOOR,)); low('z', W, -D - t, D - t, .37, t); low('z', .3, -D + t, D - t, 1.0, .095, ((-1.5, -.5), (.7, 1.7)), ('plaster', 'plaster')); low('x', .25, .395, W - t, 1.0, .095, (), ('plaster', 'plaster'))
 for a in DOOR[:2]: jamb('x', D, a, .5, t)
+# what is above the low walls, for a player who turns around in the rooms: the inside of the south and the east, and the walls between the rooms in their full height
+lining('x', D, 1, -W + t, W - t, (*S_WIN, DOOR), 'high'); lining('z', W, 1, -D + t, D - t, E_WIN, 'high')
+def full(ax, at, a0, a1, holes=()):
+    a = a0
+    for q in (*holes, (a1, a1)):
+        for x0, x1, y0 in ((a, q[0], 1.06), (q[0], q[1], 2.1)):
+            if x1 - x0 > .01: Z.box('plaster', *((x0, y0, at - .095, x1, H, at + .095) if ax == 'x' else (at - .095, y0, x0, at + .095, H, x1)), tint=PLASTER, bevel=.006, cell=.4)
+        a = q[1]
+    for q in holes: Z.box('wood', at - .14, 2.08, q[0] - .08, at + .14, 2.2, q[1] + .08, tint='#A98F6E', grain='dark', bevel=.014); [Z.box('wood', at - .14, 1.1, b - .055, at + .14, 2.1, b + .055, tint='#A98F6E', grain='dark', bevel=.012) for b in q]
+for s in (-1, 1): sheet(Z, 'plaster', lambda u, v: (s * (W - t), H - .04 + v * max(0, roofy(W, 2 * D * (u - .5)) - .03 - H + .04), 2 * D * (u - .5)), 16, 6, PLASTER, lambda p: (-s, 0, 0))          # the gables from inside
+Z.box('lime', HX - .4, 2.6, HZ - .16, HX + .06, 5.9, HZ + .26, tint='#F3E9D6', bevel=.03, cell=.4, wob=.01)
+full('z', .3, -D + t, D - t, ((-1.5, -.5), (.7, 1.7))); full('x', .25, .395, W - t); part('in')
 for a in (-1.5, -.5, .7, 1.7): jamb('z', .3, a, 1.12, .095)
 Z.box('stone', -W - t - .05, -.55, D + .05, W + t + .05, -.02, D + t + .05, tint='#D5C9B6', bevel=.03, skip='n', cell=.4); Z.box('stone', W + .05, -.55, -D - t, W + t + .05, -.02, D + .05, tint='#D5C9B6', bevel=.03, skip='w', cell=.4); Z.box('wood', DOOR[0], -.08, D - .1, DOOR[1], .02, D + t + .02, tint='#B79C78', grain='dark', bevel=.02)
 Z.box('rock', -3.95, -.35, D + t - .02, -2.25, -.0, D + .88, tint='#B9AF9F', grain='slab', bevel=.04, wob=.02, cell=.25)
@@ -273,4 +285,4 @@ def weather(P, N, C, mat, p, ao):
         dust = np.clip(.2 * np.clip(N[:, 1], 0, 1) * (.6 + .5 * n) * (1 - way * flat), 0, .3)[:, None]; C[:, :3] = C[:, :3] * (1 - dust) + dust * hexc('#B9AE98')
     C[:, :3] *= (1 + .05 * n)[:, None]
 OUTSIDE = lambda p: p in ('body', 'out', 'tiles', *DRIPS); ROOMS = lambda p: p in ('body', 'in', 'table', 'woodbox')
-Z.finish('homestead', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.6, ground=False, samples=32, views=((lambda p: OUTSIDE(p), OUTSIDE), (lambda p: p in ('in', 'table', 'woodbox'), ROOMS)))
+Z.finish('homestead', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.6, ground=False, samples=32, views=((lambda p: OUTSIDE(p), OUTSIDE), (lambda p: p in ('in', 'table', 'woodbox'), ROOMS), (lambda p: p == 'high', lambda p: ROOMS(p) or p == 'high')))

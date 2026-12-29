@@ -4,6 +4,7 @@ import { dial } from '../../island/act';
 import { sfx } from '../../island/sfx';
 import { Gauge, holdUntil } from '../../stage/hands';
 import { Play, type PlayCtx } from '../../stage/play';
+import { viewOf } from '../../terrain/vista';
 import { hear } from '../../stage/sound';
 import type { Place } from '../../stage/place';
 import { BOARD, BROKEN, GOING, KERF, RISE, STEEP, STEP, TOOLS, fits, rest, rolled, rolls, stepsFrom, type ToolId } from './rules';
@@ -11,7 +12,7 @@ import { BENCH, GOGGLES, LIES, SLOT, Shed, WINDOW, WORK } from './shed';
 import { Tape } from './tape';
 
 export async function playWorkshop(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<boolean> {
-  const s = new Shed(ctx.look), p = new Play(ctx, s, 'wood'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
+  const s = new Shed(ctx.look, await viewOf('shop', ctx.look)), p = new Play(ctx, s, 'wood'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
   const TABLE = { x: -0.5, y: 1.0, z: 0.35, dist: 3.7, yaw: 0.12, pitch: 0.42, low: 0.3 }, WALL = { x: 0, y: 1.3, z: -1.9, dist: 5.2, yaw: 0.06, pitch: 0.12 }, STAIR = { x: 0.15, y: 1.2, z: 0.4, dist: 2.9, yaw: 0.05, pitch: 0.42, low: 0.05 }, at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
   /* ---- light ---- */

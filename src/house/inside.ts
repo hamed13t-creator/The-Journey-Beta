@@ -8,6 +8,7 @@ import type { Look } from '../island/people';
 import { Place } from '../stage/place';
 import { beam, lightPatch } from '../stage/light';
 import { wind } from '../island/gear';
+import { zone } from '../stage/zone';
 import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 import { buildRooms, tableModel, woodboxModel } from './rooms';
@@ -27,6 +28,8 @@ const HALF = { w: HOUSE.w / 2, d: HOUSE.d / 2 }, V = THREE.Vector3;
 export const STOVE_DOOR = { x: FURNITURE.stove.x + FURNITURE.stove.w / 2, z: FURNITURE.stove.z };
 const PLATE = new V(FURNITURE.stove.x + 0.06, 0.87, FURNITURE.stove.z - 0.12);
 export const NAIL = { x: 2.7, y: 2.4, z: -2.1 };
+
+const TALL = [FURNITURE.shelf, FURNITURE.wardrobe, FURNITURE.bookcase];
 
 export class Inside extends Place {
   readonly pots = {} as Record<PotId, PotModel>;
@@ -48,9 +51,13 @@ export class Inside extends Place {
   private hands: THREE.Object3D | null = null;
   private flash = 0; private gust = 0; private windowAt = 0; private loose = 1; private pushed: number | null = null; private lid = 0; private lidTo = 0; private wasOpen = false; private rollTo: number | null = null; private rolled = 0; private shaking = 0; private water: Partial<Record<PotId, number>> = {};
 
+  /** The tiles over the three leaks. */ private whole = zone('homestead', (p) => DRIPS.some((d) => d.id === p));
+  /** Somebody has mended the roof: no sky through the holes. */
+  mended(on: boolean) { this.whole.visible = on; }
   constructor(look: Look, readonly small: boolean = false) {
-    super(look, { half: HALF, yaw: 0.42, pitch: 0.8, dist: 7.4, y: 0.55, x: [-3.3, 3.4], z: [-2.7, 2.6] });
+    super(look, { half: HALF, yaw: 0.42, pitch: 0.8, dist: 7.4, y: 0.55, x: [-3.3, 3.4], z: [-2.7, 2.6], eyes: true });
     const s = this.scene; wind.gust.value = 0.04;           // still air inside
+    { const walls = zone('homestead', (p) => p === 'high' || p === 'out' || p === 'tiles'); this.whole.visible = false; walls.add(this.whole); this.cover(walls); }
     s.add(buildRooms(), this.out.group, this.rain, this.drips.group, this.steam.points, this.smoke.points, this.morningOnly, this.puddles);
     s.add(this.hemi, this.sky, this.fireLight, this.patch); this.lamp = new Lamp(s, this.hero);
     this.sky.position.set(4.5, 9, 6.5); this.sky.castShadow = !quality.light; this.sky.shadow.mapSize.set(2048, 2048); Object.assign(this.sky.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 26 }); this.sky.shadow.normalBias = 0.03; this.sky.shadow.radius = 3; this.sky.shadow.autoUpdate = false; this.sky.shadow.needsUpdate = true;
@@ -179,6 +186,11 @@ export class Inside extends Place {
   protected solidRects() { return this.solid; }
   protected loaded() { return !!this.hands; }
   protected speed(push: number) { return this.hands === this.roll ? 0.9 : super.speed(push); }
+  /** Inside the rooms, not in a wall between them, and not in a wardrobe. */
+  protected clear(p: THREE.Vector3) {
+    if (Math.abs(p.x) > HALF.w - 0.2 || Math.abs(p.z) > HALF.d - 0.2 || p.y > 2.5 || p.y < 0.25) return false; const thin = (d: number) => Math.abs(d) < 0.2, door = p.y < 2 && ((p.z > -1.4 && p.z < -0.6) || (p.z > 0.8 && p.z < 1.6));
+    if ((thin(p.x - 0.3) && !door) || (thin(p.z - 0.25) && p.x > 0.3)) return false; return p.y > 2.05 || !TALL.some((r) => Math.abs(p.x - r.x) < r.w / 2 + 0.12 && Math.abs(p.z - r.z) < r.d / 2 + 0.12);
+  }
   solidNow(): Rect[] { return [...this.solid, CARPET]; }
 
   protected live(dt: number, t: number) {

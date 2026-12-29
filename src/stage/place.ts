@@ -59,31 +59,41 @@ export abstract class Place implements Set3D {
 
   /* ---------- the camera ---------- */
   /** Look at something (null = follow the hero again). */
-  look(s: Partial<Shot> | null, soft = 1.8) { const f = this.frame; this.softness = s ? soft : 2.6; this.shot = s ? { y: 0.7, dist: 5, yaw: f.yaw, pitch: f.pitch, x: this.hero.at.x, z: this.hero.at.z, ...s } : null; }
+  look(s: Partial<Shot> | null, soft = 1.8) { const f = this.frame; if (s && !this.theirs) this.eyes = null; this.softness = s ? soft : 2.6; this.shot = s ? { y: 0.7, dist: 5, yaw: f.yaw, pitch: f.pitch, x: this.hero.at.x, z: this.hero.at.z, ...s } : null; }
   /** How far the player has turned the camera (radians), and how far up; null = it stands where it always stands. */
-  private eyes: { yaw: number; up: number } | null = null; private tip = 0; private tipTo = 0;
+  private eyes: { yaw: number; up: number } | null = null; private tip = 0; private tipTo = 0; /** The player has the controls: then their own eyes come before a shot of the story. */ theirs = false;
+  /** What is left away because the player looks in from outside; it is there as soon as they turn the camera. */ protected shell: THREE.Object3D | null = null;
+  /** How far the camera may stand behind the hero now, and is the hero out of the picture because it stands too near? */ private arm = 0; private near = false; private zoom = 0;
   /** The player turns the camera: to the left, and up. */
-  turn(yaw: number, up: number) { if (!this.frame.eyes) return; const e = (this.eyes ??= { yaw: 0, up: 0 }); e.yaw += yaw; e.up = THREE.MathUtils.clamp(e.up + up, -0.55, 1.35); }
+  turn(yaw: number, up: number) { if (!this.frame.eyes) return; const e = (this.eyes ??= { yaw: 0, up: Math.max(0, this.frame.pitch - 0.32) }); e.yaw += yaw; e.up = THREE.MathUtils.clamp(e.up + up, -0.55, 1.35); }
   /** A finger or the mouse pulls the picture. */
-  drag(dx: number, dy: number) { if (!this.shot) this.turn(-dx * 4.2, dy * 2.4); }
+  drag(dx: number, dy: number) { if (!this.shot || this.theirs) this.turn(-dx * 4.2, dy * 2.4); }
   /** Back to where it always stands. */
   straight() { this.eyes = null; }
   /** Does the player hold the camera now? */
-  protected get free() { return !!this.eyes && !this.shot; }
+  protected get free() { return !!this.eyes && (!this.shot || this.theirs); }
   get canTurn() { return !!this.frame.eyes; }
   get yaw() { return this.cam.yaw; }
-  /** Keep the camera inside the walls. */
-  protected inside(_p: THREE.Vector3): void { /* the open air has none */ }
+  /** The walls through which the player looks in; they throw no shadow, so the light stays the same. */
+  protected cover(o: THREE.Object3D) { o.traverse((q) => { q.castShadow = false; }); o.visible = false; this.shell = o; this.scene.add(o); }
+  /** Can the camera stand here? Walls and high furniture say no. */
+  protected clear(_p: THREE.Vector3): boolean { return true; }
   /** Jump to where the camera wants to be, without a flight. */
-  cut() { this.aim(); Object.assign(this.cam, this.want); this.tip = this.tipTo; this.put(); }
-  shape(a: number) { const [wide, tall] = this.frame.fov ?? [32, 40]; this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.camera.fov = a < 0.8 ? tall : wide; this.camera.updateProjectionMatrix(); }
+  cut() { this.aim(); Object.assign(this.cam, this.want); this.tip = this.tipTo; this.put(1); }
+  shape(a: number) { const [wide, tall] = this.frame.fov ?? [32, 40]; this.narrow = a < 0.8 ? 1.42 : a < 1.2 ? 1.18 : 1; this.fov = a < 0.8 ? tall : wide; this.wide = a < 0.8 ? 62 : 50; this.zoom = 0; this.lens(0); } private fov = 32; private wide = 50;
+  /** Who looks around sees more at once than who watches. */
+  private lens(dt: number) { const to = this.free ? 1 : 0; if (dt && this.zoom === to) return; this.zoom = Math.abs(this.zoom - to) < 0.01 ? to : ease(this.zoom, to, 6, dt); this.camera.fov = this.fov + (this.wide - this.fov) * this.zoom; this.camera.updateProjectionMatrix(); }
   private aim() {
     this.tipTo = 0;
-    if (this.shot) { Object.assign(this.want, this.shot, this.narrow > 1.3 ? this.shot.tall : null); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
-    const h = this.hero.at, f = this.frame, e = this.eyes; if (e) { const low = 0.1; Object.assign(this.want, { x: h.x, y: h.y + 1.45, z: h.z, dist: 3.3 * this.narrow, yaw: f.yaw + e.yaw, pitch: Math.max(low, f.pitch - e.up) }); this.tipTo = Math.max(0, e.up - (f.pitch - low)); return; }
+    if (this.shot && !this.free) { Object.assign(this.want, this.shot, this.narrow > 1.3 ? this.shot.tall : null); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
+    const h = this.hero.at, f = this.frame, e = this.eyes; if (e) { const low = 0.1; Object.assign(this.want, { x: h.x, y: h.y + 1.45, z: h.z, dist: 2.7, yaw: f.yaw + e.yaw, pitch: Math.max(low, f.pitch - e.up) }); this.tipTo = Math.max(0, e.up - (f.pitch - low)); return; }
     Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
   }
-  private put() { const c = this.cam, r = Math.cos(c.pitch) * c.dist; this.camera.position.set(c.x + Math.sin(c.yaw) * r, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * r); if (this.free) this.inside(this.camera.position); this.camera.lookAt(c.x, c.y, c.z); if (this.tip > 0.001) this.camera.rotateX(this.tip); }
+  private put(dt: number) {
+    const c = this.cam, r = Math.cos(c.pitch), p = this.camera.position, free = this.free, at = (d: number) => p.set(c.x + Math.sin(c.yaw) * r * d, c.y + Math.sin(c.pitch) * d, c.z + Math.cos(c.yaw) * r * d); let far = c.dist;
+    if (free) { far = 0.2; while (far < c.dist && this.clear(at(Math.min(c.dist, far + 0.12)))) far += 0.12; far = Math.min(far, c.dist); this.arm = Math.min(far, ease(this.arm, far, 5, dt)); far = this.arm; } else this.arm = c.dist;
+    at(far); this.camera.lookAt(c.x, c.y, c.z); if (this.tip > 0.001) this.camera.rotateX(this.tip); if (this.shell) this.shell.visible = free; const near = free && far < 0.8; if (near !== this.near) { this.near = near; this.hero.obj.visible = !near; } this.lens(dt);
+  }
 
   /** Something that changes from 0 to 1 over some seconds. */
   over(seconds: number, tick: (k: number) => void): Promise<void> { return new Promise((done) => this.anim.push({ from: this.now, until: this.now + seconds, tick, done })); }
@@ -104,7 +114,7 @@ export abstract class Place implements Set3D {
     }
     if (this.withDog) this.dog.update(dt, t); this.live(dt, t);
     for (const a of this.anim.slice()) { const k = Math.min(1, (t - a.from) / (a.until - a.from)); a.tick(k); if (k >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.done(); } }
-    this.aim(); const soft = this.free ? 7 : this.softness; for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], soft, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, soft, dt); this.tip = ease(this.tip, this.tipTo, 6, dt); this.put();
+    this.aim(); const soft = this.free ? 7 : this.softness; for (const k of ['x', 'y', 'z', 'dist', 'pitch'] as const) this.cam[k] = ease(this.cam[k], this.want[k], soft, dt); this.cam.yaw = easeTurn(this.cam.yaw, this.want.yaw, soft, dt); this.tip = ease(this.tip, this.tipTo, 6, dt); this.put(dt);
   }
   /** What moves by itself here: weather, light, flames. */
   protected abstract live(dt: number, t: number): void;

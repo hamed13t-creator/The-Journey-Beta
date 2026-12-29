@@ -23,7 +23,7 @@ function brokenLock(): THREE.Group {
 }
 
 export class Buildings {
-  readonly group = new THREE.Group(); readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
+  readonly group = new THREE.Group(); shop!: THREE.Group; readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
   private door = partOf('door', '#C9A67E'); private ajar = 0; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
@@ -52,7 +52,7 @@ export class Buildings {
   }
   /** The same building as the room in which the player works (repairs/workshop/shed.ts), with its floor a step above the grass. */
   private workshop(y: number) {
-    const x = -62, z = 42, w = zone('workshop'), f = y + 0.07; w.position.set(x, f, z); w.add(...windowShutters()); this.group.add(w); this.g.addDeck({ x, z: z + 0.25, w: 6.9, d: 5.4, y: f, turn: 0 });
+    const x = -62, z = 42, w = (this.shop = zone('workshop')), f = y + 0.07; w.position.set(x, f, z); w.add(...windowShutters()); this.group.add(w); this.g.addDeck({ x, z: z + 0.25, w: 6.9, d: 5.4, y: f, turn: 0 });
     for (const [a, b, c, d, h] of [[0, -2.6, 7.2, 0.4, 3], [-3.45, 0, 0.4, 5.2, 3], [3.45, 0, 0.4, 5.2, 3], [-2.85, 2.55, 1.2, 0.3, 3], [2.85, 2.55, 1.2, 0.3, 3], [0, 0.35, 3.2, 0.75, 1], [2.65, -1.5, 0.9, 0.7, 0.6], [2.85, 0.62, 0.55, 0.55, 2.4], [-2.95, 0.4, 0.6, 0.9, 2], [-3.45, 2.95, 2.1, 0.25, 2.4], [3.4, 2.8, 2.1, 0.25, 2.4], [3.9, -0.5, 0.7, 3.2, 1.1], [-3.78, 2.45, 0.6, 0.6, 1], [4.62, 3.55, 0.7, 1.3, 0.8]]) this.solid(x + a, z + b, c, d, y - 1, f + h);
   }
   /** A ring of stones under a little roof. */

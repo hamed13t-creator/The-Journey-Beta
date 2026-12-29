@@ -1,5 +1,5 @@
 /**
- * The sound of a scene, made in code (Web Audio, no files): beds of sound that swell and fade (rain, wind, sea, fire,
+ * The sound of a scene, made in code (Web Audio, no files but the barks of the dog): beds of sound that swell and fade (rain, wind, sea, fire,
  * morning birds) and single sounds (drops on wood, tin or water, a creaking door, steps, the dog, the howl of a tower).
  * Everything is quiet and follows the player's sound switch.
  */
@@ -58,6 +58,15 @@ function burst(start: number, dur: number, freq: number, vol: number, q = 0.8) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(g).connect(a.destination); s.stop(t + dur + 0.05);
 }
 
+/** A real dog (public/sound): four barks of one animal. They are fetched at its first bark, which is still the one made in code, like every bark of a player without the files. */
+const BARKS = [1, 2, 3, 4], clips: AudioBuffer[] = []; let asked = false;
+function recorded(): boolean {
+  const a = audio(); if (!a) return false;
+  if (!asked) { asked = true; for (const n of BARKS) void fetch(`${import.meta.env.BASE_URL}sound/bark-${n}.mp3`).then((r) => { if (!r.ok) throw new Error(`bark ${n}`); return r.arrayBuffer(); }).then((b) => a.decodeAudioData(b)).then((c) => { clips.push(c); }).catch(() => { asked = false; }); }
+  if (!clips.length) return false;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = clips[Math.floor(Math.random() * clips.length)]; s.playbackRate.value = 0.96 + Math.random() * 0.1; g.gain.value = 0.32; s.connect(g).connect(a.destination); s.start(); return true;
+}
+
 export const hear = {
   /** A drop: a dull tock on wood, a clear ping on tin, a plop in water (0 = empty, 1 = full: the note climbs). */
   drop: (on: 'wood' | 'tin' | 'water', size = 0.5, full = 0, vol = 1) => { if (on === 'wood') { bend([[0, 210], [0.05, 150]], 'sine', 0.05 * vol); burst(0, 0.03, 900, 0.025 * vol); } else if (on === 'tin') bend([[0, 1900 - size * 1000], [0.16, 1780 - size * 940]], 'triangle', 0.045 * vol, 5000, 0.004); else bend([[0, 420 + full * 380 - size * 120], [0.03, 360 + full * 340 - size * 100], [0.09, 860 + full * 420 - size * 200]], 'sine', 0.05 * vol, 4000, 0.006); },
@@ -68,7 +77,7 @@ export const hear = {
   drag: () => burst(0, 0.5, 420, 0.03, 1.2),
   match: () => { burst(0, 0.12, 4200, 0.05); burst(0.1, 0.5, 1800, 0.04); },
   hiss: () => burst(0, 0.9, 3800, 0.03),
-  bark: (n = 1) => { for (let i = 0; i < n; i++) setTimeout(() => { bend([[0, 430], [0.05, 640], [0.15, 300]], 'sawtooth', 0.09, 1700, 0.008); burst(0, 0.09, 900, 0.04); }, i * 260); },
+  bark: (n = 1) => { for (let i = 0; i < n; i++) setTimeout(() => { if (recorded()) return; bend([[0, 430], [0.05, 640], [0.15, 300]], 'sawtooth', 0.09, 1700, 0.008); burst(0, 0.09, 900, 0.04); }, i * 260); },
   whine: () => bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.035, 2400, 0.06),
   scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
   /** The far tower in the wind: a long, low howl that bends with the gusts. */

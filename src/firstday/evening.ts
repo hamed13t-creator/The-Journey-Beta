@@ -13,7 +13,7 @@ export async function secondNight(ctx: HouseCtx, onOpen: OnOpen, dry: boolean): 
   const { p, s, bed } = await indoors(ctx, onOpen, { hour: 'night', dry, open: false, rain: 0.55 }), { mentor } = p.hud; let eaten = false, end: () => void = () => {}; const slept = new Promise<void>((r) => { end = r; });
   void p.hud.dim(false, 1200); await p.wait(1.6);
   await p.say('hero', dry ? p.by('Listen! It rains, and it is dry in here.', 'Last night it said plic, and ploc, and ping. Tonight it only rustles, far up there. I made that.') : p.by('Plic, ploc. It rains into the house again!', 'Plic. Ploc. Ping. My old friends. I have a key, a letter and a wet pillow.'));
-  mentor.hide();
+  mentor.hide(); hear.howl(1.1); p.hud.word('WHOOOOO', p.over(s.hero.at, 2.2), { big: true, cold: true, ms: 2800 }); await p.wait(2.2); hear.whine(); await p.say('hero', p.by('It howls again! But I repaired the door!', `That cannot be. I have hung that door straight, with my own hands, and it is shut. So who is howling now, ${ctx.dog}?`)); mentor.hide();
   p.list = () => [...(eaten ? [] : [{ id: 'supper', icon: '🍲', label: 'Cook supper', x: S.x, y: 1.2, z: S.z, stand: [S.x + 0.75, S.z + 0.35] as [number, number], next: true }]), { id: 'letter', icon: '✉️', label: "Read Amira's letter again", x: T.x + 0.2, y: 1.05, z: T.z, stand: [T.x + 0.2, T.z - 0.8] as [number, number] }, { ...sleepAt(bed), next: eaten }];
   p.help = () => { const d = p.list().find((q) => q.next)!; return { x: d.stand?.[0] ?? d.x, z: d.stand?.[1] ?? d.z, think: eaten ? 'My eyes are closing.' : 'I am hungry.', radio: 'Krrr... good night, dear... krrr...' }; };
   p.act = async (id) => {

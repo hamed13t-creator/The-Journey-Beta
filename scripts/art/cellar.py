@@ -19,6 +19,15 @@ sheet(Z, 'stone', west, 36, 16, '#D8CDBC', lambda p: (1, 0, 0))
 Z.box('stone', -W - .34, H - .02, -D - .34, W + .2, H + .05, -D - .02, tint='#CFC3B1', bevel=.03, cell=.3, wob=.01); Z.box('stone', -W - .34, H - .02, -D - .03, -W - .02, H + .05, D + .2, tint='#CFC3B1', bevel=.03, cell=.3, wob=.01)
 for a, b, c, d in ((W, -D, W + .24, D + .24), (-W - .34, D, W, D + .24)): Z.box('stone', a, -.06, b, c, .3, d, tint='#CFC3B1', bevel=.045, cell=.28, wob=.012)
 Z.box('stone', W + .0, .28, -D - .3, W + .24, H, -D + .02, tint='#CFC3B1', bevel=.03, cell=.3); Z.box('stone', -W - .34, .28, D + .0, -W + .02, H, D + .24, tint='#CFC3B1', bevel=.03, cell=.3)
+Z.part = 'high'                                                                                     # the other two walls and the ceiling, for a player who turns around down here
+def east(u, v): z, y = -D - .1 + (2 * D + .2) * u, H * v; return (W + .02 - rough(z, y, 9) - bulge(y), y, z)
+def south(u, v): a, y = -W - .1 + (2 * W + .2) * u, H * v; return (a, y, D + .02 - rough(a, y, 13) - bulge(y))
+sheet(Z, 'stone', east, 30, 14, '#D8CDBC', lambda p: (-1, 0, 0)); sheet(Z, 'stone', south, 36, 14, '#D8CDBC', lambda p: (0, 0, -1))
+for i in range(17): z = -D - .02 + i * .24; Z.box('wood', -1.68 if -1.1 < z < 1.1 else -W, H + .02, z + .004, W, H + .05, z + .236, tint=tone(.55, .85), grain='dark', bevel=.006, cell=1)
+for x in (-.9, .3, 1.5): Z.box('wood', x - .085, H - .17, -D + .6, x + .085, H + .02, D, tint=BEAM, grain='dark', bevel=.018, cell=.4)
+for q in ((-W - .04, H, -1.14, -W + .02, H + .8, 1.14), (-1.7, H, -1.14, -1.64, H + .8, 1.14), (-W, H, -1.16, -1.68, H + .8, -1.1), (-W, H, 1.1, -1.68, H + .8, 1.16)): Z.box('plaster', *q, tint='#B7A88E', bevel=.01, cell=.3)          # the shaft up to the kitchen, and its lid
+Z.box('wood', -W, H + .8, -1.14, -1.66, H + .84, 1.14, tint='#6E5840', grain='dark', bevel=.01)
+Z.part = 'body'
 for i in range(15):                                                                                  # bones of the rock at the foot of the walls
     n = i % 5 < 3; a = R.uniform(-2.4, .4) if n else R.uniform(-1.7, 1.8); s = R.uniform(.07, .17); x, z = (a, -D + .03) if n else (-W + .04, a); Z.block('rock', x, -.05, z, s * 2.1 if n else s, s * R.uniform(.8, 1.3), s if n else s * 2.1, tint=hexc('#9E9587') * R.uniform(.7, 1.), bevel=s * .3, wob=s * .25)
 # ---- the floor: slabs of rock that have sunk, with earth and water between them
@@ -90,4 +99,4 @@ def weather(P, N, C, mat, p, ao):
     elif mat == 'wood':
         rot = np.clip(1 - y / (.32 + .12 * n), 0, 1); C[:, :3] *= (1 - .5 * rot)[:, None]; C[:, 3] *= 1 - .35 * rot; dust = np.clip(.26 * np.clip(N[:, 1], 0, 1) * (.6 + .5 * n), 0, .35)[:, None]; C[:, :3] = C[:, :3] * (1 - dust) + dust * hexc('#A9A08E')
     C[:, :3] *= (1 + .06 * n)[:, None]
-Z.finish('cellar', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.68, reach=.9, ground=False, samples=48)
+Z.finish('cellar', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.68, reach=.9, ground=False, samples=48, views=((lambda p: p == 'body', lambda p: p == 'body'), (lambda p: p == 'high', lambda p: True)))
