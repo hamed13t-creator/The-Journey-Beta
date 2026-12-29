@@ -7,10 +7,10 @@ type Piece = [file: number, from: number, size: number];
 /** So many bytes are one second (MP3, 32 kbit), and the breath between two sentences. */
 const RATE = 4000, BREATH = 0.16;
 const BASE = `${import.meta.env.BASE_URL}voices/`;
-let index: Record<string, Piece> | null = null, asked: Promise<void> | null = null, turn = 0, playing: AudioBufferSourceNode[] = [];
+let index: Record<string, Piece> | null = null, asked: Promise<void> | null = null, listed = false, turn = 0, playing: AudioBufferSourceNode[] = [];
 const files = new Map<number, Promise<ArrayBuffer>>();
-/** Fetched once, as soon as a scene with voices opens. Without it (offline, an old copy) the voice of the phone speaks. */
-export function loadVoices(): Promise<void> { return (asked ??= fetch(`${BASE}index.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { index = j as typeof index; }).catch(() => { asked = null; })); }
+/** Fetched once, when the game opens. Without it (offline, an old copy) the voice of the phone speaks. */
+export function loadVoices(): Promise<void> { return (asked ??= fetch(`${BASE}index.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { index = j as typeof index; }).catch(() => { asked = null; }).finally(() => { listed = true; })); }
 function file(n: number): Promise<ArrayBuffer> {
   let f = files.get(n); if (!f) { f = fetch(`${BASE}${n}.bin`).then((r) => { if (!r.ok) throw new Error(`voices ${n}`); return r.arrayBuffer(); }); f.catch(() => files.delete(n)); files.set(n, f); if (files.size > 12) files.delete(files.keys().next().value!); } return f;
 }
@@ -20,6 +20,8 @@ export function recorded(voice: string, text: string, dog: string, hero: string)
   const pieces: Piece[] = [], missing: string[] = []; for (const s of sentences(voice, text, dog, hero)) { const p = index?.[keyOf(voice, s)]; if (p) pieces.push(p); else missing.push(s); }
   return { pieces, missing, seconds: pieces.reduce((t, p) => t + p[2] / RATE + BREATH, 0) };
 }
+/** Whether the list of recordings has come (or will not come). */
+export const settled = () => listed;
 export function silence(): void { turn++; for (const s of playing) { try { s.stop(); } catch { /* it has not begun */ } } playing = []; }
 /** `far`: through the radio. Rejects when a file does not come. */
 export async function play(pieces: Piece[], far: boolean): Promise<void> {

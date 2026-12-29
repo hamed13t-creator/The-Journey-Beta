@@ -5,7 +5,7 @@
 import { h, clear } from '../game/dom';
 import { sfx } from './sfx';
 import { normLook, snap, HERO0, TAMO, MIRA, type Look } from './people';
-import { loadVoices, play, recorded, silence, type Spoken } from './voices';
+import { loadVoices, play, recorded, settled, silence, type Spoken } from './voices';
 
 export type Who = 'tamo' | 'mira' | 'hero' | 'cousin';
 const COUSIN: Look = normLook({ ...HERO0, body: 'm', skin: '#C68F62', hair: 'curly', hc: '#3B2417', top: 'hoodie', tc: '#A8752E', bc: '#3E4A5C', neck: 'none', glasses: 'round' });
@@ -28,7 +28,8 @@ export class Mentor {
   radio = true;
 
   speak(text: string, who: Who = 'tamo') {
-    if (!this.voice) return; const line = this.record(who, text), far = this.radio && who !== 'hero', easy = this.el.classList.contains('easy');
+    if (!this.voice) return; if (!settled()) { const n = this.notes; void loadVoices().then(() => { if (n === this.notes) this.speak(text, who); }); return; }      // the very first line of a visit
+    const line = this.record(who, text), far = this.radio && who !== 'hero', easy = this.el.classList.contains('easy');
     if (line.missing.length) window.dispatchEvent(new CustomEvent('unsaid', { detail: { who, missing: line.missing } }));      // the robot collects them (scripts/voices)
     // two voices in one line are worse than a sentence that is only written, except for those who cannot read yet
     if (line.pieces.length && !(easy && line.missing.length)) { voiceNext(null); void play(line.pieces, far).catch(() => { /* offline: the words are on the screen */ }); return; }

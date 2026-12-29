@@ -8,3 +8,4 @@ The island (island-heights.bin, island-ground.webp, island-plants.json): its hei
 The pictures behind the menu (menu-wide.webp, menu-tall.webp): taken inside the game, with a little light added.
 The books, crockery and other small things in the house (house.bin, house.webp, house-dust.webp): made for this game in Blender.
 The surfaces of stone, plaster, limewash, bricks, wood, rock and tiles (v-*.webp), the workshop (workshop.bin), the lighthouse (lighthouse.bin), the old house (homestead.bin) and the room under it (cellar.bin): made for this game with scripts/art/surfaces.py and, in Blender, scripts/art/workshop.py, lighthouse.py, homestead.py and cellar.py.
+The voices (public/voices): spoken by the open speech model Kokoro-82M (Apache License 2.0), recorded for this game with scripts/voices/record.py. No real person speaks.
