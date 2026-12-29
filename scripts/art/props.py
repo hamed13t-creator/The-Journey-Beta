@@ -29,14 +29,14 @@ def sheet(Z, mat, f, nu, nv, tint, face, keep=None, gloss=1., uv=None):
             if np.cross(p[1] - p[0], p[2] - p[0]) @ N[q[0]] < 0: q = q[::-1]
             F += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
     Z.put(mat, P.reshape(-1, 3), N, U, F, hexc(tint) if isinstance(tint, str) else tint, gloss)
-def wall(Z, mat, ax, at, thick, a0, a1, y0, y1, holes=(), tint='#FFFFFF', cell=.5, back=True):
-    """A straight wall along x or z ('x'/'z') between `at` (its outside) and `at + thick`, with square holes (from, to, foot, head). Every side is one net, so nothing shines through."""
+def wall(Z, mat, ax, at, thick, a0, a1, y0, y1, holes=(), tint='#FFFFFF', cell=.5, back=True, sides=False):
+    """A straight wall along x or z ('x'/'z') between `at` (its outside) and `at + thick`, with square holes (from, to, foot, head). Every side is one net, so nothing shines through. Without its `back` it is only a skin; `sides` = with the inner sides of its holes."""
     us = sorted({*np.linspace(a0, a1, max(1, math.ceil((a1 - a0) / cell)) + 1).round(4), *(round(q, 4) for h in holes for q in h[:2])}); vs = sorted({*np.linspace(y0, y1, max(1, math.ceil((y1 - y0) / cell)) + 1).round(4), *(round(q, 4) for h in holes for q in h[2:])}); full = lambda u, v: not any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes)
     P = lambda a, y, t: (a, y, at + thick * t) if ax == 'x' else (at + thick * t, y, a); D = lambda a, y, t: np.array(P(a, y, 0)) * 0 + (np.array([a, y, t * np.sign(thick)]) if ax == 'x' else np.array([t * np.sign(thick), y, a]))
     n = lambda q, l: (np.asarray(q, float) - l[0]) / (l[-1] - l[0]); f = lambda t: lambda u, v: P(us[0] + (us[-1] - us[0]) * u, vs[0] + (vs[-1] - vs[0]) * v, t); k = lambda u, v: full(us[0] + (us[-1] - us[0]) * u, vs[0] + (vs[-1] - vs[0]) * v)
     for t in (0, 1) if back else (0,): sheet(Z, mat, f(t), n(us, us), n(vs, vs), tint, lambda p, t=t: D(0, 0, 2 * t - 1), k)
-    if not back: return
-    for h in (*holes, (a0, a1, y0, y1)):
+    if not (back or sides): return
+    for h in (*holes, *(((a0, a1, y0, y1),) if back else ())):
         s = 1 if h in holes else -1
         for a, q in ((h[0], s), (h[1], -s)): sheet(Z, mat, lambda u, v: P(a, h[2] + (h[3] - h[2]) * v, u), 1, max(1, round((h[3] - h[2]) / cell)), tint, lambda p, q=q: D(q, 0, 0))
         for y, q in ((h[2], s), (h[3], -s)): sheet(Z, mat, lambda u, v: P(h[0] + (h[1] - h[0]) * v, y, u), 1, max(1, round((h[1] - h[0]) / cell)), tint, lambda p, q=q: D(0, q, 0), uv=lambda p: (p[0] / 3, p[2] / 3)) if h in holes else None

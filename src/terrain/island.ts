@@ -68,7 +68,7 @@ export class OpenIsland implements Set3D {
   lightning() { this.flash = 1; }
   private light() {
     const a = between(...this.hours, this.flash), S = this.scene, f = S.fog as THREE.Fog; this.air.top.value.copy(a.top); this.air.low.value.copy(a.low); this.air.glow.value.copy(a.glow); this.air.night.value = a.night; this.air.clouds.value = a.clouds; this.sea.uDark.value = a.dark; this.sea.uWild.value = a.wild; this.sea.uSun.value.copy(a.from); this.from.copy(a.from);
-    (S.background as THREE.Color).copy(a.low); f.color.copy(a.low); [f.near, f.far] = a.fog; this.sun.color.copy(a.sun); this.sun.intensity = a.sunK; this.hemi.color.copy(a.sky); this.hemi.groundColor.copy(a.ground); this.hemi.intensity = a.hemiK;
+    (S.background as THREE.Color).copy(a.low); f.color.copy(a.low); f.near = Math.round(a.fog[0]) + a.mist; f.far = a.fog[1]; this.sun.color.copy(a.sun); this.sun.intensity = a.sunK; this.hemi.color.copy(a.sky); this.hemi.groundColor.copy(a.ground); this.hemi.intensity = a.hemiK;
   }
 
   /* ---- the hero ---- */

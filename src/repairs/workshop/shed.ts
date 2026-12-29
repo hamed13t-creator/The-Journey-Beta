@@ -9,6 +9,7 @@ import { chance } from '../../stage/outdoors';
 import { Place } from '../../stage/place';
 import { ease, freeScene } from '../../stage/stage';
 import { zone } from '../../stage/zone';
+import { lanternModel } from '../../house/props';
 import type { Rect } from '../../stage/walk';
 import { STEEP, STEP, type ToolId } from './rules';
 import { dustHeap, goggles, shapeOf, toolModel } from './tools';
@@ -34,11 +35,14 @@ export class Shed extends Place {
   touching: 'none' | 'mark' | 'saw' | 'step' = 'none'; onDrag: (dx: number) => void = () => {};
   readonly board = new THREE.Group(); readonly pattern: THREE.Group; readonly stairs = new THREE.Group(); private trial = new THREE.Group(); private mark: THREE.Mesh; private sawing: THREE.Group; private piece = new THREE.Group();
   private hemi = new THREE.HemisphereLight('#DDE6EC', '#A08C72', 1.5); private sun = new THREE.DirectionalLight('#FFE2B0', 0); private fill = new THREE.DirectionalLight('#FFEBD2', 0.9); private shutters = windowShutters(); private ray = beam(new THREE.Vector3(-X - 0.2, 2.05, -0.15), new THREE.Vector3(-0.4, 0.2, 0.55), 0.55, 0.85, '#FFE2AE', 0); private air: THREE.Points; private halo = glow('#FFE6B8', 1.5, 0);
+  /** An oil lamp on the bench: warm light against the grey day outside. The hero lights it when the window is open. */
+  private lamp = lanternModel(); private warm = new THREE.PointLight('#FFB062', 0, 6.5, 1.5); private shine = glow('#FFC27A', 0.6, 0);
   private open = 0; private keys = 0; private held: ToolId | null = null; private readonly solid: Rect[] = [{ x: BENCH.x, z: BENCH.z, w: BENCH.w, d: BENCH.d }, { x: 2.65, z: -1.5, w: 0.9, d: 0.75 }, { x: -2.9, z: 0.4, w: 0.6, d: 0.9 }, { x: 2.85, z: 0.62, w: 0.6, d: 0.6 }, { x: 0, z: -Z, w: ROOM.w, d: 0.5 }, { x: -X, z: 0, w: 0.4, d: ROOM.d }, { x: X, z: 0, w: 0.4, d: ROOM.d }];
 
   constructor(look: Look) {
     super(look, { half: { w: X, d: Z }, yaw: 0.16, pitch: 0.36, dist: 6.6, y: 0.95, x: [-1.1, 1.1], z: [-0.4, 0.5], fov: [32, 46] });
     const s = this.scene; s.background = new THREE.Color('#2A231B'); s.add(this.hemi, this.sun, this.sun.target, this.fill, zone('workshop', (p) => p !== 'front'), ...this.shutters, this.ray, this.halo); this.fill.position.set(2, 4, 8); this.halo.position.set(-X + 0.1, WINDOW.y, WINDOW.z);
+    const { lamp, warm, shine } = this; lamp.scale.setScalar(1.25); lamp.position.set(1.32, BENCH.h, 0.14); warm.position.set(1.2, 1.5, 0.35); shine.position.set(1.32, BENCH.h + 0.11, 0.14); s.add(lamp, warm, shine);
     const L = this.sun; L.position.set(-7, 4.4, -1.5); L.target.position.set(0.4, 0.2, 0.5); L.castShadow = !quality.light; L.shadow.mapSize.set(1024, 1024); L.shadow.normalBias = 0.02; Object.assign(L.shadow.camera, { left: -4, right: 4, top: 3.4, bottom: -3.4, near: 0.5, far: 16 });
     for (const [i, id] of (['hammer', 'saw', 'plane', 'square'] as ToolId[]).entries()) { const [x, y] = SLOT[id], shape = shapeOf(id), l = LIES[id], t = (this.tools[id] = toolModel(id, id === 'saw')); shape.position.set(x, y, PANEL); t.position.set(l.x, l.y, l.z); t.rotation.set(...l.r); s.add(shape, t); void i; }
     this.glasses.position.set(GOGGLES.x, GOGGLES.y, GOGGLES.z); this.glasses.rotation.y = Math.PI / 2; s.add(this.glasses); this.dust.scale.setScalar(0.001); this.dust.position.set(END + STEP * CM, 0, BENCH.z + 0.1); s.add(this.dust);
@@ -81,7 +85,7 @@ export class Shed extends Place {
   steer(x: number, y: number) { if (this.touching === 'none') super.steer(x, y); else { super.steer(0, 0); this.keys = x; } }
   drag(dx: number) { if (this.touching !== 'none') this.onDrag(dx); }
   protected live(dt: number, t: number) {
-    if (this.keys) this.onDrag(this.keys * dt * 0.35); this.sun.intensity = ease(this.sun.intensity, this.open * 4.2, 2, dt); this.hemi.intensity = ease(this.hemi.intensity, 1.3 + this.open * 1.5, 2, dt); this.halo.material.opacity = this.sun.intensity * 0.13; ((this.ray.material as THREE.ShaderMaterial).uniforms.uK as { value: number }).value = this.sun.intensity * 0.06; this.shutters.forEach((h, i) => { h.rotation.y = ease(h.rotation.y, this.open * (i ? -1 : 1) * 2.4, 3, dt); });
+    if (this.keys) this.onDrag(this.keys * dt * 0.35); this.sun.intensity = ease(this.sun.intensity, this.open * 4.2, 2, dt); this.hemi.intensity = ease(this.hemi.intensity, 1.3 + this.open * 1.5, 2, dt); this.halo.material.opacity = this.sun.intensity * 0.13; this.warm.intensity = this.sun.intensity * 1.2; this.shine.material.opacity = this.sun.intensity * 0.12; this.lamp.getObjectByName('flame')!.visible = this.sun.intensity > 0.3; ((this.ray.material as THREE.ShaderMaterial).uniforms.uK as { value: number }).value = this.sun.intensity * 0.06; this.shutters.forEach((h, i) => { h.rotation.y = ease(h.rotation.y, this.open * (i ? -1 : 1) * 2.4, 3, dt); });
     this.air.rotation.y = Math.sin(t * 0.1) * 0.05; this.air.position.y = Math.sin(t * 0.23) * 0.05; (this.air.material as THREE.PointsMaterial).opacity = this.sun.intensity * 0.18;
     if (this.held) { const h = this.hero.obj, a = h.rotation.y; this.tools[this.held].position.set(h.position.x + Math.sin(a - 0.6) * 0.34, 0.95, h.position.z + Math.cos(a - 0.6) * 0.34); this.tools[this.held].rotation.set(0, a + Math.PI / 2, 0.3); }
   }

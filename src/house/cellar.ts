@@ -1,49 +1,17 @@
-/** The room under the kitchen: stone walls, a desk, a shelf with what was looked for, a board full of strings, and a black door in the north wall. */
+/** The room under the kitchen (scripts/art/cellar.py): stone walls, a desk, a shelf with what was looked for, a board full of strings, and a black door in the north wall. */
 import * as THREE from 'three';
 import { bake, grp, M, RB, SPH, BOX, add, look as quality } from '../island/kit';
 import type { Look } from '../island/people';
-import { Mason, type Paint } from '../stage/mason';
 import { Place } from '../stage/place';
 import { beam, lightPatch } from '../stage/light';
 import { carvedSign } from '../stage/sign';
 import { ease, freeScene } from '../stage/stage';
+import { zone } from '../stage/zone';
 import { BOARD, CELLAR, DOOR, FOOT, STAIRS, STORE, cellarSolids } from './cellarplan';
 import { Lamp } from './lamp';
 
-const W = CELLAR.w / 2, D = CELLAR.d / 2, H = CELLAR.wall, DARK: Paint = { grain: 'dark' };
+const W = CELLAR.w / 2, D = CELLAR.d / 2, H = CELLAR.wall;
 const chance = (n: number) => { const s = Math.sin(n * 91.7 + 13.1) * 43758.5453; return s - Math.floor(s); };
-const spot = (x: number, y: number, z: number, sx: number, sy: number, sz: number) => new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z);
-const TUBE = new THREE.CylinderGeometry(1, 1, 1, 14), BALL = new THREE.SphereGeometry(1, 12, 8), KEG = keg();
-
-/** A barrel, one metre high and wide. */
-function keg(): THREE.BufferGeometry { return new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.45, 0.2], [0.5, 0.5], [0.45, 0.8], [0.38, 1], [0.36, 0.96], [0, 0.96]].map(([x, y]) => new THREE.Vector2(x, y)), 18); }
-
-function build(): THREE.Group {
-  const m = new Mason(), STONE: Paint = { tint: '#A79D8E', shade: 0.4 };
-  m.box('rock', -W - 0.3, -0.1, -D - 0.3, W + 0.2, 0, D + 0.2, { tint: '#83796B', skip: 'nsewd' });
-  // the walls behind; those towards us are only a low edge
-  const x0 = DOOR.x - DOOR.w / 2, x1 = DOOR.x + DOOR.w / 2;
-  m.box('stone', -W - 0.3, 0, -D - 0.3, x0, H, -D, STONE).box('stone', x1, 0, -D - 0.3, W + 0.2, H, -D, STONE).box('stone', x0, DOOR.h, -D - 0.3, x1, H, -D, STONE).box('stone', -W - 0.3, 0, -D, -W, H, D + 0.2, STONE);
-  m.box('stone', W, 0, -D, W + 0.2, 0.3, D + 0.2, STONE).box('stone', -W, 0, D, W, 0.3, D + 0.2, STONE);
-  for (const [x, w] of [[x0 - 0.12, 0.26], [x1 + 0.12, 0.26]] as const) m.block('rock', x, 0, -D + 0.02, w, DOOR.h, 0.2, { tint: '#8C8274' }); m.block('rock', DOOR.x, DOOR.h, -D + 0.02, DOOR.w + 0.52, 0.24, 0.22, { tint: '#978C7D' });
-  // the beams of the kitchen floor, cut away where we look in
-  for (const x of [-2.1, -0.9, 0.3, 1.5]) m.box('wood', x - 0.08, H - 0.16, -D, x + 0.08, H, -D + 0.75, DARK);
-  // the steps
-  const n = 8; for (let i = 0; i < n; i++) { const y = ((i + 1) / n) * H, z = STAIRS.z + STAIRS.d / 2 - (i + 0.5) * (STAIRS.d / n); m.block('wood', STAIRS.x, y - 0.05, z, STAIRS.w - 0.1, 0.05, STAIRS.d / n + 0.05, { grain: i % 2 ? 'light' : 'dark' }); }
-  for (const x of [-1, 1]) m.beam(STAIRS.x + x * (STAIRS.w / 2 - 0.04), 0.05, STAIRS.z + STAIRS.d / 2 + 0.04, STAIRS.x + x * (STAIRS.w / 2 - 0.04), H, STAIRS.z - STAIRS.d / 2, 0.07, 0.22);
-  // the shelf, with tins that nobody needs any more
-  const s = STORE.shelf; for (const x of [-s.w / 2, s.w / 2]) m.block('wood', s.x + x, 0, s.z, 0.06, 1.7, s.d, DARK); for (const y of [0.15, 0.6, 1.12, 1.68]) m.block('wood', s.x, y, s.z, s.w, 0.045, s.d, DARK);
-  for (let i = 0; i < 4; i++) { m.shape(TUBE, i % 2 ? '#8F8E86' : '#A0764E', spot(s.x - 0.36 + i * 0.22, 0.29, s.z, 0.075, 0.2, 0.075)); }
-  // the desk with an oil lamp and papers
-  const d = STORE.desk; m.block('wood', d.x, 0.7, d.z, d.w, 0.06, d.d); for (const z of [-1, 1]) m.block('wood', d.x, 0, d.z + z * (d.d / 2 - 0.15), d.w - 0.1, 0.7, 0.24, DARK); for (const [x, z, t] of [[0, -0.1, 0.2], [0.12, 0.05, -0.4]] as const) { m.frame(new THREE.Matrix4().makeRotationY(t).setPosition(d.x + x, 0.765, d.z + z)); m.block('plaster', 0, 0, 0, 0.22, 0.004, 0.3, { tint: '#E4D8B4' }); m.frame(null); }
-  m.shape(TUBE, '#A98A4A', spot(d.x + 0.1, 0.8, d.z - 0.45, 0.06, 0.08, 0.06)); m.shape(TUBE, '#D9E3DC', spot(d.x + 0.1, 0.92, d.z - 0.45, 0.035, 0.16, 0.035)); m.block('wood', d.x - 0.05, 0.76, d.z + 0.38, 0.3, 0.13, 0.24); for (let i = 0; i < 4; i++) m.shape(BALL, '#D9DCD2', spot(d.x - 0.13 + (i % 2) * 0.15, 0.91, d.z + 0.33 + (i > 1 ? 0.1 : 0), 0.045, 0.045, 0.045));
-  // barrels, a crate with straw, onions on a string, a broken jug
-  for (const [b, k] of [[STORE.barrel, 0.88]] as const) { m.shape(KEG, '#7A5C3E', spot(b.x, 0, b.z, b.w, k, b.d)); for (const y of [0.2, 0.78]) m.shape(TUBE, '#45423E', spot(b.x, y * k, b.z, b.w * 0.462, 0.045, b.d * 0.462)); }
-  const c = STORE.crate; for (const z of [-1, 1]) for (const y of [0.04, 0.2]) m.block('wood', c.x, y, c.z + z * (c.d / 2 - 0.02), c.w, 0.12, 0.03); for (const x of [-1, 1]) m.block('wood', c.x + x * (c.w / 2 - 0.02), 0, c.z, 0.04, 0.36, c.d - 0.04, DARK); m.block('plaster', c.x, 0.05, c.z, c.w - 0.06, 0.16, c.d - 0.08, { tint: '#9C8450' });
-  for (let i = 0; i < 9; i++) m.shape(BALL, i % 3 ? '#B07A3C' : '#8C3F3A', spot(-W + 0.1, 1.72 - i * 0.075, -1.45 + (i % 2) * 0.07, 0.05, 0.045, 0.05));
-  for (let i = 0; i < 22; i++) m.shape(BALL, '#6F6557', spot((chance(i) - 0.5) * 4.6, 0.005, (chance(i + 40) - 0.5) * 3.4, 0.03 + chance(i + 7) * 0.04, 0.012, 0.03));
-  return m.build();
-}
 
 /** Heavy black boards without a handle, and the sign that somebody cut into them. */
 function lockedDoor(): THREE.Group {
@@ -78,7 +46,7 @@ export class Cellar extends Place {
   constructor(look: Look, day = false) {
     super(look, { half: { w: W, d: D }, yaw: 0.3, pitch: 0.55, dist: 6.6, y: 1.08, x: [-1.1, 1.0], z: [-0.7, 0.8] });
     const s = this.scene; s.background = new THREE.Color('#0A0806'); s.fog = new THREE.Fog('#0A0806', 9, 20);
-    s.add(build(), this.door, new THREE.HemisphereLight('#98A0B8', '#5A4836', 2.6)); this.lamp = new Lamp(s, this.hero, 11, 9);
+    s.add(zone('cellar'), this.door, new THREE.HemisphereLight('#98A0B8', '#5A4836', 2.6)); this.lamp = new Lamp(s, this.hero, 11, 9);
     this.box.position.set(STORE.shelf.x + 0.2, 0.645, STORE.shelf.z); s.add(this.books, this.box, board());
     // the light of the kitchen (or of the day) falls down the steps
     const top = new THREE.Vector3(STAIRS.x + 0.05, H + 0.5, STAIRS.z - 0.7), col = day ? '#FFEBC0' : '#FFAE62', l = new THREE.SpotLight(col, day ? 26 : 15, 7, 0.62, 0.7, 1.3); l.position.copy(top); l.target.position.set(STAIRS.x + 0.5, 0, STAIRS.z + 0.9); l.castShadow = !quality.light; l.shadow.mapSize.set(512, 512); l.shadow.normalBias = 0.03; s.add(l, l.target);

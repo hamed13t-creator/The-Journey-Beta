@@ -6,7 +6,7 @@ import sys, os, gzip, json, math, struct, random
 import numpy as np, bpy
 from mathutils import Matrix, Vector
 pi = math.pi; R = random.Random(5)
-SPAN = dict(stone=2, plaster=3, lime=3, rock=2, tiles=2, wood=2.2, brick=1.2); STRIP = dict(light=(.015, .29), dark=(.325, .6)); IRON = (.83, .97)
+SPAN = dict(stone=2, plaster=3, lime=3, rock=2, tiles=2, wood=2.2, brick=1.2, glass=1); STRIP = dict(light=(.015, .29), dark=(.325, .6)); IRON = (.83, .97)
 
 def hexc(s):
     """A colour as light, the way three.js multiplies it."""
@@ -113,8 +113,9 @@ class Zone:
         return self
 
     # ---- into Blender and out again
-    def finish(self, name, out, blend=None, reach=.7, dark=.72, weather=None, ground=True, samples=48, lift=1.75):
-        """Shade from Cycles (up to `reach` metres), then dirt (`weather(P, N, C, surface, part)` changes the colours), then the (packed) file for the game."""
+    def finish(self, name, out, blend=None, reach=.7, dark=.72, weather=None, ground=True, samples=48, lift=1.75, views=((lambda p: True, lambda p: True),)):
+        """Shade from Cycles (up to `reach` metres), then dirt (`weather(P, N, C, surface, part)` changes the colours), then the (packed) file for the game.
+        `views` = (which parts get their shade, which parts stand around them): parts that never stand together must not darken each other."""
         bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.samples = samples; S.cycles.device = 'CPU'; S.world = bpy.data.worlds.new('w'); S.world.light_settings.distance = reach; obs = []; art = os.path.dirname(os.path.abspath(out + '/x'))
         for (part, mat), h in self.heaps.items():
             for k in 'PNUCF': h[k] = np.concatenate(h[k])
@@ -130,8 +131,10 @@ class Zone:
             me.materials.append(m); o = bpy.data.objects.new(me.name, me); S.collection.objects.link(o); ao = me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = ao; obs.append((o, h))
         if ground: bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, -.02)); g = bpy.context.object; g.name = 'ground'
         bpy.ops.object.select_all(action='DESELECT')
-        for o, h in obs: o.select_set(True)
-        bpy.context.view_layer.objects.active = obs[0][0]; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+        for mine, there in views:
+            for o, h in obs: p = o.name.split('.')[0]; o.hide_render = not there(p); o.select_set(mine(p))
+            bpy.context.view_layer.objects.active = next(o for o, h in obs if mine(o.name.split('.')[0])); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+        for o, h in obs: o.hide_render = False
         head, blob = [], b''; big = max(np.abs(h['P']).max() for _, h in obs); step = 32000 / big; tris = 0
         for o, h in obs:
             me = o.data; a = np.empty(len(me.vertices) * 4, np.float32); me.color_attributes['ao'].data.foreach_get('color', a); a = np.clip(a.reshape(-1, 4)[:, 0], 0, 1); part, mat = o.name.split('.')[:2]; C = h['C'].copy(); C[:, :3] *= ((1 - dark) + dark * a ** .8)[:, None]
