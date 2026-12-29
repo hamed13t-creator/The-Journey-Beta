@@ -25,7 +25,7 @@ export async function goDown(p: HousePlay, again: boolean, day: boolean): Promis
   async function listen() {
     s.look({ x: DOOR.x - 0.02, y: 1.08, z: DOOR.z + 0.1, dist: 3.7, yaw: -0.3, pitch: 0.16, tall: { x: DOOR.x + 0.3, dist: 4.1 } }, 1.7); await p.wait(1.6);
     s.hero.hold('use'); const at = new THREE.Vector3(DOOR.x - 0.1, 1.3, DOOR.z + 0.2); hear.breath(false); await p.wait(1.8);
-    s.breathe(); hear.howl(); p.hud.word('WHOOOOO', at, { big: true, cold: true, ms: 3400 }); await p.wait(4.8); s.hero.hold(null); if (heard) { s.look(null); return; }
+    s.breathe(); hear.under(); p.hud.word('WHOOOOO', at, { big: true, cold: true, ms: 3400 }); await p.wait(4.8); s.hero.hold(null); if (heard) { s.look(null); return; }
     hear.hiss(); await p.talk('scratches'); for (let i = 0; i < 3; i++) { hear.breath(i % 2 === 0); await p.wait(1.7); } await p.talk('scratches-by');
     const books = FINDS[0]; s.hero.face(books.x, books.z); s.look({ x: books.x, y: books.y - 0.2, z: books.z + 0.3, dist: 3.2, yaw: 0.2, pitch: 0.2 }, 1.4); await p.wait(2.6); heard = true; s.look(null);
   }

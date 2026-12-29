@@ -1,155 +1,148 @@
-/** The first night, played: the broken door, the broken window, the drops, a fire, water, supper and a dry bed. The player decides what comes when. */
+/**
+ * The first night, played: every room with a lantern and an oar, a door and a window against the storm, three pots, a fire,
+ * the one dry corner. Then the wind is gone, and something else keeps time. One job after the other; a reload goes on at the same job.
+ */
 import * as THREE from 'three';
 import { h } from '../game/dom';
-import { sfx } from '../island/sfx';
-import { hear } from '../stage/sound';
-import type { HousePlay } from './houseplay';
-import { boil, buildFire } from './fire';
-import { cook } from './supper';
-import { arrive, comeIn, shut, tryIt, wedge } from './windowplay';
-import { COLD_AT, doings, isPot, nudge } from './doings';
-import { blocks, type Hold, type Light } from './gale';
-import { did, note } from '../story/tale';
-import { choose } from '../stage/hands';
-import { bedAt, calm, FOODS, met, NEEDS, type Food, type Need, type Night } from './night';
-import { DRIPS, allCaught, drip, type DripId, type PotId } from './leaks';
-import { FURNITURE, HOUSE, roomAt, SEEN } from './plan';
+import { stillness } from '../island/sfx';
+import { Cast } from '../stage/cast';
+import { glow } from '../stage/light';
+import { hear, ready } from '../stage/sound';
 import { lay } from '../stage/walk';
+import { note } from '../story/tale';
+import type { Doable, HousePlay } from './houseplay';
+import { STOVE_DOOR } from './inside';
+import { DRIPS, drip, pot, POTS, type DripId, type PotId } from './leaks';
+import { PLACE, nextJob, type Night } from './night';
+import { BY_PANE, DOORSTEP, FURNITURE, HOUSE, PANE, SEEN } from './plan';
+import { bandage, halfLoaf } from './props';
 
-const MATTRESS = { w: 0.95, d: 1.75 };
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), BOX = FURNITURE.woodbox, BED = FURNITURE.bedA;
+/** The one place that is dry and warm, and what lies around it. */
+const CORNER: [number, number] = [-3.1, 0.6], LABEL: Record<PotId, string> = { stewpot: 'Take the stew pot', saucepan: 'Take the little pan', bucket: 'Take the bucket' };
+const ROOMS: Doable[] = [
+  { id: 'children', icon: '🚪', label: 'The room of the children', x: 0.75, y: 1.3, z: -1.0, stand: [1.05, -1.0], walk: 0.55, next: true },
+  { id: 'grand', icon: '🚪', label: "Grandma's and Grandpa's room", x: 0.75, y: 1.3, z: 1.25, stand: [1.0, 1.4], walk: 0.55, next: true },
+];
+const HINT: Record<string, string> = {
+  children: 'Is somebody in there?', grand: 'One more room.', clock: 'Something shines on the shelf.', bar: 'The oar is long enough to bar a door.', shut: 'The window! Quick!', stewpot: 'Drip, drip. A pot!', saucepan: 'Drip, drip. A pot!', bucket: 'Drip, drip. A pot!',
+  under: 'Under the drops with it.', fire: 'So cold. Dry wood lies in the box by the stove.', roll: 'My old mattress is dry.', put: 'Close to the fire.', photo: 'The old picture on the wall.', lie: 'My eyes are closing.',
+};
 
 export async function playNight(p: HousePlay): Promise<void> {
-  const s = p.inside, n: Night = structuredClone(p.ctx.night), save = () => { p.ctx.night = structuredClone(n); p.ctx.saveNight(p.ctx.night); }, fresh = n.window === 'loose' && !n.door && !n.seen && !n.fire && !Object.keys(n.pots).length;
-  const clock = () => did(p.ctx.tale(), 'clock');
-  let done: () => void = () => {}; const slept = new Promise<void>((r) => { done = r; });
+  const s = p.inside, n: Night = structuredClone(p.ctx.night), { hud } = p, { hero, dog } = s, me = hero.adult!, air = hud.air, save = () => { p.ctx.night = structuredClone(n); p.ctx.saveNight(p.ctx.night); }, begins = nextJob(n);
+  const cast = new Cast(hud.mentor, { hero }), stare = (at: THREE.Vector3 | null) => { if (at) cast.stare.set('hero', at); else cast.stare.delete('hero'); }; s.after = (t) => cast.update(t); ready('creak', 'gate', 'thunder', 'cold', 'breath', 'drag');
+  const narrow = innerWidth < innerHeight * 0.8;
 
-  /* ---- what has to be done, at the top ---- */
-  let had = met(n);
-  const chips = Object.fromEntries(NEEDS.map((q) => [q.id, h('button.sc-need', { type: 'button', 'data-need': q.id, 'aria-label': q.name, onclick: () => p.tell(had[q.id] ? `${q.name}: done.` : `${q.name}...`) }, h('span', q.icon), h('small', q.name))])) as Record<Need, HTMLElement>;
-  const show = (loud = true) => { const m = met(n); for (const q of NEEDS) { chips[q.id].classList.toggle('done', m[q.id]); if (loud && m[q.id] && !had[q.id]) { chips[q.id].classList.add('pop'); sfx.badge(); } } had = m; };
-  p.needs.replaceChildren(...NEEDS.map((q) => chips[q.id])); show(false);
-  const changed = () => { save(); show(); };
+  /** The player does something: resolves when `act` says that this was it. */
+  const turn = (goal: [string, string] | null, list: () => Doable[], act: (id: string) => Promise<boolean>) => new Promise<void>((done) => {
+    p.begin(); p.list = list; if (goal) p.goal(...goal); p.help = () => { const d = list().find((q) => q.next) ?? list()[0]; return d ? { x: d.stand?.[0] ?? d.x, z: d.stand?.[1] ?? d.z, hint: HINT[d.id] ?? '' } : null; };
+    p.act = async (id) => { if (await act(id)) { p.begin(); done(); } }; s.look(null); p.free(true);
+  });
+  const storm = (k: 'loud' | 'half' | 'soft') => air.set({ ...(k === 'loud' ? { rain: 0.8, wind: 0.75, storm: 0.3 } : k === 'half' ? { rain: 0.4, wind: 0.25 } : { rain: 0.3, wind: 0.08 }), ...(n.fire && { fire: 0.7 }) }, 1);
 
-  /* ---- put the rooms the way the night was left ---- */
-  let stormy = !fresh; const weather = () => p.hud.air.set({ rain: fresh && !stormy ? 0 : calm(n) ? 0.8 : 1, wind: calm(n) ? 0.3 : 1, fire: n.fire ? 1 : 0 });
-  s.setHour('night'); s.looseDoor(); s.storm(stormy); weather(); s.blow(calm(n) ? 0.2 : stormy ? 0.6 : 0.1); if (fresh) s.hold(0.06); s.packHere(); if (n.block) s.wedge(n.block); if (n.by) s.holdBy(n.by, true); s.rollCarpet(0, true); if (n.jug) s.jugTo('cold');
-  for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) { s.setPot(id, d); p.level[d] = 0.12; }
-  if (n.fire) { s.setStove(n.stove); s.flames.power = 1; }
-  if (n.bed) { const at = place(n.bed[0], n.bed[1]); if (at) s.bedAt(at); else n.bed = null; }
-  if (n.left) { const at = place(n.left[0], n.left[1]); if (at) s.bedAt(at); else n.left = null; }
+  /* ---- the rooms as the night was left ---- */
+  s.gloom = n.fire ? 0.5 : 1; s.setHour('night'); s.drips.on = n.window; s.rollCarpet(0, true); s.packHere(); s.hold(0.05); s.nearer();
+  if (n.door) s.barDoor(true); else s.looseDoor(); if (n.window) s.tieWindow(true, true); s.blow(n.window ? 0.15 : 0.5); s.take(!n.door, !n.door);
+  for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) { s.setPot(id, d); p.level[d] = 0.12; } if (n.fire) { s.setStove(true); s.flames.power = 0.9; }
+  if (n.bed) { const at = lay(...n.bed, 0.95, 1.75, s.solidNow()); if (at) s.bedAt(at); else n.bed = null; }
+  if (begins !== 'search') { storm(n.window ? 'soft' : n.door ? 'half' : 'loud'); s.cut(); void hud.dim(false, 900); }
 
-  function place(x: number, z: number) { return lay(x, z, MATTRESS.w, MATTRESS.d, s.solidNow().concat([{ x: 0, z: HOUSE.d / 2, w: HOUSE.w, d: 0.3 }])); }
-  /** The mattress can always be put down: where the hero stands, or on the nearest floor of this room that is big enough. */
-  function floorFor(x: number, z: number) {
-    const room = roomAt(x, z);
-    for (let r = 0; r <= 4; r += 0.4) for (let i = 0, k = r ? 12 : 1; i < k; i++) { const a = (i / k) * Math.PI * 2, at = place(x + Math.cos(a) * r, z + Math.sin(a) * r); if (at && roomAt(at.x, at.z) === room) return at; }
-    return null;
+  if (nextJob(n) === 'search') await search();
+  if (nextJob(n) === 'door') await door();
+  if (nextJob(n) === 'window') await pane();
+  if (nextJob(n) === 'pots') await pots();
+  if (nextJob(n) === 'fire') await fire();
+  if (nextJob(n) === 'bed') await corner();
+  await picture(); await howl();
+
+  /* ---- 6. The open door ---- */
+  /** The head goes round the door before the feet do. */
+  async function search() {
+    await hud.dim(true, 10); storm('half'); hero.put(DOORSTEP.x, 3.75, Math.PI); dog.put(DOORSTEP.x + 0.5, 3.85, Math.PI); me.brows = 0.7; stare(V(-1.2, 1, -1.5)); s.look({ x: DOORSTEP.x + 0.1, y: 1.15, z: 2.9, dist: 3.3, yaw: 2.6, pitch: 0.12, tall: { dist: 2.9 } }); s.cut(); void hud.dim(false, 1500); hear.creak(0.8); await p.wait(1.1); stare(V(-4.5, 1.1, -1)); await p.wait(1.1); stare(V(0.8, 1, 1)); await p.wait(0.9);
+    s.look({ x: -2.6, y: 0.8, z: 0.9, dist: 6.4, yaw: 0.42, pitch: 0.52 }, 0.9); void s.dogTo(-2.3, 2.2); await s.walk(DOORSTEP.x, 2.3); hear.creak(0.35); stare(null); await p.wait(0.8);
+    const shine = glow('#DCE6F2', 0.42, 0.5); shine.position.set(SEEN.clock.x + 0.07, SEEN.clock.y, SEEN.clock.z + 0.08); s.scene.add(shine); const left = new Set(ROOMS.map((q) => q.id)), clock: Doable = { id: 'clock', icon: '✨', label: 'Something shines', ...SEEN.clock, y: 1.6, next: true };
+    await turn(['🏮', 'Look into every room.'], () => (left.size ? ROOMS.filter((q) => left.has(q.id)) : [clock]), async (id) => {
+      if (id === 'clock') return true; left.delete(id); const back = id === 'children';
+      hero.face(3, back ? -2.2 : 2); s.look(back ? { x: 2.3, y: 0.75, z: -1.7, dist: 5, pitch: 0.42 } : { x: 2.1, y: 0.75, z: 2.0, dist: 5, pitch: 0.46 }, 1.3); stare(back ? V(4.4, 0.6, -2.8) : V(3.8, 0.6, 1.4)); hear.creak(0.3); await p.wait(1.3); stare(back ? V(1.1, 0.5, -3.1) : V(1.7, 0.7, 3.5)); if (!back) { hear.thud(); hear.whine(); } await p.wait(1.6); stare(null); s.look(null); p.refresh(); return false;
+    });
+    hero.face(SEEN.clock.x, SEEN.clock.z); stare(V(SEEN.clock.x, SEEN.clock.y, SEEN.clock.z)); s.look({ x: SEEN.clock.x + 0.25, y: 1.95, z: SEEN.clock.z + 0.1, dist: 2.3, yaw: 0.75, pitch: 0.04, tall: { dist: 1.9 } }, 1.4); for (let i = 0; i < 3; i++) { hear.tick(); await p.wait(0.7); }
+    p.ctx.tell(note(p.ctx.tale(), 'clock')); me.brows = -0.4; s.take(true, false); s.oarDown(hero.at.x + 0.75, hero.at.z - 0.1); hear.drop('wood', 0.4); await p.wait(0.5); await p.talk('night-silver'); await p.wait(0.4); me.brows = 0; shine.removeFromParent(); n.searched = true; save();
+  }
+  /** Nothing keeps it shut any more, so the hero does. */
+  async function door() {
+    storm('loud'); s.blow(1); hear.gate(); s.lightning(); stare(V(DOORSTEP.x, 1, HOUSE.d / 2)); hero.face(DOORSTEP.x, DOORSTEP.z); s.look({ x: DOORSTEP.x + 0.2, y: 0.6, z: 3.2, dist: 4.4, pitch: 0.5 }, 1.8); await p.wait(0.7); hear.thud(); hear.thunder(); hear.bark(1); await p.wait(1.5); stare(null); s.take(true, true); s.oarDown();
+    await turn(['🚪', 'The lock is broken. Bar the door with the oar.'], () => [{ id: 'bar', icon: '🚪', label: 'Shut it, and bar it', x: DOORSTEP.x + 0.1, y: 1, z: HOUSE.d / 2 - 0.2, stand: [DOORSTEP.x + 0.1, 3.2], next: true }], async () => true);
+    s.look({ x: DOORSTEP.x + 0.15, y: 0.75, z: 3.2, dist: 3.8, pitch: 0.42, yaw: 0.75 }, 2); hero.face(DOORSTEP.x, 5); hero.hold('push'); hear.puff(0.7); hear.creak(1); s.looseDoor(false); await p.wait(1); hear.thud(); hero.hold('use'); await p.wait(0.5); s.take(false, false); s.barDoor(true); hear.drop('wood', 0.8); hear.drag(); await p.wait(0.25); hear.thud();
+    stillness(1.5, 0.15); storm('half'); s.blow(0.3); await p.wait(0.6); hero.face(-2, -2); hero.hold('puff'); me.puffed = 0.7; for (let i = 0; i < 2; i++) { hear.puff(0.9 - i * 0.3); await p.wait(1.3); } hero.hold(null); me.puffed = 0; n.door = true; save();
   }
 
-  let warm = false; p.list = () => doings(n, clock()).filter((d) => !warm || d.id !== 'cool:stove'); p.help = () => nudge(n, clock());
-  p.act = async (id) => {
-    const [what, which] = id.split(':');
-    if (what === 'hold') { const m = s.things[which as Light]; s.hero.hold('pick'); await p.wait(0.5); s.carry(m, which === 'wood' ? [0, -0.05, 0.05] : which === 'broom' ? [0.14, -0.86, 0.02] : which === 'stool' ? [0, -0.4, 0.1] : [0, 0.02, 0.05]); hear.drag(); n.hand = which as Light; }
-    else if (what === 'back') { s.thingHome(n.hand as Light); n.hand = null; hear.drag(); }
-    else if (what === 'door') { n.hand = null; if (await wedge(p, which as Hold) && blocks(which as Hold)) { n.door = true; n.block = which as typeof n.block; await wind(); } save(); }
-    else if (what === 'shut') { if (await shut(p, n.door)) { n.seen = true; n.cut = 'open'; save(); void p.hint('No catch. What can hold it?'); } }
-    else if (what === 'try') { n.hand = null; if (await tryIt(p, which as Hold, !n.tried.length)) { n.window = 'held'; n.by = which as Hold; await wind(); } else { n.tried.push(which as Hold); save(); } }
-    else if (what === 'clock') { s.hero.hold('use'); await p.wait(0.6); s.hero.hold(null); p.ctx.tell(note(p.ctx.tale(), 'clock')); hear.tick(); }
-    else if (what === 'pot') await takePot(which as PotId);
-    else if (what === 'drip') await putPot(which as DripId);
-    else if (what === 'stove') { if (await buildFire(p, n)) { changed(); weather(); } }
-    else if (what === 'mattress') await takeMattress();
-    else if (what === 'kettle') await kettle(which === 'back');
-    else if (what === 'fill') { hear.pour(); s.hero.hold('use'); await p.wait(0.9); s.hero.hold('carry'); n.kettle = 'rain'; save(); }
-    else if (what === 'boil') { await boil(p); n.kettle = 'safe'; changed(); }
-    else if (what === 'pour') { s.hero.hold('use'); hear.pour(); await p.wait(1); s.jugTo('hands'); n.hand = 'jug'; save(); void p.hint('This is for drinking. Where does it get cold?'); }
-    else if (what === 'cool') await cool(which === 'window');
-    else if (what === 'rinse') { s.hero.hold('use'); hear.pour(); await p.wait(1.2); hear.paper(); await p.wait(0.8); s.hero.hold(null); n.cut = 'clean'; save(); p.hud.mentor.hide(); }
-    else if (what === 'drink') await drink();
-    else if (what === 'shelf') await shelf();
-    else if (what === 'cook') { n.cups = await cook(p); colder(); await eat(); }
-    else if (what === 'sleep') { await sleep(); done(); return; }
-  };
-
-  /* ---- pots ---- */
-  async function takePot(id: PotId) { delete n.pots[id]; s.hero.hold('pick'); await p.wait(0.5); s.setWater(id, 0); s.carry(s.pots[id].obj); hear.drop('tin', 0.4); n.hand = id; save(); }
-  async function putPot(d: DripId) {
-    const id = n.hand; if (!isPot(id)) return;
-    s.carry(null); s.setPot(id, d); hear.drop('tin', 0.8); p.level[d] = 0; n.pots[id] = d; n.hand = null; changed(); const q = drip(d);
-    await p.wait(1.1); p.hud.word('PING!', new THREE.Vector3(q.x, 0.8, q.z), { big: true, cold: true });
-    if (allCaught(n.pots) && !n.fire) hear.whine();
+  /* ---- 7. One dry corner ---- */
+  async function pane() {
+    const wet = (k: number) => { for (let i = 0; i < k; i++) s.steam.puff(V(PANE.x + (i / k - 0.5) * 1.2, 1.2, PANE.z + 0.2), 0.2, 0.02, 0.35); }, flicker = { on: true };
+    s.look({ x: PANE.x - 0.2, y: 1.2, z: -3.1, dist: 5, yaw: 0.3, pitch: 0.24, tall: { dist: 4.4 } }, 2.2); await p.wait(0.5); s.lightning(); s.hold(null); s.blow(1.15); hear.crack(); hear.thud(); storm('loud'); wet(5); stare(V(PANE.x, 1.3, PANE.z)); hero.face(PANE.x, PANE.z); me.brows = 1;
+    void (async () => { while (flicker.on) { s.lamp.power = 0.12 + Math.random() * 0.4; await p.wait(0.09 + Math.random() * 0.16); } s.lamp.power = 1; })(); await p.wait(0.9); hear.thunder(); void p.talk('night-light'); await p.wait(1.2); wet(3);
+    const gusts = window.setInterval(() => wet(2), 900);
+    await turn(['🪟', 'Shut the window before the light goes out.'], () => [{ id: 'shut', icon: '🪟', label: 'Shut the window', x: PANE.x, y: 1.3, z: PANE.z, stand: BY_PANE, next: true }], async () => true); clearInterval(gusts);
+    s.look({ x: PANE.x, y: 1.15, z: PANE.z + 0.3, dist: 3.9, yaw: 0.42, pitch: 0.18, tall: { x: PANE.x - 0.2, dist: 3.6 } }, 2.4); hero.face(PANE.x, PANE.z); hero.hold('push'); hear.creak(0.9); s.hold(0.35); await p.wait(0.7); hear.puff(0.8); s.hold(0.05); await p.wait(0.6); hear.thud(); hero.hold('use'); for (let i = 0; i < 3; i++) { hear.rope(); await p.wait(0.42); }
+    s.tieWindow(true); flicker.on = false; s.blow(0.15); storm('soft'); await p.wait(0.8); hero.hold(null); me.brows = 0; stare(null); n.window = true; save(); await p.wait(0.7);
+    // now it is still enough to hear the drops: on wood, on the bed, beside the desk
+    s.drips.on = true; s.gloom = 0.35; stare(V(DRIPS[0].x, 0, DRIPS[0].z)); await p.wait(1.2); for (const d of DRIPS) { s.look({ x: d.x, y: 0.5, z: d.z, dist: 4 }, 2.2); hero.face(d.x, d.z); stare(V(d.x, 0.1, d.z)); await p.wait(1.7); }
+    s.look({ x: hero.at.x, y: 1.25, z: hero.at.z, dist: 3.2, yaw: 0.6, pitch: 0.05 }, 2); stare(V(DRIPS[0].x, 2.6, DRIPS[0].z)); await p.wait(1.1); await p.talk('night-holes'); stare(null); s.gloom = 0.85;
+  }
+  async function pots() {
+    const hand: { it: PotId | null } = { it: null };
+    await turn(['🪣', 'Catch the rain. Three holes, three pots.'], () => {
+      if (hand.it) { const q = drip(PLACE[hand.it]); return [{ id: 'under', icon: '💧', label: 'Put it under the drops', x: q.x, y: 0.5, z: q.z, next: true }]; }
+      return POTS.filter((q) => !n.pots[q.id]).map((q) => ({ id: q.id, icon: '🪣', label: LABEL[q.id], x: q.x, y: q.id === 'saucepan' ? 1.05 : 0.5, z: q.z, next: true }));
+    }, async (id) => {
+      if (id !== 'under') { hand.it = pot(id as PotId).id; hero.hold('pick'); await p.wait(0.45); s.setWater(hand.it, 0); s.carry(s.pots[hand.it].obj); hear.drop('tin', 0.4); p.refresh(); return false; }
+      const it = hand.it!, d = PLACE[it]; hero.hold('pick'); await p.wait(0.35); s.carry(null); s.setPot(it, d); p.level[d] = 0; hear.drop('tin', 0.8); n.pots[it] = d; hand.it = null; save(); await p.wait(0.9); p.refresh(); return nextJob(n) !== 'pots';
+    });
+  }
+  async function fire() {
+    await p.wait(0.4); s.look({ x: hero.at.x, y: 1.05, z: hero.at.z, dist: 3.4, yaw: 0.5, pitch: 0.34 }, 2); hero.hold('shiver'); hear.cold(); await p.wait(1.6); hear.whine(); void s.dogTo(hero.at.x + 0.6, hero.at.z + 0.3, false, [hero.at.x, hero.at.z]); await p.wait(1.4);
+    await turn(['🔥', 'Make a fire.'], () => [{ id: 'fire', icon: '🔥', label: 'Dry wood, and a match', x: BOX.x + 0.3, y: 0.95, z: BOX.z - 0.2, stand: [BOX.x + 0.95, BOX.z], next: true }], async () => true);
+    const at: [number, number] = [STOVE_DOOR.x + 0.72, STOVE_DOOR.z]; hero.hold('pick'); hear.drop('wood', 0.7); await p.wait(0.6); hear.drop('wood', 0.4); s.look({ x: at[0], y: 0.75, z: at[1], dist: 3.5, yaw: 0.45, pitch: 0.24 }, 1.8); await s.walk(...at, [STOVE_DOOR.x, STOVE_DOOR.z]); hero.hold('kneel'); await p.wait(0.6); s.setStove(true); hear.drag(); await p.wait(0.9);
+    stare(V(STOVE_DOOR.x, 0.3, STOVE_DOOR.z)); hear.match(); await p.wait(0.25); s.flames.power = 0.22; hear.puff(0.5); await p.wait(1.3); n.fire = true; save(); storm('soft'); s.gloom = 0.5; await s.over(3.2, (k) => { s.flames.power = 0.22 + 0.7 * k * k; }); hero.hold('warm'); me.smile = 0.4;
+    void s.dogTo(at[0] + 0.1, at[1] + 0.75, false, [STOVE_DOOR.x, STOVE_DOOR.z]); s.look({ x: at[0] + 0.1, y: 0.62, z: at[1] + 0.2, dist: 3, yaw: 0.5, pitch: 0.16 }, 0.8); await p.wait(3.4); hero.hold(null); me.smile = 0; stare(null); if (!p.over12) void p.hint('🧑‍🦰 In real life, only grown-ups light a fire.');
+  }
+  /** It is the first rest. Nobody speaks. */
+  async function corner() {
+    await turn(['🛏️', 'Bring the mattress to the fire.'], () => [{ id: 'roll', icon: '🛏️', label: 'Roll up the mattress', x: BED.x, y: 0.85, z: BED.z, stand: [BED.x - 0.8, BED.z + 0.2], next: true }], async () => { hero.hold('pick'); await p.wait(0.5); s.rollUp(); hear.drag(); return true; });
+    await turn(['🛏️', 'Bring the mattress to the fire.'], () => [{ id: 'put', icon: '🔥', label: 'Put it down here', x: CORNER[0], y: 0.4, z: CORNER[1], next: true }], async () => true);
+    const at = lay(...CORNER, 0.95, 1.75, s.solidNow())!, paw = bandage(), [x, z] = [at.x, at.z], small = halfLoaf(0.75), big = halfLoaf(1); hero.hold('pick'); await p.wait(0.4); s.carry(null); s.bedAt(at); hear.thud(); hear.drag(); n.bed = [x, z]; save();
+    s.look({ x: x + 0.35, y: 0.5, z, dist: 3.5, yaw: 0.72, pitch: 0.24, tall: { dist: 3.3 } }, 1.4); hero.put(...s.nearFree(x + 1.05, z - 0.1), -Math.PI / 2); void s.dogTo(x + 0.1, z - 0.15, false, [x + 1.2, z - 0.1]); await p.wait(1.5); hero.face(dog.at.x, dog.at.z); hero.hold('kneel'); stare(dog.at.clone().setY(0.25)); await p.wait(1.1); hear.whine(); await p.wait(0.5); hear.paper(); await p.wait(0.7);
+    dog.beast?.wear(paw, [-0.112, 0.15, 0.32]); hear.rope(); await p.wait(1.3); dog.joy(0.7); me.smile = 0.7; await p.wait(1);
+    // the bread that Amira packed, broken in two: the bigger half goes to the dog
+    s.scene.add(big, small); const mid = V((hero.at.x + dog.at.x) / 2, 0.2, hero.at.z); big.position.copy(mid).x += 0.05; small.position.copy(mid).x += 0.2; hear.paper(); await p.wait(0.9); hear.crack(); void s.over(0.6, (k) => { big.position.x = mid.x + 0.05 - k * 0.12; big.position.y = 0.2 - k * 0.02; }); await p.wait(0.7); dog.dogRest('eat'); hear.munch();
+    const seat = hero.at.clone(); hero.put(x + 0.12, z + 0.25, Math.PI / 2 + 0.5); hero.hold('knees'); small.position.set(x + 0.42, 0.62, z + 0.12); stare(big.position); for (let i = 0; i < 3; i++) { await p.wait(1.3); hear.munch(); small.scale.multiplyScalar(0.8); big.scale.multiplyScalar(0.72); } big.removeFromParent(); small.removeFromParent();
+    dog.dogRest('idle'); hero.face(STOVE_DOOR.x, STOVE_DOOR.z); stare(V(STOVE_DOOR.x, 0.4, STOVE_DOOR.z)); hear.puff(0.35); await p.wait(2.6); me.smile = 0; stare(null); hero.hold(null); hero.put(...s.nearFree(seat.x, seat.z), Math.PI);
   }
 
-  /* ---- the mattress ---- */
-  async function takeMattress() { s.hero.hold('pick'); await p.wait(0.5); s.rollUp(); hear.drag(); n.hand = 'mattress'; n.left = null; save(); p.put = { label: '🛏️ Put it down here', go: putMattress }; void p.hint('Where is it dry and warm?'); }
-  async function putMattress() {
-    const at = floorFor(s.hero.at.x, s.hero.at.z); p.put = null; n.hand = null; s.hero.hold(null);
-    if (!at) { s.bedAt(null); hear.thud(); save(); await p.hint('It does not fit here. I put it back on the bed.'); p.hud.mentor.hide(); return; }
-    const bad = bedAt(at.x, at.z, roomAt(at.x, at.z), () => true);
-    if (bad) {                                                     // it lies there now, and the hero feels why it cannot stay
-      s.bedAt(at); hear.thud(); n.left = [at.x, at.z]; save(); if (bad === 'wet') p.ctx.noticed('logic', false); await s.walk(at.x, at.z); s.lieDown(); await p.wait(1.5);
-      if (bad === 'wet') { hear.drop('wood'); p.hud.word('PLOC', p.over(s.hero.at, 1.75), { cold: true }); await p.hint('A drop on my nose! Not here.'); }
-      else { hear.whine(); await p.hint(n.fire ? 'Brrr! Too far from the fire.' : 'Brrr! Cold here. Near the stove is better.'); }
-      s.getUp(); p.hud.mentor.hide(); return;
-    }
-    s.bedAt(at); hear.thud(); n.bed = [at.x, at.z]; colder(); p.ctx.noticed('logic', true); await s.walk(at.x + 0.75, at.z + 0.2, [at.x, at.z]); changed();
-    await s.dogTo(at.x + 0.2, at.z + 0.2, true, [s.hero.at.x, s.hero.at.z]); s.dog.joy(); hear.bark(); p.hud.mentor.hide();
+  /* ---- 8. The howl ---- */
+  async function picture() {
+    const q = SEEN.picture; if (begins === 'sleep') await p.wait(0.8);
+    await turn(null, () => [{ id: 'photo', icon: '🖼️', label: 'Lift the lantern to the picture', ...q, next: true }], async () => true);
+    await s.walk(q.x - 0.62, -3.05, [q.x, q.z]); s.take(true, false); stare(V(q.x, q.y, q.z)); s.look({ x: q.x + 0.02, y: q.y, z: q.z, dist: narrow ? 1.15 : 1.25, yaw: 0.1, pitch: 0.02 }, 1.5); s.gloom = 0.7; await p.wait(2.8); me.smile = 0.6; void p.talk('night-photo'); while (!hud.mentor.talking) await p.wait(0.05); await p.wait(2.6); me.smile = 0; me.brows = -0.4;
+    s.look({ x: q.x + 0.14, y: q.y, z: q.z, dist: narrow ? 1.02 : 0.85, yaw: 0.05, pitch: 0.02 }, 0.6); while (hud.mentor.talking) await p.wait(0.1); await p.wait(1.2); s.take(false, false); stare(null); me.brows = 0;
   }
-
-  /* ---- water and food ---- */
-  async function kettle(back: boolean) { if (!back) { s.hero.hold('pick'); await p.wait(0.4); s.kettleTo('hands'); n.hand = 'kettle'; save(); return; } s.kettleTo('stove'); hear.drop('tin', 1); n.hand = null; save(); if (!n.fire) await p.hint('The stove is cold. First a fire!'); }
-  /** Time goes by, and the water in the cold place is good to drink. */
-  function colder() { if (n.jug) n.jug = 'cool'; }
-  /** Half of the boiled water is for drinking. It gets cold in the draught of the window, and never beside the stove. */
-  async function cool(cold: boolean) {
-    if (!cold) { warm = true; hear.drop('tin', 0.3); s.hero.hold('use'); await p.wait(0.9); s.hero.hold(null); s.jugTo('hands'); p.hud.mentor.hide(); return; }
-    s.jugTo('cold'); hear.drop('tin', 0.3); n.hand = null; n.jug = 'hot'; changed(); for (let i = 0; i < 4; i++) { s.steam.puff(new THREE.Vector3(COLD_AT.x, 0.25, COLD_AT.z), 0.04, 0.3, 0.1); await p.wait(0.25); }
-    p.hud.mentor.hide();
+  async function howl() {
+    const [x, z] = n.bed!, box = V(BOX.x + 0.4, 0.25, BOX.z), low = V(BOX.x + 0.6, 0, BOX.z);
+    await turn(null, () => [{ id: 'lie', icon: '🌙', label: 'Lie down by the fire', x, y: 0.6, z, stand: s.nearFree(x + 0.8, z + 0.2), next: true }], async () => true);
+    const light = s.lamp.toFloor(x + 0.95, z - 0.75); hear.drop('tin', 0.2); s.lieDown(); s.look({ x: x + 0.3, y: 0.35, z, dist: 3.9, yaw: 0.6, pitch: 0.5, tall: { dist: 3.7 } }, 0.9); void s.dogTo(x + 0.15, z + 1.3, false, [x, z]).then(() => dog.dogRest('eat')); s.gloom = 0.85; air.set({ rain: 0.2, wind: 0.12, fire: 0.45 }, 4); void s.over(5, (k) => { s.flames.power = 0.92 - 0.45 * k; }); await p.wait(3.2); s.look({ x: x + 0.3, y: 0.38, z: z - 0.1, dist: 2.9, yaw: 0.72, pitch: 0.36, tall: { x: x - 0.1, z: z + 0.35, dist: 3.6 } }, 0.14);
+    hear.howl(0.5); await p.wait(3.6); s.drips.on = false; s.raining(false); air.set({ fire: 0.3 }, 3); hear.howl(0.2); await p.wait(4); air.set({ fire: 0.12 }, 2); await p.wait(1.4); await p.talk('night-still'); await p.wait(1.6);
+    // it does not come from the hill
+    hear.under(); await p.wait(1.3); dog.dogRest('idle'); dog.face(BOX.x, BOX.z); s.look({ x: x + 0.7, y: 0.4, z: z + 0.25, dist: 3.4, yaw: 0.75, pitch: 0.3, tall: { x: x - 0.05, z: z + 0.5, dist: 3.7 } }, 1.1); await p.wait(3); me.brows = 0.7; s.sitUp(); hear.puff(0.4); s.look({ x: x + 0.35, y: 0.6, z, dist: 3.4, yaw: 0.7, pitch: 0.22, tall: { x: x - 0.05, z: z + 0.4, dist: 3.7 } }, 0.8); await p.wait(5.3); hear.under(); stare(V(x + 0.6, 0, z + 0.3)); await p.wait(3.6);
+    p.goal('👆', 'Count with the hero.'); for (let round = 0; round < 2; round++) { await count(); hear.under(); if (round) stare(low); await p.wait(3.6); } hud.goal(null);
+    await p.talk('night-time'); void s.dogTo(BOX.x + 0.25, BOX.z + 0.95, false, [BOX.x, BOX.z]); s.look({ x: box.x + 0.45, y: 0.4, z: box.z + 0.2, dist: 3.1, yaw: 0.85, pitch: 0.2 }, 0.8); stare(box); await p.wait(2.6); hear.under(0.8); await p.wait(3.8);
+    s.look({ x: x + 0.45, y: 0.5, z: z - 0.1, dist: 2.9, yaw: 0.7, pitch: 0.22 }, 1); const from = light.position.clone(); hero.hold('knees'); hear.drop('tin', 0.15); await s.over(1.1, (k) => { light.position.lerpVectors(from, V(x + 0.52, 0.01, z - 0.15), k * k * (3 - 2 * k)); }); await p.wait(1.6);
+    n.beat = 'asleep'; save(); await hud.dim(true, 3600); stare(null); s.lamp.toBelt(); hero.hold(null); me.brows = 0; s.after = () => {};
   }
-  async function drink() {
-    if (n.jug === 'hot') {
-      s.hero.hold('use'); await p.wait(0.6); hear.hiss(); await p.hint('Ow! Too hot. I wait.'); p.hud.mentor.hide(); s.hero.hold('sit'); await p.hud.dim(true, 600); const clock = h('div.sc-later', '🕐 20 minutes later'); p.hud.el.append(clock); await p.wait(1.5); clock.remove(); colder(); save(); void p.hud.dim(false, 600);
-    }
-    s.look({ x: s.hero.at.x + 0.3, y: 0.8, z: s.hero.at.z, dist: 3.4 }); s.hero.hold('use'); hear.pour(); void s.dogTo(s.hero.at.x + 0.75, s.hero.at.z + 0.2, false, [s.hero.at.x, s.hero.at.z]).then(() => s.dog.dogRest('eat')); await p.wait(2.4); s.hero.hold(null); n.drunk = true; changed();
-    p.hud.mentor.hide(); s.look(null);
+  /** Seven seconds between two howls. A tap counts; without one the hero counts alone, a little slower. */
+  async function count() {
+    let tapped = false; const face = h('div.sc-count', { 'aria-live': 'polite' }), b = h('button.sc-act.now', { type: 'button', 'data-do': 'count', onclick: () => { tapped = true; } }, h('span', '👆'), 'Count'); hud.el.append(face, b); const tap = s.onTap; s.onTap = () => { tapped = true; };
+    for (let i = 1; i <= 7; i++) { tapped = false; const from = p.clock; await p.wait(0.55); while (!tapped && p.clock - from < 1.5) await p.wait(0.03); face.replaceChildren(h('b', String(i))); }
+    await p.wait(0.5); s.onTap = tap; face.remove(); b.remove();
   }
-  /** Eleven years on this shelf: what is still good? */
-  async function shelf() {
-    const at = FURNITURE.shelf; s.look({ x: at.x + 0.2, y: 1.2, z: at.z + 0.3, dist: 3.4, pitch: 0.25 }, 2); s.hero.hold('use');
-    const f: Food = await choose(p, 'What is still good?', FOODS.map((q) => ({ ...q, off: n.bad.includes(q.id) }))); p.ctx.noticed('logic', f === 'lentils');
-    if (f === 'lentils') { sfx.right(); hear.drop('tin', 0.4); n.lentils = true; }
-    else {
-      sfx.hmm(); void s.dogTo(at.x + 1.9, at.z + 2.4, false); hear.whine(); await p.wait(0.6); n.bad.push(f);
-    }
-    p.hud.mentor.hide(); s.hero.hold(null); s.look(null); save();
-  }
-  /** On the bench, at the table where the family always ate. */
-  async function eat() {
-    const b = FURNITURE.bench, back = s.nearFree(b.x + 0.2, b.z + 0.5); await s.walk(...back, [b.x, b.z]); s.serve(true); hear.drop('tin', 0.4); s.hero.put(b.x, b.z - 0.28, Math.PI); s.hero.hold('sit'); s.look({ x: b.x + 0.2, y: 0.85, z: b.z - 0.2, dist: 4.3, yaw: 0.8, pitch: 0.36, tall: { x: b.x - 0.25, y: 0.75 } }, 2);
-    void s.dogTo(FURNITURE.table.x - 1.15, FURNITURE.table.z + 1.1, true, [FURNITURE.table.x - 1.15, FURNITURE.table.z + 0.6]).then(() => s.dog.dogRest('eat')); await p.wait(3); n.eaten = true; changed();
-    p.hud.mentor.hide(); s.serve(false); s.hero.hold(null); s.hero.put(...back, Math.PI); s.look(null);
-  }
-
-  /** Five smiles on the kitchen wall. And then the storm takes a breath, and something keeps time. */
-  async function sleep() {
-    const [x, z] = n.bed!, q = SEEN.picture, w = FURNITURE.woodbox, count = (t: string) => p.hud.word(t, p.over(s.hero.at, 1.1), { big: true, ms: 1300 });
-    s.look({ x: q.x, y: q.y, z: q.z + 0.3, dist: 2.8, pitch: 0.1 }, 1.4); await p.wait(3); s.look(null);
-    await s.walk(...s.nearFree(x + 0.75, z + 0.2), [x, z]); s.lieDown(); s.look({ x: x + 0.3, y: 0.4, z, dist: 4.2, pitch: 0.7 }, 0.9); void s.dogTo(x + 0.75, z + 0.5, false, [x, z]); p.hud.air.set({ rain: 0.5, wind: 0.2, fire: 0.6 }); await p.wait(2.4);
-    p.hud.air.set({ rain: 0.25, fire: 0.4 }); await p.wait(1.2); void s.dogTo(x + 0.8, z - 0.1, true, [w.x, w.z]);
-    for (const t of ['1 ... 2 ... 3', '1 ... 2 ... 3 !']) { hear.howl(); p.hud.word('WHOOOOOO', p.over(new THREE.Vector3(w.x + 0.5, 0, w.z), 1), { big: true, cold: true, ms: 3600 }); await p.wait(4.8); count(t); await p.wait(2); }
-    hear.whine(); s.look({ x: w.x + 0.7, y: 0.45, z: w.z, dist: 3.4 }, 1.4); await p.wait(2.6); n.beat = 'asleep'; save(); await p.hud.dim(true, 2600);
-  }
-  /** The door or the window was shut. With both, it is quiet, and now they can hear the drops. */
-  async function wind() { weather(); changed(); if (calm(n) && !Object.keys(n.pots).length) await itRains(); }
-
-  async function itRains() {
-    for (const d of DRIPS) { s.look({ x: d.x, y: 0.5, z: d.z, dist: 4.4 }, 2.6); await p.wait(1.15); p.hud.word(d.id === 'fast' ? 'plic plic plic' : d.id === 'steady' ? 'PLOC' : 'plic', new THREE.Vector3(d.x, 0.7, d.z), { big: true, cold: true, ms: 1100 }); await p.wait(0.9); }
-    s.look(null, 2); await p.hint('It rains inside! What can catch the drops?'); p.hud.mentor.hide();
-  }
-
-  /* ---- arriving ---- */
-  if (fresh) { p.free(false); await comeIn(p); await arrive(p); stormy = true; weather(); save(); p.needs.classList.add('come'); sfx.right(); }
-  else { s.cut(); void p.hud.dim(false, 900); p.needs.classList.add('come'); }
-  p.free(true);
-  await slept;
 }

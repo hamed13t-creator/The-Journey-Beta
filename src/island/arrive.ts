@@ -1,5 +1,5 @@
 /**
- * The way through the game: the favour, the crossing, the evening on which the boat lands, the first night, and the days on
+ * The way through the game: the night of the stars and the favour, the crossing, the evening on which the boat lands, the first night, and the days on
  * the island. Each part is loaded when it begins, and saved when it is over: the player always goes on where they stopped.
  */
 import { h } from '../game/dom';
@@ -42,7 +42,7 @@ export class Arrival {
 
   private async play(step: Isle['profile']['step']): Promise<void> {
     const { g } = this, open = (p: { hud: { mentor: Mentor; air: Ambience }; end(): void }) => this.on(p);
-    if (step === 'favour') { const { favour, harbour } = await import('../favour'), on = (f: Scene) => { this.scene = f; }; await favour(this.base(), on); await harbour(this.base(), on); this.next('sea'); return; }
+    if (step === 'favour') { const [{ nightOfStars }, { favour, harbour }] = await Promise.all([import('../memory'), import('../favour')]); await nightOfStars(this.days(), open); await favour(this.days(), open); await harbour(this.days(), open); this.next('sea'); return; }
     if (step === 'sea') { const { crossing } = await import('../crossing'); void import('../landing').then((m) => m.warm(), () => { /* asked for again on arrival */ }); await crossing(this.base(), open); const l = this.look(); if (['cap', 'beanie', 'straw'].includes(l.hat)) this.days().wear({ ...l, hat: 'none' }); this.next('shore'); return; }      // whatever was on the head, the great wave took it
     if (step === 'shore') { const { landing } = await import('../landing'); await landing({ ...this.base(), age: g.age() }, open); this.next('house'); return; }
     if (step === 'house') { const { firstNight } = await import('../house'); await firstNight(this.days(), open); this.next('day'); return; }

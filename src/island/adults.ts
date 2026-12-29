@@ -140,7 +140,7 @@ export class Adult {
   /** How long a movement takes (seconds). */
   static long(m: Move) { return CLIPS.get(m)?.d ?? 1; }
   /** Both hands hold something in front of the body, whatever the legs do. */
-  holding = false; private grip = 0; /** The movement that the arms borrow while they hold something. */ grasp: Move = 'push'; private grasped: Move = 'push';
+  holding = false; /** Both arms go up with something bright: 0 = where they are, 1 = as high as they reach. */ lift = 0; private grip = 0; /** The movement that the arms borrow while they hold something. */ grasp: Move = 'push'; private grasped: Move = 'push';
   /** Something on the chest that lies on the round back when the body leans forward. */
   hangs: THREE.Object3D | null = null;
   /** Put the body where it is at time `t` (seconds). */
@@ -150,8 +150,8 @@ export class Adult {
     const at = (m: Move) => { const c = CLIPS.get(m)!, rate = c.v && this.speed ? Math.min(2.2, Math.max(0.5, this.speed / (c.v * this.rest[0][1]))) : 1, next = (this.at[m] ?? 0) + (this.led === m ? 0 : dt * rate), s = (this.at[m] = c.o ? Math.min(c.d, next) : next % c.d), u = (s / c.d) * (c.f - 1), i = Math.min(c.f - 2, Math.floor(u)); return { c, i, r: u - i }; };
     const A = at(this.now), B = k < 1 ? at(this.was) : null, n = this.list.length;
     const read = (s: typeof A, j: number, out: THREE.Quaternion) => { const q = s.c.q, x = (s.i * n + j) * 4, y = x + n * 4; out.set(q[x], q[x + 1], q[x + 2], q[x + 3]); q2.set(q[y], q[y + 1], q[y + 2], q[y + 3]); return out.normalize().slerp(q2.normalize(), s.r); };
-    this.grip = Math.min(1, Math.max(0, this.grip + (this.holding ? dt : -dt) / 0.2)); if (this.grip < 0.02 || this.holding) this.grasped = this.grasp; const held = { c: CLIPS.get(this.grasped)!, i: 0, r: 0 }, ARMS = this.arms;
-    this.list.forEach((b, j) => { read(A, j, this.a); if (B) this.a.slerp(read(B, j, this.b), 1 - soft); if (this.grip && ARMS.has(b)) this.a.slerp(read(held, j, this.b), this.grip); b.quaternion.copy(this.a); });
+    this.grip = Math.min(1, Math.max(0, this.grip + (this.holding ? dt : -dt) / 0.2)); if (this.grip < 0.02 || this.holding) this.grasped = this.grasp; const held = { c: CLIPS.get(this.grasped)!, i: 0, r: 0 }, high = { c: CLIPS.get('lift')!, i: 0, r: 0 }, ARMS = this.arms;
+    this.list.forEach((b, j) => { read(A, j, this.a); if (B) this.a.slerp(read(B, j, this.b), 1 - soft); if (this.grip && ARMS.has(b)) this.a.slerp(read(held, j, this.b), this.grip); if (this.lift && ARMS.has(b)) this.a.slerp(read(high, j, this.b), this.lift); b.quaternion.copy(this.a); });
     const y = this.rest[0], p = (s: typeof A, m: number) => s.c.p[s.i * 3 + m] * (1 - s.r) + s.c.p[s.i * 3 + 3 + m] * s.r;
     this.list[0].position.set(...([0, 1, 2].map((m) => y[m] + (p(A, m) * soft + (B ? p(B, m) * (1 - soft) : 0)) * y[1]) as [number, number, number]));
     this.breathe(dt); this.lively(t, dt); this.regard(t, dt);

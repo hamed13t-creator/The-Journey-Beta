@@ -68,6 +68,7 @@ export class Actor {
     const was = this.load?.o; if (was && was !== o && was.parent === this.obj) this.obj.parent?.attach(was);        // what is put down stays there: it must not go on walking with the hero
     this.load = o && { o, off }; if (this.adult) this.adult.holding = !!o; if (o) { this.obj.add(o); o.rotation.set(0, 0, 0); this.grasp(); }
   }
+  /** What the arms do on their own, also on the way (a lantern up in one hand); null = they swing. */ arms: Move | null = null;
   private grasp() {
     if (!this.load) return; const { o, off } = this.load, b = this.adult?.bone; if (b) { this.obj.updateWorldMatrix(true, true); this.obj.worldToLocal(b.hand_l.getWorldPosition(this.l)).add(this.obj.worldToLocal(b.hand_r.getWorldPosition(this.r))).multiplyScalar(0.5); } else this.l.set(0, 0.9, 0.3);
     o.position.set(this.l.x + off[0], this.l.y + off[1], this.l.z + off[2]);
@@ -94,7 +95,7 @@ export class Actor {
   update(dt: number, time: number) {
     this.now = time; if (this.flat !== this.down) { this.flat += Math.sign(this.down - this.flat) * Math.min(dt / 0.9, Math.abs(this.down - this.flat)); }
     if (this.adult) { const k = this.flat * this.flat * (3 - 2 * this.flat); this.obj.children[0].rotation.x = -k * Math.PI / 2; this.obj.children[0].position.y = k * 0.13; }
-    let speed = this.drive; if (this.adult) this.adult.holding = !!this.load && (!this.held || this.held === 'carry');
+    let speed = this.drive; if (this.adult) { if (this.arms) this.adult.grasp = this.arms; this.adult.holding = (!!this.load || !!this.arms) && (!this.held || this.held === 'carry'); }
     if (this.path.length) {
       const to = this.path[0], dx = to.x - this.at.x, dz = to.z - this.at.z, d = Math.hypot(dx, dz), last = this.path.length === 1;
       this.gone = Math.min(this.pace, this.gone + dt * this.pace * 4);                       // starts softly

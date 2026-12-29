@@ -1,4 +1,4 @@
-"""Records every line of lines.json that has no recording yet, with Qwen3-TTS (Apache 2.0): every voice copies its one designed recording in people/.
+"""Records every line of lines.json that has no recording yet, with Qwen3-TTS (Apache 2.0): every voice copies its designed recording in people/, or the one for the mood of the line.
   python record.py lines.json model-folder public/voices [part/parts]
 The model folder holds `Base` (Qwen3-TTS-12Hz-1.7B-Base) and `wh` (faster-whisper small.en, which listens to every take). Recordings of lines that are not in lines.json any more are deleted."""
 import difflib, json, os, re, subprocess, sys
@@ -11,6 +11,10 @@ from qwen_tts import Qwen3TTSModel
 SAID = {'tamo': ('adam', 'Light on before it is dark. Every evening. Someone out there is always looking for it.'), 'mira': ('amira', 'Good night, dear. Eat enough, and close the window.'),
         'cousin': ('samy', 'I should have come with you. I have calculated it. The chance that something happens to me there is small.'),
         'boy': ('boy', "A storm, a broken boat, and no light. That's a good start."), 'girl': ('girl', "A storm, a broken boat, and no light. That's a good start.")}
+SAID |= {'tamo-quiet': ('adam-quiet', 'I never told anybody. It was easier not to talk about it. The house was so quiet.'), 'tamo-urgent': ('adam-urgent', 'Listen to me. Take the rope, tie it down, and hold on. Do not wait. Do it now.'), 'tamo-warm': ('adam-warm', 'That is it. You see? You have always known how to do this. I am proud of you.'),
+         'mira-quiet': ('amira-quiet', 'I do not want to talk about it tonight. It was a long time ago. We were happy there.'), 'cousin-quiet': ('samy-quiet', 'I know what I heard that night. Nobody believed me. But I did not dream it.'), 'cousin-breath': ('samy-breath', 'Wait! Wait for me. I ran all the way from the house. I almost missed you.'),
+         'little-fear': ('little-fear', 'I want to go home. There is something here. I can hear it. Please stay with me.'), 'little-joy': ('little-joy', 'Look at that! Look, look! It is all over the wall! Do it one more time!')}
+for g in ('boy', 'girl'): SAID |= {g + '-quiet': (g + '-quiet', 'It was so long ago. I had almost forgotten this place. It still smells the same.'), g + '-fear': (g + '-fear', "Is somebody there? I can hear you. Please, say something. Don't be afraid."), g + '-worn': (g + '-worn', 'We made it. We are on land. Look at me. We really made it, my friend.')}
 lines, model, out = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
 part, parts = map(int, sys.argv[4].split('/')) if len(sys.argv) > 4 else (0, 1)
 os.makedirs(out, exist_ok=True); keys = {l['key'] for l in lines}
@@ -23,7 +27,8 @@ def keep(key, a, rate):
     os.replace(path + '.part.mp3', path + '.mp3')
 NUMBERS = {w: str(i) for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split())}
 plain = lambda t: ' '.join(NUMBERS.get(w, w) for w in re.sub(r"[^a-z0-9 ]", '', re.sub(r'[-—…]', ' ', t.lower())).split())
-left = {l['key']: (l['voice'], l['text'].replace('...', '…')) for i, l in enumerate(lines) if i % parts == part and not os.path.exists(f"{out}/{l['key']}.mp3")}; best = {}
+ask = lambda l: f"{l['voice']}-{l['mood']}" if f"{l['voice']}-{l.get('mood')}" in SAID else l['voice']
+left = {l['key']: (ask(l), l['text'].replace('...', '…')) for i, l in enumerate(lines) if i % parts == part and not os.path.exists(f"{out}/{l['key']}.mp3")}; best = {}
 qwen = Qwen3TTSModel.from_pretrained(f'{model}/Base', device_map='cpu', dtype=torch.bfloat16); ears = WhisperModel(f'{model}/wh', device='cpu', compute_type='int8')
 people = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'people')
 prompts = {w: qwen.create_voice_clone_prompt(ref_audio=f'{people}/{SAID[w][0]}.wav', ref_text=SAID[w][1]) for w in {x[0] for x in left.values()}}

@@ -18,13 +18,14 @@ export class Hud {
   readonly el: HTMLElement; readonly stage: Stage; readonly mentor = new Mentor(); readonly air = new Ambience();
   readonly top = h('div.sc-top'); readonly side = h('div.sc-side');
   private pins = new Map<string, { pin: Pin; el: HTMLElement }>(); private layer = h('div.sc-pins'); private act: HTMLButtonElement; private dark = h('div.sc-dark'); private pad: Controls; private near: Pin | null = null; private off: () => void; private stopped = false;
+  private task = h('div.sc-task', { role: 'status', 'aria-live': 'polite' });
   private words: { el: HTMLElement; at: THREE.Vector3; until: number }[] = [];
 
   constructor(host: HTMLElement, private ev: HudEvents, voice: boolean, easy: boolean) {
     this.act = h('button.sc-act', { type: 'button', hidden: true, onclick: () => { if (this.near) { sfx.tap(); this.ev.use(this.near.id); } } }) as HTMLButtonElement;
     const zero = () => { /* the camera of a scene moves by itself */ };
     this.pad = new Controls({ steer: (x, y) => ev.steer(x, y), jump: () => { if (ev.jump) ev.jump(); else if (this.near) ev.use(this.near.id); else ev.key?.(); }, slide: zero, turn: zero, north: zero, zoom: zero, ...ev.eyes, call: zero });
-    this.el = h('div.scene' + (ev.eyes ? '.open-air' : '') + (ev.jump ? '' : '.no-jump'), this.layer, this.top, this.side, this.pad.el, this.act, this.mentor.el, this.dark); host.append(this.el);
+    this.el = h('div.scene' + (ev.eyes ? '.open-air' : '') + (ev.jump ? '' : '.no-jump'), this.layer, this.top, this.side, this.pad.el, this.act, this.task, this.mentor.el, this.dark); host.append(this.el);
     this.mentor.voice = voice; this.mentor.easy = easy; this.stage = new Stage(this.el); this.stage.onFrame = () => this.frame();
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter' && this.near && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.ev.use(this.near.id); } };
     window.addEventListener('keydown', key); this.off = () => window.removeEventListener('keydown', key);
@@ -47,6 +48,9 @@ export class Hud {
     if (this.near && !keep.has(this.near.id)) this.setNear(null);
   }
   setNear(p: Pin | null) { const was = this.near; this.near = p; if (was?.id === p?.id && was?.label === p?.label) return; this.act.hidden = !p; if (p) { this.act.replaceChildren(h('span', p.icon), p.label); this.act.dataset.do = p.id; } }
+  /** What to do now: one picture and one short sentence, and never two at a time (null = nothing). */
+  goal(icon: string, text: string): void; goal(none: null): void;
+  goal(icon: string | null, text = '') { this.task.classList.toggle('on', !!icon); if (icon) this.task.replaceChildren(h('i', icon), h('span', text)); }
   /** Make the signs call for attention (after a quiet moment). */
   call(on: boolean) { this.layer.classList.toggle('call', on); }
   /** A drawn sound word in the picture, as in a comic. */

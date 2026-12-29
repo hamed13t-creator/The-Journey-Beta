@@ -44,8 +44,8 @@ export const FURNITURE = {
   bookcase: { x: 0.025, z: 0.1, w: 0.29, d: 1 },
 } satisfies Record<string, Rect>;
 export type Piece = keyof typeof FURNITURE;
-/** Where the table stands when it holds the window or the door, and where the wood box rolls to: under it lies the way down. */
-export const TABLE_AT_PANE: Rect = { x: -1.15, z: -3.36, w: 1.5, d: 0.85 }, /** ... and the front door. */ TABLE_AT_DOOR: Rect = { x: -3.08, z: 3.42, w: 1.5, d: 0.85 }, BOX_AWAY: Rect = { ...FURNITURE.woodbox, z: 1.72 };
+/** Where the wood box rolls to: under it lies the way down. */
+export const BOX_AWAY: Rect = { ...FURNITURE.woodbox, z: 1.72 };
 /** Where the hero opens the wardrobe to change clothes. */
 export const CLOTHES = { x: FURNITURE.wardrobe.x + 0.2, y: 1.35, z: FURNITURE.wardrobe.z + 0.3, stand: [FURNITURE.wardrobe.x + 0.3, FURNITURE.wardrobe.z + 0.72] as [number, number] };
 /** The carpet in the kitchen (somebody rolled it up). */

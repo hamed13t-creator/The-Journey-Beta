@@ -1,8 +1,6 @@
 /** The things in the old house that can be carried, opened or used: how they look. What they do is in inside.ts. */
 import * as THREE from 'three';
 import { BOX, CYL, M, RB, SPH, TOR, add, bake, grp, part } from '../island/kit';
-import type { Fuel } from './night';
-import type { Light } from './gale';
 import type { PotId } from './leaks';
 import { CARPET, SEEN } from './plan';
 
@@ -46,11 +44,6 @@ export function blanketModel(colour: string, edge: string, over: boolean): THREE
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; return m;
 }
-/** The enamel jug for the water that has to get cold. */
-export function jugModel(): THREE.Group {
-  const g = grp(), m = M('#D9DDD2', { roughness: 0.4 }), blue = M('#3F6F78', { roughness: 0.4 }); add(CYL(0.075, 0.095, 0.2, 18, true), M('#D9DDD2', { roughness: 0.4, side: THREE.DoubleSide }), 0, 0.1, 0, g); add(CYL(0.095, 0.095, 0.01, 18), m, 0, 0.006, 0, g); add(TOR(0.075, 0.006, 6, 20), blue, 0, 0.2, 0, g).rotation.x = Math.PI / 2;
-  const t = add(TOR(0.055, 0.009, 6, 14), blue, -0.105, 0.115, 0, g); t.scale.y = 1.25; add(CYL(0.075, 0.075, 0.004, 18), M('#7FA6B5', { roughness: 0.12 }), 0, 0.165, 0, g); return bake(g) as THREE.Group;
-}
 /** The same mattress, rolled up around its blanket: so one person can carry it. */
 export function rollModel(): THREE.Group {
   const g = grp(), R = 0.2, c = add(CYL(R, R, 0.9, 26), M('#D8CCB2'), 0, 0, 0, g); c.rotation.z = Math.PI / 2; c.castShadow = true;
@@ -58,35 +51,31 @@ export function rollModel(): THREE.Group {
   for (const s of [-1, 1]) { for (const [r, col] of [[0.155, '#A35A44'], [0.115, '#D8CCB2'], [0.07, '#A35A44']] as const) add(CYL(r, r, 0.006 + (0.155 - r) * 0.06, 22), M(col), s * 0.452, 0, 0, g).rotation.z = Math.PI / 2; add(TOR(R + 0.006, 0.012, 6, 26), M('#C9B283'), s * 0.25, 0, 0, g).rotation.y = Math.PI / 2; }
   return bake(g) as THREE.Group;
 }
-export function fuelModel(f: Fuel): THREE.Group {
+export function fuelModel(f: 'grass' | 'sticks' | 'log'): THREE.Group {
   const g = grp();
   if (f === 'grass') for (let i = 0; i < 16; i++) { const s = add(CYL(0.003, 0.005, 0.26, 4), M(i % 2 ? '#C9A95E' : '#B3914B'), Math.sin(i * 2.4) * 0.05, 0.03 + (i % 4) * 0.008, Math.cos(i * 1.7) * 0.05, g); s.rotation.set(Math.PI / 2, 0, i * 0.9); }
   else if (f === 'sticks') for (let i = 0; i < 6; i++) { const s = add(CYL(0.009, 0.012, 0.36, 6), M(i % 2 ? WOOD : DARKWOOD), (i - 2.5) * 0.035, 0.06 + (i % 2) * 0.02, 0, g); s.rotation.set(Math.PI / 2, 0, (i - 2.5) * 0.14); }
-  else { const wet = f === 'wetlog', s = add(CYL(0.055, 0.062, 0.4, 10), M(wet ? '#3C332C' : '#80603F', wet ? { roughness: 0.3 } : undefined), 0, 0.11, 0, g); s.rotation.x = Math.PI / 2; for (const z of [-0.2, 0.2]) add(CYL(0.045, 0.045, 0.008, 10), M(wet ? '#7A6A56' : '#D0AE7D'), 0, 0.11, z, g).rotation.x = Math.PI / 2; }
+  else { const s = add(CYL(0.055, 0.062, 0.4, 10), M('#80603F'), 0, 0.11, 0, g); s.rotation.x = Math.PI / 2; for (const z of [-0.2, 0.2]) add(CYL(0.045, 0.045, 0.008, 10), M('#D0AE7D'), 0, 0.11, z, g).rotation.x = Math.PI / 2; }
   return bake(g) as THREE.Group;
 }
-/** What may hold the door or the window: a little stool, the broom, a coil of rope, a split log. */
-export function holdModel(id: Light): THREE.Group {
+/** A little stool, the broom, a coil of rope. */
+export function holdModel(id: 'stool' | 'broom' | 'rope'): THREE.Group {
   const g = grp();
   if (id === 'stool') { add(CYL(0.17, 0.165, 0.035, 18), M(WOOD), 0, 0.42, 0, g); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, l = add(CYL(0.016, 0.021, 0.43, 8), M(DARKWOOD), Math.sin(a) * 0.125, 0.21, Math.cos(a) * 0.125, g); l.rotation.set(-Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16); } }
   else if (id === 'broom') { add(CYL(0.012, 0.014, 1.3, 8), M(WOOD), 0, 0.72, 0, g); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.015 + (i % 4) * 0.014, s = add(CYL(0.005, 0.009, 0.3, 4), M(i % 2 ? '#C2A05C' : '#A98645'), Math.sin(a) * r, 0.14, Math.cos(a) * r, g); s.rotation.set(-Math.cos(a) * r * 3, 0, Math.sin(a) * r * 3); } add(TOR(0.03, 0.008, 6, 14), M('#7A3A2C'), 0, 0.27, 0, g).rotation.x = Math.PI / 2; }
-  else if (id === 'wood') { const l = add(CYL(0.075, 0.075, 0.5, 5), M('#80603F'), 0, 0.06, 0, g); l.rotation.set(0, 0, Math.PI / 2); l.scale.set(1, 1, 0.8); for (const s of [-1, 1]) add(CYL(0.068, 0.068, 0.006, 5), M('#D0AE7D'), s * 0.251, 0.06, 0, g).rotation.z = Math.PI / 2; }
   else for (let i = 0; i < 4; i++) add(TOR(0.105 + (i % 2) * 0.012, 0.011, 6, 22), M('#C9B283'), 0, 0, (i - 1.5) * 0.018, g);
   return bake(g) as THREE.Group;
 }
-/** Boards nailed over the window (their middle at the foot of the window). */
-export function planksModel(): THREE.Group {
-  const g = grp(); for (let i = 0; i < 4; i++) { const b = add(RB(1.7, 0.2, 0.025, 0.006), M(i % 2 ? WOOD : '#9A7A54'), 0, 0.2 + i * 0.32, 0, g); b.rotation.z = (i % 2 ? 1 : -1) * 0.03; for (const x of [-0.79, 0.79]) add(SPH(0.012, 8, 6), M(IRON), x, 0.2 + i * 0.32, 0.016, g); }
-  return bake(g) as THREE.Group;
+/** The family on the kitchen wall. Adam made the frame, and its right side is much too wide. */
+export function pictureModel(photo: HTMLCanvasElement | null): THREE.Group {
+  const g = grp(SEEN.picture.x, SEEN.picture.y, SEEN.picture.z + 0.02), w = 0.56, h = 0.4, wide = 0.1, tone = M('#4E3B2B');
+  for (const s of [-1, 1]) add(BOX(w + 0.05, 0.035, 0.03), tone, 0, s * h / 2, 0, g); add(BOX(0.035, h, 0.03), tone, -w / 2, 0, 0, g); add(BOX(wide, h, 0.028), tone, w / 2 - wide / 2 + 0.02, 0, 0, g); bake(g);
+  const map = photo && new THREE.CanvasTexture(photo); if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial(map ? { map, roughness: 0.55 } : { color: '#A8A49A' })); pic.geometry.userData.own = true; g.add(pic); return g;
 }
-/** The family on the kitchen wall, in its frame: five of them, if the dog counts. */
-export function pictureModel(): THREE.Group {
-  const g = grp(SEEN.picture.x, SEEN.picture.y, SEEN.picture.z + 0.02), w = 0.5, h = 0.36; add(BOX(w, h, 0.01), M('#D9C49A'), 0, 0, 0, g); add(BOX(w, h * 0.4, 0.012), M('#A58F62'), 0, -h * 0.3, 0, g);
-  for (const [x, y, k, c] of [[-0.14, 0, 1, '#4A5A66'], [-0.04, 0, 0.95, '#8A5A4A'], [0.05, -0.05, 0.65, '#7A6A3A'], [0.12, -0.05, 0.62, '#4E6A52']] as const) { add(BOX(0.06 * k, 0.12 * k, 0.014), M(c), x, y - 0.05, 0, g); add(CYL(0.026 * k, 0.026 * k, 0.014, 12), M('#C79A72'), x, y + 0.04 * k, 0, g).rotation.x = Math.PI / 2; }
-  add(BOX(0.07, 0.04, 0.014), M('#6B4A30'), 0.18, -0.11, 0, g);
-  for (const s of [-1, 1]) { add(BOX(w + 0.06, 0.035, 0.03), M(DARKWOOD), 0, s * h / 2, 0, g); add(BOX(0.035, h, 0.03), M(DARKWOOD), s * w / 2, 0, 0, g); }
-  return bake(g) as THREE.Group;
-}
+/** Amira's bread: a half of the loaf (`k` = how big), and the bandage around a paw. */
+export function halfLoaf(k: number): THREE.Group { const g = grp(), b = add(SPH(0.085, 14, 10), M('#B9793F'), 0, 0.05 * k, 0, g); b.scale.set(k, 0.72 * k, 0.85 * k); const c = add(SPH(0.07, 12, 8), M('#E6CFA0'), 0.045 * k, 0.05 * k, 0, g); c.scale.set(0.62 * k, 0.74 * k, 0.88 * k); return bake(g) as THREE.Group; }
+export function bandage(): THREE.Group { const g = grp(); for (let i = 0; i < 4; i++) { const t = add(TOR(0.024, 0.008, 6, 14), M('#EFEBE0'), 0, (i - 1.5) * 0.011, 0, g); t.rotation.set(Math.PI / 2 + (i % 2 ? 0.12 : -0.1), 0, 0); } return bake(g) as THREE.Group; }
 /** The rope from one knob of the window to the other, with a knot in the middle (0.2 metres wide, looking to +z). */
 export function tieModel(): THREE.Group {
   const g = grp(), m = M('#D6BF8E'); for (const y of [-0.012, 0.012]) add(CYL(0.0075, 0.0075, 0.2, 8), m, 0, y, 0, g).rotation.z = Math.PI / 2;
@@ -96,6 +85,12 @@ export function tieModel(): THREE.Group {
 /** A bowl of hot lentils. */
 export function bowlModel(): THREE.Group { const g = grp(); add(CYL(0.1, 0.055, 0.06, 18), M('#B9CBC4', { roughness: 0.4 }), 0, 0.03, 0, g); add(CYL(0.088, 0.088, 0.006, 18), M('#8A5630', { roughness: 0.5 }), 0, 0.058, 0, g); return bake(g) as THREE.Group; }
 
+/** An oar of the family's boat: the handle is at 0, the blade points to +z. */
+export const OAR = 2.35;
+export function oarModel(): THREE.Group {
+  const g = grp(), s = add(CYL(0.021, 0.024, OAR - 0.5, 9), M('#8E6E49'), 0, 0, (OAR - 0.5) / 2, g); s.rotation.x = Math.PI / 2; const h = add(CYL(0.017, 0.019, 0.16, 8), M('#B3946A'), 0, 0, 0.02, g); h.rotation.x = Math.PI / 2; const c = add(CYL(0.028, 0.028, 0.2, 9), M('#5A3B2A'), 0, 0, 0.78, g); c.rotation.x = Math.PI / 2;
+  add(RB(0.13, 0.018, 0.56, 0.008), M('#9A7950'), 0, 0, OAR - 0.27, g); add(RB(0.136, 0.022, 0.05, 0.004), M('#7A8A8C', { roughness: 0.5 }), 0, 0, OAR - 0.02, g); return bake(g) as THREE.Group;
+}
 export function lanternModel(): THREE.Group {
   const g = grp(); add(CYL(0.05, 0.055, 0.03, 12), M(IRON), 0, 0.015, 0, g); add(CYL(0.02, 0.05, 0.035, 12), M(IRON), 0, 0.16, 0, g); add(TOR(0.04, 0.005, 5, 14), M(IRON), 0, 0.2, 0, g);
   for (let i = 0; i < 4; i++) add(CYL(0.004, 0.004, 0.12, 4), M(IRON), Math.cos(i * 1.57) * 0.045, 0.085, Math.sin(i * 1.57) * 0.045, g);

@@ -20,7 +20,7 @@ export function curious(p: HousePlay): Doable[] {
 }
 export async function seeIt(p: HousePlay, id: string): Promise<void> {
   const s = p.inside, what = id.split(':')[1], tick = (f: Fact) => p.ctx.tell(note(p.ctx.tale(), f)); s.hero.hold('use');
-  if (what === 'picture') { await openPicture(p.hud.el); }
+  if (what === 'picture') { await openPicture(p.hud.el, p.ctx.look); }
   else if (what === 'drawing') { await openDrawing(p.hud.el); }
   else if (what === 'nail') { s.look({ x: NAIL.x, y: 1.9, z: NAIL.z, dist: 3.3, pitch: 0.3, yaw: 0.5 }, 1.8); await p.wait(1.2); }
   else if (what === 'clothes') {
@@ -40,13 +40,12 @@ export async function playMorning(p: HousePlay): Promise<void> {
   /* ---- the rooms in the morning ---- */
   p.begin();
   const n = p.ctx.night, bed = n.bed ? lay(n.bed[0], n.bed[1], 0.95, 1.75, s.solidNow()) : null;
-  s.setHour('morning'); s.holdBy(null); s.wedge(null); s.packHere(); s.closeWindow(true, true); s.rollCarpet(did(p.ctx.tale(), 'chalk') || m.called ? 1 : 0, true); s.bedAt(bed); s.setStove([]); p.words = false;
+  s.setHour('morning'); s.tieWindow(false); s.packHere(); s.closeWindow(true, true); s.rollCarpet(did(p.ctx.tale(), 'chalk') || m.called ? 1 : 0, true); s.bedAt(bed); s.setStove(false);
   for (const [id, d] of Object.entries(n.pots) as [PotId, DripId][]) s.setPot(id, d);
   s.morningWater(n.pots);
   if (bed) { s.hero.put(...s.nearFree(bed.x + 0.8, bed.z + 0.2), Math.PI / 2); s.dog.put(bed.x + 1.2, bed.z + 0.8, Math.PI); }
   p.hud.air.set({ birds: 1, wind: 0.12 });
 
-  p.needs.classList.remove('come'); p.needs.replaceChildren();
   const marble = () => did(p.ctx.tale(), 'marble');
   p.list = () => {
     const out: Doable[] = curious(p).map((d) => ({ ...d, next: d.id === 'see:marble' && m.looked }));

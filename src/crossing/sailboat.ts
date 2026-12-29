@@ -26,8 +26,12 @@ export class Sailboat {
   /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in her left side. A rock makes only the hole (mast = 0). */
   hurt(k: number, side = 1, mast = k) {
     this.mast.rotation.set(mast * 0.35, 0, -side * mast * mast * 1.86); this.mast.position.set(side * mast * 0.12, BREAK - mast * 0.25, 0.8); this.rig.visible = mast < 0.1;
-    if (k > 0) this.wear(['torn'], ['whole', ...(mast ? ['gear', 'moored'] : [])]); else this.wear(['whole'], ['torn']);
+    if (k > 0) this.wear(['torn'], ['whole', ...(mast ? ['gear', 'moored'] : [])]); else this.wear(['whole'], ['torn', ...(mast ? ['gear', 'moored'] : [])]);
   }
+  /** The sail comes down the mast in small steps (0 = all of it is up, 1 = as small as it gets). */
+  reef(k: number) { this.boom.scale.y = 1 - 0.5 * k; this.jib.mesh.scale.y = 1 - 0.55 * k; this.jib.mesh.position.y = 1.06 * 0.55 * k; }
+  /** The mast is gone, and so are the sails. */
+  strike() { this.main.mesh.visible = this.jib.mesh.visible = this.hoops.visible = false; }
   /** With the pole from the workshop as her mast. */
   remast() { this.wood = 'new-'; this.mast.clear(); this.mast.add(...hinge(0, BREAK, 0.8, 'new-mast').children); this.wear(['new-stump'], ['stump']); }
   /** The broken mast is cut loose, and the splinters around the hole are sawn off. */

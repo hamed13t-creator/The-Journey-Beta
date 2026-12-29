@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Body } from '../src/terrain/body';
 import { Ground } from '../src/terrain/ground';
-import { REEFS } from '../src/crossing/course';
+/** The black rocks beside the way to the island, as the ground was made (squares of 30 m). */
+const REEFS = [{ x: 3.7, y: 3.9 }, { x: 6.3, y: 5.4 }, { x: 1.3, y: 6.1 }, { x: 4.7, y: 6.35 }, { x: 6.1, y: 6.4 }];
 import { DRAUGHT } from '../src/thirdday/wind';
 import { unpack, type Plan } from '../src/terrain/load';
 import { path, search, straight, type No } from '../src/terrain/path';

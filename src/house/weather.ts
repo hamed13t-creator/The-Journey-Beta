@@ -11,7 +11,7 @@ export class Drips {
   onDrop: (id: DripId) => void = () => {}; on = true;
   private drops: THREE.InstancedMesh; private rings: THREE.InstancedMesh; private clock: Record<string, number> = {}; private m = new THREE.Matrix4(); private flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); private none = new THREE.Quaternion();
   constructor() {
-    const d = new THREE.SphereGeometry(0.02, 8, 6), r = new THREE.RingGeometry(0.8, 1, 24); d.userData.own = r.userData.own = true;
+    const d = new THREE.SphereGeometry(0.012, 8, 6), r = new THREE.RingGeometry(0.8, 1, 24); d.userData.own = r.userData.own = true;
     this.drops = new THREE.InstancedMesh(d, new THREE.MeshBasicMaterial({ color: '#CFE6F2', toneMapped: false, transparent: true, opacity: 0.9 }), 6); this.rings = new THREE.InstancedMesh(r, new THREE.MeshBasicMaterial({ color: '#CFE6F2', transparent: true, opacity: 0.55, depthWrite: false }), 6);
     for (const m of [this.drops, this.rings]) { m.frustumCulled = false; this.group.add(m); }
     DRIPS.forEach((q, i) => { this.clock[q.id] = i * 0.3; });

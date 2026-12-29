@@ -62,7 +62,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
     this.quiet += dt; if (this.helped < this.helpAfter.length && this.quiet > this.helpAfter[this.helped]) { this.helped++; this.assist(this.helped); }
   }
   private assist(n: number) {
-    const w = this.help(); if (!w) return; this.hud.call(true);
+    const w = this.help(); if (!w || this.hud.mentor.talking) return; this.hud.call(true);
     if (n === 1) { if (this.here.withDog) void this.here.dogTo(w.x, w.z, true).then(() => { if (this.helped) { hear.bark(2); this.hud.word('Woof!', this.over(this.here.dog.at, 0.8)); this.here.dog.joy(); } }); }
     else void this.hint(w.hint);
   }
@@ -73,7 +73,7 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   /** The player may act (true), or something plays (false). */
   free(on: boolean) { this.busy = !on; this.set.theirs = this.here.theirs = on; this.quiet = 0; if (!on) this.here.steer(0, 0); this.hud.play(on); this.refresh(); }
   /** The next part of the story begins with the player's hands off; whatever still ran in the part before gives nothing back. */
-  begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.here.dogFree(); this.free(false); }
+  begin() { this.part++; this.list = () => []; this.act = async () => {}; this.help = () => null; this.put = null; this.hud.goal(null); this.here.dogFree(); this.free(false); }
   /** Do something with the player's hands off, then give the controls back. */
   async run(f: () => Promise<void>) { if (this.busy) return; const part = this.part; this.touched(); this.free(false); try { await f(); } finally { if (!this.closed && part === this.part) { this.hud.mentor.close(); this.here.dogFree(); this.free(true); } } }
   private async use(id: string) {
@@ -87,7 +87,8 @@ export class Play<P extends Place, C extends PlayCtx = PlayCtx> {
   }
 
   /* ---- words ---- */
-  talk(id: Talk) { return this.hud.mentor.talk(id); }
+  talk(id: Talk, on?: (line: number) => void | Promise<void>) { return this.hud.mentor.talk(id, on); }
+  goal(icon: string, text: string) { this.hud.goal(icon, text); }
   hint(text: string) { return this.hud.mentor.note(text); }
   /** The player tapped a sign to hear what it is. While something plays, its own words matter more: a question must not vanish. */
   tell(text: string) { if (!this.busy) { this.touched(); void this.hint(text); } }

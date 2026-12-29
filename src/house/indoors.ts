@@ -14,7 +14,7 @@ export const RADIO: Doable = { id: 'radio', icon: '📻', label: 'Call home', x:
 export interface House { hour: 'night' | 'morning'; dry: boolean; open: boolean; rain?: number }
 export async function indoors(ctx: HouseCtx, onOpen: (p: HousePlay) => void, o: House) {
   await Promise.all([loadVillage(), loadClutter(), loadPeople(), loadBeasts()]); const p = new HousePlay(ctx), s = p.inside, bed = ctx.night.bed ?? ([-3.1, 1.9] as [number, number]), night = o.hour === 'night', rain = o.rain ?? 0; onOpen(p); await p.hud.dim(true, 0);
-  s.setHour(o.hour); s.mended(o.dry); if (rain && !night) s.weather(true, !o.dry); s.drips.on = rain > 0 && !o.dry; s.rollCarpet(1, true); s.closeWindow(true, true); if (o.open) await s.rollBox(true, true); const at = o.dry ? null : lay(bed[0], bed[1], 0.95, 1.75, s.solidNow()); s.bedAt(at); s.flames.power = night ? 0.8 : 0; p.words = s.drips.on;
+  s.setHour(o.hour); s.mended(o.dry); if (rain && !night) s.weather(true, !o.dry); s.drips.on = rain > 0 && !o.dry; s.rollCarpet(1, true); s.closeWindow(true, true); if (o.open) await s.rollBox(true, true); const at = o.dry ? null : lay(bed[0], bed[1], 0.95, 1.75, s.solidNow()); s.bedAt(at); s.flames.power = night ? 0.8 : 0;
   p.hud.air.set(night ? { fire: 0.7, rain, sea: 0.2, wind: 0.1 } : { birds: rain ? 0 : 0.8, wind: 0.12, rain }); s.look(null); s.cut();
   return { p, s, bed: (at ? [at.x, at.z] : [FURNITURE.bedA.x, FURNITURE.bedA.z]) as [number, number] };
 }

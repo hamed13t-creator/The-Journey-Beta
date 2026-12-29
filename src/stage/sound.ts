@@ -99,6 +99,8 @@ export const hear = {
   cold: () => void recorded('cold', 0.4),
   /** A big wave comes over the side; cloth that beats in the wind. */
   wave: (vol = 1) => { recorded('wave', 1.3 * vol, 0.2); burst(0, 1.6, 140, 0.16 * vol, 0.5); burst(0.5, 1.3, 900, 0.07 * vol, 0.5); },
+  /** It comes, and one only hears it yet. */
+  swell: () => { burst(0, 4.5, 105, 0.15, 0.6); burst(1.5, 3.5, 210, 0.05, 0.6); },
   sail: (vol = 1) => { if (!recorded('sail', 0.6 * vol, 0.2)) burst(0, 0.5, 600, 0.03 * vol); },
   /** Far away and alone. */
   gull: (vol = 1) => { const f = some(1050, 1250), n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) setTimeout(() => bend([[0, f], [0.08, f * 1.45], [0.34, f * 0.82]], 'triangle', 0.012 * vol * (1 - i * 0.15), 3200, 0.05), i * some(330, 460)); },

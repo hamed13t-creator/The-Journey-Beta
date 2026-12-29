@@ -12,7 +12,7 @@ const closed = (day) => [at(day), async (T, n) => { const t = Date.now(); await 
 const RUNS = {
   /** The network goes away before the next part was loaded. */
   lost: [seed(10, 'favour'), async (T, n) => {
-    await T.until('[data-act=try-again]', 30000); ok(true, `${n}: a part that does not arrive says so`); await T.p.unroute('**/favour-*.js'); await T.reload(); await T.until('.comic .comic-box.on', 30000); ok(true, `${n}: and the next time it is there`);
+    await T.until('[data-act=try-again]', 30000); ok(true, `${n}: a part that does not arrive says so`); await T.p.unroute('**/favour-*.js'); await T.reload(); await T.until('.scene .stage3d', 30000); ok(true, `${n}: and the next time it is there`);
   }, async (p) => { await p.route('**/favour-*.js', (r) => r.abort()); }],
   /** Start again needs two taps, and then nothing is left. */
   reset: [at(9), async (T, n) => {
