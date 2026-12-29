@@ -4,7 +4,7 @@ import { Play } from '../stage/play';
 import { Gauge } from '../stage/hands';
 import { hear } from '../stage/sound';
 import { climb, toStairs } from '../repairs/tower/climb';
-import { FLOORS, STAIR, STEPS, at, spot } from '../repairs/tower/plan';
+import { BOOK, FLOORS, STAIR, STEPS, spot } from '../repairs/tower/plan';
 import { openShaft, type Shaft } from '../repairs/tower/shaft';
 import { howlingDoor } from '../repairs/tower/roofplay';
 import { hole, stairs } from '../repairs/tower/stairs';
@@ -18,9 +18,9 @@ export async function newStairs(ctx: PlayCtx, onOpen: Open): Promise<void> {
   const { s, p } = await inside(ctx, onOpen), { mentor } = p.hud; s.shelve(); s.dirt.fill(0.3); await stairs(p, new Gauge(p), true);
 
   /* ---- on the landing: somebody left a book ---- */
-  const [tx, tz] = at('trunk'), Y = FLOORS[1], [ux, uz] = spot(STAIR.from, STAIR.r); s.look(null); let go: () => void = () => {}; const step = () => new Promise<void>((r) => { go = r; }); let wait = step();
-  p.list = () => [{ id: 'book', icon: '📖', label: 'Look at the book', x: tx + 0.1, y: Y + 1.1, z: tz, stand: [tx - 0.62, tz + 0.12], next: true }];
-  p.help = () => ({ x: tx - 0.6, z: tz, think: p.by('A book lies there!', 'On the old trunk there lies something that nobody forgot by accident.'), radio: 'Look around you, dear. We never tidied up in there.' });
+  const { x: tx, z: tz } = BOOK, foot = spot(STAIR.from - 14, 1.5), Y = FLOORS[1], [ux, uz] = spot(STAIR.from, STAIR.r); s.look(null); let go: () => void = () => {}; const step = () => new Promise<void>((r) => { go = r; }); let wait = step();
+  p.list = () => [{ id: 'book', icon: '📖', label: 'Look at the book', x: tx, y: Y + 1.15, z: tz, stand: foot, next: true }];
+  p.help = () => ({ x: foot[0], z: foot[1], think: p.by('A book lies there!', 'On the third step there lies something that nobody forgot by accident.'), radio: 'Look around you, dear. We never tidied up in there.' });
   p.act = async () => {
     s.look({ x: tx - 0.2, y: Y + 1, z: tz + 0.1, dist: 3.8, yaw: -0.35, pitch: 0.2, low: 0.35, tall: { dist: 3.2 } }, 1.7); s.hero.hold('use'); await p.wait(0.8); s.book.visible = false; await openBook(p.hud.el, mentor); s.hero.hold(null); hear.star(2);
     await p.say('hero', p.by('A notebook, and a map of the island!', 'This one is not on the list. A notebook from both of them, and in the back a map of the whole island.')); mentor.hide(); s.look(null); go();

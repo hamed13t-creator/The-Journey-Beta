@@ -20,6 +20,8 @@ export const turnOf = (storey: number) => (storey ? (TOP - STAIR.from + 360) / S
 export function onStairs(u: number, storey: number): { x: number; y: number; z: number; heading: number } {
   const deg = STAIR.from + u * turnOf(storey), [x, z] = spot(deg, STAIR.r); return { x, y: FLOORS[storey] + (u * RISE) / 100, z, heading: (deg + 90) * RAD };
 }
+/** The notebook lies on the third step of the upper stairs. */
+export const BOOK = onStairs(3, 1);
 /** The floors above have a hole where the stairs come up. */
 export const HOLE = { from: 168, to: TOP - STAIR.turn / 2, in: 1.36, out: R };
 export const inHole = (x: number, z: number) => { const r = Math.hypot(x, z), d = degOf(x, z); return r > HOLE.in && r < HOLE.out + 0.1 && d > HOLE.from && d < HOLE.to; };
@@ -32,8 +34,10 @@ export const GATE = { half: 0.5, high: 2.02, out: 2.55 };
 /** Is somebody out on the roof? */
 export const outside = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) > 2.42;
 /** Where things stand: angle and way out. */
-export const AT = { boards: [322, 1.25], panel: [68, 3.62], trunk: [92, 1.62], bucket: [326, 1.62], gate: [270, 1.5], battery: [100, 1.66], glass: [45, 1.55], rail: [0, 2.62], dog: [22, 2.6], south: [350, 1.5] } as const satisfies Record<string, readonly [number, number]>;
+export const AT = { boards: [322, 1.25], wheel: [68, 3.62], bucket: [326, 1.62], gate: [270, 1.5], battery: [100, 1.66], glass: [45, 1.55], rail: [0, 2.62], dog: [22, 2.6], south: [350, 1.5] } as const satisfies Record<string, readonly [number, number]>;
 export const at = (k: keyof typeof AT): [number, number] => spot(AT[k][0], AT[k][1]);
+/** Where the wind wheel looks: out over the eastern railing. */
+export const WINDWARD = Math.PI / 2;
 /** The step on which the hero stands to work on the gap. */
 export const LAST = onStairs(GOOD, 0);
 
@@ -56,6 +60,6 @@ const ROOF: Rect[] = [[-2.36, -1.5, 0.3, 2.1], [-2.36, 1.5, 0.3, 2.1], [2.36, 0,
 /** What nobody can walk through on each floor; `gate` = the door to the roof can be used. */
 export function solids(floor: number, done: { boards: boolean; gate?: boolean }): Rect[] {
   if (floor === 0) return [...ring(R + 0.12, 108, 252, 0.3), ...ring(STAIR.r, STAIR.from + 12, 190, 0.5), ...HOUSE, ...(done.boards ? [] : [thing('boards', 0.5)])];
-  if (floor === 1) return [...ring(R + 0.12, done.gate ? 290 : 270, done.gate ? 610 : 630, 0.3), ...ROOF, ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), ...ring(STAIR.r, STAIR.from + 14, HOLE.from, 0.5), thing('trunk', 0.6), thing('bucket', 0.3)];
+  if (floor === 1) return [...ring(R + 0.12, done.gate ? 290 : 270, done.gate ? 610 : 630, 0.3), ...ROOF, ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), ...ring(STAIR.r, STAIR.from + 14, HOLE.from, 0.5), thing('bucket', 0.3)];
   return [...ring(R - 0.1, DOOR + 6, 354 - DOOR, 0.22), ...edge(GALLERY + 0.05), ...ring((HOLE.in + R) / 2, HOLE.from + 6, HOLE.to - 6, 0.62), { x: 0, z: 0, w: 0.95, d: 0.95 }, thing('battery', 0.62)];
 }

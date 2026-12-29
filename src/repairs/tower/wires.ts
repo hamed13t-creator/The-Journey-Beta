@@ -39,7 +39,7 @@ export class Board {
   }
 }
 
-/** The battery and the nights without sun, one after the other. */
+/** The battery and the nights without wind, one after the other. */
 export class Nights {
   readonly el = h('div.tw-nights', { role: 'img', 'aria-label': 'What is left in the battery' }); constructor(host: HTMLElement) { host.append(this.el); }
   set(left: number, nights: number, on: boolean) {

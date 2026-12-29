@@ -8,7 +8,7 @@ import { viewOf } from '../../terrain/vista';
 import { hear } from '../../stage/sound';
 import type { Place } from '../../stage/place';
 import { BOARD, BROKEN, GOING, KERF, RISE, STEEP, STEP, TOOLS, fits, rest, rolled, rolls, stepsFrom, type ToolId } from './rules';
-import { BENCH, GOGGLES, LIES, SLOT, Shed, WINDOW, WORK } from './shed';
+import { BENCH, GOGGLES, LIES, SLOT, SPARE, Shed, WINDOW, WORK } from './shed';
 import { Tape } from './tape';
 
 export async function playWorkshop(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<boolean> {
@@ -33,6 +33,7 @@ export async function playWorkshop(ctx: PlayCtx, onOpen: (p: Play<Place>) => voi
   };
   p.help = () => { const q = held ? { x: SLOT[held][0], z: -1.5 } : (() => { const id = [...lost][0] ?? 'saw'; return { x: LIES[id].stand?.[0] ?? LIES[id].x, z: LIES[id].stand?.[1] ?? LIES[id].z }; })(); return { ...q, think: held ? 'Where is its shape on the wall?' : p.by('Tools lie on the floor!', 'Something still lies around here, half under the bench.'), radio: held ? 'Look at the shape, not at the nail.' : 'I always put them back, Captain. That was not me.' }; };
   p.free(true); await order; p.begin(); s.dog.joy(); hear.bark(); s.look(WALL, 1.4); await p.wait(1.0);
+  s.look({ x: SPARE.x - 0.3, y: 1.1, z: -2, dist: 2.7, yaw: -0.25, pitch: 0.12, low: 0.1 }, 1.7); await p.wait(0.9); await p.say('hero', p.by('And a new wheel! What is it for?', 'And under the shelf hangs a wheel, brand new, with a rope beside it. No shape around them, so they do not belong here. For what, I wonder.')); mentor.hide();
 
   /* ---- rust ---- */
   await s.walk(SLOT.saw[0], -1.55, [SLOT.saw[0], -2.4]); s.hero.hold('use'); await p.wait(0.4); s.take('saw'); await s.walk(WORK.x, WORK.z, [WORK.x, 2]); s.look(TABLE, 1.7); await p.say('hero', p.by('The saw is brown and rough. I rub it clean!', 'With this rust it bites nothing. Sand and a drop of oil, and patience.')); mentor.hide(); s.hero.hold('fix'); let k = 0, tick = 0;

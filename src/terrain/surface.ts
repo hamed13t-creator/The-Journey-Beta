@@ -1,26 +1,40 @@
 /** The ground as a picture: pieces that are fine near the camera and coarse far away, painted from above, with rock where it is steep. */
 import * as THREE from 'three';
+import { earth } from '../island/earth';
+import { look } from '../island/kit';
 import type { Ground } from './ground';
 
-const Q = 80, FINE = 46, MID = 135;
+const Q = 120, FINE = 46, MID = 135;
 export const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float n21(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
-export function groundMaterial(map: THREE.Texture | null = null): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ map });
+/** What covers the island: three pictures side by side (dry, forest, soil | gravel, sand, wet | moss, loose stones). */
+const COVER = `vec3 cover(vec2 u, float k){ return texture2D(tCover, vec2((clamp(u.x, 0.0008, 0.9992) + k) / 3.0, u.y)).rgb; }`;
+/** Ground with a painted map and its covers, or (without them) bare rock whose points have colours. The paint says the colour; the tiles give it grain, small light and shade, and tell which surface wins where two of them meet. */
+export function groundMaterial(map: THREE.Texture | null = null, covers: THREE.Texture | null = null): THREE.MeshPhongMaterial {
+  const m = new THREE.MeshPhongMaterial({ map, specular: '#5B666E', shininess: 48 }), fine = !look.light;
   m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { tTiles: earth.tiles, tRelief: earth.relief, tCover: { value: covers } });
     s.vertexShader = 'varying vec3 vW; varying vec3 vWN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normal;');
-    s.fragmentShader = `varying vec3 vW; varying vec3 vWN;\n${NOISE}\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-{ float far = distance(vW, cameraPosition), near = 1.0 - smoothstep(12.0, 60.0, far), mid = 1.0 - smoothstep(60.0, 260.0, far), wide = 1.0 - smoothstep(180.0, 480.0, far); vec3 N = normalize(vWN); float steep = smoothstep(0.80, 0.66, N.y);
-  float a = n21(vW.xz * 1.7), b = n21(vW.xz * 6.3 + 9.0), c = n21(vW.xz * 21.0);
-  float soft = 1.0 + mid * (a - 0.5) * 0.16 + near * ((b - 0.5) * 0.18 + (c - 0.5) * 0.16);
-  // rock: layers that lie a little tilted, with cracks
-  vec2 side = abs(N.x) > abs(N.z) ? vW.zy : vW.xy; float warp = n21(side * 0.35) * 1.6, lay = n21(vec2(side.x * 0.22 + 3.0, side.y * 1.5 + side.x * 0.22 + warp)), fine = n21(vec2(side.x * 0.9, side.y * 5.0 + side.x * 0.8 + warp * 3.0)), blocks = n21(side * vec2(2.3, 1.7) + warp);
-  float edge = smoothstep(0.10, 0.0, abs(lay - 0.42)) * 0.15 * blocks;
-  float hard = 1.04 + wide * (n21(vec2(side.x * 0.05 + 7.0, side.y * 0.42 + side.x * 0.06 + warp * 0.5)) - 0.5) * 0.34 + mid * ((lay - 0.5) * 0.42 - edge + (blocks - 0.5) * 0.16) + near * ((fine - 0.5) * 0.30 + (n21(side * 14.0) - 0.5) * 0.18);
-  diffuseColor.rgb *= mix(soft, hard, steep); }`);
+    s.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray tTiles, tRelief; uniform sampler2D tCover; varying vec3 vW; varying vec3 vWN; vec3 lean = vec3(0.0); float wet = 0.0;\n${NOISE}\n${covers ? COVER : ''}
+const float METRES[8] = float[8](2.0, 2.0, 2.0, 2.2, 2.4, 3.0, 8.0, 3.4);
+/** Grain (rgb) and height (a) of a surface here; adds to the lean of the ground. */
+vec4 layer(int k, vec3 N, float part, float close){
+  float s = 1.0 / METRES[k], z = float(k); if (k < 6) { vec2 u = vW.xz * s; vec3 t = texture(tTiles, vec3(u, z)).rgb; ${fine ? 'vec3 r = texture(tRelief, vec3(u, z)).rgb; vec2 q = r.rg * 2.0 - 1.0; lean += vec3(q.x, 0.0, -q.y) * part * close; return vec4(t * t / 0.42, r.b);' : 'return vec4(t * t / 0.42, 0.5);'} }
+  float a = smoothstep(0.35, 0.65, abs(N.x) / (abs(N.x) + abs(N.z) + 0.001)); vec2 u = vec2(vW.z, -vW.y) * s, v = vec2(vW.x, -vW.y) * s; vec3 t = texture(tTiles, vec3(u, z)).rgb * a + texture(tTiles, vec3(v, z)).rgb * (1.0 - a);
+  ${fine ? 'vec3 r = texture(tRelief, vec3(u, z)).rgb, w = texture(tRelief, vec3(v, z)).rgb; vec2 q = r.rg * 2.0 - 1.0, p = w.rg * 2.0 - 1.0; lean += (vec3(0.0, q.y, q.x) * a + vec3(p.x, p.y, 0.0) * (1.0 - a)) * part * (0.35 + 0.65 * close) * 1.2; return vec4(t * t / 0.42, mix(w.b, r.b, a));' : 'return vec4(t * t / 0.42, 0.5);'} }
+` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ float far = distance(vW, cameraPosition), close = 1.0 - smoothstep(30.0, 110.0, far), mid = 1.0 - smoothstep(60.0, 260.0, far), wide = 1.0 - smoothstep(180.0, 480.0, far); vec3 N = normalize(vWN); float steep = ${covers ? 'smoothstep(0.84, 0.70, N.y)' : '1.0'};
+  float w[8]; ${covers ? 'vec3 a = cover(vMapUv, 0.0), b = cover(vMapUv, 1.0), c = cover(vMapUv, 2.0); w[0] = 0.30; w[1] = a.r; w[2] = a.g * 1.05; w[3] = a.b; w[4] = max(b.r, c.g * 0.9) * 1.15; w[5] = b.g; w[6] = steep * 1.6 * (1.0 - c.r * 0.5); w[7] = steep * c.r * 1.7; wet = b.b; diffuseColor.rgb *= 1.0 + a.g * 0.9;' : 'w[0] = w[1] = w[2] = w[3] = w[4] = w[5] = w[7] = 0.0; w[6] = 1.0;'}
+  int i = 0, j = 1; if (w[1] > w[0]) { i = 1; j = 0; } for (int k = 2; k < 8; k++) { if (w[k] > w[i]) { j = i; i = k; } else if (w[k] > w[j]) j = k; }
+  float k = 0.0; vec3 keep = lean; vec4 A = layer(i, N, 1.0, close), B = A; vec3 la = lean; if (w[i] - w[j] < 0.5 && w[j] > 0.02) { lean = keep; B = layer(j, N, 1.0, close); k = clamp(0.5 - (w[i] - w[j]) * 2.2 - (A.a - B.a) * 1.1, 0.0, 1.0) * 1.0; lean = mix(la, lean, k); }
+  vec3 grain = mix(A.rgb, B.rgb, k); grain = mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35); diffuseColor.rgb *= mix(vec3(1.0), grain, mix(0.8, 0.52, steep));
+  float soft = 1.0 + mid * (n21(vW.xz * 0.9) - 0.5) * 0.16;
+  // rock from far away: beds that dip a little, and dark streaks where the rain runs down
+  vec2 side = abs(N.x) > abs(N.z) ? vW.zy : vW.xy; float bed = vW.y + vW.x * 0.10 + vW.z * 0.05 + n21(side * 0.05) * 5.0, hard = 1.0 + wide * ((n21(vec2(bed * 0.42, side.x * 0.012)) - 0.5) * 0.50 + (n21(vec2(bed * 1.3, side.x * 0.03 + 5.0)) - 0.5) * 0.26) - wide * smoothstep(0.52, 0.85, n21(vec2(side.x * 0.55, side.y * 0.035))) * 0.22;
+  diffuseColor.rgb *= mix(soft, hard, steep); }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(lean * 0.85, 0.0)).xyz);').replace('#include <specularmap_fragment>', 'float specularStrength = 0.03 + wet;');
   };
-  return m;
+  m.customProgramCacheKey = () => `ground${covers ? 1 : 0}${fine ? 1 : 0}`; return m;
 }
 
 export class Surface {

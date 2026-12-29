@@ -1,4 +1,4 @@
-/** The well, played: how deep is it, a rope that is long enough, a bucket that arms can lift, and water that is clear but not yet safe. */
+/** The well, played in two parts: how deep is it, and what is broken; then, with a new wheel and a new rope, a rope that is long enough, a bucket that arms can lift, and water that is clear but not yet safe. */
 import * as THREE from 'three';
 import { dial } from '../../island/act';
 import { sfx } from '../../island/sfx';
@@ -6,16 +6,16 @@ import { Gauge, choose, holdUntil } from '../../stage/hands';
 import { Play, type PlayCtx } from '../../stage/play';
 import { hear } from '../../stage/sound';
 import type { Place } from '../../stage/place';
-import { BUCKETS, DAY, DEEP, DIP, NOTED, OVER, ROPE_MAX, bucketsFor, fallen, gap, litresFor, reaches, splashAfter, waterAt, weight, ARMS, type BucketId } from './rules';
-import { PULL, WELL, WHEEL, WellYard } from './yard';
+import { BUCKETS, DAY, DEEP, DIP, NOTED, OVER, ROPE_MAX, WELL, WHEEL, bucketsFor, fallen, gap, litresFor, reaches, splashAfter, waterAt, weight, ARMS, type BucketId } from './rules';
+import { PULL, openYard } from './yard';
 
+const DOWN = { x: WELL.x, y: WELL.rim - 0.2, z: WELL.z, dist: 2, yaw: 0.25, pitch: 1.05 }, SIDE = { x: 0.25, y: 1.25, z: -0.2, dist: 5.6, yaw: 0.62, pitch: 0.17 }, DEEP_IN = { x: WELL.x - 0.1, y: WELL.rim - DEEP, z: WELL.z, dist: 4.3, yaw: 0.4, pitch: 1.47, tall: { dist: 3 } };
+const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rim = at(WELL.x, 1.2, WELL.z);
 const m = (n: number) => `${Math.round(n * 10) / 10} m`;
 
-export async function playWell(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<boolean> {
-  const s = new WellYard(ctx.look), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
-  const DOWN = { x: WELL.x, y: WELL.rim - 0.2, z: WELL.z, dist: 2.5, yaw: 0.25, pitch: 1.2 }, SIDE = { x: 0.25, y: 1.15, z: -0.2, dist: 5.4, yaw: 0.62, pitch: 0.2 }, DEEP_IN = { x: WELL.x - 0.1, y: WELL.rim - DEEP, z: WELL.z, dist: 4.3, yaw: 0.4, pitch: 1.47, tall: { dist: 3 } };
-  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rim = at(WELL.x, 1.2, WELL.z);
-  let rope = 0, bucket = 0, tried = 0;
+/** The first look at it: the water is there, the rope and the wheel are not any more. */
+export async function lookAtWell(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<void> {
+  const s = await openYard(ctx.look), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p);
 
   /* ---- what is left of it ---- */
   p.hud.air.set({ birds: 0.8, wind: 0.2 }); await p.hud.dim(true, 0); void p.hud.dim(false, 900); await p.wait(1); void s.dogTo(-1.0, 0.35, true, [WELL.x, WELL.z]); await p.wait(1.1); hear.bark(); p.hud.word('Woof!', p.over(s.dog.at, 0.8)); await p.wait(0.7); hear.bark(); p.hud.word('woof...', rim.clone(), { cold: true }); await p.wait(0.6);
@@ -28,15 +28,23 @@ export async function playWell(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): 
   p.act = async (id) => { looked.add(id); if (id === 'rope') await old(); else await stone(); if (looked.size === 2) ready(); };
   p.help = () => ({ x: PULL.x, z: PULL.z, think: 'How deep is it? I cannot see the water.', radio: 'Let a stone fall and listen, dear. That is how I did it.' });
   p.free(true); await all; p.begin();
+  s.look(SIDE, 1.4); s.hero.face(-3, 0.6); await p.wait(0.6); await p.say('hero', p.by('Wait! I saw a new wheel in Grandpa\'s workshop. And a rope!', 'No wheel, no water. ... Wait. If I remember right, I saw a brand new one in Grandpa\'s workshop. And a rope hung beside it.'), ['To the workshop ▸']); mentor.hide(); s.dog.joy(1); hear.bark(); await p.hud.dim(true, 700); p.end();
 
   async function old() {
-    s.look(SIDE, 1.8); s.hero.hold('use'); await p.wait(0.6); hear.creak(0.8); await p.wait(0.4); hear.rope(); p.hud.word('KRRRK', at(0, 1.8, WELL.z), { big: true }); const y0 = s.oldRope.position.y; await s.over(0.75, (k) => { s.oldRope.position.y = y0 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; s.rustyWheel.position.y = y0 + 0.15 - 9.81 / 2 * (k * 0.75) ** 2 * 1.6; }); s.oldRope.visible = s.rustyWheel.visible = false; await p.wait(0.35); s.splash(1.6); hear.splash(); p.hud.word('SPLOSH', rim.clone(), { cold: true }); s.hero.hold(null);
-    await p.say('hero', p.by('Rope and wheel are broken. I need new ones!', 'Rotten rope, rusty wheel. Both gone. Good that this happened before I hung a full bucket on them.')); mentor.hide(); s.look(null);
+    s.look(SIDE, 1.8); s.hero.hold('use'); await p.wait(0.6); hear.creak(0.8); await p.wait(0.4); hear.rope(); p.hud.word('KRRRK', at(0, 1.8, WELL.z), { big: true }); await s.over(1.15, (k) => { s.old.position.y = WHEEL - 9.81 / 2 * (k * 1.15) ** 2; s.old.rotation.z = k * 2.5; }); s.old.visible = false; s.splash(1.6); hear.splash(); p.hud.word('SPLOSH', rim.clone(), { cold: true }); s.hero.hold(null);
+    await p.say('hero', p.by('Rope and wheel are broken!', 'Rotten rope, rusty wheel. Both gone. Good that this happened before I hung a full bucket on them.')); mentor.hide(); s.look(null);
   }
   async function stone() {
     s.hero.hold('pick'); await p.wait(0.5); s.look(DOWN, 1.9); s.inShaft = true; await p.wait(1.0); s.hero.hold('use'); s.drop(); const wait = splashAfter(DEEP); void (async () => { for (let i = 0; i <= 11; i++) { sign.set(`${(i / 10).toFixed(1)} s`); await p.wait(wait / 11); } })(); await p.wait(wait); hear.splash(); hear.bubble(); p.hud.word('PLOP!', at(WELL.x, 0.1, WELL.z), { big: true, cold: true, ms: 1300 }); await p.wait(1.2); s.hero.hold(null);
     await p.say('hero', p.by('Plop! It took a whole second. That is deep!', `A little more than one second. In the first second a stone falls ${Math.round(fallen(1))} metres. So the water is about ${DEEP} metres down now, not ${NOTED}. I will write that into the notebook.`)); mentor.hide(); sign.set(null); s.inShaft = false; s.look(null);
   }
+
+}
+
+/** The hero is back with the new wheel and the rope, and brings the water up. */
+export async function playWell(ctx: PlayCtx, onOpen: (p: Play<Place>) => void): Promise<boolean> {
+  const s = await openYard(ctx.look, true), p = new Play(ctx, s, 'sand'), { mentor } = p.hud, sign = new Gauge(p), dog = ctx.dog; onOpen(p); let rope = 0, bucket = 0, tried = 0;
+  p.hud.air.set({ birds: 0.8, wind: 0.2 }); await p.hud.dim(true, 0); void p.hud.dim(false, 900); await p.wait(0.8);
 
   /* ---- a new wheel, and a rope ---- */
   await s.walk(PULL.x, PULL.z, [WELL.x, WELL.z]); s.look(SIDE, 1.8); s.hero.hold('fix'); hear.creak(0.5); await p.wait(0.9); s.wheel.visible = true; hear.thud(); sfx.right(); await p.wait(0.7); s.hero.hold(null);

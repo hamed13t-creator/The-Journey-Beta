@@ -65,7 +65,11 @@ export async function layRing(T) {
 }
 export async function well(T) {
   await T.until(`[data-do=stone]${pins}`, 60000); await T.step(700); await T.shot('the-old-well'); const n = await calls(T);
-  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope');
+  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope'); return n;
+}
+/** With the new wheel and the rope from the workshop. */
+export async function water(T) {
+  await T.until('[data-hold=rope]', 60000); const n = await calls(T); await T.shot('the-new-wheel');
   for (const metres of [6, 9.4]) { await hold(T, 'rope', async () => (await rope(T)) >= metres); await T.shot('the-rope'); await T.click('[data-act=cut]'); await hold(T, 'down'); await T.step(2300); await T.shot('down-the-shaft'); }
   for (const b of ['tub', 'holed', 'small']) { await T.press(`[data-take=${b}]`, 60000); await hold(T, 'down'); if (b === 'tub') await T.shot('too-heavy'); if (b === 'holed') await hold(T, 'up'); }
   for (let i = 0; i < 3; i++) { if (i) await hold(T, 'down'); await hold(T, 'up'); await T.step(1100); await T.shot(`water-${i}`); }

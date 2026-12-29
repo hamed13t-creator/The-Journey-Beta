@@ -23,6 +23,7 @@ export const SLOT: Record<ToolId, [number, number]> = { hammer: [-1.45, 1.5], sa
 export const LIES: Record<ToolId, { x: number; y: number; z: number; r: [number, number, number]; stand?: [number, number] }> = {
   hammer: { x: -2.35, y: 0.03, z: 1.35, r: [-Math.PI / 2, 0, 0.7] }, saw: { x: 0.45, y: 0.03, z: 0.55, r: [-Math.PI / 2, 0, 0.25], stand: [0.45, 1.05] }, plane: { x: 2.6, y: 0.55, z: -1.35, r: [0, -0.5, 0], stand: [2.05, -1.2] }, square: { x: 1.9, y: 0.02, z: 1.6, r: [-Math.PI / 2, 0, -0.6] },
 };
+export const SPARE = { x: 2.55, y: 1.1 };
 export const GOGGLES = { x: -2.95, y: 1.35, z: -1.2 };
 /** The two shutters of its window, shut; they hang on the outside and open like a book. */
 export function windowShutters(): THREE.Group[] {
@@ -34,6 +35,7 @@ const DIM = new THREE.Color('#2A231B'), CM = 0.01, END = -1.35;
 export class Shed extends Place {
   readonly tools = {} as Record<ToolId, THREE.Group>; readonly glasses = goggles(); readonly dust = dustHeap(); readonly marble = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), new THREE.MeshStandardMaterial({ color: '#3E7FA0', roughness: 0.15 }));
   touching: 'none' | 'mark' | 'saw' | 'step' = 'none'; onDrag: (dx: number) => void = () => {};
+  /** A new wheel for the well and its rope: they hang on two nails under the shelf until somebody needs them. */ readonly spare = { wheel: zone('well', (p) => p === 'wheel'), coil: zone('well', (p) => p === 'coil') };
   readonly board = new THREE.Group(); readonly pattern: THREE.Group; readonly stairs = new THREE.Group(); private trial = new THREE.Group(); private mark: THREE.Mesh; private sawing: THREE.Group; private piece = new THREE.Group();
   get behind() { return this.free ? this.land : null; }
   private hemi = new THREE.HemisphereLight('#DDE6EC', '#A08C72', 1.5); private sun = new THREE.DirectionalLight('#FFE2B0', 0); private fill = new THREE.DirectionalLight('#FFEBD2', 0.9); private shutters = windowShutters(); private ray = beam(new THREE.Vector3(-X - 0.2, 2.05, -0.15), new THREE.Vector3(-0.4, 0.2, 0.55), 0.55, 0.85, '#FFE2AE', 0); private air: THREE.Points; private halo = glow('#FFE6B8', 1.5, 0);
@@ -49,6 +51,7 @@ export class Shed extends Place {
     const L = this.sun; L.position.set(-7, 4.4, -1.5); L.target.position.set(0.4, 0.2, 0.5); L.castShadow = !quality.light; L.shadow.mapSize.set(1024, 1024); L.shadow.normalBias = 0.02; Object.assign(L.shadow.camera, { left: -4, right: 4, top: 3.4, bottom: -3.4, near: 0.5, far: 16 });
     for (const [i, id] of (['hammer', 'saw', 'plane', 'square'] as ToolId[]).entries()) { const [x, y] = SLOT[id], shape = shapeOf(id), l = LIES[id], t = (this.tools[id] = toolModel(id, id === 'saw')); shape.position.set(x, y, PANEL); t.position.set(l.x, l.y, l.z); t.rotation.set(...l.r); s.add(shape, t); void i; }
     this.glasses.position.set(GOGGLES.x, GOGGLES.y, GOGGLES.z); this.glasses.rotation.y = Math.PI / 2; s.add(this.glasses); this.dust.scale.setScalar(0.001); this.dust.position.set(END + STEP * CM, 0, BENCH.z + 0.1); s.add(this.dust);
+    { const { wheel, coil } = this.spare; wheel.rotation.y = Math.PI / 2; wheel.position.set(SPARE.x - 0.28, SPARE.y, PANEL + 0.1); coil.rotation.x = Math.PI / 2; coil.position.set(SPARE.x + 0.27, SPARE.y - 0.04, PANEL + 0.02); s.add(wheel, coil); for (const [x, y] of [[SPARE.x - 0.28, SPARE.y], [SPARE.x + 0.27, SPARE.y + 0.13]]) add(BOX(0.014, 0.014, 0.2), M('#5B5752'), x, y, PANEL + 0.08, s); }
     // the board, its mark, the piece that was cut off, and the old step as a pattern
     this.board.position.set(END, BENCH.h + 0.022, BENCH.z + 0.06); const line = new THREE.PlaneGeometry(0.006, 0.24); line.rotateX(-Math.PI / 2); line.userData.own = true; this.mark = new THREE.Mesh(line, new THREE.MeshBasicMaterial({ color: '#C4553A' })); this.mark.visible = false; this.board.add(this.mark); this.board.visible = false; this.sawing = toolModel('saw'); this.sawing.visible = false; this.pattern = plank(STEP, '#8F7B62', true); this.pattern.position.set(END, 0, BENCH.z - 0.2); this.pattern.visible = false; s.add(this.board, this.sawing, this.piece, this.pattern);
     // a piece of the stairs on the bench: two cheeks as steep as in the tower, with a step that can still be turned
@@ -70,6 +73,8 @@ export class Shed extends Place {
   clean() { const old = this.tools.saw, t = (this.tools.saw = toolModel('saw')); t.position.copy(old.position); t.rotation.copy(old.rotation); old.removeFromParent(); this.scene.add(t); }
   wear() { const head = this.hero.adult?.bone.Head ?? this.hero.adult?.bone.head; if (!head) { this.glasses.visible = false; return; } this.glasses.removeFromParent(); this.glasses.scale.setScalar(1.12 / this.hero.scale); this.glasses.rotation.set(0, 0, 0); this.glasses.position.set(0, 0.137 / this.hero.scale, 0.105 / this.hero.scale); head.add(this.glasses); }
   light(k: number) { this.open = k; }
+  /** As the hero leaves it after the first day: light, a clean saw, every tool on its nail. */
+  tidy() { this.light(1); this.clean(); for (const id of Object.keys(SLOT) as ToolId[]) this.hang(id); }
 
   /* ---------- the board ---------- */
   lay(cm: number) { this.board.visible = cm > 0; for (const o of [...this.board.children]) if (o !== this.mark) o.removeFromParent(); if (cm > 0) this.board.add(plank(cm, '#DDBE8B')); }

@@ -5,8 +5,7 @@ import { goDown } from '../house/cellarplay';
 import { indoors } from '../house/indoors';
 import { curious, seeIt } from '../house/morningplay';
 import { DOORSTEP as MAT, FURNITURE, HATCH } from '../house/plan';
-import { SLOT, Shed } from '../repairs/workshop/shed';
-import type { ToolId } from '../repairs/workshop/rules';
+import { Shed } from '../repairs/workshop/shed';
 import { Play, type Doable } from '../stage/play';
 import { hear } from '../stage/sound';
 import { viewOf } from '../terrain/vista';
@@ -32,7 +31,7 @@ export async function visitHouse(ctx: OutCtx, onOpen: Opened, evening: boolean):
 /** The workshop: dark and in a mess until somebody has worked in it, then with every tool on its nail. */
 export async function visitWorkshop(ctx: OutCtx, onOpen: Opened): Promise<void> {
   const tidy = finished({ day: ctx.day, tale: ctx.tale() }, 'boards'), s = new Shed(ctx.look, await viewOf('shop', ctx.look)), p = new Play(ctx, s, 'wood'); onOpen(p); p.hud.air.set({ wind: 0.15, birds: 0.25 }); await p.hud.dim(true, 0);
-  if (tidy) { s.light(1); s.clean(); (Object.keys(SLOT) as ToolId[]).forEach((id) => s.hang(id)); } s.hero.put(1.5, 1.2, -2.6); s.cut(); void p.hud.dim(false, 700);
+  if (tidy) s.tidy(); s.spare.wheel.visible = s.spare.coil.visible = !finished({ day: ctx.day, tale: ctx.tale() }, 'water'); s.hero.put(1.5, 1.2, -2.6); s.cut(); void p.hud.dim(false, 700);
   await new Promise<void>((done) => {
     p.list = () => [{ ...way('Go outside', 1.5, 2.1), next: true }, { id: 'wall', icon: '🧰', label: "Look at Adam's wall", x: 0, y: 2, z: -2.2, stand: [0.1, -1.5] }];
     p.help = () => ({ x: 1.5, z: 1.7, think: p.by('Out again!', tidy ? 'Everything hangs where it belongs. Out again.' : 'Here I can do nothing now. Out again.'), radio: 'Leave the saw where it is, dear.' });

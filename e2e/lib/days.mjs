@@ -1,6 +1,6 @@
 // How a player gets through the days on the island. The bot reads and answers; here is what needs hands: tools, a map, locks, wires, a tiller.
 import { play } from './bot.mjs';
-import { hold, layRing, roof, stairs, well, workshop } from './repairs.mjs';
+import { hold, layRing, roof, stairs, water, well, workshop } from './repairs.mjs';
 
 export const saved = (T) => T.game(() => JSON.parse(localStorage.getItem('journey.story.v1') ?? '{}'));
 export const calls = (T) => T.game(() => window.__island.scene()?.of.hud?.stage?.info().calls ?? 0);
@@ -62,7 +62,7 @@ async function part(T, name, k, { like, seen }) {
   const see = async (did) => {
     if (ticks++ % 12 === 3) seen(await calls(T), `${name}, ${did.slice(-2)}`); if (await T.has('.sc-rings')) { await lock(T, name === 'top' ? [2, 5, 1] : [6, 4, 5], await first('wrong', async () => {})); return true; }
     if (await T.has('.chart.on')) { if (name !== 'water') return map(T); const to = once.has('sea') ? 'well' : 'sea'; await T.click(`.chart [data-place=${to}]`); await T.step(900); once.add('sea'); await T.game(() => [...document.querySelectorAll('.chart.on button')].find((e) => e.textContent.includes('There'))?.click()); await T.step(700); return true; } if (name === 'boards' && await has('window')) return first('shop', workshop); if (name === 'stairs' && await has('boards')) return first('stairs', stairs); if ((name === 'roof' || name === 'way') && await has('ladder')) return first('roof', roof);
-    if (name === 'water' && await has('stone')) return first('well', well); if (name === 'dream') return stars(T); if (name === 'wires' && await T.has('[data-port=plus]')) return first('ring', layRing); if (name === 'star') for (const id of ['dubhe', 'kochab', 'polaris']) if (!once.has(id) && await T.has(`.st-layer.on [data-star=${id}]`)) { once.add(id); await T.press(`[data-star=${id}]`); await T.step(3000); return true; }
+    if (name === 'water' && await has('stone')) return first('well', well); if (name === 'water' && once.has('well') && await T.has('[data-hold=rope]')) return first('water', water); if (name === 'dream') return stars(T); if (name === 'wires' && await T.has('[data-port=plus]')) return first('ring', layRing); if (name === 'star') for (const id of ['dubhe', 'kochab', 'polaris']) if (!once.has(id) && await T.has(`.st-layer.on [data-star=${id}]`)) { once.add(id); await T.press(`[data-star=${id}]`); await T.step(3000); return true; }
     if (name === 'voyage' && await T.has('.pk-thing')) { await T.shot('what-do-i-need'); await T.press('[data-act=packed]'); await T.step(1200); return true; }
     if (name === 'voyage' && await T.has('.sailing .sc-goal.on')) { await sail(T); return true; } if (name === 'ship') return (await boards(T)) || rub(T); return false;
   };

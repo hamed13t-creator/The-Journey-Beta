@@ -1,6 +1,5 @@
 /** Everything that grows, and the rocks: the full models near the hero, simple shapes far away, and grass only around the feet. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Nature, dropNature, type ModelName, type Spot } from '../island/nature';
 import { look } from '../island/kit';
 import type { Ground } from './ground';
@@ -9,24 +8,17 @@ export type Row = [ModelName, number, number, number, number, number?];
 const PINE = new Set(['pine1', 'pine2']);
 const TINTS = ['#ffffff', '#f3f0dc', '#e9f2e0', '#fff4dc', '#e4ecd8'];
 
-/** Some shapes as one, for the many trees far away. */
-function heaps(l: THREE.BufferGeometry[]): THREE.BufferGeometry { const g = mergeGeometries(l.map((o) => (o.index ? o.toNonIndexed() : o))); for (const o of l) o.dispose(); return g; }
-
 export class Green {
-  readonly group = new THREE.Group(); private full: THREE.Group; private far: THREE.InstancedMesh[] = []; private grass: THREE.InstancedMesh; private at = new THREE.Vector3(1e9, 0, 0); private gx = 1e9; private gz = 1e9;
-  private spots: { list: Spot[]; round: THREE.InstancedMesh; pine: THREE.InstancedMesh; trunk: THREE.InstancedMesh };
+  readonly group = new THREE.Group(); private full: THREE.Group; private far: THREE.InstancedMesh[] = []; private grass: THREE.InstancedMesh; private at = new THREE.Vector3(1e9, 0, 0); private gx = 1e9; private gz = 1e9; private seen = new THREE.Matrix4().makeScale(0, 0, 0);
+  private spots: { list: Spot[]; round: THREE.InstancedMesh; pine: THREE.InstancedMesh };
   constructor(nature: Nature, private g: Ground, trees: Row[], low: Row[], rocks: Row[], ground: ImageData, time: { value: number }) {
     const tint = (i: number) => new THREE.Color(TINTS[i % TINTS.length]), y = (r: Row) => g.land(r[1], r[2]);
     const T: Spot[] = trees.map((r, i) => ({ m: r[0], x: r[1], y: y(r) - 0.05, z: r[2], s: r[3], ry: r[4], tint: tint(i) }));
-    const L: Spot[] = low.map((r, i) => ({ m: r[0], x: r[1], y: y(r) - 0.03, z: r[2], s: r[3], ry: r[4], tint: tint(i) })), R: Spot[] = rocks.map((r, i) => ({ m: r[0], x: r[1], y: g.bed(r[1], r[2], r[3], r[5] ?? 0.18), z: r[2], s: r[3], ry: r[4], tint: new THREE.Color(['#d9cfbd', '#cfc5b4', '#e2d8c6'][i % 3]) }));
+    const L: Spot[] = low.map((r, i) => ({ m: r[0], x: r[1], y: y(r) - 0.03, z: r[2], s: r[3], ry: r[4], tint: tint(i) })), R: Spot[] = rocks.map((r, i) => ({ m: r[0], x: r[1], y: g.bed(r[1], r[2], r[3], r[5] ?? 0.18), z: r[2], s: r[3], ry: r[4], tint: new THREE.Color(['#f4ece0', '#e4ded6', '#fff8ec'][i % 3]) }));
     this.full = nature.build([...T, ...L, ...R]); this.group.add(this.full);
-    // in the open light: grey stones instead of dark ones, and trunks that are brown and not red
-    for (const o of this.full.children) { const im = o as THREE.InstancedMesh, c = im.userData.tint as Float32Array, k = im.name.startsWith('rock') ? [2.15, 1.95, 2.0] : (im.material as THREE.MeshLambertMaterial).vertexColors ? [0.95, 1.25, 1.35] : null; if (k) for (let i = 0; i < c.length; i++) c[i] *= k[i % 3]; }
-    // far trees: a crown of four round heaps or three skirts, and a trunk, in the colours of the real ones
-    const crown = heaps([[0, -0.1, 0, 0.72], [0.45, 0.02, 0.2, 0.52], [-0.4, 0.12, -0.26, 0.56], [0.02, 0.45, 0.08, 0.5]].map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z))), cone = heaps([[-0.72, 1, 1.05], [0.02, 0.76, 0.95], [0.7, 0.5, 1]].map(([y, r, h]) => new THREE.ConeGeometry(r, h, 8, 1, true).translate(0, y, 0))), stem = new THREE.CylinderGeometry(0.09, 0.13, 1, 5);
-    const leaf = (a: string, b: string) => { const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = (s) => { s.uniforms.uA = { value: new THREE.Color(a) }; s.uniforms.uB = { value: new THREE.Color(b) }; s.vertexShader = 'varying vec3 vL;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); s.fragmentShader = 'uniform vec3 uA, uB; varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', 'float q = fract(sin(dot(floor(vL * 5.0), vec3(12.9, 78.2, 37.7))) * 43758.5); diffuseColor.rgb = mix(uA, uB, clamp(vL.y * 0.45 + 0.42 + (q - 0.5) * 0.28, 0.0, 1.0));\n#include <color_fragment>'); }; return m; };
-    const mk = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.InstancedMesh(geo, m, T.length); o.frustumCulled = false; this.group.add(o); this.far.push(o); return o; };
-    this.spots = { list: T, round: mk(crown, leaf('#2F6B2C', '#96B457')), pine: mk(cone, leaf('#1F5138', '#5F9E54')), trunk: mk(stem, new THREE.MeshLambertMaterial({ color: '#6b5138' })) };
+    // far trees: three pictures of a crown that cross, and a trunk
+    const crowd = (name: 'farA' | 'farP') => { const o = nature.crowd(name, T.length); this.group.add(o); this.far.push(o); return o; };
+    this.spots = { list: T, round: crowd('farA'), pine: crowd('farP') };
     for (const t of T) g.addPost({ x: t.x, z: t.z, r: 0.11 * t.s });
     this.grass = this.makeGrass(ground, time); this.group.add(this.grass);
   }
@@ -51,23 +43,19 @@ vK = aK; vec2 org = vec2(instanceMatrix[3][0], instanceMatrix[3][2]); float gust
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.grass.instanceColor!.needsUpdate = true;
   }
-  dispose() { dropNature(this.full); for (const o of [...this.far, this.grass]) { o.dispose(); o.geometry.dispose(); } }
-  /** Draw what fits this place: called every frame, works only after a few metres. */
-  update(hero: THREE.Vector3, cam: THREE.Vector3) {
+  dispose() { dropNature(this.full); for (const o of [...this.far, this.grass]) o.dispose(); this.grass.geometry.dispose(); }
+  /** Draw what fits this place: called every frame, works only when the camera moves. */
+  update(hero: THREE.Vector3, camera: THREE.PerspectiveCamera) {
     if (Math.hypot(hero.x - this.gx, hero.z - this.gz) > 2.5) { this.gx = hero.x; this.gz = hero.z; this.sow(hero.x, hero.z); }
-    if (cam.distanceTo(this.at) < 3) return; this.at.copy(cam);
-    const R = look.light ? 20 : 46, r2 = R * R, small = look.light ? 18 : 40;
-    for (const o of this.full.children) {
-      const im = o as THREE.InstancedMesh, all = im.userData.all as Float32Array, tint = im.userData.tint as Float32Array, rock = im.name.startsWith('rock'), low = !rock && !/tree|pine|dead/.test(im.name), M = im.instanceMatrix.array as Float32Array, C = im.instanceColor!.array as Float32Array; let n = 0;
-      for (let k = 0; k * 16 < all.length; k++) { const dx = all[k * 16 + 12] - cam.x, dz = all[k * 16 + 14] - cam.z, d2 = dx * dx + dz * dz; if (rock ? d2 > 260 * 260 : low ? d2 > small * small : d2 > r2) continue; M.set(all.subarray(k * 16, k * 16 + 16), n * 16); C.set(tint.subarray(k * 3, k * 3 + 3), n * 3); n++; }
-      im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; im.instanceColor!.needsUpdate = true;
-    }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), S = this.spots, cnt = { round: 0, pine: 0, trunk: 0 }, up = new THREE.Vector3(0, 1, 0);
+    const cam = camera.position, R = look.light ? 20 : 46, r2 = R * R, small = look.light ? 18 : 40, moved = cam.distanceTo(this.at) >= 3; if (moved) this.at.copy(cam);
+    camera.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (!now.equals(this.seen)) { this.seen.copy(now); Nature.show(this.full, new THREE.Frustum().setFromProjectionMatrix(now), this.at, (m, d2) => d2 < (m.startsWith('rock') ? 260 * 260 : /tree|pine|dead/.test(m) ? r2 : small * small)); }
+    if (!moved) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), S = this.spots, cnt = { round: 0, pine: 0 }, up = new THREE.Vector3(0, 1, 0);
     for (const t of S.list) {
-      const dx = t.x - cam.x, dz = t.z - cam.z; if (dx * dx + dz * dz <= r2 || t.m === 'dead') continue; q.setFromAxisAngle(up, t.ry); const pine = PINE.has(t.m), k = pine ? 0.72 : 0.82;
-      const o = pine ? S.pine : S.round; o.setMatrixAt(pine ? cnt.pine++ : cnt.round++, m.compose(new THREE.Vector3(t.x, t.y + t.s * (pine ? 1.65 : 1.62), t.z), q, new THREE.Vector3(t.s * k, t.s * (pine ? 1.02 : 0.8), t.s * k)));
-      S.trunk.setMatrixAt(cnt.trunk++, m.compose(new THREE.Vector3(t.x, t.y + t.s * 0.5, t.z), q, new THREE.Vector3(t.s, t.s * 1.1, t.s)));
+      const dx = t.x - cam.x, dz = t.z - cam.z; if (dx * dx + dz * dz < r2 || t.m === 'dead') continue; const pine = PINE.has(t.m), o = pine ? S.pine : S.round;
+      o.setMatrixAt(pine ? cnt.pine++ : cnt.round++, m.compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, t.ry), new THREE.Vector3(t.s, t.s, t.s)));
     }
-    S.round.count = cnt.round; S.pine.count = cnt.pine; S.trunk.count = cnt.trunk; for (const o of this.far) o.instanceMatrix.needsUpdate = true;
+    S.round.count = cnt.round; S.pine.count = cnt.pine; for (const o of this.far) o.instanceMatrix.needsUpdate = true;
   }
 }

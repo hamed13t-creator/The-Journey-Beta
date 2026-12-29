@@ -1,4 +1,4 @@
-/** In the lamp room on the second day: water for the windows and for the panel of the sun, and a new bulb out of an old box. It still says click. */
+/** In the lamp room on the second day: water for the windows, a stuck wind wheel, and a new bulb out of an old box. It still says click. */
 import * as THREE from 'three';
 import { h, svg } from '../game/dom';
 import { inside, type Open } from '../firstday/tower';
@@ -12,15 +12,15 @@ import type { Shaft } from '../repairs/tower/shaft';
 import { holdUntil } from '../stage/hands';
 import type { PlayCtx } from '../stage/play';
 import { hear } from '../stage/sound';
-import { BATTERY, DAY_WH, box, tryBulb, type Bulb } from './bulbs';
+import { BATTERY, DAY_WH, WHEEL_W, WIND_H, box, tryBulb, type Bulb } from './bulbs';
 
 const Y = FLOORS[2];
 export const DIRTY = 0.8;
-/** The whole glass room and the panel outside it, so that everything there is to do can be seen at once. */
+/** The whole glass room and the wind wheel outside it, so that everything there is to do can be seen at once. */
 const ROOMY = { ...GLASS_ROOM, x: 0.45, tall: { dist: 9.6, x: 0.75, y: Y + 0.9 } };
 /** The lamp room as somebody finds it who comes up again; `done` = the windows shine and the new bulb is in. */
 export async function lampRoom(ctx: PlayCtx, onOpen: Open, done: boolean): Promise<{ s: Shaft; p: TowerPlay }> {
-  const q = await inside(ctx, onOpen), { s, p } = q; s.secondDay(); s.dirt.fill(done ? 0 : DIRTY); s.soiled = done ? 0 : 0.95; if (done) s.lamp.screwIn(); s.stand(2, TOP + 8, STAIR.r, -0.6); p.hud.air.set({ wind: 0.3, sea: 0.5, birds: 0.35 }); s.look(GLASS_ROOM, 1.3); s.cut(); return q;
+  const q = await inside(ctx, onOpen), { s, p } = q; s.secondDay(); s.dirt.fill(done ? 0 : DIRTY); s.windy = done; if (done) s.lamp.screwIn(); s.stand(2, TOP + 8, STAIR.r, -0.6); p.hud.air.set({ wind: 0.3, sea: 0.5, birds: 0.35 }); s.look(GLASS_ROOM, 1.3); s.cut(); return q;
 }
 /** One bulb, held against the light. */
 function picture(b: Bulb, easy: boolean): string {
@@ -34,16 +34,16 @@ function pick(m: Mentor, text: string, list: Bulb[], gone: Set<string>): Promise
 export async function newBulb(ctx: PlayCtx, onOpen: Open): Promise<void> {
   const { s, p } = await lampRoom(ctx, onOpen, false), { mentor } = p.hud, dog = ctx.dog, up = new THREE.Vector3(0, Y + 2, 0);
   const card = h('div.sc-later', p.by('🪣 Up the hill!', '🪣 Up the hill, up 64 steps, and still almost full')); p.hud.el.append(card); for (let i = 0; i < 6; i++) { hear.step('wood'); await p.wait(0.3); } card.remove(); void p.hud.dim(false, 900); await s.walk(-0.62, 1.25, [0, 0]);
-  await p.say('hero', p.by('So dirty! And there is a panel for the sun.', `Salt and seagulls on every window, and on the panel out there too. No sun goes in, no light comes out. And somewhere in here is the reason why it says click.`)); mentor.hide(); s.look(ROOMY, 1.4);
+  await p.say('hero', p.by('So dirty! And the wind wheel does not turn.', `Salt and seagulls on every window. And out there stands the wind wheel that feeds the lamp. There is wind, and it does not turn. And somewhere in here is the reason why it says click.`)); mentor.hide(); s.look(ROOMY, 1.4);
 
   /* ---- three things to do, in any order; the switch goes off before anybody touches the lamp ---- */
-  const [px, pz] = at('panel'), [ix, iz] = spot(64, 3.05); let panel = false, off = false, bulb = false;
+  const [px, pz] = at('wheel'), [ix, iz] = spot(64, 3.05); let turns = false, off = false, bulb = false;
   await cleanGlass(p, {
     shot: ROOMY,
-    list: () => [...(panel ? [] : [{ id: 'panel', icon: '☀️', label: 'Wash the panel', x: px, y: Y + 1.35, z: pz, stand: [ix, iz] as [number, number], next: true }]), ...(off || bulb ? [] : [{ id: 'main', icon: '🔌', label: 'Turn the switch off', ...SWITCH }]), ...(bulb ? [] : [{ id: 'bulb', icon: '💡', label: 'Change the bulb', x: 0, y: Y + 1.9, z: 0, stand: [0.1, 0.82] as [number, number], next: true }])],
-    help: () => (panel ? bulb ? null : off ? { x: 0.1, z: 0.82, think: p.by('Now the old bulb!', 'The switch is off. Now the old bulb may come out.'), radio: 'Gently, dear. Turn it, do not pull it.' } : { x: SWITCH.stand[0], z: SWITCH.stand[1], think: p.by('First the red switch!', 'Before I touch the lamp, the red switch.'), radio: 'Is it switched off, dear? Then you may touch it.' } : { x: ix, z: iz, think: p.by('The panel is so dirty!', 'The panel eats sun. With this crust on it, it has been hungry for years.'), radio: 'A wet cloth, dear, and no sand. Sand makes scratches.' }),
+    list: () => [...(turns ? [] : [{ id: 'wheel', icon: '🌬️', label: 'Free the wind wheel', x: px, y: Y + 1.8, z: pz, stand: [ix, iz] as [number, number], next: true }]), ...(off || bulb ? [] : [{ id: 'main', icon: '🔌', label: 'Turn the switch off', ...SWITCH }]), ...(bulb ? [] : [{ id: 'bulb', icon: '💡', label: 'Change the bulb', x: 0, y: Y + 1.9, z: 0, stand: [0.1, 0.82] as [number, number], next: true }])],
+    help: () => (turns ? bulb ? null : off ? { x: 0.1, z: 0.82, think: p.by('Now the old bulb!', 'The switch is off. Now the old bulb may come out.'), radio: 'Gently, dear. Turn it, do not pull it.' } : { x: SWITCH.stand[0], z: SWITCH.stand[1], think: p.by('First the red switch!', 'Before I touch the lamp, the red switch.'), radio: 'Is it switched off, dear? Then you may touch it.' } : { x: ix, z: iz, think: p.by('The wheel is stuck!', 'All this wind, and the wheel stands still. Salt in the axle, I think.'), radio: 'Warm water for the salt, dear. Then turn it by hand, slowly.' }),
     act: async (id) => {
-      if (id === 'panel') { await wash(); return; }
+      if (id === 'wheel') { await free(); return; }
       if (id === 'main') { s.hero.hold('use'); await p.wait(0.4); hear.click(); off = true; s.hero.hold(null); p.hud.word('CLICK', new THREE.Vector3(SWITCH.x, Y + 1.4, SWITCH.z)); void p.think(p.by('Off! Now it is safe.', 'Off. Whatever is in those wires, now it stays there.')); return; }
       if (!off) { await p.say('hero', p.by('Stop! First the red switch.', 'Stop. First the red switch. Dead or not dead: nobody puts their hands into a lamp that is switched on.')); mentor.hide(); return; }
       await change(); bulb = true;
@@ -53,16 +53,16 @@ export async function newBulb(ctx: PlayCtx, onOpen: Open): Promise<void> {
 
   /* ---- and now? ---- */
   let on: () => void = () => {}, tries = 0; const over = new Promise<void>((r) => { on = r; }); s.look(ROOMY, 1.4);
-  p.list = () => [{ id: 'light', icon: '🔘', label: 'Switch it on', ...SWITCH, next: true }]; p.help = () => ({ x: SWITCH.stand[0], z: SWITCH.stand[1], think: p.by('And now: light!', 'Clean windows, a fed battery, a good bulb. Now it has no excuse.'), radio: 'Go on, dear. We are listening.' });
+  p.list = () => [{ id: 'light', icon: '🔘', label: 'Switch it on', ...SWITCH, next: true }]; p.help = () => ({ x: SWITCH.stand[0], z: SWITCH.stand[1], think: p.by('And now: light!', 'Clean windows, a wheel in the wind, a good bulb. Now it has no excuse.'), radio: 'Go on, dear. We are listening.' });
   p.act = async () => {
     s.look({ x: 0.2, y: Y + 1.45, z: 0, dist: 5, yaw: 0.1, pitch: 0.08, low: 0.3, tall: { dist: 4.4 } }, 2); s.hero.hold('use'); await p.wait(0.6); hear.click(); tries++; p.hud.word(tries < 2 ? 'click' : 'CLICK!', new THREE.Vector3(SWITCH.x, Y + 1.5, SWITCH.z), { big: tries > 1 }); await p.wait(1.1); s.hero.hold(null); s.hero.face(0, 0); if (tries < 2) { void p.think(p.by('Nothing? Again!', 'No. No, no, no. Once more.')); return; }
-    hear.whine(); await p.say('hero', p.by('Still dark! I ask Grandpa.', `Clean glass, sun on the panel, a bulb with a whole wire. And it says click. So it is something that I cannot see, ${dog}. I know somebody who knows this lamp.`)); on();
+    hear.whine(); await p.say('hero', p.by('Still dark! I ask Grandpa.', `Clean glass, wind in the wheel, a bulb with a whole wire. And it says click. So it is something that I cannot see, ${dog}. I know somebody who knows this lamp.`)); on();
   };
   p.free(true); await over; p.begin(); mentor.hide(); await p.hud.dim(true, 700); p.end();
 
-  async function wash() {
-    s.look({ x: px * 0.8, y: Y + 1.05, z: pz * 0.8, dist: 4.6, yaw: 0.5, pitch: 0.24, tall: { dist: 4 } }, 1.6); s.hero.hold('use'); let g = 0, tick = 0; hear.splash(); await holdUntil(p, '🧽', p.by('Rub!', 'Rub'), 'wash', (dt) => { g += dt / 2.2; if (dt && (tick += dt) > 0.3) { tick = 0; hear.scratch(); } s.soiled = Math.max(0, 0.95 * (1 - g)); return g >= 1; }); s.hero.hold(null); hear.star(3); panel = true;
-    await p.say('hero', p.by('It is blue! Now the sun can come in.', `Blue! It makes 100 watts out of good sun. In five hours that is ${DAY_WH} watt hours, and the lamp only wants ${Math.round(PER_NIGHT)} for a whole night.`)); mentor.hide(); s.look(ROOMY, 1.4);
+  async function free() {
+    s.look({ x: px * 0.8, y: Y + 1.05, z: pz * 0.8, dist: 4.6, yaw: 0.5, pitch: 0.24, tall: { dist: 4 } }, 1.6); s.hero.hold('use'); let g = 0, tick = 0; hear.splash(); await holdUntil(p, '🌬️', p.by('Turn!', 'Wash and turn'), 'wheel', (dt) => { g += dt / 2.4; if (dt) s.nudge(dt * g * 2.6); if (dt && (tick += dt) > 0.45) { tick = 0; if (g < 0.5) hear.scratch(); else hear.creak(0.3); } return g >= 1; }); s.hero.hold(null); s.windy = turns = true; hear.star(3); await p.wait(0.9);
+    await p.say('hero', p.by('It turns! Now the wind feeds the lamp.', `It turns! In a good wind it makes ${WHEEL_W} watts. In ${WIND_H} hours that is ${DAY_WH} watt hours, and the lamp only wants ${Math.round(PER_NIGHT)} for a whole night.`)); mentor.hide(); s.look(ROOMY, 1.4);
   }
   async function change() {
     s.look({ x: 0, y: Y + 1.45, z: 0, dist: 4.4, yaw: 0.15, pitch: 0.1, low: 0.2, tall: { dist: 4 } }, 1.6); let k = 0, tick = 0; const turn = (dt: number, way: number) => { k += dt / 1.8; if (dt && (tick += dt) > 0.3) { tick = 0; hear.creak(0.3); (way > 0 ? s.lamp.old : s.lamp.fresh).rotation.y += 0.7 * way; } return k >= 1; };

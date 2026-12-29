@@ -232,8 +232,6 @@ floor('wood', FL[1], RI + .02, lambda x, z: far(x, z) and z < -.6, .2, board)
 for x in (-1.05, 0, 1.05): Z.beam((x, FL[1] - .17, -.7), (x, FL[1] - .17, -HOLE[2] + .02 if x < .5 else -math.sqrt(RI * RI - x * x)), .13, .18, tint='#C8B08C', bevel=.015)
 part('landing'); floor('wood', FL[1], RI + .02, lambda x, z: far(x, z) and z >= -.6, .2, board)
 for x in (-1.05, 0, 1.05): Z.beam((x, FL[1] - .17, math.sqrt(RI * RI - x * x) - .06), (x, FL[1] - .17, -.7), .13, .18, tint='#C8B08C', bevel=.015)
-x, z = spot(92, 1.62); Z.box('wood', x - .27, FL[1], z - .21, x + .27, FL[1] + .42, z + .21, tint='#B09674', grain='dark', bevel=.014); Z.box('wood', x - .3, FL[1] + .42, z - .235, x + .3, FL[1] + .48, z + .235, tint='#BCA17C', grain='dark', bevel=.018)
-for q in (-.18, .18): Z.box('wood', x + q - .02, FL[1], z - .218, x + q + .02, FL[1] + .486, z + .24, tint='#8C7F74', grain='iron', bevel=.004)
 x, z = spot(326, 1.62); Z.turn(T(x, FL[1], z), [(0, 0), (.11, 0), (.15, .24), (.14, .24), (.112, .03), (0, .03)], hexc('#9FB3AC'), n=16, smooth=False, gloss=.6); Z.turn(T(x, FL[1], z), [(.13, .17), (0, .172)], hexc('#26332F'), n=16, gloss=.12); Z.tube([(x + .15 * math.cos(a), FL[1] + .24 - .1 * math.sin(a), z + .06 * math.sin(a)) for a in np.linspace(0, pi, 9)], .006, STEEL * .6, n=5)
 part('in')
 # the cable of the lamp follows the stairs from the oil room to the top: whoever follows it finds the light

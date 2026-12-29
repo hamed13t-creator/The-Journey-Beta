@@ -43,7 +43,7 @@ export function loadVillage(): Promise<boolean> {
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, at + m.x, m.i), 1));
       return { mat: m.mat, geo: g };
     }));
-    await Promise.all([...painted, ...(['workshop', 'lighthouse', 'homestead', 'cellar'] as const).map(loadZone)]);
+    await Promise.all([...painted, ...(['workshop', 'lighthouse', 'homestead', 'cellar', 'well', 'bridge'] as const).map(loadZone)]);
     return true;
   })().catch((e) => { console.error('The building parts could not be loaded; the plain ones stay.', e); loading = null; return false; }));
 }

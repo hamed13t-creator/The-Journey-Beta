@@ -11,7 +11,7 @@ const high = (id: string, hour: number) => (Math.asin(where(star(id), hour)[1]) 
 describe('the bulbs', () => {
   it('only one of them shines at this battery', () => { for (const easy of [true, false]) expect(box(easy).filter((b) => tryBulb(b) === 'good').map((b) => b.id)).toEqual(['good']); });
   it('the youngest only look at the wires, the others also at the volts', () => { expect(box(true).every((b) => b.volt === BATTERY)).toBe(true); expect(box(false).map(tryBulb)).toContain('weak'); });
-  it('one good day of sun is enough for a whole night', () => { expect(DAY_WH).toBeGreaterThan(PER_NIGHT * 2); });
+  it('one good day of wind is enough for a whole night', () => { expect(DAY_WH).toBeGreaterThan(PER_NIGHT * 2); });
 });
 describe('the sky', () => {
   it('the pole star stands as high as the island lies north of the equator, over the north', () => { for (const h of [0, 7, 13, 22]) { expect(Math.abs(high(POLE, h) - LAT)).toBeLessThan(0.8); expect(where(star(POLE), h)[2]).toBeLessThan(-0.79); } });

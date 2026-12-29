@@ -11,12 +11,13 @@ import { ANSWER } from '../../secondday/bearing';
 import { DAY, DUSK, NIGHT, between, type Hour } from '../../terrain/mood';
 import { LIGHTHOUSE_AT } from '../../terrain/places';
 import { viewOf, type Vista } from '../../terrain/vista';
+import { windWheel } from '../../stage/windwheel';
 import { zone } from '../../stage/zone';
 import { BigLamp, FarGlow, nightStars } from './beams';
 import { Cupboard } from './cupboard';
 import { RoofDoor } from './roofdoor';
 import { LIGHT, buildTower, wallAt } from './masonry';
-import { AT, BOTTLES, FLOORS, GATE, HALF, R, STAIR, STEPS, WALLS, at, inHole, onStairs, outside, solids, spot } from './plan';
+import { AT, BOOK, BOTTLES, FLOORS, GATE, HALF, R, STAIR, STEPS, WALLS, WINDWARD, at, inHole, onStairs, outside, solids, spot } from './plan';
 import { GOOD, RISES, split } from './rules';
 
 const RAD = Math.PI / 180, V = THREE.Vector3;
@@ -27,7 +28,7 @@ export const FAR_WAY = Math.atan2(LIGHTHOUSE_AT.z - ANSWER.z, ANSWER.x - LIGHTHO
 export type Hands = 'none' | 'climb';
 
 export class Shaft extends Place {
-  level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly boards = grp(); readonly bottles: THREE.Group[] = []; readonly power = grp(); /** The door to the roof of the long house. */ readonly door = new RoofDoor();
+  level = 0; readonly lamp: BigLamp; readonly far: FarGlow; readonly boards = grp(); readonly bottles: THREE.Group[] = []; /** The door to the roof of the long house. */ readonly door = new RoofDoor();
   /** 0 = day, 1 = night. How much salt and soot is on every pane (0..1). */
   late = 0; readonly dirt: number[] = Array.from({ length: 7 }, () => 1); lanternOn = false;
   onMeet: () => void = () => {}; shower = false; /** Somebody looks that way: only then something far off meets the light. */ watched = false;
@@ -44,7 +45,7 @@ export class Shaft extends Place {
     // four boards from the workshop, the new lamp, three bottles
     for (let i = 0; i < 4; i++) add(BOX(0.76, 0.045, 0.3), M(['#DDBE8B', '#D2AF78', '#E0C493', '#D6B57F'][i]), (chance(i) - 0.5) * 0.05, 0.025 + i * 0.05, (chance(i * 3) - 0.5) * 0.05, this.boards).rotation.y = (chance(i * 5) - 0.5) * 0.2; bake(this.boards); this.lay(this.boards, 'boards', 0, 0.5); s.add(this.boards);
     [[0.06, 0.2, 0.5], [0.075, 0.28, 0.45], [0.1, 0.36, 0]].forEach(([r, tall, water], i) => { const b = bottle(r, tall, water); bake(b); b.position.set(BOTTLES.x + (i - 1) * 0.2, BOTTLES.y, BOTTLES.z + (i % 2) * 0.05); this.bottles.push(b); s.add(b); });
-    own(t.front); this.electric(); s.add(this.power); this.panes = panes(); s.add(this.panes);
+    own(t.front); this.electric(); this.panes = panes(); s.add(this.panes);
     this.hero.put(-0.5, 1.1, 2.9); this.dog.put(-1.0, 1.3, 2.6); this.cut();
   }
   get behind() { return this.land; }
@@ -57,22 +58,18 @@ export class Shaft extends Place {
     return p.y > FLOORS[2] && (r > 0.65 || p.y > FLOORS[2] + 2.3);
   }
   private lay(o: THREE.Object3D, k: keyof typeof AT, floor: number, turn = 0) { const [x, z] = at(k); o.position.set(x, FLOORS[floor], z); o.rotation.y = turn; }
-  /** The panel of the sun on the railing, and the cabinet with the battery, the switch and all the wires in the glass room. */
+  /** The wind wheel at the railing with its cable, and the cabinet with the batteries, the switch and all the wires in the glass room. */
   private electric() {
-    const g = this.power, y = FLOORS[2], [px, pz] = at('panel');
-    const panel = grp(px, y + 1.12, pz, g); panel.rotation.set(0, 68 * RAD, 0); const face = grp(0, 0, 0, panel); face.rotation.x = -0.75; add(BOX(1.0, 0.7, 0.03), M('#22394F', { roughness: 0.2, metalness: 0.3 }), 0, 0, 0, face); for (let i = 0; i < 5; i++) add(BOX(0.008, 0.68, 0.034), M('#7F95A3'), -0.4 + i * 0.2, 0, 0, face); for (const v of [-0.17, 0.17]) add(BOX(0.98, 0.008, 0.034), M('#7F95A3'), 0, v, 0, face);
-    face.updateWorldMatrix(true, false); const lies = face.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.022));
-    bake(g); g.visible = false;
-    // years of salt and seagulls on the panel, and the cabinet with the battery
-    const skin = new THREE.PlaneGeometry(0.98, 0.68); skin.userData.own = true; this.soil = new THREE.Mesh(skin, new THREE.MeshStandardMaterial({ map: smears(), color: '#F4EEE0', transparent: true, depthWrite: false, roughness: 1 })); this.soil.applyMatrix4(lies); this.soil.renderOrder = 4; this.soil.visible = false; this.scene.add(this.soil);
+    const y = FLOORS[2], [px, pz] = at('wheel'), [bx, bz] = spot(80, 2.2), wire = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[px, 1.68, pz], [px - 0.09, 1.3, pz - 0.05], [px - 0.07, 0.4, pz - 0.05], [px - 0.16, 0.03, pz - 0.1], [(px + bx) / 2, 0.02, (pz + bz) / 2 - 0.15], [bx, 0.03, bz]].map(([a, b, c]) => new V(a, y + b, c))), 28, 0.011, 5);
+    this.mill.obj.position.set(px, y, pz); this.mill.obj.rotation.y = WINDWARD; this.scene.add(this.mill.obj, new THREE.Mesh(wire, M('#26292B')));
     this.cupboard = new Cupboard(...at('battery'), y, AT.battery[0] * RAD + Math.PI); this.scene.add(this.cupboard.obj);
   }
-  private soil!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; cupboard!: Cupboard;
-  /** How dirty the panel of the sun is (0..1). */
-  set soiled(k: number) { this.soil.visible = k > 0.01; this.soil.material.opacity = k; }
+  cupboard!: Cupboard; readonly mill = windWheel(); /** The wind turns the wheel; for years salt has held it. */ windy = false; private pace = 0;
+  /** A hand pushes the stuck wheel a little further. */
+  nudge(a: number) { this.mill.wheel.rotation.z -= a; }
   readonly bucket = pail();
-  /** The lamp room as it is on the second morning: stairs and wall in order, the panel on the railing, and a bucket of water. */
-  secondDay() { this.took(); this.steps(4); this.door.mend(); this.power.visible = true; const [x, z] = spot(24, 1.35); this.bucket.position.set(x, FLOORS[2], z); this.scene.add(this.bucket); }
+  /** The lamp room as it is on the second morning: stairs and wall in order, and a bucket of water. */
+  secondDay() { this.took(); this.steps(4); this.door.mend(); const [x, z] = spot(24, 1.35); this.bucket.position.set(x, FLOORS[2], z); this.scene.add(this.bucket); }
 
   /* ---------- floors and stairs ---------- */
   protected solidRects() { return this.stairs ? [] : solids(this.level, { ...this.done, gate: this.door.whole }); }
@@ -105,13 +102,13 @@ export class Shaft extends Place {
   weaken() { const deg = STAIR.from + (GOOD + 1) * STAIR.turn, g = new THREE.BoxGeometry(0.3, 0.045, STAIR.wide + 0.1); g.userData.own = true; this.rot = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#7A5D40', roughness: 1 })); this.rot.castShadow = true; this.rot.applyMatrix4(wallAt(deg, STAIR.r + 0.08, onStairs(GOOD + 1, 0).y - 0.022)); this.scene.add(this.rot); }
   async crumble() { const m = this.rot!, from = m.position.clone(), [x, z] = spot(228, 1.0), to = new V(x, 0.04, z); await this.over(0.75, (k) => { m.position.lerpVectors(from, to, k); m.position.y = from.y + (to.y - from.y) * k * k; m.rotation.x += 0.09; m.rotation.z += 0.05; }); m.rotation.set(0, 0.6, 0); }
   pick() { this.rot!.visible = false; }
-  /** The notebook lies on the old trunk, between the bottles. */
+  /** The notebook lies on a step of the upper stairs, in the way of whoever climbs to the lamp. */
   readonly book = notebook();
-  shelve() { const [x, z] = at('trunk'); this.book.position.set(x + 0.13, FLOORS[1] + 0.5, z + 0.04); this.book.rotation.y = 0.5; this.scene.add(this.book); }
+  shelve() { const { x, y, z } = BOOK; this.book.position.set(x, y + 0.01, z); this.book.rotation.y = 0.9; this.scene.add(this.book); }
 
   /* ---------- the lamp ---------- */
   /** Everything is repaired: steps, the door to the roof, and the glass. `fresh` = with a new bulb out of the old box, and wires that somebody has laid in a ring. */
-  finished(fresh = false) { this.took(); this.steps(4); this.door.mend(); this.power.visible = true; this.dirt.fill(0); if (fresh) { this.lamp.screwIn(); this.cupboard.tidy(); } }
+  finished(fresh = false) { this.windy = true; this.took(); this.steps(4); this.door.mend(); this.dirt.fill(0); if (fresh) { this.lamp.screwIn(); this.cupboard.tidy(); } }
   /** The near half of the landing makes room, so that the player sees the stairs below it; or it comes back. */
   foldLanding(away: boolean) { this.folded = away; }
 
@@ -130,7 +127,7 @@ export class Shaft extends Place {
     const lit = this.lanternOn, day = Math.max(0, 1 - n * 1.6) * (this.floor > FLOORS[2] - 1 ? 2 : 11); this.lantern.color.set(lit ? '#FFBE74' : '#FFF4E2'); this.lantern.intensity = ease(this.lantern.intensity, lit ? 4.5 : day, 3, dt); if (lit) this.lantern.position.set(h.at.x + 0.25, h.at.y + 0.95, h.at.z + 0.45); else this.lantern.position.set(0.5, h.at.y + 2.1, 2.5); this.lanternGlow.position.copy(this.lantern.position); this.lanternGlow.material.opacity = lit ? this.lantern.intensity * 0.06 : 0;
     // glass, lamp, and what is far away
     const dirt = this.dirt.map((k) => k.toFixed(2)).join(); if (dirt !== this.shownDirt) { this.shownDirt = dirt; const c = this.panes.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setW(i, this.dirt[Math.floor(i / 4)]); c.needsUpdate = true; }
-    this.lamp.update(dt, n); this.far.update(dt, t, this.land.camera); if (this.watched && this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
+    this.pace = ease(this.pace, this.windy ? 7 : 0, 0.7, dt); this.nudge(this.pace * dt); this.lamp.update(dt, n); this.far.update(dt, t, this.land.camera); if (this.watched && this.lamp.power && this.lamp.speed) { const off = Math.abs(Math.asin(Math.sin(this.lamp.heading - FAR_WAY))); if (off < 0.09) { if (this.far.bright < 0.6) this.onMeet(); this.far.meet(1, this.shower); } }
   }
   private ray = new V();
   dispose() { this.far.dispose(); this.land.dispose(); freeScene(this.scene); this.sun.shadow.map?.dispose(); }

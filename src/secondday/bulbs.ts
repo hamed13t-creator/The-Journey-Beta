@@ -12,6 +12,6 @@ export const box = (easy: boolean): Bulb[] => (easy ? BOX.filter((b) => b.volt =
 export type Why = 'good' | 'broken' | 'weak';
 export const tryBulb = (b: Bulb): Why => (b.wire !== 'whole' ? 'broken' : b.volt === BATTERY ? 'good' : 'weak');
 
-/* ---- the sun fills the battery ---- */
-/** A panel of this size gives about 100 watts in full sun; a good day has about five hours of it. */
-export const PANEL_W = 100, SUN_H = 5, DAY_WH = PANEL_W * SUN_H;
+/* ---- the wind fills the battery ---- */
+/** A wheel of 1.15 m catches about a quarter of the wind that comes through it: 25 to 30 watts at 6 metres in a second (air 1.2 kg in a cubic metre). */
+export const WHEEL_W = 25, WIND_H = 20, DAY_WH = WHEEL_W * WIND_H;

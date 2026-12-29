@@ -34,17 +34,17 @@ export async function ring(p: TowerPlay, beside?: (el: HTMLElement) => void, fro
   sfx.right(); mentor.hide(); s.look(GLASS_ROOM, 1.6); await p.wait(0.8); await p.say('hero', p.by('It shines! The way is a ring.', `Out of the battery, through the switch, ${parts.includes('fuse') ? 'through the fuse, ' : ''}through the lamp, and home again. A ring. One gap anywhere, and it is dark.`)); mentor.hide(); s.lamp.power = 0; hear.click();
 }
 
-/** How many nights without any sun can somebody promise? Only for those who already count with watts. */
+/** How many nights without any wind can somebody promise? Only for those who already count with watts. */
 export async function nights(p: TowerPlay): Promise<void> {
   const s = p.set, { ctx } = p, { mentor } = p.hud; if (p.easy || (ctx.stage !== 'engineer' && ctx.stage !== 'planner')) return;
   const strip = new Nights(p.hud.el); s.look(BOARD, 1.7);
-  await p.say('hero', `By day the panel fills the battery. But what if the clouds stay? The battery says ${VOLT} volts and ${AMP_H} amp hours, the lamp says ${LAMP_W} watts, and a winter night has ${NIGHT_H} hours.`);
+  await p.say('hero', `The wind wheel fills the battery. But what if the wind sleeps? The battery says ${VOLT} volts and ${AMP_H} amp hours, the lamp says ${LAMP_W} watts, and a winter night has ${NIGHT_H} hours.`);
   for (let n = 5; ; ) {
-    n = await dial(mentor, 'hero', 'How many nights without any sun do I promise to the boats?', { icon: '🌙', min: 1, max: 7, start: n, unit: 'nights', go: 'Let us see ▸' }); mentor.hide(); strip.show(true); const r = lasts(n); ctx.noticed('number', r === 'good'); s.lamp.power = 0.7;
+    n = await dial(mentor, 'hero', 'How many nights without any wind do I promise to the boats?', { icon: '🌙', min: 1, max: 7, start: n, unit: 'nights', go: 'Let us see ▸' }); mentor.hide(); strip.show(true); const r = lasts(n); ctx.noticed('number', r === 'good'); s.lamp.power = 0.7;
     for (let i = 0; i <= n * 8; i++) { const l = left(i / 8); strip.set(l, Math.ceil(i / 8), l > 0); s.lamp.power = l > 0 ? 0.7 : 0; if (i % 8 === 0) hear.star(l > 0.5 ? 4 : 0, 0.7); await p.wait(l > 0 ? 0.11 : 0.05); } await p.wait(0.6); s.lamp.power = 0; if (r === 'good') break;
     await p.say(r === 'few' ? 'hero' : 'tamo', r === 'dark' ? `${VOLT} times ${AMP_H} is ${FULL} watt hours, and every night takes ${PER_NIGHT}. On the last night the lamp is dark, and out there somebody looks for the light that you have promised.` : r === 'tired' ? `It still shines, but look at the battery: far below its half. Do that often, and it lives only half as long. Take ${HALF} of its ${FULL} watt hours and not more.` : 'There is still so much in it! One more night, and it stays above its half.', ['Again ▸']); mentor.hide();
   }
-  sfx.right(); await p.say('hero', `${SAFE_NIGHTS} nights. ${SAFE_NIGHTS} times ${PER_NIGHT} watt hours, and the battery is still more than half full. After that I have to save, or to pray for sun. It is good to know a promise before somebody needs it.`); mentor.hide(); strip.el.remove();
+  sfx.right(); await p.say('hero', `${SAFE_NIGHTS} nights. ${SAFE_NIGHTS} times ${PER_NIGHT} watt hours, and the battery is still more than half full. After that I have to save, or to whistle for the wind. It is good to know a promise before somebody needs it.`); mentor.hide(); strip.el.remove();
 }
 
 /** Two sides of blind windows, one after the other. */

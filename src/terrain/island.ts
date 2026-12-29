@@ -29,7 +29,7 @@ import { seaAround, stream } from './water';
 import { Wild } from './wild';
 import { Wreck } from './wreck';
 
-export interface Built { /** The roof of the house is tight again. */ dry?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean }
+export interface Built { /** The roof of the house is tight again. */ dry?: boolean; /** The lamp of the lighthouse burns. */ lit?: boolean; /** The well has a new wheel. */ wet?: boolean }
 const HEAD = 1.45, TICK = 1 / 60;
 /** North of this line, or from as high as the top of the lighthouse, one sees what stands behind the mountains. */
 const BEHIND = -70, OVER = 28;
@@ -51,11 +51,11 @@ export class OpenIsland implements Set3D {
     const p = d.plan, g = (this.ground = new Ground(p.w, p.h, p.x0, p.z0, d.heights)), S = this.scene, L = this.sun; wind.gust.value = 0.2;
     this.sky = skyDome(wind.time, this.air); this.sky.scale.setScalar(8); S.background = new THREE.Color(); S.fog = new THREE.Fog('#fff', 100, 900);
     L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.05; L.shadow.radius = 2.5; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); S.add(this.sky, this.hemi, L, L.target);
-    this.surface = new Surface(g, groundMaterial(d.paint)); S.add(this.surface.group, seaAround(g, this.sea, wind.time), stream(p.stream, this.sea.uDark, wind.time));
+    this.surface = new Surface(g, groundMaterial(d.paint, d.covers)); S.add(this.surface.group, seaAround(g, this.sea, wind.time), stream(p.stream, g, this.sea, wind.time));
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
-    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); this.crag = new Crag(g, d.rock); S.add(this.crag.group, this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
+    this.green = new Green(d.nature, g, p.trees, p.low, p.rocks, d.pixels, wind.time); this.buildings = new Buildings(g, p.levels, { dry: !!built.dry, lit: !!built.lit, wet: !!built.wet }); this.wild = new Wild(g); this.columns = new Columns(g); this.wreck = new Wreck(g); this.crag = new Crag(g, d.rock); S.add(this.crag.group, this.green.group, this.buildings.group, this.wild.group, this.columns.group, this.wreck.group);
     this.hero = Actor.person(look); this.body = new Body(g, 0, 0); this.pal = new Companion(g, this.body); this.follow = new Follow(this.camera, g); S.add(this.hero.obj, this.pal.dog.obj);
     this.hero.obj.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) o.castShadow = true; }); this.pal.dog.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; });
     // a shadow is a second drawing: things smaller than a bucket go without one, for the sake of phones
@@ -110,7 +110,7 @@ export class OpenIsland implements Set3D {
   watch(dt: number, time: number) { const C = this.camera.position; this.wild.update(dt, time, C.x, C.z); this.buildings.tick(dt); this.around(dt, time, C); }
   /** What depends on where the camera is; `m` = the middle of what is seen near by. */
   private around(dt: number, time: number, m: THREE.Vector3) {
-    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -98 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.crag.behind.visible = Math.hypot(C.x - NOOK.x, C.z - NOOK.z) < 18; this.surface.look(C); this.green.update(m, C); this.sky.position.copy(C);
+    const C = this.camera.position; this.columns.group.visible = this.wreck.group.visible = this.crag.group.visible = C.z < BEHIND || C.y > OVER; this.buildings.group.visible = !(C.z < -98 && C.y < 18 && C.x > -60 && C.x < 110) /* close under the mountains nobody sees the houses */; this.crag.near.visible = Math.hypot(C.x - CRAG.x, C.z - CRAG.z) < 45; this.crag.behind.visible = Math.hypot(C.x - NOOK.x, C.z - NOOK.z) < 18; this.surface.look(C); this.green.update(m, this.camera); this.sky.position.copy(C);
     if (this.rain) { const u = this.rain.material.uniforms; u.uT.value = time; u.uK.value += (this.wantRain * 0.34 - u.uK.value) * Math.min(1, dt * 1.5); this.rain.visible = u.uK.value > 0.01; this.rain.position.set(C.x, C.y - 5.5, C.z); }
     const o = this.sun.target.position; if (Math.hypot(o.x - m.x, o.z - m.z) > 1.5 || Math.abs(o.y - m.y) > 1.5) o.copy(m); this.sun.position.copy(this.from).multiplyScalar(80).add(o);
   }

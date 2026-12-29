@@ -13,7 +13,7 @@ export class Cupboard {
   /** With its back to the wall; `turn` = where it looks. */
   constructor(x: number, z: number, y: number, turn: number) {
     const g = this.obj, coat = M('#6E8C80', { roughness: 0.55, metalness: 0.2 }), dark = M('#5F776D', { roughness: 0.7 }), brass = M('#B08A45', { roughness: 0.35, metalness: 0.6 }), white = M('#E9E4D6', { roughness: 0.3 }), iron = M('#3E3B38', { roughness: 0.6, metalness: 0.3 }), box = grp(); g.position.set(x, y, z); g.rotation.y = turn;
-    // the box of iron, on four feet, with a cable that goes down to the lamp and one that comes in from the sun
+    // the box of iron, on four feet, with a cable that goes down to the lamp and one that comes in from the wind wheel
     add(BOX(W, H, 0.03), dark, 0, 0.08 + H / 2, -D / 2, box); for (const s of [-1, 1]) { add(BOX(0.03, H, D), coat, (s * W) / 2, 0.08 + H / 2, 0, box); add(BOX(W + 0.06, 0.035, D + 0.04), coat, 0, 0.08 + (s > 0 ? H : 0), 0, box); for (const k of [-1, 1]) add(BOX(0.06, 0.08, 0.06), iron, s * (W / 2 - 0.05), 0.04, k * (D / 2 - 0.05), box); } add(BOX(W, 0.025, D - 0.04), coat, 0, LOW, 0, box);
     add(BOX(0.84, 0.98, 0.02), M('#9A7448'), 0, 1.13, -D / 2 + 0.03, box); for (const s of [-1, 1]) { add(CYL(0.028, 0.028, 0.5, 8), iron, s * 0.3, 0.08 + H + 0.25, -0.08, box); add(TOR(0.036, 0.01, 5, 12), brass, s * 0.3, 0.12 + H, -0.08, box).rotation.x = Math.PI / 2; }
     // two batteries in wooden trays

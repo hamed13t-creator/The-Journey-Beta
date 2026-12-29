@@ -70,7 +70,7 @@ export function flow(wires: Wire[], parts: Part[]): Flow {
 /* ---- dark nights ---- */
 export const LAMP_W = 12, VOLT = 12, AMP_H = 60, NIGHT_H = 14.5;
 export const FULL = VOLT * AMP_H, HALF = FULL / 2, PER_NIGHT = LAMP_W * NIGHT_H;
-/** What is left of the battery (0..1) after so many nights without any sun. */
+/** What is left of the battery (0..1) after so many nights without any wind. */
 export const left = (nights: number) => Math.max(0, 1 - (nights * PER_NIGHT) / FULL);
 /** Whole nights before the battery is emptied below its half. */
 export const SAFE_NIGHTS = Math.floor(HALF / PER_NIGHT);

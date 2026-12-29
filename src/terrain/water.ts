@@ -29,16 +29,20 @@ void main(){ vec2 p = vP.xz, u = (p - uBox.xy) / uBox.zw; float inb = step(0.0, 
 }` })); m.renderOrder = 2; return m;
 }
 
-/** The stream: a ribbon that follows its bed down to the sea. */
-export function stream(way: [number, number, number][], dark: { value: number }, time: { value: number }): THREE.Mesh {
-  const P: number[] = [], U: number[] = [], I: number[] = [];
-  way.forEach(([x, z, y], i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
-    for (const k of [-2.6, 2.6]) { P.push(x + nx * k, y, z + nz * k); U.push(k / 2.6, i * 1.5); } if (i) { const q = i * 2; I.push(q - 2, q, q - 1, q - 1, q, q + 1); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.userData.own = true;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uT: time, uDark: dark },
-    vertexShader: 'varying vec2 vU; varying float vF; void main(){ vU = uv; vec4 q = modelViewMatrix * vec4(position, 1.0); vF = -q.z; gl_Position = projectionMatrix * q; }',
-    fragmentShader: `uniform float uT, uDark; varying vec2 vU; varying float vF; ${NOISE}
-void main(){ float a = n21(vec2(vU.x * 2.4, vU.y * 0.8 - uT * 1.3)), b = n21(vec2(vU.x * 6.0, vU.y * 1.7 - uT * 2.3)); vec3 c = mix(vec3(0.24, 0.46, 0.46), vec3(0.42, 0.62, 0.60), a); c = mix(c, vec3(0.9, 0.95, 0.93), smoothstep(0.66, 0.85, a * 0.5 + b * 0.55) * (1.0 - smoothstep(40.0, 160.0, vF) * 0.7)); gl_FragColor = vec4(c * mix(vec3(1.0), vec3(0.18, 0.24, 0.31), uDark), 0.82);
+/** The stream: a sheet of water in its bed. Its depth at every point says how much of the ground one sees, where it runs white, and where it ends. */
+export function stream(way: [number, number, number][], ground: Ground, light: WaterLight, time: { value: number }): THREE.Mesh {
+  const P: number[] = [], U: number[] = [], D: number[] = [], I: number[] = [], N = 13, HALF = 3.6; let run = 0;
+  way.forEach(([x, z, y], i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (i) run += Math.hypot(x - way[i - 1][0], z - way[i - 1][1]);
+    const fall = Math.min(1, Math.max(0, (a[2] - b[2]) / l) * 9); for (let j = 0; j < N; j++) { const k = -HALF + (2 * HALF * j) / (N - 1), px = x + nx * k, pz = z + nz * k; P.push(px, y, pz); U.push(k, run); D.push(y - ground.land(px, pz), fall); } if (i) for (let j = 0; j < N - 1; j++) { const q = i * N + j; I.push(q - N, q, q - N + 1, q - N + 1, q, q + 1); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('deep', new THREE.Float32BufferAttribute(D, 2)); g.setIndex(I); g.userData.own = true;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { uT: time, uLow: light.uLow, uSun: light.uSun, uDark: light.uDark },
+    vertexShader: 'attribute vec2 deep; varying vec2 vU, vD; varying vec3 vP; void main(){ vU = uv; vD = deep; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uT, uDark; uniform vec3 uLow, uSun; varying vec2 vU, vD; varying vec3 vP; ${NOISE}
+float hgt(vec2 p){ return n21(vec2(p.x * 1.6, p.y * 0.7 - uT * 0.9)) * 0.55 + n21(vec2(p.x * 3.7 + 4.0, p.y * 1.9 - uT * 1.7)) * 0.3 + n21(vec2(p.x * 8.0, p.y * 4.6 - uT * 2.9)) * 0.15; }
+void main(){ if (vD.x < -0.05) discard; float e = 0.06, h = hgt(vU), far = distance(vP, cameraPosition), calm = 1.0 / (1.0 + far * 0.03); vec2 s = vec2(hgt(vU + vec2(e, 0.0)) - h, hgt(vU + vec2(0.0, e)) - h) / e * calm; vec3 n = normalize(vec3(-s.x * 0.24, 1.0, -s.y * 0.24)), v = normalize(cameraPosition - vP), r = reflect(-v, n);
+  float deep = max(vD.x, 0.0), f = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 4.5), through = deep / max(0.25, v.y); vec3 body = mix(vec3(0.20, 0.30, 0.22), vec3(0.07, 0.17, 0.15), smoothstep(0.05, 0.6, deep)), c = mix(body, uLow * mix(0.30, 0.8, clamp(r.y * 1.6, 0.0, 1.0)), f * 0.75);
+  float a = mix(clamp(1.0 - exp(-through * 1.1), 0.0, 0.82), 1.0, f * 0.6), white = smoothstep(0.66, 0.84, h + vD.y * 0.20 + smoothstep(0.24, 0.02, deep) * 0.10) * (0.35 + 0.65 * vD.y) + smoothstep(0.05, 0.0, abs(deep - 0.03 - h * 0.05)) * 0.25; white *= smoothstep(0.0, 0.03, deep);
+  c = mix(c, vec3(0.90, 0.94, 0.92), white * 0.8); a = max(a, white * 0.75) * smoothstep(-0.02, 0.05, vD.x); c += vec3(1.0, 0.93, 0.78) * pow(max(dot(r, uSun), 0.0), 160.0) * 1.3 * (1.0 - uDark); gl_FragColor = vec4(c * mix(vec3(1.0), vec3(0.18, 0.24, 0.31), uDark), a);
   #include <colorspace_fragment>
 }` })); m.renderOrder = 1; return m;
 }
