@@ -27,7 +27,7 @@ const NIGHT_MIRA = normLook({ ...MIRA, extra: 'none', bottom: 'skirt', bc: '#C9B
 const DARK = 4.3;
 const HERO_BED = { x: FURNITURE.bedB.x + 0.8, z: FURNITURE.bedB.z + 0.9 };
 /** The cousin sits on top of the blanket, near the edge. */
-export const COUSIN_BED = { x: FURNITURE.bedA.x - 0.32, z: FURNITURE.bedA.z + 0.35, y: 0.44 };
+export const COUSIN_BED = { x: FURNITURE.bedA.x - 0.5, z: FURNITURE.bedA.z + 0.35, y: 0.44 };
 export const DOOR = { x: R.x - R.w / 2 + 0.35, z: -1 }, WINDOW = { x: 2.9, y: 1.5, z: -4 };
 /** What the player's finger does: nothing, turn the lamp, or give the ball a push. */
 export type Touching = 'none' | 'lamp' | 'ball';
