@@ -8,7 +8,7 @@ import { allCaught, DRIPS, type DripId, type Placed, type PotId } from './leaks'
 export type Job = 'search' | 'door' | 'window' | 'pots' | 'fire' | 'bed' | 'sleep';
 export type Beat = 'needs' | 'asleep';
 export interface Night {
-  /** Somebody looked into every room. */ searched: boolean; /** The oar bars the door. */ door: boolean; /** Adam's rope holds the window. */ window: boolean;
+  /** Somebody looked into every room. */ searched: boolean; /** The broom bars the door. */ door: boolean; /** Adam's rope holds the window. */ window: boolean;
   pots: Placed; fire: boolean; /** Where the mattress lies now. */ bed: [number, number] | null; beat: Beat;
 }
 export const newNight = (): Night => ({ searched: false, door: false, window: false, pots: {}, fire: false, bed: null, beat: 'needs' });

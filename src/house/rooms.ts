@@ -1,5 +1,5 @@
 /**
- * The three rooms of the old house (scripts/art/homestead.py): floor, walls (those near the camera are cut low), windows,
+ * The three rooms of the old house (scripts/art/homestead.py): floor, walls (those near the camera are cut low; the one with the front door is whole, see inside.ts), windows,
  * and the furniture of a family that left long ago. Everything here stands still; what can be used is in things.ts.
  * The rooms as they were long ago, for the memory, are built here from the same plan.
  */
@@ -54,6 +54,10 @@ function kitchen(m: Mason) {
 function piece(part: string, x: number): THREE.Group { const g = new THREE.Group(), o = zone('homestead', (p) => p === part); o.position.x = -x; g.add(o); return g; }
 /** The kitchen table: heavy, but it can be pushed. */
 export function tableModel(): THREE.Group { const g = piece('table', 20), flame = new THREE.Object3D(); flame.name = 'candle'; flame.position.set(0.6, 0.92, -0.25); g.add(flame); return g; }
+/** The front door: it turns around zero and opens into the room (-z). */
+export const doorModel = () => piece('door', 28);
+/** The broom, standing on its bristles. */
+export const broomModel = () => piece('broom', 32);
 /** The big wood box beside the stove, with logs in it. */
 export const woodboxModel = () => piece('woodbox', 24);
 function bed(m: Mason, r: Rect, blanket: string, pillow = 1) {

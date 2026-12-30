@@ -36,11 +36,11 @@ export function mattressModel(): THREE.Group {
   return bake(g) as THREE.Group;
 }
 /** A blanket on the mattress (`over` = somebody lies under it), with a turned edge at the top. */
-export function blanketModel(colour: string, edge: string, over: boolean): THREE.Mesh {
-  const nx = 28, nz = 34, w = 1.04, z0 = over ? -0.4 : -0.16, z1 = over ? 0.98 : 0.88, g = new THREE.PlaneGeometry(1, 1, nx, nz); g.rotateX(-Math.PI / 2); g.userData.own = true; const p = g.attributes.position, c: number[] = [], main = new THREE.Color(colour), rim = new THREE.Color(edge), soft = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+export function blanketModel(colour: string, edge: string, over: boolean, two = false): THREE.Mesh {
+  const nx = 28, nz = 34, w = 1.04, z0 = two ? -0.14 : over ? -0.4 : -0.16, z1 = over ? 0.98 : 0.88, g = new THREE.PlaneGeometry(1, 1, nx, nz); g.rotateX(-Math.PI / 2); g.userData.own = true; const p = g.attributes.position, c: number[] = [], main = new THREE.Color(colour), rim = new THREE.Color(edge), soft = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) * w, k = p.getZ(i) + 0.5, z = z0 + (z1 - z0) * k, side = Math.abs(x), fold = 0.008 * Math.sin(x * 21 + z * 9) + 0.009 * Math.sin(z * 17 - x * 6) + 0.006 * Math.sin((x + z) * 31);
-    const body = over ? (0.27 - 0.07 * soft(0, 0.45, k) + 0.2 * soft(0.66, 0.84, k) - 0.36 * soft(0.95, 1, k)) * (1 - soft(0.2, 0.44, side)) : 0; p.setXYZ(i, x * (1 - 0.02 * Math.sin(z * 13)), 0.19 + body + fold - 0.13 * soft(0.44, 0.52, side), z); (k < 0.13 ? rim : main).toArray(c, c.length);
+    const body = two ? (0.2 + 0.19 * Math.exp(-(((z - 0.24) / 0.2) ** 2)) + 0.05 * soft(0.5, 0.66, z) - 0.42 * soft(0.95, 1, k)) * (1 - soft(0.14, 0.36, Math.abs(x + 0.15))) : over ? (0.27 - 0.07 * soft(0, 0.45, k) + 0.2 * soft(0.66, 0.84, k) - 0.36 * soft(0.95, 1, k)) * (1 - soft(0.2, 0.44, side)) : 0; p.setXYZ(i, x * (1 - 0.02 * Math.sin(z * 13)), 0.2 + body + fold - 0.13 * soft(0.44, 0.52, side), z); (k < 0.13 ? rim : main).toArray(c, c.length);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; return m;
 }
@@ -59,10 +59,9 @@ export function fuelModel(f: 'grass' | 'sticks' | 'log'): THREE.Group {
   return bake(g) as THREE.Group;
 }
 /** A little stool, the broom, a coil of rope. */
-export function holdModel(id: 'stool' | 'broom' | 'rope'): THREE.Group {
+export function holdModel(id: 'stool' | 'rope'): THREE.Group {
   const g = grp();
   if (id === 'stool') { add(CYL(0.17, 0.165, 0.035, 18), M(WOOD), 0, 0.42, 0, g); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, l = add(CYL(0.016, 0.021, 0.43, 8), M(DARKWOOD), Math.sin(a) * 0.125, 0.21, Math.cos(a) * 0.125, g); l.rotation.set(-Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16); } }
-  else if (id === 'broom') { add(CYL(0.012, 0.014, 1.3, 8), M(WOOD), 0, 0.72, 0, g); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.015 + (i % 4) * 0.014, s = add(CYL(0.005, 0.009, 0.3, 4), M(i % 2 ? '#C2A05C' : '#A98645'), Math.sin(a) * r, 0.14, Math.cos(a) * r, g); s.rotation.set(-Math.cos(a) * r * 3, 0, Math.sin(a) * r * 3); } add(TOR(0.03, 0.008, 6, 14), M('#7A3A2C'), 0, 0.27, 0, g).rotation.x = Math.PI / 2; }
   else for (let i = 0; i < 4; i++) add(TOR(0.105 + (i % 2) * 0.012, 0.011, 6, 22), M('#C9B283'), 0, 0, (i - 1.5) * 0.018, g);
   return bake(g) as THREE.Group;
 }

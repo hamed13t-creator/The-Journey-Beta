@@ -5,6 +5,8 @@ export const HOUSE_AT = { x: -32, z: 60 }, DOOR_AT = { x: -35.6, z: 64.05 }, DOO
 /** Nobody walks through it: its middle and its size. */
 export const HOUSE_WALLS = { ...HOUSE_AT, w: 10.3, d: 8.3 };
 /** The pier begins on the beach at `z` and goes south into the bay; `y` is how high its boards are, `end` is its last board. */
+/** The gate of the bay: two tall rocks, and between them the Tooth (scripts/art/gate.py; this is the middle between the tall ones). */
+export const GATE_AT = { x: -22.6, z: 121 }, TOOTH = { x: -22.6, z: 119.6 };
 export const PIER = { x: -26, z: 98, y: 0.95, wide: 2.1, end: 109 };
 export const LIGHTHOUSE_AT = { x: -93.5, z: 148 };
 /** The way from the pier up to the door, for a hero who walks by himself after a tap. */

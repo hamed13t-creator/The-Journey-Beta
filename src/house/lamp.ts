@@ -20,7 +20,7 @@ export class Lamp {
   set on(v: boolean) { this.light.visible = this.halo.visible = v; this.body.visible = v && !this.held; }
   /** After the hero has moved. */
   follow(t: number) {
-    const at = this.hero.at, o = this.held ?? this.body; o.updateWorldMatrix(true, false); this.halo.position.setFromMatrixPosition(o.matrixWorld).y += 0.12; this.halo.material.opacity = 0.55 * this.power;
+    const at = this.hero.at, o = this.held ?? this.body, flame = o.getObjectByName('flame'); if (flame) flame.visible = this.power > 0.03; o.updateWorldMatrix(true, false); this.halo.position.setFromMatrixPosition(o.matrixWorld).y += 0.12; this.halo.material.opacity = 0.55 * this.power;
     if (this.floor) this.light.position.copy(this.halo.position).add(new THREE.Vector3(0.25, 0.45, 0.25)); else this.light.position.set(at.x + 0.5, at.y + 1.95, at.z + 0.55);
     this.light.intensity = this.strong * this.power * (0.95 + 0.05 * Math.sin(t * 7.1));
   }

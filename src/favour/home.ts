@@ -14,7 +14,7 @@ import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 
 const X = 2.9, N = -2.3, S = 2.5, TOP = 2.6, WIN = { x0: -1.85, x1: -0.75, y0: 0.92, y1: 2.05 };
-export const TABLE = { x: -0.1, z: 0.5, w: 1.5, d: 0.85, y: 0.8 }, STOVE = { x: 1.65, z: -1.88, w: 1.3, d: 0.72 };
+export const TABLE = { x: -0.1, z: 0.5, w: 1.5, d: 0.85, y: 0.76 }, STOVE = { x: 1.65, z: -1.88, w: 1.3, d: 0.72 };
 /** Where everybody has their bowl, and where the one who sits there has their feet. */
 export const SEATS = { tamo: { x: -0.94, z: 0.5, turn: Math.PI / 2, bowl: [-0.55, 0.5] }, cousin: { x: -0.42, z: 0.0, turn: 0, bowl: [-0.42, 0.3] }, mira: { x: 0.3, z: 0.0, turn: 0, bowl: [0.3, 0.3] }, hero: { x: 0.76, z: 0.5, turn: -Math.PI / 2, bowl: [0.4, 0.56] } } as const;
 export type Seat = keyof typeof SEATS;

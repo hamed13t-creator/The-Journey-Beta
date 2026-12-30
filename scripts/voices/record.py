@@ -2,6 +2,7 @@
   python record.py lines.json model-folder public/voices [part/parts]
 The model folder holds `Base` (Qwen3-TTS-12Hz-1.7B-Base) and `wh` (faster-whisper small.en, which listens to every take). Recordings of lines that are not in lines.json any more are deleted."""
 import difflib, json, os, re, subprocess, sys
+import librosa
 import numpy as np
 import torch
 from faster_whisper import WhisperModel
@@ -12,9 +13,9 @@ SAID = {'tamo': ('adam', 'Light on before it is dark. Every evening. Someone out
         'cousin': ('samy', 'I should have come with you. I have calculated it. The chance that something happens to me there is small.'),
         'boy': ('boy', "A storm, a broken boat, and no light. That's a good start."), 'girl': ('girl', "A storm, a broken boat, and no light. That's a good start.")}
 SAID |= {'tamo-quiet': ('adam-quiet', 'I never told anybody. It was easier not to talk about it. The house was so quiet.'), 'tamo-urgent': ('adam-urgent', 'Listen to me. Take the rope, tie it down, and hold on. Do not wait. Do it now.'), 'tamo-warm': ('adam-warm', 'That is it. You see? You have always known how to do this. I am proud of you.'),
-         'mira-quiet': ('amira-quiet', 'I do not want to talk about it tonight. It was a long time ago. We were happy there.'), 'cousin-quiet': ('samy-quiet', 'I know what I heard that night. Nobody believed me. But I did not dream it.'), 'cousin-breath': ('samy-breath', 'Wait! Wait for me. I ran all the way from the house. I almost missed you.'),
+         'mira-quiet': ('amira-quiet', 'I do not want to talk about it tonight. It was a long time ago. We were happy there.'), 'cousin-quiet': ('samy-quiet', 'I know what I heard that night. Nobody believed me. But I did not dream it.'),
          'little-fear': ('little-fear', 'I want to go home. There is something here. I can hear it. Please stay with me.'), 'little-joy': ('little-joy', 'Look at that! Look, look! It is all over the wall! Do it one more time!')}
-for g in ('boy', 'girl'): SAID |= {g + '-quiet': (g + '-quiet', 'It was so long ago. I had almost forgotten this place. It still smells the same.'), g + '-fear': (g + '-fear', "Is somebody there? I can hear you. Please, say something. Don't be afraid."), g + '-worn': (g + '-worn', 'We made it. We are on land. Look at me. We really made it, my friend.')}
+for g in ('boy', 'girl'): SAID |= {g + '-quiet': (g + '-quiet', 'It was so long ago. I had almost forgotten this place. It still smells the same.'), g + '-worn': (g + '-worn', 'We made it. We are on land. Look at me. We really made it, my friend.')}
 lines, model, out = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
 part, parts = map(int, sys.argv[4].split('/')) if len(sys.argv) > 4 else (0, 1)
 os.makedirs(out, exist_ok=True); keys = {l['key'] for l in lines}
@@ -32,6 +33,7 @@ left = {l['key']: (ask(l), l['text'].replace('...', '…')) for i, l in enumerat
 qwen = Qwen3TTSModel.from_pretrained(f'{model}/Base', device_map='cpu', dtype=torch.bfloat16); ears = WhisperModel(f'{model}/wh', device='cpu', compute_type='int8')
 people = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'people')
 prompts = {w: qwen.create_voice_clone_prompt(ref_audio=f'{people}/{SAID[w][0]}.wav', ref_text=SAID[w][1]) for w in {x[0] for x in left.values()}}
+pitch = lambda y: float(np.nanmedian(librosa.pyin(y, fmin=65, fmax=450, sr=16000)[0])); high = {w: pitch(librosa.load(f'{people}/{SAID[w][0]}.wav', sr=16000)[0]) for w in prompts}
 # The model sometimes swallows or adds words, so every take is listened to; a bad one is said again, up to five times, and the best stays.
 for take in range(5):
     order = sorted(left, key=lambda p: (left[p][0], len(left[p][1])))
@@ -42,6 +44,7 @@ for take in range(5):
             a = np.asarray(a, 'float32'); x = np.interp(np.arange(0, len(a), rate / 16000), np.arange(len(a)), a).astype('float32')
             got = difflib.SequenceMatcher(None, plain(text), plain(' '.join(s.text for s in ears.transcribe(x, language='en')[0]))).ratio()
             if len(a) / rate > 2.5 + len(text) / 7: got -= .3      # a long silence or a loop
+            if not .85 < pitch(x) / high[left[p][0]] < 1.18: got -= .3      # it sounds like somebody else
             if got > best.get(p, (-1,))[0]: best[p] = (got, a)
             if got > .95: keep(p, best.pop(p)[1], rate); del left[p]
         print('take', take + 1, len(left), 'left', flush=True)

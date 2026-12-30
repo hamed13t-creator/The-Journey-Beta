@@ -6,7 +6,7 @@
 import type { Who } from '../island/mentor';
 
 /** How it is spoken; without one: in the plain voice of whoever says it. */
-export type Mood = 'quiet' | 'urgent' | 'warm' | 'breath' | 'fear' | 'joy' | 'worn';
+export type Mood = 'quiet' | 'urgent' | 'warm' | 'fear' | 'joy' | 'worn';
 export type Line = [who: Who, text: string, mood?: Mood];
 const talks = <T extends Record<string, Line[]>>(t: T) => t;
 export const SCRIPT = talks({
@@ -16,16 +16,16 @@ export const SCRIPT = talks({
   'star-again': [['little', 'Again!', 'joy']],
   'star-last': [['mind', 'That was our last summer on the island. In autumn, Grandpa turned off his light. He never told us why.', 'quiet']],
   /* ---- the kitchen at home ---- */
-  'home-window': [['mind', "He does this every evening. He doesn't know that we see it.", 'quiet']],
+  'home-window': [['mind', "He does this every evening. He doesn't know that we see it.", 'quiet'], ['mira', "Don't tell me you still want to go to the island."]],
   'home-roof': [['tamo', "The roof won't take another winter.", 'quiet'], ['mira', "Then it falls. It's a house, Adam."], ['tamo', 'Your books are in that house.', 'warm']],
   'home-box': [['mira', 'Four books, and the iron box. Thirty years of work, and I left them on a shelf like old newspapers.', 'quiet'], ['tamo', "I'll go and get them."]],
-  'home-go': [['hero', "I'll go."], ['tamo', "It's a long way for one.", 'quiet'], ['hero', 'You taught me to sail.'], ['tamo', 'In summer.', 'warm'], ['hero', "Then I'll go before winter."]],
+  'home-go': [['tamo', "I think my knees won't bring me back to that island.", 'quiet'], ['hero', "I'll go."], ['tamo', "It's a long way for one.", 'quiet'], ['hero', 'You taught me to sail.'], ['tamo', 'In summer.', 'warm'], ['hero', "Then I'll go before winter."]],
   'home-howl': [['cousin', 'It howls there at night. I heard it.', 'quiet'], ['tamo', 'That was the wind.'], ['cousin', "The wind doesn't keep time. I counted.", 'quiet']],
   'home-why': [['hero', 'Grandma, why now?'], ['tamo', 'Somebody wrote to us...', 'quiet'], ['mira', 'Adam. Bread?']],
   /* ---- the harbour ---- */
   'pier-basket': [['mira', "Bring the box home closed. And if something isn't where it should be, start at the top."], ['hero', 'At the top of what?'], ['mira', "You'll see. Did you pack a warm sweater?"]],
-  'pier-tooth': [['tamo', "Be on the beach before dark. There's a rock in front of the bay. We called it the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
-  'pier-lantern': [['cousin', 'Take it. Before I think about it.', 'breath'], ['cousin', 'And look for my marble. The blue one.', 'quiet']],
+  'pier-tooth': [['tamo', "Be on the beach before dark. Two tall rocks stand at the mouth of the bay, and a small one hides between them. We called it the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
+  'pier-lantern': [['cousin', 'Take it. Before I think about it.'], ['cousin', 'And look for my marble. The blue one.', 'quiet']],
   'pier-off': [['tamo', 'Off you go, Captain.', 'warm']],
   'pier-captain': [['mind', "He hasn't called me that since I was six.", 'quiet']],
   /* ---- the crossing ---- */
@@ -41,14 +41,17 @@ export const SCRIPT = talks({
   'land-window': [['mind', "He's standing at the window now. He can't see me either.", 'quiet']],
   /* ---- the first night ---- */
   'path-run': [['mind', 'I used to run up here. It took me ten seconds.', 'worn']],
-  'path-howl': [['mind', "Samy's ghost. Hello to you too.", 'fear']],
-  'door-open': [['mind', 'Grandpa locked this door. I watched him do it.', 'fear']],
+  'path-howl': [['mind', "Samy's ghost. Hello to you too.", 'quiet']],
+  'door-open': [['mind', 'Grandpa never left something open behind him. Someone did this, and not long ago.', 'quiet']],
   'door-hello': [['hero', 'Hello?']],
   'night-silver': [['mind', 'Who breaks in and leaves the silver?', 'quiet']],
-  'night-light': [['mind', 'Not the light. Please, not the light.', 'fear']],
+  'night-mess': [['mind', 'What a mess. I guess we have some company.', 'quiet']],
+  'night-light': [['mind', "If I don't fix that window, we'll end up in the dark.", 'quiet']],
+  'night-wet': [['mind', "If we sleep here, we'll be wet by morning. Let's find a warm place.", 'worn']],
   'night-holes': [['mind', 'Three holes. He was right about the roof.', 'quiet']],
   'night-photo': [['mind', 'Grandpa made that frame. It covers one side of the picture. He never measures anything wrong.', 'quiet']],
   'night-still': [['mind', 'The wind is gone.', 'quiet']],
+  'night-keep': [['mind', "Let's keep you for tomorrow.", 'quiet']],
   'night-time': [['mind', "The wind doesn't keep time.", 'quiet']],
   /* ---- the second day ---- */
   morning: [['mira', 'There you are! Are you dry? Did you eat?'], ['hero', "I'm fine, Grandma. The boat isn't. She has a hole."], ['mira', 'Then mend her and come home.'], ['hero', 'Somebody was here. The door is broken, and your books are gone.']],

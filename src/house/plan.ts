@@ -66,6 +66,9 @@ export const BY_PANE: [number, number] = [PANE.x - 0.62, PANE.z + 0.62];
 /** Where the hero comes in, and which way is into the room (radians, 0 = south). */
 export const DOORSTEP = { x: -3.08, z: 3.35, heading: Math.PI };
 
+/** Two iron hooks beside the door: a stick that lies in both of them keeps it shut (y, z = the middle of the stick). Where the broom always leans, and where the hero stands to lift it into the hooks. */
+export const HOOKS = { x: [-3.725, -2.43], y: 0.996, z: 3.814, stand: [-3.075, 3.37] as [number, number] }, BROOM = { x: -2.05, z: 3.55 };
+
 /** Everything nobody can walk through: the furniture (some of it may stand somewhere else) and the solid parts of the walls. */
 export function solids(moved: Partial<Record<Piece, Rect>> = {}): Rect[] {
   const out: Rect[] = Object.values({ ...FURNITURE, ...moved }).map((r) => ({ ...r }));

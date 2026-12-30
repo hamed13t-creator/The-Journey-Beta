@@ -6,7 +6,7 @@ import { gunzipSync } from 'three/addons/libs/fflate.module.js';
  * Their skeletons rest without rotations, so every clip fits everyone and a bone is just a point.
  */
 export type Move = 'idle' | 'talk' | 'walk' | 'use' | 'fix' | 'pick' | 'sit' | 'dance' | 'run' | 'jump' | 'chop' | 'wave' | 'carry' | 'push'
-  /* keyed by hand in Blender (scripts/art/moves.py) */ | 'row' | 'steer' | 'brace' | 'grab' | 'haul' | 'puff' | 'shiver' | 'ears' | 'knees' | 'warm' | 'kneel' | 'feel' | 'table' | 'rise' | 'stir' | 'offer' | 'lantern' | 'lift';
+  /* keyed by hand in Blender (scripts/art/moves.py) */ | 'row' | 'steer' | 'brace' | 'grab' | 'haul' | 'puff' | 'shiver' | 'ears' | 'knees' | 'warm' | 'kneel' | 'feel' | 'table' | 'rise' | 'stir' | 'offer' | 'lantern' | 'lift' | 'pushoff' | 'hoist' | 'bar' | 'snuff' | 'sleep' | 'stoop';
 interface Head { bones: string[]; par: number[]; clips: Record<Move, { v: number; f: number; d: number; q: number; p: number; /** Plays once and stays at its end. */ o?: 1 }> }
 type Sex = 'f' | 'm';
 /** One garment, head or hairstyle. `tile` is the cloth in people.webp, `dye` says which colour of the look it takes (0 = its own). */

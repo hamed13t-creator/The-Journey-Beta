@@ -1,6 +1,7 @@
 """The old house: three rooms under one roof of tiles, on a foot of field stones. It is built from the same numbers as src/house/plan.ts.
 Parts: `body` = floor of the earth, north and west wall; `out` = what only the island shows (south and east wall, gables, chimney, shutters, the bare roof);
-`tiles` = the roof, `steady`, `fast`, `slow` = its pieces over the three leaks; `in` = the rooms with their furniture, where south and east are cut low; `table`, `woodbox` = pieces that move (they stand far away, at x = 20 and 24)."""
+`tiles` = the roof, `steady`, `fast`, `slow` = its pieces over the three leaks; `in` = the rooms with their furniture, where the east is cut low; `front` = the wall with the front door as one sees it from inside, in its full height, with the two hooks beside the door; `low` = what is left of it for who looks in from outside;
+`table`, `woodbox`, `door`, `broom` = pieces that move (they stand far away, at x = 20, 24, 28 and 32)."""
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from props import *
 Z = Zone(); W, D, H, t = 5., 4., 2.7, .12
@@ -133,10 +134,10 @@ def low(ax, at, a0, a1, h, thick, holes=(), mats=('lime', 'plaster'), s=1):
         o = .05; Z.box('wood', *((a - (.05 if a == a0 else -.0), h, at - thick - o, b + (.05 if b == a1 else 0), h + .05, at + thick + o) if ax == 'x' else (at - thick - o, h, a - (.05 if a == a0 else 0), at + thick + o, h + .05, b + (.05 if b == a1 else 0))), tint='#B2966F', grain='dark', bevel=.014, cell=.4, wob=.003)
         if ax == 'x': Z.box('wood', a, 0, at - s * thick - .022, b, .1, at - s * thick + .012, tint=BEAM, grain='dark', bevel=.006, cell=.6)
 def jamb(ax, at, a, h, thick): Z.box('wood', *((a - .055, -.01, at - thick - .045, a + .055, h, at + thick + .045) if ax == 'x' else (at - thick - .045, -.01, a - .055, at + thick + .045, h, a + .055)), tint='#A98F6E', grain='dark', bevel=.015)
-low('x', D, -W - t, W + t, .37, t, (DOOR,)); low('z', W, -D - t, D - t, .37, t); low('z', .3, -D + t, D - t, 1.0, .095, ((-1.5, -.5), (.7, 1.7)), ('plaster', 'plaster')); low('x', .25, .395, W - t, 1.0, .095, (), ('plaster', 'plaster'))
-for a in DOOR[:2]: jamb('x', D, a, .5, t)
+part('low'); low('x', D, -W - t, W + t, .37, t, (DOOR,)); part('in'); low('z', W, -D - t, D - t, .37, t); low('z', .3, -D + t, D - t, 1.0, .095, ((-1.5, -.5), (.7, 1.7)), ('plaster', 'plaster')); low('x', .25, .395, W - t, 1.0, .095, (), ('plaster', 'plaster'))
+part('low'); [jamb('x', D, a, .5, t) for a in DOOR[:2]]; part('in')
 # what is above the low walls, for a player who turns around in the rooms: the inside of the south and the east, and the walls between the rooms in their full height
-lining('x', D, 1, -W + t, W - t, (*S_WIN, DOOR), 'high'); lining('z', W, 1, -D + t, D - t, E_WIN, 'high')
+lining('z', W, 1, -D + t, D - t, E_WIN, 'high')
 def full(ax, at, a0, a1, holes=()):
     a = a0
     for q in (*holes, (a1, a1)):
@@ -150,13 +151,37 @@ full('z', .3, -D + t, D - t, ((-1.5, -.5), (.7, 1.7))); full('x', .25, .395, W -
 for a in (-1.5, -.5, .7, 1.7): jamb('z', .3, a, 1.12, .095)
 Z.box('stone', -W - t - .05, -.55, D + .05, W + t + .05, -.02, D + t + .05, tint='#D5C9B6', bevel=.03, skip='n', cell=.4); Z.box('stone', W + .05, -.55, -D - t, W + t + .05, -.02, D + .05, tint='#D5C9B6', bevel=.03, skip='w', cell=.4); Z.box('wood', DOOR[0], -.08, D - .1, DOOR[1], .02, D + t + .02, tint='#B79C78', grain='dark', bevel=.02)
 Z.box('rock', -3.95, -.35, D + t - .02, -2.25, -.0, D + .88, tint='#B9AF9F', grain='slab', bevel=.04, wob=.02, cell=.25)
+# the wall with the front door, from inside: a frame of old timber around the door, posts, a skirting board, and the windows beside it
+lining('x', D, 1, -W + t, W - t, (*S_WIN, DOOR), 'front'); IN = D - t
+for a in DOOR[:2]: Z.box('wood', a - .08, -.01, IN - .045, a + .08, 2.2, D + t + .045, tint='#A98F6E', grain='dark', bevel=.018, wob=.004, cell=.5)
+Z.box('wood', DOOR[0] - .2, 2.15, IN - .055, DOOR[1] + .2, 2.35, D + t + .065, tint='#B79C78', grain='dark', bevel=.022, wob=.006, cell=.5); Z.box('wood', DOOR[0], -.08, D - .1, DOOR[1], .022, D + t + .02, tint='#B79C78', grain='dark', bevel=.02)
+Z.box('wood', -W + t, H - .2, IN - .09, W - t, H + .03, D, tint='#A98F6E', grain='dark', bevel=.022, cell=.5, wob=.006)
+for x in (-4.83, -2.0, -.1, .75, 2.75, 4.83): Z.box('wood', x - .07, 0, IN - .055, x + .07, H - .19, IN + .03, tint=paint(BEAM, .95, 1.1), grain='dark', bevel=.016, wob=.005, cell=.5)
+for a, b in ((-4.76, -3.68), (-2.47, -2.07), (-1.93, -.17), (-.03, .68), (.82, 2.68), (2.82, 4.76)): Z.box('wood', a, 0, IN - .02, b, .11, IN + .01, tint=BEAM, grain='dark', bevel=.007, cell=.6)
+for x0, x1, y0, y1 in S_WIN:
+    Z.box('wood', x0 - .1, y0 - .055, IN - .09, x1 + .1, y0, D + .03, tint='#C2A880', grain='dark', bevel=.014); Z.box('wood', x0 - .12, y1, IN - .045, x1 + .12, y1 + .14, D, tint='#A98F6E', grain='dark', bevel=.018, wob=.004)
+    for x in (x0, x1): Z.box('wood', x - .045, y0, IN - .035, x + .045, y1, D + .03, tint='#A98F6E', grain='dark', bevel=.012)
+    m = (x0 + x1) / 2; Z.box('wood', m - .02, y0, D - .07, m + .02, y1, D - .035, tint=BEAM, grain='dark', bevel=.006); Z.box('wood', x0, y0 + .53, D - .07, x1, y0 + .562, D - .035, tint=BEAM, grain='dark', bevel=.006)
+# two hooks of iron beside the door, one on each side: a stick that lies in them stands 11 mm off the frame and keeps the door shut, because it opens into the room (HOOKS in src/house/plan.ts)
+IRON_ = hexc('#4A4644')
+for x in (-3.725, -2.43):
+    Z.box('wood', x - .034, .9, IN - .009, x + .034, 1.12, IN + .004, tint='#5A5450', grain='iron', bevel=.003)
+    for y in (.925, 1.095): Z.turn(T(x, y, IN - .008, 0, -pi / 2), [(.011, 0), (.009, .005), (0, .007)], IRON_ * 1.5, 'wood', n=8, grain='iron')
+    Z.tube([(x, 1.045, IN - .004), (x, 1.02, IN - .022), (x, .985, IN - .038), (x, .971, IN - .066), (x, .98, IN - .096), (x, 1.01, IN - .108), (x, 1.05, IN - .112)], .0085, IRON_, 'wood', n=7)
+# where the bolt went into the frame the wood has just burst: pale, and full of splinters (inside, and on the face that one sees from the path)
+FRESH = hexc('#D6B47C')
+for y, h, w, a in ((.93, .2, .02, .06), (1.0, .26, .016, -.05), (1.08, .16, .022, .12), (.9, .12, .014, -.14)): Z.at = T(DOOR[1] - .085, y, IN + .05, 0, 0, a); Z.box('lime', -.012, 0, -.03, .012, h, w, tint=FRESH, bevel=.004, wob=.008)
+part('out')
+for x, y, h, w, a in ((-.05, .9, .3, .035, .05), (-.02, 1.0, .34, .026, -.07), (.02, .97, .2, .016, .12), (-.065, 1.13, .2, .02, -.1)): Z.at = T(DOOR[1] + x, y, D + t + .052, 0, 0, a); Z.box('lime', -w / 2, 0, -.01, w / 2, h, .008, tint=FRESH, bevel=.004, wob=.006)
+place(); part('in')
 # posts, the beam under the roof, a skirting board
 Z.box('wood', -W - .06, H - .2, -D - .06, W + t, H + .03, -D + t + .09, tint='#A98F6E', grain='dark', bevel=.022, cell=.5, wob=.006); Z.box('wood', -W - .06, H - .2, -D + t + .09, -W + t + .09, H + .03, D + t, tint='#A98F6E', grain='dark', bevel=.022, cell=.5, wob=.006)
 for x in (-4.83, -2.5, .3, 4.83): Z.box('wood', x - .075, 0, -D + t - .03, x + .075, H - .19, -D + t + .055, tint=paint(BEAM, .95, 1.1), grain='dark', bevel=.016, wob=.006, cell=.5)
 for z in (-2.42, 1.35, 3.82): Z.box('wood', -W + t - .03, 0, z - .075, -W + t + .055, H - .19, z + .075, tint=paint(BEAM, .95, 1.1), grain='dark', bevel=.016, wob=.006, cell=.5)
 for a, b in ((-4.75, -2.58), (-2.42, .2), (.4, 4.75)): Z.box('wood', a, 0, -D + t - .01, b, .11, -D + t + .02, tint=BEAM, grain='dark', bevel=.007, cell=.6)
 for a, b in ((-3.9, -2.5), (-2.34, -1.9), (.98, 1.27), (1.43, 3.74)): Z.box('wood', -W + t - .01, 0, a, -W + t + .02, .11, b, tint=BEAM, grain='dark', bevel=.007, cell=.6)
-Z.box('wood', 2.62, 2.42, -D + t, 2.78, 2.6, .2, tint='#A98F6E', grain='dark', bevel=.02, wob=.006, cell=.5)                                            # the beam of the star ball
+part('high'); Z.box('wood', 2.62, 2.42, -D + t, 2.78, 2.6, .2, tint='#A98F6E', grain='dark', bevel=.02, wob=.006, cell=.5)                                            # the beam of the star ball
+part('in')
 
 # ---- the kitchen: the stove, a hearth of stones with a door of iron, an open shelf, the bench
 IR = hexc('#45413F'); place(-4.4, 0, -1.1); STN = '#D9CDBA'
@@ -255,6 +280,17 @@ for s in (-1, 1):
     for a in (-1, 1): Z.block('wood', s * (bw / 2 - .045), .0, a * (bd / 2 - .045), .06, .5, .06, tint='#A98F6E', grain='dark', bevel=.01)
 Z.box('wood', -bw / 2, .03, -bd / 2, bw / 2, .06, bd / 2, tint='#B0946C', grain='dark', bevel=.006)
 for i in range(15): l = i // 6; x = -.44 + (i - l * 6) * .175 + (l % 2) * .08; r = R.uniform(.07, .088); (x < .5) and log(Z, (x, .14 + l * .135, -.47 + R.uniform(-.03, .03)), (x + R.uniform(-.02, .02), .14 + l * .135, .47 + R.uniform(-.03, .03)), r)
+part('door'); place(28, 0, 0)                                                      # the front door: its hinges at zero, the room at -z. Somebody has broken it open not long ago
+for k in range(5): a, b = k * .204, (k + 1) * .204; Z.box('wood', a + .002, .03 + R.uniform(0, .006), -.022, b - .002, 2.12 - R.uniform(0, .008), .022, tint=paint('#B39468', .85, 1.08), bevel=.007, wob=.002, cell=.35)
+for y in (.32, 1.62): Z.box('wood', .05, y, -.05, .97, y + .14, -.022, tint='#A08258', grain='dark', bevel=.01, wob=.003, cell=.4); Z.box('wood', -.02, y + .045, .022, .62, y + .095, .029, tint='#6A625B', grain='iron', bevel=.002); Z.rod((-.012, y + .02, .02), (-.012, y + .12, .02), .014, hexc('#5A5450'), 'wood', 8, grain='iron')
+Z.beam((.1, .47, -.036), (.92, 1.6, -.036), .028, .12, tint='#A08258', bevel=.008)
+for x, y, w, h, a in ((.95, .95, .06, .3, .08), (.985, 1.04, .045, .26, -.1), (.9, 1.12, .035, .2, .2), (.955, .84, .045, .2, -.22), (.87, .98, .022, .26, -.05), (.84, 1.1, .014, .16, .16)):           # the torn wood around the lock, on both sides
+    for s in (-1, 1): Z.at = T(28 + x, y, s * .024, 0, s * R.uniform(-.1, .04), a); Z.box('lime', -w / 2, 0, -.008, w / 2, h, .008, tint=FRESH, bevel=.003, wob=.006)
+Z.at = T(28.88, .93, -.045, 0, .1, .55); Z.box('wood', -.055, -.09, -.022, .055, .09, .014, tint='#5F5750', grain='iron', bevel=.005); Z.box('wood', .05, -.02, -.012, .1, .012, .006, tint='#8A827A', grain='iron', bevel=.003); Z.at = T(28.84, 1.0, .035, 0, 0, -.35); Z.box('wood', -.03, -.08, -.008, .03, .08, .006, tint='#5F5750', grain='iron', bevel=.004); Z.rod((0, .03, .005), (0, .03, .05), .009, hexc('#5A5450'), 'wood', 8, grain='iron')
+part('broom'); place(32, 0, 0); STICK = hexc('#C9A878')                             # a broom for the yard: the bristles stand on the ground, the end of the stick is at 1.8
+Z.tube([(.004 * math.sin(i * 1.1), .27 + i * 1.53 / 12, .003 * math.sin(i * .8 + 1)) for i in range(13)], .0135, STICK, 'wood', n=9); Z.turn(T(.004 * math.sin(13.2), 1.8, 0), [(.0135, -.004), (.011, .006), (0, .009)], STICK, 'wood', n=9)
+for i in range(120): a, k = i * 2.39996, math.sqrt((i + .5) / 120); x, z = math.sin(a) * k, math.cos(a) * k; Z.rod((x * .026, .36 - .05 * k, z * .02), (x * .135 + R.uniform(-.008, .008), R.uniform(0, .02), z * .05 + R.uniform(-.006, .006)), .0042, paint('#D2AE62', .7, 1.12), 'wood', 4, r2=.0028)
+for y, r in ((.315, .034), (.27, .043), (.225, .052)): Z.tube([(math.sin(q) * r * 1.12, y, math.cos(q) * r * .85) for q in np.linspace(0, 2 * pi, 17)], .0048, hexc('#8E3F2C'), 'wood', n=5)
 place()
 
 def weather(P, N, C, mat, p, ao):
@@ -262,7 +298,7 @@ def weather(P, N, C, mat, p, ao):
     if p in ('tiles', *DRIPS):
         if mat == 'tiles': moss = np.clip((n - .5) * 1.1 * (z < 0) + (np.abs(z) > 3.6) * (.25 + .3 * n), 0, .55)[:, None]; C[:, :3] *= (1 + .16 * n)[:, None]; C[:, :3] = C[:, :3] * (1 - moss) + moss * hexc('#7D8150') * .8
         return
-    if mat in ('lime', 'stone', 'rock', 'brick') and p != 'in':
+    if mat in ('lime', 'stone', 'rock', 'brick') and p not in ('in', 'low', 'front'):
         low = np.clip(1 - y / (.75 + .3 * n), 0, 1) ** 1.3 * (N[:, 1] < .7); k = (.45 * low * out)[:, None]; C[:, :3] = C[:, :3] * (1 - k) + k * hexc('#8C8468')
         g = np.clip(.55 * low * out * ((N[:, 2] < -.3) | (N[:, 0] < -.3)) * (.5 + n), 0, .55)[:, None]; C[:, :3] = C[:, :3] * (1 - g) + g * hexc('#6E7A48')
         run = np.clip(.5 + .9 * rnd3(np.stack([x * 3.1 + z * 3.1, y * .12, x * 0], 1), 1.7, 2), 0, 1); sill = np.zeros(len(x))
@@ -270,9 +306,9 @@ def weather(P, N, C, mat, p, ao):
         s = np.clip((.45 * np.exp(-np.clip(2.68 - y, 0, 9) / .5) * (y < 2.7) + .4 * sill) * run * out * (np.abs(N[:, 1]) < .5), 0, .5)[:, None]; C[:, :3] = C[:, :3] * (1 - s) + s * hexc('#7C705C')
         if mat != 'lime': salt = np.clip((.2 + .4 * n + .3 * fine) * out * (y > .5), 0, .4)[:, None]; C[:, :3] = C[:, :3] * (1 - salt) + salt * hexc('#F2EFE6')
     elif mat == 'wood' and p in ('body', 'out'): grey = np.clip((.4 + .3 * n) * out, 0, .65)[:, None]; C[:, :3] = C[:, :3] * (1 - grey) + grey * C[:, :3].mean(1, keepdims=True) * np.array([1.0, 1.02, .98])
-    walls = (mat in ('plaster', 'lime')) and (p == 'body' or p == 'in')
+    walls = (mat in ('plaster', 'lime')) and p in ('body', 'in', 'low', 'front')
     if walls:
-        inner = ~out & ((np.abs(x + W - t) < .02) | (np.abs(z + D - t) < .02) | (p == 'in') & (y < 1.1) & ((np.abs(np.abs(x) - W) < .15) | (np.abs(np.abs(z) - D) < .15) | (np.abs(x - .3) < .12) | (np.abs(z - .25) < .12)))
+        inner = ~out & ((np.abs(x + W - t) < .02) | (np.abs(z + D - t) < .02) | (p == 'front') & (np.abs(z - D + t) < .02) | (p in ('in', 'low')) & (y < 1.1) & ((np.abs(np.abs(x) - W) < .15) | (np.abs(np.abs(z) - D) < .15) | (np.abs(x - .3) < .12) | (np.abs(z - .25) < .12)))
         damp = np.clip(1 - y / (.34 + .2 * n), 0, 1) * inner; C[:, :3] *= (1 - .38 * damp)[:, None] * np.array([1, .98, .9]) ** damp[:, None]; C[:, 3] *= 1 - .3 * damp
         soot = np.clip(1.25 - np.hypot((z + 1.1) * .9, np.minimum(0, y - 1.5) * .9 + np.maximum(0, y - 1.9) * .35), 0, 1) * (x < -4.2) * inner * (.55 + .2 * n); soot = np.maximum(soot, .5 * np.clip(1 - np.hypot(z + .35, y - 1.1), 0, 1) * (x < -4.2) * (mat == 'lime')); C[:, :3] *= (1 - np.clip(soot, 0, .7))[:, None]
         for a, b, r in DRIPS.values(): q = np.clip(1.1 - np.hypot((x - a) * .8, (y - 2.7) * .35), 0, 1) * inner * (z < -D + .3) * (b < -2); C[:, :3] *= (1 - .22 * q * (1 + n))[:, None]
@@ -285,4 +321,4 @@ def weather(P, N, C, mat, p, ao):
         dust = np.clip(.2 * np.clip(N[:, 1], 0, 1) * (.6 + .5 * n) * (1 - way * flat), 0, .3)[:, None]; C[:, :3] = C[:, :3] * (1 - dust) + dust * hexc('#B9AE98')
     C[:, :3] *= (1 + .05 * n)[:, None]
 OUTSIDE = lambda p: p in ('body', 'out', 'tiles', *DRIPS); ROOMS = lambda p: p in ('body', 'in', 'table', 'woodbox')
-Z.finish('homestead', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.6, ground=False, samples=32, views=((lambda p: OUTSIDE(p), OUTSIDE), (lambda p: p in ('in', 'table', 'woodbox'), ROOMS), (lambda p: p == 'high', lambda p: ROOMS(p) or p == 'high')))
+Z.finish('homestead', sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None, weather=weather, dark=.6, ground=False, samples=32, views=((lambda p: OUTSIDE(p), OUTSIDE), (lambda p: p in ('in', 'table', 'woodbox', 'low'), lambda p: ROOMS(p) or p == 'low'), (lambda p: p in ('high', 'front'), lambda p: ROOMS(p) or p in ('high', 'front')), *((lambda p, k=k: p == k,) * 2 for k in ('door', 'broom'))))

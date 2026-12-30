@@ -11,7 +11,7 @@ import { Actor } from './actor';
 import { ease, easeTurn, type Set3D } from './stage';
 
 export interface Shot { x: number; y: number; z: number; dist: number; yaw: number; pitch: number; /** On a wide screen: how much lower to look, so that words at the bottom do not cover it. */ low?: number; /** On an upright phone: what is different there. */ tall?: Partial<Record<'x' | 'y' | 'z' | 'dist' | 'yaw' | 'pitch', number>> }
-export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean; /** The player can turn the camera and look up. */ eyes?: boolean }
+export interface Frame { /** Half the size of the ground that can be walked on. */ half: { w: number; d: number }; /** How the camera follows the hero. */ yaw: number; pitch: number; dist: number; y: number; /** How far its middle may go. */ x: [number, number]; z: [number, number]; fov?: [wide: number, tall: number]; /** Nobody's dog is here. */ noDog?: boolean; /** The player can turn the camera and look up. */ eyes?: boolean; /** Another direction for the camera that follows, by where the hero is and how far away it stands. */ from?: (x: number, z: number, dist: number) => number }
 
 export abstract class Place implements Set3D {
   readonly scene = new THREE.Scene();
@@ -87,7 +87,7 @@ export abstract class Place implements Set3D {
     this.tipTo = 0;
     if (this.shot && !this.free) { Object.assign(this.want, this.shot, this.narrow > 1.3 ? this.shot.tall : null); this.want.dist *= this.narrow; if (this.narrow === 1) this.want.y -= this.shot.low ?? 0; return; }
     const h = this.hero.at, f = this.frame, e = this.eyes; if (e) { const low = 0.1; Object.assign(this.want, { x: h.x, y: h.y + 1.45, z: h.z, dist: 2.7, yaw: f.yaw + e.yaw, pitch: Math.max(low, f.pitch - e.up) }); this.tipTo = Math.max(0, e.up - (f.pitch - low)); return; }
-    Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.yaw, pitch: f.pitch });
+    Object.assign(this.want, { x: THREE.MathUtils.clamp(h.x + 0.25, ...f.x), y: f.y + h.y, z: THREE.MathUtils.clamp(h.z - 0.35, ...f.z), dist: f.dist * this.narrow, yaw: f.from?.(h.x, h.z, f.dist * this.narrow * Math.cos(f.pitch)) ?? f.yaw, pitch: f.pitch });
   }
   private put(dt: number) {
     const c = this.cam, r = Math.cos(c.pitch), p = this.camera.position, free = this.free, at = (d: number) => p.set(c.x + Math.sin(c.yaw) * r * d, c.y + Math.sin(c.pitch) * d, c.z + Math.cos(c.yaw) * r * d); let far = c.dist;

@@ -1,6 +1,8 @@
 /** The little sailing boat of the family: five metres, one mast, a cream sail, a lantern at the stern. The bow points to +z. She is built in Blender (scripts/art/boat.py). */
 import * as THREE from 'three';
 import { drop, grp } from '../island/kit';
+import { OAR, oarModel } from '../house/props';
+import type { Actor } from '../stage/actor';
 import { stuff } from '../stage/village';
 import { zone } from '../stage/zone';
 import { lid } from './hull';
@@ -9,6 +11,7 @@ import { lid } from './hull';
 export const OUTSIDE = 2;
 /** The post on her small deck, where the rope is tied. */
 export const BOW = new THREE.Vector3(0, 0.87, 2.3);
+const AHEAD = new THREE.Vector3(0, 0, 1);
 /** The mast breaks at this height over the keel. */
 const BREAK = 1.35;
 /** A piece of the boat that turns around this point. */
@@ -23,6 +26,19 @@ export class Sailboat {
   }
   /** At rest by the pier: the sails are down and rolled up on the boom, the fenders are out. */
   furl(): this { this.main.mesh.removeFromParent(); this.jib.mesh.removeFromParent(); drop(this.hoops); this.boom.add((this.hoops = hinge(0, 1, 0.75, 'roll'))); this.hoops.position.set(0, 0, 0); this.wear(['moored']); return this; }
+  /** The sails go up from the boom, out of their rolls (0 = still rolled up, 1 = at the top). */
+  hoist(k: number) {
+    if (!this.main.mesh.parent) { drop(this.hoops); this.boom.add((this.hoops = hinge(0, 1, 0.75, 'hoops')), this.main.mesh); this.hoops.position.set(0, 0, 0); this.obj.add(this.jib.mesh); }
+    const u = Math.max(0.03, k); this.main.mesh.scale.y = this.hoops.scale.y = this.jib.mesh.scale.y = u; this.jib.mesh.position.y = 1.06 * (1 - u);
+  }
+  /** Her two oars. */ readonly oars = [oarModel(), oarModel()];
+  /** They are between the hands of the rower and the irons on the edge of the boat; null = they lie inside. */
+  row(who: Actor | null) {
+    const o = this.obj, b = who?.adult?.bone; if (!this.oars[0].parent) o.add(...this.oars); o.updateMatrixWorld(true);
+    this.oars.forEach((r, i) => { const s = i ? -1 : 1; if (!b) { r.position.set(s * 0.3, 0.2, -1.1); r.rotation.set(0, 0, 0); return; } const hand = o.worldToLocal((i ? b.hand_l : b.hand_r).getWorldPosition(new THREE.Vector3())), iron = new THREE.Vector3(s * 0.84, 0.66, -0.04), way = iron.clone().sub(hand).normalize(); r.position.copy(hand).addScaledVector(way, -0.06); r.quaternion.setFromUnitVectors(AHEAD, way); });
+  }
+  /** Somebody stands in her and holds one oar in both hands, its blade at this point of the world. */
+  pole(who: Actor, tip: THREE.Vector3) { const o = this.obj, b = who.adult?.bone, r = this.oars[0]; if (!b) return; o.updateMatrixWorld(true); const hands = b.hand_l.getWorldPosition(new THREE.Vector3()).add(b.hand_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5), at = o.worldToLocal(tip.clone()), way = at.clone().sub(o.worldToLocal(hands)).normalize(); r.position.copy(at).addScaledVector(way, -OAR); r.quaternion.setFromUnitVectors(AHEAD, way); }
   /** 0 = whole; up to 1 = the mast has broken and hangs over the side, and there is a hole in her left side. A rock makes only the hole (mast = 0). */
   hurt(k: number, side = 1, mast = k) {
     this.mast.rotation.set(mast * 0.35, 0, -side * mast * mast * 1.86); this.mast.position.set(side * mast * 0.12, BREAK - mast * 0.25, 0.8); this.rig.visible = mast < 0.1;

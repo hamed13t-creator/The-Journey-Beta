@@ -177,7 +177,37 @@ def lantern():
 def lift():
     """Something small and bright, brought up with both hands."""
     return Clip('lift', 3.2, base=dict(handL=(.07, 1.95, .3), handR=(-.07, 1.95, .3), handLT=(-70, 0, 60), handRT=(-70, 0, 60), elbowL=(.9, 1.2, .3), elbowR=(-.9, 1.2, .3), back=(-7, 0, 0), head=(-26, 0, 0), liftL=18, liftR=18)).at(1.6, back=(-8, 0, 0), handL=(.07, 1.97, .3), handR=(-.07, 1.97, .3))
-ALL = [row, steer, brace, grab, haul, puff, shiver, ears, knees, warm, kneel, feel, table, rise, stir, offer, lantern, lift]
+def pushoff():
+    """Standing in a boat, an oar in both hands, its blade against the pier: down into the knees first, then the legs push, and the arms only at the end."""
+    c = Clip('pushoff', 3.4, False, dict(hips=(0, 1.03, -.12), back=(6, -14, 0), footL=(.17, .095, .2), footR=(-.2, .095, -.32), footRT=(0, 34, 0), handL=(.02, 1.3, .5), handR=(-.12, 1.24, .1), handLT=(0, 10, 84), handRT=(0, 10, 84), elbowL=(.9, .8, -.2), elbowR=(-1, 1, -.9)))
+    c.at(.55, hips=(0, .93, -.2), hipsT=(4, 0, 0), back=(14, -18, 0), head=(-6, 8, 0), liftL=6, liftR=8, handL=(.02, 1.27, .42), handR=(-.12, 1.2, .02)).at(1.35, hips=(0, .97, .05), hipsT=(12, 0, 0), back=(22, -10, 0))
+    c.at(1.6, handL=(.02, 1.26, .86), handR=(-.08, 1.24, .46), liftL=10, liftR=12, head=(-20, 6, 0)).at(2.15, hips=(0, .97, .06), back=(26, -8, 0), handL=(.02, 1.25, .9), handR=(-.08, 1.23, .5))
+    return c.at(3.2, hips=(0, 1.05, -.08), hipsT=(0, 0, 0), back=(4, -8, 0), head=(0, 4, 0), liftL=0, liftR=0, handL=(.02, 1.3, .5), handR=(-.12, 1.24, .1))
+def hoist():
+    """Hand over hand at the rope of the sail: one pulls down with the weight of the body, the other one is already on its way up."""
+    up, low = 1.98, 1.22; c = Clip('hoist', 1.7, base=dict(footL=(.17, .095, .1), footR=(-.17, .095, -.14), head=(-24, 0, 0), handL=(.03, up, .5), handR=(-.03, low, .44), handLT=(-20, 0, 84), handRT=(10, 0, 84), elbowL=(.9, 1.1, -.2), elbowR=(-.9, .9, -.4), liftL=16, hips=(0, 1.1, -.04), back=(-3, 4, 0)))
+    c.at(.12, handL=(.03, up + .02, .5)).at(.6, hips=(0, 1.02, -.12), back=(8, -5, 0), liftL=0).at(.7, handL=(.03, low, .44), handLT=(10, 0, 84)).at(.38, handR=(-.05, 1.5, .3)).at(.78, handR=(-.03, up, .5), handRT=(-20, 0, 84), liftR=16, hips=(0, 1.09, -.05))
+    return c.at(.97, handR=(-.03, up + .02, .5), back=(-3, -4, 0)).at(1.45, hips=(0, 1.02, -.12), back=(8, 5, 0), liftR=0).at(1.55, handR=(-.03, low, .44), handRT=(10, 0, 84)).at(1.23, handL=(.05, 1.5, .3))
+def bar():
+    """A long stick, held level: up over the hooks, forward, and down into them. Then the hands let go, one after the other."""
+    c = Clip('bar', 3.2, False, dict(back=(3, 0, 0), handL=(.34, 1.12, .3), handR=(-.34, 1.12, .3), handLT=(-10, 14, 0), handRT=(-10, 14, 0), elbowL=(1, 1, -.6), elbowR=(-1, 1, -.6)))
+    c.at(.25, hips=(0, 1.09, -.07)).at(.95, handL=(.36, 1.46, .4), handR=(-.36, 1.44, .4), liftL=8, liftR=8, back=(-2, 0, 0), hips=(0, 1.11, -.05)).at(1.4, handL=(.36, 1.44, .56), handR=(-.36, 1.42, .56), back=(8, 0, 0), head=(8, 0, 0))
+    c.at(1.9, handL=(.36, 1.31, .57), handR=(-.36, 1.31, .57), liftL=2, liftR=2).at(2.15, handL=(.36, 1.29, .57), handR=(-.36, 1.31, .54)).at(2.45, handL=(.36, 1.3, .54), back=(5, 0, 0)).at(3.05, handR=(-.27, 1.13, .04), handRT=(75, 0, 0), elbowR=(-.5, 1.3, -.8))
+    return c.at(3.15, handL=(.27, 1.13, .04), handLT=(75, 0, 0), elbowL=(.5, 1.3, -.8), back=(0, 0, 0), head=(0, 0, 0))
+def snuff():
+    """Sitting on the ground. The right hand goes to the lantern beside him, waits there a moment, and turns the flame down."""
+    c = Clip('snuff', 4, False, {**FLOOR, 'handR': (-.12, .5, .2)}); far = dict(handRT=(-10, 0, 0), elbowR=(-1.1, .9, -.4))
+    c.at(.3, head=(4, -10, 0)).at(1.0, back=(24, -24, -9), head=(10, -26, 0), handR=(-.55, .42, .2), **far).at(1.3, handR=(-.58, .34, .22)).at(2.1, handR=(-.58, .335, .22), handRT=(-10, 0, 0)).at(2.4, handRT=(-10, 0, 46), handR=(-.58, .33, .22)).at(2.7, back=(24, -24, -9), head=(12, -26, 0))
+    return c.at(3.8, back=FLOOR['back'], head=(0, 0, 0), handR=(.07, .46, .22), handRT=(20, 60, 0), elbowR=FLOOR['elbowR'])
+def sleep():
+    """Asleep, half on the left side, one arm over something warm. (Upright here; the game lays the body down.) Only the breath moves."""
+    c = Clip('sleep', 4.8, base=dict(hips=(0, 1.06, -.05), hipsT=(0, 26, 0), back=(9, 10, 0), head=(12, 22, 6), handL=(.52, 1.3, .2), handLT=(20, 30, 0), elbowL=(1, 1.5, .1), handR=(.12, 1.32, .3), handRT=(10, 80, 0), elbowR=(-.6, 1, .5), footL=(.2, .13, -.02), footR=(.02, .2, .06), footLT=(38, 20, 0), footRT=(38, 24, 0), kneeL=(.7, .7, 1.2), kneeR=(.5, .8, 1.4)))
+    return c.at(2.1, back=(6, 10, 0), liftL=3, liftR=4, handL=(.52, 1.31, .23), handR=(.12, 1.33, .33)).at(2.6, back=(6, 10, 0), liftL=3, liftR=4)
+def stoop():
+    """An old woman bends down to a child: the knees a little, the back for the rest, and in both hands something that she gives."""
+    c = Clip('stoop', 4.4, base=dict(hips=(0, .97, -.3), hipsT=(20, 0, 0), back=(36, 0, 0), head=(-30, 0, 0), footL=(.15, .095, .02), footR=(-.15, .095, -.12), handL=(.1, 1.06, .56), handLT=(6, 14, 0), elbowL=(.9, .7, -.3), handR=(-.1, 1.06, .56), handRT=(6, 14, 0), elbowR=(-.9, .7, -.3)))
+    return c.at(2, back=(33, 0, 1), liftL=3, liftR=3, handL=(.1, 1.08, .55), handR=(-.1, 1.08, .55)).at(3.1, back=(37, -2, 0), head=(-29, 3, 0))
+ALL = [row, steer, brace, grab, haul, puff, shiver, ears, knees, warm, kneel, feel, table, rise, stir, offer, lantern, lift, pushoff, hoist, bar, snuff, sleep, stoop]
 
 # ---------------------------------------------------------------- 4. BAKE
 out = bytearray(BODY[:min(c['q'] for n, c in HEAD['clips'].items() if n in [f.__name__ for f in ALL])] if any(f.__name__ in HEAD['clips'] for f in ALL) else BODY)      # clips of an earlier run are made again

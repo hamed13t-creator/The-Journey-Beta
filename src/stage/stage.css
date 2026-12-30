@@ -77,6 +77,9 @@
 @media (max-width: 700px) { .scene:has(.mt.on .mt-row) .sc-task { opacity: 0; } }
 @media (max-width: 700px) { .is-screen .scene .mt:has(.mt-row) { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); padding: 9px 11px; } .is-screen .scene .mt.mind { top: calc(env(safe-area-inset-top) + 58px); padding: 14px 16px; background: linear-gradient(#0000, #0b1016b0 25%, #0b1016b0 75%, #0000); } }
 @media (min-width: 701px) { .is-screen .scene .mt:has(.mt-row):not(.mind) { max-width: min(560px, calc(100vw - 340px)); } }
+/* sounds in words, as in a film; above the dark, so that a black picture can still be heard */
+.sc-sound { position: absolute; z-index: 9; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); padding: 3px 12px; border-radius: 9px; background: #0b1016a8; color: #f3ead2; font-style: italic; font-weight: 600; font-size: 1rem; line-height: 1.3; opacity: 0; transition: opacity .5s; pointer-events: none; } .sc-sound.on { opacity: 1; }
+.scene:not(.busy) .sc-sound, .scene:has(.mt.on.mind) .sc-sound { bottom: auto; top: calc(env(safe-area-inset-top) + 66px); } @media (max-width: 700px) { .scene:has(.mt.on.mind) .sc-sound { top: auto; bottom: calc(env(safe-area-inset-bottom) + 12px); } }
 /* the name of the story, on black */
 .sc-title { position: absolute; z-index: 9; inset: 0; display: grid; place-content: center; text-align: center; color: var(--cream); } .sc-title b { font: 400 clamp(2.6rem, 11vw, 6.5rem)/1 'Bangers', Impact, sans-serif; letter-spacing: .05em; } .sc-title span { margin-top: 14px; font-size: clamp(1rem, 3vw, 1.5rem); letter-spacing: .12em; } .sc-title > * { animation: title 2.4s ease-out both; } .sc-title span { animation-delay: 1.1s; } @keyframes title { from { opacity: 0; letter-spacing: .3em; } }
 @keyframes says { from { transform: scale(.4); opacity: 0; } }

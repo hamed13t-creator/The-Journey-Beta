@@ -10,6 +10,7 @@ import { holdModel, lanternModel } from '../house/props';
 import { Actor } from '../stage/actor';
 import { Mason } from '../stage/mason';
 import { Place } from '../stage/place';
+import { Rope } from '../stage/rope';
 import { ease, freeScene } from '../stage/stage';
 import type { Rect } from '../stage/walk';
 
@@ -21,7 +22,7 @@ export type Cargo = 'basket' | 'radio' | 'lantern';
 export class Pier extends Place {
   readonly tamo = Actor.person(TAMO, 1.74); readonly mira = Actor.person(MIRA, 1.62); readonly cousin = Actor.person(lookOf('cousin'), 1.7);
   readonly boat = new Sailboat(); readonly hull = new THREE.Group(); readonly cargo: Record<Cargo, THREE.Object3D> = { basket: basket(), radio: radioBox(), lantern: lanternModel() };
-  /** Where the boat is on her way out (metres from her place), and is the hero in her? */ away = { x: 0, z: 0, turn: 0 }; aboard = false; after: (t: number) => void = () => {};
+  /** Where the boat is on her way out (metres from her place), and is the hero in her? */ away = { x: 0, z: 0, turn: 0 }; aboard = false; /** Where the hero looks in the boat (0 = ahead), and what the hands do there: hold an oar with its blade at this point, row, or pull the sail up. */ facing = 0; pole: THREE.Vector3 | null = null; rows = false; hoists = false; /** How much wind is in the sail. */ wind = 0; private rope = new Rope(6, 0.011); after: (t: number) => void = () => {};
   private time = { value: 0 }; private sky = { top: { value: new THREE.Color('#7FA9C6') }, low: { value: new THREE.Color('#F6D3A6') }, glow: { value: new THREE.Color('#C98A4A') }, night: { value: 0 } }; private water = openWater(this.time, this.sky);
   private readonly solid: Rect[] = [{ x: 1, z: -1.35, w: 14, d: 0.35 }, { x: 1, z: 1.3, w: 14, d: 0.35 }, { x: PIER.x1 + 0.15, z: 0, w: 0.3, d: 3 }, { x: -10, z: 0, w: 0.4, d: 4 }];
 
@@ -46,11 +47,18 @@ export class Pier extends Place {
   /** What the hero has brought lies in the boat, in front of the mast. */
   stow(k: Cargo) { const o = this.cargo[k]; this.hero.bear(null); this.boat.obj.add(o); o.rotation.set(0, k === 'radio' ? 0.4 : 0, 0); o.position.fromArray({ basket: [-0.34, 0.2, 0.35], radio: [0.36, 0.2, -0.15], lantern: [0.3, 0.2, 0.55] }[k]); }
   protected solidRects() { return this.solid; }
+  /** Nobody walks about on the water. */
+  async walk(x: number, z: number, look?: [number, number]): Promise<void> { if (!this.aboard) await super.walk(x, z, look); }
   carries = false; protected loaded() { return this.carries; }
-  board() { this.aboard = true; this.boat.obj.add(this.hero.obj); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('steer'); }
+  /** The hero stands in the boat with one oar, its blade at the pier. The boom hangs out over the other side, so that there is room. */
+  board() { this.aboard = true; this.boat.obj.add(this.hero.obj, this.rope.mesh); this.facing = -Math.PI / 2; this.hero.put(-0.2, -0.62, this.facing, 0.12); this.boat.boom.rotation.y = -0.95; this.boat.row(null); this.pole = new THREE.Vector3(1.0, 0.06, -1.17); this.hero.adult?.lead('pushoff', 0); this.hero.hold('pushoff'); }
+  /** To another place in the boat, on their own feet. */
+  async step(x: number, z: number, facing: number, y = 0.12) { const h = this.hero, a = h.at.clone(), f = this.facing; h.hold(null); await this.over(1.1, (k) => { const u = k * k * (3 - 2 * k); h.at.set(a.x + (x - a.x) * u, a.y + (y - a.y) * u, a.z + (z - a.z) * u); this.facing = f + (facing - f) * Math.min(1, u * 1.3); }); }
   protected live(dt: number, t: number) {
     this.time.value = t; for (const a of [this.tamo, this.mira, this.cousin, this.dog]) a.update(dt, t); const x = BOAT.x + this.away.x, z = BOAT.z + this.away.z, y = waveAt(x, z, t) * 0.16;
-    this.hull.position.set(x, SEA + y + 0.02, z); this.hull.rotation.set(Math.sin(t * 1.1) * 0.015, Math.PI / 2 + this.away.turn, Math.sin(t * 0.83) * 0.025, 'YXZ'); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, this.away.turn * 0.8, 3, dt); this.after(t);
+    this.hull.position.set(x, SEA + y + 0.02, z); this.hull.rotation.set(Math.sin(t * 1.1) * 0.015, Math.PI / 2 + this.away.turn, Math.sin(t * 0.83) * 0.025, 'YXZ'); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, this.away.turn * 0.8, 3, dt);
+    if (this.aboard) this.hero.heading = this.facing; if (this.pole) this.boat.pole(this.hero, this.pole); else if (this.rows) this.boat.row(this.hero); if (this.wind) this.boat.blow(t, this.wind);
+    const b = this.hero.adult?.bone; if (this.hoists && b) { const o = this.boat.obj; o.updateMatrixWorld(true); const l = o.worldToLocal(b.hand_l.getWorldPosition(new THREE.Vector3())), r = o.worldToLocal(b.hand_r.getWorldPosition(new THREE.Vector3())); this.rope.hang((l.y < r.y ? l : r).setY(Math.min(l.y, r.y) - 0.25), new THREE.Vector3(0.05, 4.3, 0.74)); } else this.rope.hide(); this.after(t);
   }
   dispose() { freeScene(this.scene); }
 }

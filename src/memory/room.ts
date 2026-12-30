@@ -1,5 +1,6 @@
 /** The children's room on a stormy night eleven years ago: two beds, two small children, Grandma with her lamp, and the star ball on its nail. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NAIL } from '../house/inside';
 import { FURNITURE, HOUSE, ROOMS } from '../house/plan';
 import { buildOutside } from '../house/outside';
@@ -87,15 +88,14 @@ export class OldRoom extends Place {
   private big = 1; /** How often the big light has looked in. */ passes = 0; /** What the scene itself does on every picture. */ after: (t: number) => void = () => {};
   dispose() { this.ball.dispose(); freeScene(this.scene); }
 }
-/** The two beams of the big light, seen from far away: bright at the lamp, soft at the sides, gone at their ends. They turn around the tower. */
+/** The two beams of the big light, seen from far away: wide and soft like light in rain, brightest at the lamp, gone before they end. They turn around the tower. */
 function farRays(): THREE.Mesh {
-  const long = 26, wide = 2.4, at: number[] = [], uv: number[] = [];
-  for (const s of [1, -1]) for (const [x, y] of [[1, 0], [0, 1]]) { at.push(0, 0, 0, -x * wide, -y * wide, s * long, x * wide, y * wide, s * long); uv.push(0, 0, 1, -1, 1, 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.userData.own = true;
+  const long = 38, one = new THREE.CylinderGeometry(5.2, 0.3, long, 40, 1, true).translate(0, long / 2, 0).rotateX(Math.PI / 2), two = one.clone().rotateY(Math.PI), g = mergeGeometries([one, two]); one.dispose(); two.dispose(); g.userData.own = true;
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vAt; void main() { float side = clamp(1.0 - abs(vAt.y) / max(vAt.x, 0.001), 0.0, 1.0), far = 1.0 - vAt.x; gl_FragColor = vec4(vec3(1.0, 0.86, 0.58) * far * far * side * 0.42, 1.0); }',
+    vertexShader: 'varying float vAt; varying vec3 vN, vP; void main() { vAt = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+    // where one looks along the skin of the cone there is little light behind it: that makes the edge soft
+    fragmentShader: 'varying float vAt; varying vec3 vN, vP; void main() { float deep = abs(dot(normalize(vN), normalize(vP))), far = 1.0 - vAt; gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * pow(deep, 2.2) * far * far * smoothstep(1.0, 7.0, -vP.z) * 0.2, 1.0); }',
   }));
 }
 /** The four walls, as things nobody can walk through. */

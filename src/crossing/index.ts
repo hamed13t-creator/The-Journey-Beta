@@ -26,7 +26,7 @@ export class Crossing {
   constructor(private ctx: CrossingCtx) {
     heroIs(ctx.name, ctx.look); this.hud = new Hud(ctx.host, { steer: (x) => { this.push = x; if (x) { this.idle = 0; this.hud.call(false); } }, use: () => this.onKey() }, ctx.voice, ctx.easy); this.hud.el.classList.add('at-sea', 'tiller'); this.hud.el.querySelector('.cp-knob')!.textContent = '⛵'; this.hud.play(false);
     const s = (this.sea = new Sea(ctx.look)), cast = new Cast(this.hud.mentor, { hero: s.hero }); s.after = (t) => cast.update(t); this.cast = cast;
-    this.hud.stage.show(s); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); }; s.friend.onJump = () => hear.splash();
+    this.hud.stage.show(s); const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); }; let jumps = 0; s.friend.onJump = () => { if (jumps++ % 4 === 0) hear.dolphin(0.8); }; s.friend.onDive = () => hear.dive(0.45);
   }
   private cast: Cast;
   end() { if (this.closed) return; this.closed = true; this.hud.destroy(); }
@@ -51,12 +51,12 @@ export class Crossing {
   private async quiet() { while (this.hud.mentor.talking && !this.closed) await this.wait(0.15); }
 
   async play(): Promise<void> {
-    ready('sail', 'wave', 'bark'); await this.hud.dim(true, 10); await this.fair(); if (!this.closed) await this.turn(); if (!this.closed) await this.waves();
+    ready('sail', 'wave', 'bark', 'dolphin', 'splash'); await this.hud.dim(true, 10); await this.fair(); if (!this.closed) await this.turn(); if (!this.closed) await this.waves();
   }
 
   /* ---------------------------------------------------------------- fair wind */
   private async fair() {
-    const { hud, sea } = this, m = hud.mentor; hud.air.set({ sea: 0.45, wind: 0.12 }); sea.dog.dogRest('idle'); this.pull = 0; void hud.dim(false, 2200); await this.wait(2.6);
+    const { hud, sea } = this, m = hud.mentor; hud.air.set({ sea: 0.45, wind: 0.2 }); sea.dog.dogRest('idle'); this.pull = 0; void hud.dim(false, 2200); await this.wait(2.6);
     hud.goal('🧭', 'Keep the boat on course. The island is in the north.'); let off = this.sign('🧭', 'North', () => sea.north); this.helm(true); this.pull = -4.5; await this.wait(3);
     void m.talk('sea-feel'); await this.wait(1); await this.quiet(); this.pull = -1.2;
     // she runs straight as soon as the hand gives a little

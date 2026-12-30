@@ -101,6 +101,7 @@ function dressed(who: string, L: Look): THREE.BufferGeometry {
   put('feet_' + feet + sex); if (scarf) put('scarf' + sex);
   // a hat covers the hair above its brim
   const eye = headFit('f').eye.y, cover = L.hat === 'cap' || L.hat === 'beanie' || L.hat === 'straw', keep = cover ? (y: number, z: number) => y < eye + 0.058 + z * 0.15 : undefined;
+  if (L.hat !== 'hijab' && frame === 'kid' && L.hair === 'short') put('hair_buzz', { onHead: true, keep });      // on the small head the short cut ends above the neck
   if (L.hat !== 'hijab') put('hair_' + (cover && L.hair === 'spiky' ? 'buzz' : L.hair), { onHead: true, keep });
   if (who === 'tamo') put('beard', { onHead: true });
   if (L.hat !== 'none') put('hat_' + L.hat, { onHead: true });

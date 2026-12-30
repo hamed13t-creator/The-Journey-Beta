@@ -14,13 +14,12 @@ function noiseLoop(a: AudioContext): AudioBufferSourceNode {
   if (!NOISE || NOISE.sampleRate !== a.sampleRate) { const n = a.sampleRate * 11; NOISE = a.createBuffer(1, n, a.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
   const s = a.createBufferSource(); s.buffer = NOISE; s.loop = true; s.start(0, Math.random() * 10); return s;
 }
-/** Wind and sea are made here. `next` tells how the coming seconds go: [seconds, loudness, hertz]; never twice the same. */
-const AIR: Record<'wind' | 'sea', { q: number; loud: number; next: (up: boolean) => [number, number, number] }> = {
-  wind: { q: 1.6, loud: 0.15, next: () => { const k = Math.random() ** 1.6; return [some(1.5, 5), 0.25 + k * 0.75, 260 + k * 420 + some(-40, 40)]; } },
+/** The sea is made here. `next` tells how the coming seconds go: [seconds, loudness, hertz]; never twice the same. */
+const AIR: Record<'sea', { q: number; loud: number; next: (up: boolean) => [number, number, number] }> = {
   sea: { q: 0.4, loud: 0.17, next: (up) => (up ? [some(1.6, 2.8), some(0.65, 1), some(520, 760)] : [some(3, 6.5), some(0.18, 0.34), some(260, 360)]) },   // a wave comes quickly and goes slowly
 };
 /** Recordings are never played round and round: pieces of them, each from another place and a little slower or faster, melt into each other. `gap` = up to so many seconds of quiet between two pieces. */
-const GAP: Record<Exclude<Bed, 'wind' | 'sea'>, number> = { rain: 0, fire: 0, storm: 0, birds: 9, harbour: 5 }, MELT = 2.8;
+const GAP: Record<Exclude<Bed, 'sea'>, number> = { rain: 0, wind: 0, fire: 0, storm: 0, birds: 9, harbour: 5 }, MELT = 2.8;
 const files = new Map<string, Promise<AudioBuffer>>();
 /** A recording, fetched once. */
 function recording(a: AudioContext, name: string): Promise<AudioBuffer> {
@@ -43,7 +42,7 @@ export class Ambience {
   private later(ms: number, f: () => void) { const id = window.setTimeout(() => { this.timers.delete(id); f(); }, ms); this.timers.add(id); }
   private start(a: AudioContext, k: Bed): Voice {
     const gain = a.createGain(); gain.gain.value = 0; gain.connect(bus(a, 'bed')); let next = 0, up = false, tick: () => void, end = () => {};
-    if (k !== 'wind' && k !== 'sea') {
+    if (k !== 'sea') {
       let b: AudioBuffer | null = null; const on = new Set<AudioBufferSourceNode>(); void recording(a, k).then((x) => { b = x; }).catch(() => { /* offline: the scene is a little quieter */ });
       tick = () => {
         if (!b || a.currentTime < next - 1) return; const t = Math.max(a.currentTime + 0.05, next), rate = some(0.95, 1.04), long = Math.min(some(8, 13), b.duration - 0.6), s = a.createBufferSource(), g = a.createGain(), body = long / rate;
@@ -51,7 +50,7 @@ export class Ambience {
         s.connect(g).connect(gain); s.start(t, some(0.2, b.duration - long - 0.2), long); on.add(s); s.onended = () => { on.delete(s); g.disconnect(); }; next = t + body - MELT + Math.random() * GAP[k];
       }; end = () => { for (const s of on) s.stop(); };
     } else {
-      const { q, loud, next: more } = AIR[k], src = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(); f.type = k === 'wind' ? 'bandpass' : 'lowpass'; f.frequency.value = 380; f.Q.value = q; g.gain.value = loud * 0.3; src.connect(f).connect(g).connect(gain);
+      const { q, loud, next: more } = AIR[k], src = noiseLoop(a), f = a.createBiquadFilter(), g = a.createGain(); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = q; g.gain.value = loud * 0.3; src.connect(f).connect(g).connect(gain);
       tick = () => { if (a.currentTime < next) return; up = !up; const [long, vol, hz] = more(up), t = a.currentTime; g.gain.setTargetAtTime(vol * loud, t, long / 3); f.frequency.setTargetAtTime(hz, t, long / 2.5); next = t + long; }; end = () => src.stop();
     }
     tick(); const id = window.setInterval(tick, 250); return { gain, stop: () => { clearInterval(id); end(); gain.disconnect(); } };
@@ -72,7 +71,7 @@ function burst(start: number, dur: number, freq: number, vol: number, q = 0.8) {
 }
 
 /** Real dogs, doors and thunder. The files are fetched at the first sound of their kind, which is still the one made in code, like every sound for a player without the files. */
-const KINDS = { bark: 4, whine: 2, growl: 2, creak: 1, gate: 1, thunder: 1, wood: 6, sand: 6, grass: 6, stone: 6, oar: 6, bowl: 3, spoon: 3, breath: 5, drag: 3, cold: 1, wave: 1, sail: 1 }, last = new Map<string, AudioBuffer>(), clips = new Map<string, AudioBuffer[]>();
+const KINDS = { bark: 4, whine: 2, growl: 2, creak: 1, gate: 1, thunder: 1, wood: 6, sand: 6, grass: 6, stone: 6, oar: 6, bowl: 3, spoon: 3, breath: 5, drag: 3, cold: 1, wave: 1, sail: 1, howl: 3, under: 1, dolphin: 1, splash: 1 }, last = new Map<string, AudioBuffer>(), clips = new Map<string, AudioBuffer[]>();
 /** Fetch what the scene will need, so that its first sound is not late. */
 export function ready(...kinds: (keyof typeof KINDS)[]): void { const a = audio(); if (a) for (const k of kinds) all(a, k); }
 function all(a: AudioContext, kind: keyof typeof KINDS): AudioBuffer[] {
@@ -118,9 +117,9 @@ export const hear = {
   whine: () => { if (!recorded('whine', 0.2)) bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.035, 2400, 0.06); },
   scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
   /** The tower on the hill: high and wild. It climbs and falls with the gusts, and no two are the same. */
-  howl: (vol = 1) => { const f = some(205, 265), n = 6 + Math.floor(Math.random() * 4), pts: [number, number][] = [[0, f * 0.7]]; let t = 0; for (let i = 0; i < n; i++) { t += some(0.25, 0.75); pts.push([t, f * some(0.85, 1.75)]); } pts.push([t + some(0.6, 1.1), f * 0.6]); for (const [k, v] of [[1, 0.075], [1.51, 0.03], [2.03, 0.02]]) bend(pts.map(([s, hz]) => [s, hz * k]), 'sine', v * vol, 1700, 0.5); burst(0.1, t + 0.5, 620, 0.05 * vol, 4); },
+  howl: (vol = 1) => { if (recorded('howl', 0.95 * vol, 0.16)) return; const f = some(205, 265), n = 6 + Math.floor(Math.random() * 4), pts: [number, number][] = [[0, f * 0.7]]; let t = 0; for (let i = 0; i < n; i++) { t += some(0.25, 0.75); pts.push([t, f * some(0.85, 1.75)]); } pts.push([t + some(0.6, 1.1), f * 0.6]); for (const [k, v] of [[1, 0.075], [1.51, 0.03], [2.03, 0.02]]) bend(pts.map(([s, hz]) => [s, hz * k]), 'sine', v * vol, 1700, 0.5); burst(0.1, t + 0.5, 620, 0.05 * vol, 4); },
   /** Under the floor: low and even, and exactly the same every time. */
-  under: (vol = 1) => { for (const [k, v] of [[1, 0.17], [1.5, 0.05], [2, 0.03]]) bend([[0, 74 * k], [0.9, 87 * k], [2.6, 87 * k], [3.6, 74 * k]], 'sine', v * vol, 420, 0.8); },
+  under: (vol = 1) => { if (recorded('under', 0.8 * vol, 0)) return; for (const [k, v] of [[1, 0.17], [1.5, 0.05], [2, 0.03]]) bend([[0, 74 * k], [0.9, 87 * k], [2.6, 87 * k], [3.6, 74 * k]], 'sine', v * vol, 420, 0.8); },
   /** Something very big breathes, far behind stone. */
   breath: (inwards = true) => burst(0, 1.4, inwards ? 330 : 210, 0.09, 1.2),
   growl: () => { if (recorded('growl', 0.32)) return; bend([[0, 82], [0.3, 96], [1.1, 78]], 'sawtooth', 0.07, 420, 0.1); burst(0, 1, 240, 0.04, 2); },
@@ -131,6 +130,9 @@ export const hear = {
   /** A big lamp wakes up. */
   hum: () => { bend([[0, 60], [1.6, 98], [3.6, 98]], 'sawtooth', 0.03, 380, 0.7); bend([[0, 262], [2.2, 523]], 'sine', 0.03, 2600, 0.8); },
   thunder: () => { if (recorded('thunder', 0.9, 0.2)) return; burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
+  /** Something big falls back into the water, and the one that jumped. */
+  dive: (vol = 1) => { if (!recorded('splash', 0.7 * vol, 0.2)) hear.splash(); },
+  dolphin: (vol = 1) => { recorded('dolphin', 0.4 * vol, 0.15); },
   splash: () => { burst(0, 0.3, 1300, 0.06); burst(0.08, 0.35, 700, 0.04); },
   pour: () => { for (let i = 0; i < 5; i++) burst(i * 0.1, 0.16, 800 + i * 130, 0.035); },
   bubble: () => bend([[0, 260 + Math.random() * 200], [0.06, 560 + Math.random() * 200]], 'sine', 0.03, 3000, 0.008),
@@ -157,3 +159,12 @@ export const hear = {
   rope: () => burst(0, 0.25, 700, 0.03, 3),
   lock: () => { bend([[0, 900], [0.04, 700]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2600, 0.05); setTimeout(() => { bend([[0, 800], [0.04, 640]], 'square', 0.02, 2500, 0.004); burst(0, 0.08, 2400, 0.05); }, 170); },
 };
+
+/** What a player reads who cannot hear it, as in a film: only the sounds that matter, and never the same line again and again. */
+const READ: { [K in keyof typeof hear]?: string } = { under: 'Something howls', howl: 'A wild howl, far away', thunder: 'Thunder', bark: 'The dog barks', whine: 'The dog whines', gate: 'A door bangs', crack: 'Wood breaks', swell: 'A big wave comes', dolphin: 'A dolphin calls', horn: 'A ship\'s horn', growl: 'The dog growls' };
+const told = new Map<string, number>(); let show: ((text: string) => void) | null = null;
+/** Who shows the lines (null = nobody). */
+export function subtitles(to: ((text: string) => void) | null): void { show = to; told.clear(); }
+/** Say in words what can be heard now. */
+export function caption(text: string): void { const now = performance.now(); if (!show || now - (told.get(text) ?? -1e9) < 25000) return; told.set(text, now); show(text); }
+for (const k of Object.keys(READ) as (keyof typeof hear)[]) { const f = hear[k] as (...a: unknown[]) => void; (hear as Record<string, unknown>)[k] = (...a: unknown[]) => { caption(READ[k]!); f(...a); }; }
