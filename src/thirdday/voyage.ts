@@ -34,7 +34,7 @@ export function offRocks(g: Ground, b: Boat, dt: number): Boat {
 export async function aroundTheIsland(o: Outside): Promise<void> {
   const { isle, hud, ctx } = o, { hero, follow, film } = isle, dog = isle.pal.dog, boat = mended(), wake = new Wake(), signs = new WindSigns(deadZone(ctx.easy)), fish = new Dolphin(), log = new Log(await loadIsland()), told = new Set<Told>(), once = (k: Told) => !told.has(k) && !!told.add(k);
   let b: Boat = { ...START }, easy = ctx.easy, mark = 0, playing = false, heel = 0, shove = 0, lost = 0, still = 0, leg = 0, stalls = 0, tacks = 0, since = 9, outside = 0;
-  o.berth.group.visible = false; wrecked(o); isle.scene.add(boat.obj, wake.mesh, signs.group, fish.obj); isle.fence = null; isle.onTap = () => { /* nobody walks on the sea */ }; isle.pal.free = false; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; hud.side.append(log.el);
+  o.berth.group.visible = false; wrecked(o); isle.scene.add(boat.obj, wake.mesh, signs.group, fish.obj, fish.foam); isle.fence = null; isle.onTap = () => { /* nobody walks on the sea */ }; isle.pal.free = false; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; hud.side.append(log.el);
   fish.onJump = () => { if (playing) hear.splash(); }; fish.onDive = (at) => hud.word('splash', at, { cold: true, ms: 600 });
   const g = isle.ground, free = (q: Boat) => floats(g, q, ctx.easy);
 

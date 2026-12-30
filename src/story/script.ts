@@ -18,7 +18,7 @@ export const SCRIPT = talks({
   /* ---- the kitchen at home ---- */
   'home-window': [['mind', "He does this every evening. He doesn't know that we see it.", 'quiet'], ['mira', "Don't tell me you still want to go to the island."]],
   'home-roof': [['tamo', "The roof won't take another winter.", 'quiet'], ['mira', "Then it falls. It's a house, Adam."], ['tamo', 'Your books are in that house.', 'warm']],
-  'home-box': [['mira', 'Four books, and the iron box. Thirty years of work, and I left them on a shelf like old newspapers.', 'quiet'], ['tamo', "I'll go and get them."]],
+  'home-box': [['mira', 'Four books, and the iron box. Thirty years of work, and I left them on a shelf like old newspapers.'], ['tamo', "I'll go and get them."]],
   'home-go': [['tamo', "I think my knees won't bring me back to that island.", 'quiet'], ['hero', "I'll go."], ['tamo', "It's a long way for one.", 'quiet'], ['hero', 'You taught me to sail.'], ['tamo', 'In summer.', 'warm'], ['hero', "Then I'll go before winter."]],
   'home-howl': [['cousin', 'It howls there at night. I heard it.', 'quiet'], ['tamo', 'That was the wind.'], ['cousin', "The wind doesn't keep time. I counted.", 'quiet']],
   'home-why': [['hero', 'Grandma, why now?'], ['tamo', 'Somebody wrote to us...', 'quiet'], ['mira', 'Adam. Bread?']],

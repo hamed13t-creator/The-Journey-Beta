@@ -52,7 +52,7 @@ export class Sea implements Set3D {
   takeCap() { this.lost = 0; }
 
   constructor(look: Look) {
-    const s = this.scene; s.add(this.friend.obj, this.west, this.rain, this.spray.points); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person({ ...look, hat: look.hat === 'hijab' ? 'hijab' : 'none' }); wind.gust.value = 0.75;
+    const s = this.scene; s.add(this.friend.obj, this.friend.foam, this.west, this.rain, this.spray.points); s.fog = new THREE.Fog('#CFE3E4', 35, 125); this.hero = Actor.person({ ...look, hat: look.hat === 'hijab' ? 'hijab' : 'none' }); wind.gust.value = 0.75;
     s.add(skyDome(this.time, this.sky), this.hemi, this.sun, this.isle); this.sun.castShadow = !quality.light; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 6, bottom: -4, near: 1, far: 30 }); this.sun.shadow.normalBias = 0.03;
     this.water = openWater(this.time, this.sky); s.add(this.water); this.wake = this.makeWake(); s.add(this.wake);
     this.rock.add(this.boat.obj); this.boat.obj.add(this.hero.obj, this.dog.obj, this.lamp); this.hero.put(-0.28, -1.5, 0, 0.12); this.hero.hold('steer'); this.hero.pack(true); this.dog.put(0.05, 1.75, 0, 0.13); this.lamp.position.set(0.4, 1.56, -2.3); s.add(this.rock);
@@ -95,7 +95,8 @@ export class Sea implements Set3D {
     const sx = Math.sin(a) * run, sz = -Math.cos(a) * run, u = this.water.material.uniforms, off = u.uOff.value as THREE.Vector2; off.x += sx; off.y += sz; u.uRise.value = lift; (u.uSwell.value as THREE.Vector4).set(Math.sin(this.swell.dir), -Math.cos(this.swell.dir), this.swell.far, this.swell.high);
     const x = off.x, z = off.y, high = (dx: number, dz: number) => waveAt(x + dx, z + dz, t) * lift + swellAt(this.swell, dx, dz), h = high(0, 0), hb = high(Math.sin(a) * 2, -Math.cos(a) * 2), hs = high(Math.cos(a) * 0.8, Math.sin(a) * 0.8);
     this.headNow = easeTurn(this.headNow, -a + Math.PI, 5, dt); const turn = Math.atan2(Math.sin(-a + Math.PI - this.headNow), Math.cos(-a + Math.PI - this.headNow));
-    this.jolt = Math.max(0, this.jolt - dt * 1.1); this.friend.update(dt, 0, 0, this.head + 16); this.lean = ease(this.lean, this.heel, 1.6, dt);
+    this.jolt = Math.max(0, this.jolt - dt * 1.1); this.friend.update(dt, 0, 0, this.head + 16); this.friend.foam.position.x -= sx; this.friend.foam.position.z -= sz;      // the boat sails on, the white water stays behind
+    this.lean = ease(this.lean, this.heel, 1.6, dt);
     this.rock.position.y = h * 0.92 - 0.14 - this.flood * 0.42; this.rock.rotation.y = this.headNow; const tilt = Math.atan2(hs - h, 0.8) * 0.5 + this.lean + turn * 0.5 + Math.sin(t * 13) * this.jolt * 0.22; this.boat.obj.rotation.x = -Math.atan2(hb - h, 2) * 0.85; this.boat.obj.rotation.z = tilt; this.boat.blow(t, this.wind); this.boat.tiller.rotation.y = ease(this.boat.tiller.rotation.y, this.helm * 0.5 - turn * 1.2, 5, dt);
     this.hero.obj.rotation.z = ease(this.hero.obj.rotation.z, -tilt * 0.9, 3, dt); this.hero.update(dt, t); this.dog.update(dt, t); this.wear(dt); this.spray.update(dt);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(); this.bits.forEach((b, i) => { b.x -= sx; b.z -= sz; if (b.z > 22) { b.z -= 82; b.x = (Math.random() - 0.5) * 80; } if (Math.abs(b.x) > 46) b.x = -Math.sign(b.x) * 44; const y = high(b.x, b.z) + 0.03; q.setFromEuler(new THREE.Euler(0, b.r, 0)); m.compose(new THREE.Vector3(b.x, y, b.z), q, new THREE.Vector3(b.s, 1, b.s * 0.45)); this.weed.setMatrixAt(i, m); }); this.weed.instanceMatrix.needsUpdate = true;

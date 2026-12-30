@@ -1,6 +1,5 @@
 /** The children's room on a stormy night eleven years ago: two beds, two small children, Grandma with her lamp, and the star ball on its nail. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NAIL } from '../house/inside';
 import { FURNITURE, HOUSE, ROOMS } from '../house/plan';
 import { buildOutside } from '../house/outside';
@@ -88,9 +87,9 @@ export class OldRoom extends Place {
   private big = 1; /** How often the big light has looked in. */ passes = 0; /** What the scene itself does on every picture. */ after: (t: number) => void = () => {};
   dispose() { this.ball.dispose(); freeScene(this.scene); }
 }
-/** The two beams of the big light, seen from far away: wide and soft like light in rain, brightest at the lamp, gone before they end. They turn around the tower. */
+/** The beam of the big light, seen from far away: wide and soft like light in rain, brightest at the lamp, gone before they end. It turns around the tower. */
 function farRays(): THREE.Mesh {
-  const long = 38, one = new THREE.CylinderGeometry(5.2, 0.3, long, 40, 1, true).translate(0, long / 2, 0).rotateX(Math.PI / 2), two = one.clone().rotateY(Math.PI), g = mergeGeometries([one, two]); one.dispose(); two.dispose(); g.userData.own = true;
+  const long = 38, g = new THREE.CylinderGeometry(5.2, 0.3, long, 40, 1, true).translate(0, long / 2, 0).rotateX(Math.PI / 2); g.userData.own = true;
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying float vAt; varying vec3 vN, vP; void main() { vAt = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',

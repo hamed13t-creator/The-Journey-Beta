@@ -25,7 +25,7 @@ import { DAY, between, type Hour } from './mood';
 import type { No } from './path';
 import { DOORSTEP, type Spot2 } from './places';
 import { Surface, groundMaterial } from './surface';
-import { GreatWave, seaAround, stream } from './water';
+import { Rough, seaAround, stream } from './water';
 import { Wild } from './wild';
 import { Wreck } from './wreck';
 
@@ -35,7 +35,7 @@ const HEAD = 1.45, TICK = 1 / 60;
 const BEHIND = -70, OVER = 28;
 
 export class OpenIsland implements Set3D {
-  /** One great wave, for the scene that needs it. */ readonly wave: GreatWave;
+  /** Real waves around a boat, for the scene that needs them. */ readonly rough: Rough;
   readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(52, 1, 0.15, 1000);
   readonly ground: Ground; readonly body: Body; readonly hero: Actor; readonly pal: Companion; readonly buildings: Buildings; readonly follow: Follow; readonly film = new Film(this.camera);
   /** What stands on the side of the island behind the mountains. */ readonly columns: Columns; readonly wreck: Wreck; readonly crag: Crag;
@@ -52,7 +52,7 @@ export class OpenIsland implements Set3D {
     const p = d.plan, g = (this.ground = new Ground(p.w, p.h, p.x0, p.z0, d.heights)), S = this.scene, L = this.sun; wind.gust.value = 0.2;
     this.sky = skyDome(wind.time, this.air); this.sky.scale.setScalar(8); S.background = new THREE.Color(); S.fog = new THREE.Fog('#fff', 100, 900);
     L.castShadow = !quality.light; L.shadow.mapSize.set(2048, 2048); L.shadow.normalBias = 0.05; L.shadow.radius = 2.5; Object.assign(L.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); S.add(this.sky, this.hemi, L, L.target);
-    this.surface = new Surface(g, groundMaterial(d.paint, d.covers)); const water = seaAround(g, this.sea, wind.time); this.wave = new GreatWave(water); S.add(this.surface.group, water, this.wave.mesh, stream(p.stream, g, this.sea, wind.time));
+    this.surface = new Surface(g, groundMaterial(d.paint, d.covers)); const water = seaAround(g, this.sea, wind.time); this.rough = new Rough(water, g, quality.light); S.add(this.surface.group, water, this.rough.mesh, stream(p.stream, g, this.sea, wind.time));
     // the real shape of a rock is what the feet feel
     const shapes = new Map<string, RockShape>(); for (const n of ['rock1', 'rock2', 'rock3'] as const) { const k = d.nature.solid(n)!; shapes.set(n, rockShape(k.attributes.position.array, k.index!.array)); }
     for (const [m, x, z, s, turn, sink] of p.rocks) g.addRock({ shape: shapes.get(m)!, x, z, y: g.bed(x, z, s, sink ?? 0.18), s, turn });
