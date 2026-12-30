@@ -24,7 +24,7 @@ export const SCRIPT = talks({
   'home-why': [['hero', 'Grandma, why now?'], ['tamo', 'Somebody wrote to us...', 'quiet'], ['mira', 'Adam. Bread?']],
   /* ---- the harbour ---- */
   'pier-basket': [['mira', "Bring the box home closed. And if something isn't where it should be, start at the top."], ['hero', 'At the top of what?'], ['mira', "You'll see. Did you pack a warm sweater?"]],
-  'pier-tooth': [['tamo', "Be on the beach before dark. Two tall rocks stand at the mouth of the bay, and a small one hides between them. We called it the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
+  'pier-tooth': [['tamo', "Be on the beach before dark. There are rocks in the bay, and one of them lies low in the water. We called it the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
   'pier-lantern': [['cousin', 'Take it. Before I think about it.'], ['cousin', 'And look for my marble. The blue one.', 'quiet']],
   'pier-off': [['tamo', 'Off you go, Captain.', 'warm']],
   'pier-captain': [['mind', "He hasn't called me that since I was six.", 'quiet']],
