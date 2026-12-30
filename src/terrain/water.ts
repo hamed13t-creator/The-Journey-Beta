@@ -29,6 +29,22 @@ void main(){ vec2 p = vP.xz, u = (p - uBox.xy) / uBox.zw; float inb = step(0.0, 
 }` })); m.renderOrder = 2; return m;
 }
 
+/** One great wave on this sea. It runs along its own z; `high` = metres. Drawn with the colours of the water around it. */
+export class GreatWave {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; private high: { value: number } = { value: 0 };
+  constructor(sea: THREE.Mesh) {
+    const of = sea.material as THREE.ShaderMaterial, geo = new THREE.PlaneGeometry(22, 26, 44, 64).rotateX(-Math.PI / 2); geo.userData.own = true;
+    this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { ...of.uniforms, uHigh: this.high },
+      vertexShader: 'uniform float uHigh; varying vec3 vP; varying float vTop, vFront; void main(){ vec3 q = position; float d = q.z, h = exp(-d * d / (d > 0.0 ? 6.8 : 25.0)) * (1.0 - smoothstep(5.0, 10.0, abs(q.x))); q.y = uHigh * h + 0.03; q.z += uHigh * h * h * 0.35; vTop = h; vFront = d > 0.0 ? h * (1.0 - h) * 4.0 : 0.0; vec4 w = modelMatrix * vec4(q, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform float uHigh; varying float vTop, vFront;\n' + of.fragmentShader.replace('void main(){', 'void main(){ if (vTop * uHigh < 0.05) discard;').replace('gl_FragColor =', 'c *= 1.0 - 0.4 * vFront; c = mix(c, vec3(0.80, 0.86, 0.88) * mix(1.0, 0.42, min(1.0, uDark * 1.25)), smoothstep(0.72, 0.98, vTop + (w2 - 0.5) * 0.35) * smoothstep(0.3, 1.6, vTop * uHigh) * 0.85); gl_FragColor =') }));
+    this.mesh.renderOrder = 2; this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  /** Its top is here now, and it runs this way (radians, 0 = to the south). */
+  set(x: number, z: number, way: number, high: number) { this.mesh.position.set(x, 0, z); this.mesh.rotation.y = way; this.high.value = high; this.mesh.visible = high > 0.05; }
+  /** How high it lifts the water, `d` metres in front of its top (below 0: behind it). */
+  lift(d: number) { const high = this.high.value; let q = d, h = 0; for (let i = 0; i < 6; i++) { h = Math.exp((-q * q) / (q > 0 ? 6.8 : 25)); q = d - high * h * h * 0.35; } return high * h; }      // the top leans forward, as in the picture
+}
+
 /** The stream: a sheet of water in its bed. Its depth at every point says how much of the ground one sees, where it runs white, and where it ends. */
 export function stream(way: [number, number, number][], ground: Ground, light: WaterLight, time: { value: number }): THREE.Mesh {
   const P: number[] = [], U: number[] = [], D: number[] = [], I: number[] = [], N = 13, HALF = 3.6; let run = 0;

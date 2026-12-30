@@ -18,7 +18,7 @@ import { mended } from './shore';
 import { Dolphin, Wake, WindSigns } from './water';
 import { DOOR, DRAUGHT, MARKS, SEA, TOP, UPWIND, deadZone, drive, leeward, offWind, sail, tacked, wrap, zigzag, type Boat } from './wind';
 
-const RAD = Math.PI / 180, START: Boat = { x: -21, z: 133, head: 172, speed: 2.5 };
+const RAD = Math.PI / 180, START: Boat = { x: -21, z: 121, head: 172, speed: 2.5 };
 /** After so many seconds on one stretch the wind becomes kinder. */
 const LONG = 130;
 type Told = 'flaps' | 'tack' | 'bump';
@@ -74,7 +74,7 @@ export async function aroundTheIsland(o: Outside): Promise<void> {
   const goal = (n: number) => { mark = n; leg = lost = outside = 0; const m = MARKS[n]; hud.setPins([{ id: 'mark', icon: n === MARKS.length - 1 ? '⚓' : '🚩', label: 'This way', x: m.x, y: 1.6, z: m.z, next: true }]); };
 
   /* ---- out of the bay ---- */
-  isle.hour(DAY); hud.air.set({ sea: 1, wind: 0.6 }); void film.shot(o.narrow ? { eye: [-14, 3.4, 143], look: [-21, 1.6, 134], s: 0 } : { eye: [-13.5, 2.6, 140], look: [-21.2, 1.7, 133.6], s: 0 }); void hud.dim(false, 1100); await o.wait(1.3); hear.bark(); b.speed = 1.5; for (let i = 0; i < 30; i++) { b = { ...b, z: b.z + 0.07, speed: 2 }; await o.wait(0.05); }
+  isle.hour(DAY); hud.air.set({ sea: 1, wind: 0.6 }); void film.shot(o.narrow ? { eye: [-14, 3.4, 131], look: [-21, 1.6, 122], s: 0 } : { eye: [-13.5, 2.6, 128], look: [-21.2, 1.7, 121.6], s: 0 }); void hud.dim(false, 1100); await o.wait(1.3); hear.bark(); b.speed = 1.5; for (let i = 0; i < 30; i++) { b = { ...b, z: b.z + 0.07, speed: 2 }; await o.wait(0.05); }
   hear.hiss(); await o.talk('ways'); hear.hiss(); await o.wait(1.6); hear.cough(); await o.wait(0.9); await o.talk('ways-rocks'); hear.hiss();
   hud.mentor.hide(); follow.yaw = -b.head * RAD; follow.cut(); film.release(1.5); chip.classList.add('on'); goal(0); o.free(true); playing = true;
   o.hint('⬅ ➡ Steer to the flag!', 4.5); await until(there); sfx.right(); goal(1); await until(there); sfx.right(); goal(2);

@@ -129,7 +129,7 @@ export const hear = {
   click: () => { burst(0, 0.03, 2300, 0.13); bend([[0, 320], [0.05, 160]], 'square', 0.03, 1500, 0.003); },
   /** A big lamp wakes up. */
   hum: () => { bend([[0, 60], [1.6, 98], [3.6, 98]], 'sawtooth', 0.03, 380, 0.7); bend([[0, 262], [2.2, 523]], 'sine', 0.03, 2600, 0.8); },
-  thunder: () => { if (recorded('thunder', 0.9, 0.2)) return; burst(0, 2.4, 90, 0.16, 0.5); burst(0.3, 1.8, 60, 0.12, 0.5); },
+  thunder: (vol = 1) => { if (recorded('thunder', 0.9 * vol, 0.2)) return; burst(0, 2.4, 90, 0.16 * vol, 0.5); burst(0.3, 1.8, 60, 0.12 * vol, 0.5); },
   /** Something big falls back into the water, and the one that jumped. */
   dive: (vol = 1) => { if (!recorded('splash', 0.7 * vol, 0.2)) hear.splash(); },
   dolphin: (vol = 1) => { recorded('dolphin', 0.4 * vol, 0.15); },

@@ -10,8 +10,8 @@ import { windowShutters } from '../repairs/workshop/shed';
 import { type Stuff } from '../stage/village';
 import { buildLighthouse, type Lighthouse } from './lighthouse';
 import { WHEEL } from '../repairs/well/rules';
-import { rockShape, type Ground } from './ground';
-import { GATE_AT, HOUSE_AT, LIGHTHOUSE_AT, PIER } from './places';
+import type { Ground } from './ground';
+import { HOUSE_AT, LIGHTHOUSE_AT, PIER } from './places';
 
 const DARK = { grain: 'dark' } as const, at = (x: number, y: number, z: number, turn = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
 /** Boards and walls that the sun has bleached. */
@@ -24,7 +24,7 @@ export class Buildings {
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
   constructor(private g: Ground, levels: number[], o: { dry: boolean; lit: boolean; wet: boolean }) {
-    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(levels[4]); this.hang(o.wet ? 'ready' : 'old'); this.pier(m); this.tooth();
+    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(levels[4]); this.hang(o.wet ? 'ready' : 'old'); this.pier(m);
     m.frame(null); this.group.add(m.build()); this.light.shine(o.lit); this.lit = o.lit;
     this.group.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) k.material = this.bleach(k.name, k.material as THREE.Material); });
   }
@@ -38,7 +38,6 @@ export class Buildings {
   /** The same for the door of the lighthouse. */
   open(k: number, now = false) { this.gate = -1.75 * k; if (now) this.light.leaf.rotation.y = this.gate; } private gate = 0;
   tick(dt: number) {
-    this.surf += dt; this.foam.position.y = 0.13 + 0.05 * Math.sin(this.surf * 1.5); this.foam.material.opacity = 0.6 + 0.25 * Math.sin(this.surf * 1.9 + 1);
     const leaf = this.light.leaf.rotation; leaf.y = ease(leaf.y, this.gate, 4, dt);
     if (this.lit) { this.spin += dt; this.light.lamp.rotation.y = this.spin; this.light.mill.rotation.z = -this.spin * 7; } this.ajar = ease(this.ajar, this.want, 5, dt); this.door.rotation.y = this.ajar;
   }
@@ -59,15 +58,6 @@ export class Buildings {
   }
   /** What hangs over the well: the rusty wheel, the new one with its bucket, or nothing. */
   hang(what: 'old' | 'ready' | null) { for (const k of ['old', 'ready'] as const) this.hung[k].visible = k === what; }
-  /** The Tooth: a small rock, low in the water of the bay, with white water around its foot. Boats stop at it. */
-  private tooth() {
-    const g = zone('gate'), v = new THREE.Vector3(), P: number[] = []; g.position.set(GATE_AT.x, 0, GATE_AT.z); this.group.add(g);
-    g.traverse((o) => { const q = o as THREE.Mesh; if (!q.isMesh) return; const at = q.geometry.attributes.position as THREE.BufferAttribute, ix = q.geometry.index!; for (let i = 0; i < ix.count; i++) P.push(...v.fromBufferAttribute(at, ix.getX(i)).multiplyScalar(q.scale.x).toArray()); });
-    const c = new THREE.Box3().setFromArray(P).getCenter(new THREE.Vector3()); for (let i = 0; i < P.length; i += 3) { P[i] -= c.x; P[i + 2] -= c.z; } this.g.addRock({ shape: rockShape(P, P.map((_, i) => i).slice(0, P.length / 3)), x: GATE_AT.x + c.x, z: GATE_AT.z + c.z, y: 0, s: 1, turn: 0 });
-    const r = 1.5, q = new THREE.RingGeometry(r * 0.8, r * 1.28, 40, 3).rotateX(-Math.PI / 2), p = q.attributes.position, a = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { const row = Math.floor(i / 41), w = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.1 * Math.sin(w * 3 + 0.2) + 0.06 * Math.sin(w * 7 - 1.4); p.setXYZ(i, 0.2 + p.getX(i) * k, 0, p.getZ(i) * k - 1.4); a.set([1, 1, 1, [0.9, 0.7, 0.3, 0][row]], i * 4); } q.setAttribute('color', new THREE.BufferAttribute(a, 4));
-    this.foam.geometry = q; q.userData.own = true; this.foam.position.set(GATE_AT.x, 0.14, GATE_AT.z); this.group.add(this.foam);
-  }
-  private foam = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#E8F0F0', emissive: '#7D8C8E', emissiveIntensity: 0.35, roughness: 1, vertexColors: true, transparent: true, depthWrite: false })); private surf = 0;
   private pier(m: Mason) {
     const { x, z, y, wide } = PIER, w = wide / 2; m.frame(at(x, y, z)); for (let i = 0; i < 52; i++) m.box('wood', -w, -0.08, i * 0.27 - 3, w, 0, i * 0.27 - 2.75);
     for (let i = 0; i < 6; i++) for (const s of [-0.95, 0.95]) m.block('wood', s, -4, i * 2.1 - 0.4, 0.2, 4.6 + (i % 2) * 0.3, 0.2, DARK); this.g.addDeck({ x, z: z + 4, w: wide, d: 14.1, turn: 0, y }); this.solid(x, z + 5, wide - 0.1, 12, -4, y - 0.02);        // nobody wades under it with the head through the boards

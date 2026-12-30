@@ -48,6 +48,8 @@ export class Crossing {
   /** Something changes slowly: k goes from 0 to 1 in so many seconds. */
   private over(seconds: number, f: (k: number) => void): Promise<void> { return new Promise((done) => { const was = this.each; let k = 0; const mine = (dt: number) => { was(dt); if (k >= 1) return; k = Math.min(1, k + dt / seconds); f(k); if (k >= 1) done(); }; this.each = mine; }); }
   private sign(icon: string, label: string, at: () => Vector3): () => void { let on = true; const show = () => { if (on) { const p = at(), pin: Pin = { id: 'way', icon, label, x: p.x, y: p.y, z: p.z, next: true }; this.hud.setPins([pin]); } }; const was = this.each; this.each = (dt) => { was(dt); show(); }; return () => { on = false; this.hud.setPins([]); }; }
+  /** Lightning behind the clouds, and its thunder: late and low while the storm is far (0), at once and loud when it is here (1). */
+  private async rumble(near: number) { this.sea.flash = 0.35 + 0.65 * near; await this.wait(1.9 - 1.5 * near); if (!this.closed) hear.thunder(0.35 + 0.65 * near); }
   private async quiet() { while (this.hud.mentor.talking && !this.closed) await this.wait(0.15); }
 
   async play(): Promise<void> {
@@ -72,19 +74,19 @@ export class Crossing {
   /* ---------------------------------------------------------------- the wind stops */
   private async turn() {
     const { hud, sea } = this, m = hud.mentor; this.helm(false); hud.goal(null); hud.air.set({ sea: 0.12 }, 2.5); void this.over(2.6, (k) => { sea.wind = 0.8 - 0.72 * k; sea.heel = 0.12 * (1 - k); sea.rise = 0.5 - 0.3 * k; this.speed = 5 * (1 - k) ** 2; });
-    sea.shot = { dist: 7.6, up: 2.5, side: 1.6, look: 1.9, turn: -0.35 }; await this.wait(1.8); hear.sail(0.35); await this.wait(1.4); stillness(3, 0.6); void this.over(24, (k) => { sea.front = 0.035 + 0.4 * k * k; sea.strip = Math.min(1, k * 3); sea.dusk = 0.55 + k * 0.25; }); await this.wait(3);
-    hear.whine(); sea.shot = { dist: 7.4, up: 2.3, side: -1.6, look: 1.9, turn: -0.82 }; await this.wait(2.4); this.cast.stare.set('hero', new Vector3(-60, 6, -30)); hear.thunder(); await this.wait(2);
-    await m.talk('sky-wind', (line) => { if (line === 0) this.cast.stare.set('hero', new Vector3(0, 9, -8)); if (line === 1) this.cast.stare.set('hero', new Vector3(-60, 6, -30)); if (line === 3) sea.hero.adult!.brows = -0.8; }); hear.hiss(); await this.wait(1.3);
+    sea.shot = { dist: 7.6, up: 2.5, side: 1.6, look: 1.9, turn: -0.35 }; await this.wait(1.8); hear.sail(0.35); await this.wait(1.4); stillness(3, 0.6); void this.over(24, (k) => { sea.front = 0.035 + 0.4 * k * k; sea.strip = Math.min(1, k * 3); sea.dusk = 0.55 + k * 0.25; }); await this.wait(1.2); void this.rumble(0); await this.wait(2.6);
+    hear.whine(); sea.shot = { dist: 7.4, up: 2.3, side: -1.6, look: 1.9, turn: -0.82 }; await this.wait(2.4); this.cast.stare.set('hero', new Vector3(-60, 6, -30)); void this.rumble(0.3); await this.wait(2.4);
+    await m.talk('sky-wind', (line) => { if (line === 0) this.cast.stare.set('hero', new Vector3(0, 9, -8)); if (line === 1) this.cast.stare.set('hero', new Vector3(-60, 6, -30)); if (line === 3) sea.hero.adult!.brows = -0.8; }); hear.hiss(); void this.rumble(0.5); await this.wait(1.6);
 
     /* ---- three pulls at the rope ---- */
     this.cast.stare.delete('hero'); sea.shot = { dist: 6.4, up: 2.4, side: 1.8, look: 2, turn: -0.3 }; hud.goal('🪢', 'Make the sail small, before the wind comes.'); sea.hero.put(-0.08, -0.75, 0, 0.12); sea.hero.hold('idle'); await this.wait(0.8); void hud.air.set({ sea: 0.15, wind: 0.15 }, 8);
     for (let n = 0; n < 3 && !this.closed; n++) {
-      await this.key('reef', '🪢', 'Pull the rope', new Vector3(0, 2.1, 0.4)); sea.hero.hold('haul'); hear.rope(); hear.sail(0.5); hear.puff(0.5); await this.over(1, (k) => sea.boat.reef((n + k * k * (3 - 2 * k)) / 3)); sea.hero.hold('idle'); await this.wait(0.25);
+      await this.key('reef', '🪢', 'Pull the rope', new Vector3(0, 2.1, 0.4)); sea.hero.hold('haul'); hear.rope(); hear.sail(0.5); hear.puff(0.5); await this.over(1, (k) => sea.boat.reef((n + k * k * (3 - 2 * k)) / 3)); sea.hero.hold('idle'); if (n === 1) void this.rumble(0.7); await this.wait(0.25);
     }
     hud.goal(null); sea.hero.put(-0.28, -1.5, 0, 0.12); sea.hero.hold('steer'); await this.wait(0.6);
     // and now it comes back, from the west, and it is cold
     hear.cold(); hear.sail(1); hud.air.set({ storm: 0.35, wind: 0.6, sea: 0.4 }, 4); sea.shot = { dist: 9, up: 3.2, side: 0.6, look: 1.7, turn: -0.5 }; sea.hero.adult!.brows = -0.5; this.pull = 3; this.want = 0;
-    await this.over(8, (k) => { sea.wind = 0.1 + 0.8 * Math.min(1, k * 3); sea.heel = 0.2 * Math.min(1, k * 3); this.speed = 2 + k * 2; sea.storm = k; sea.rise = 0.2 + 1.6 * k; sea.wet = near(k * 2 - 0.6, 0, 1); sea.strip = 1 - near(k * 1.5 - 0.3, 0, 1); }); this.pull = 0; hear.thunder();
+    await this.over(8, (k) => { sea.wind = 0.1 + 0.8 * Math.min(1, k * 3); sea.heel = 0.2 * Math.min(1, k * 3); this.speed = 2 + k * 2; sea.storm = k; sea.rise = 0.2 + 1.6 * k; sea.wet = near(k * 2 - 0.6, 0, 1); sea.strip = 1 - near(k * 1.5 - 0.3, 0, 1); }); this.pull = 0; void this.rumble(1);
   }
   /** One big button for the hands. Who does nothing is called. */
   private key(id: string, icon: string, label: string, at: Vector3): Promise<void> {

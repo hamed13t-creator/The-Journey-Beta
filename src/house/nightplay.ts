@@ -111,7 +111,7 @@ export async function playNight(p: HousePlay): Promise<void> {
     stare(V(STOVE_DOOR.x, 0.3, STOVE_DOOR.z)); hear.match(); await p.wait(0.25); s.flames.power = 0.22; hear.puff(0.5); await p.wait(1.3); n.fire = true; save(); storm('soft'); s.gloom = 0.5; await s.over(3.2, (k) => { s.flames.power = 0.22 + 0.7 * k * k; }); hero.hold('warm'); me.smile = 0.4;
     void s.dogTo(at[0] + 0.1, at[1] + 0.75, false, [STOVE_DOOR.x, STOVE_DOOR.z]); s.look({ x: at[0] + 0.1, y: 0.62, z: at[1] + 0.2, dist: 3, yaw: 0.5, pitch: 0.16 }, 0.8); await p.wait(3.4); hero.hold(null); me.smile = 0; stare(null); if (!p.over12) void p.hint('🧑‍🦰 In real life, only grown-ups light a fire.');
   }
-  /** It is the first rest. Nobody speaks. */
+  /** It is the first rest. Two short lines, and the dog answers. */
   async function corner() {
     await turn(['🛏️', 'Bring the mattress to the fire.'], () => [{ id: 'roll', icon: '🛏️', label: 'Roll up the mattress', x: BED.x, y: 0.85, z: BED.z, stand: [BED.x - 0.8, BED.z + 0.2], next: true }], async () => {
       hero.face(BED.x, BED.z); s.look({ x: BED.x - 0.7, y: 0.85, z: BED.z, dist: 3.9, yaw: 0.5, pitch: 0.3 }, 1.6); hero.hold('warm'); stare(V(BED.x, 0.4, BED.z)); await p.wait(1.6); stare(V(drip('fast').x, 1.6, drip('fast').z)); await p.talk('night-wet'); stare(null); hero.hold('pick'); await p.wait(0.5); s.rollUp(); hear.drag(); return true; });
@@ -120,6 +120,7 @@ export async function playNight(p: HousePlay): Promise<void> {
     s.look({ x: x + 0.35, y: 0.5, z, dist: 3.5, yaw: 0.72, pitch: 0.24, tall: { dist: 3.3 } }, 1.4); hero.put(...s.nearFree(x + 1.05, z - 0.1), -Math.PI / 2); void s.dogTo(x + 0.1, z - 0.15, false, [x + 1.2, z - 0.1]); await p.wait(1.5); hero.face(dog.at.x, dog.at.z); hero.hold('kneel'); stare(dog.at.clone().setY(0.25)); await p.wait(1.1); hear.whine(); await p.wait(0.5); hear.paper(); await p.wait(0.7);
     dog.beast?.wear(paw, [-0.112, 0.15, 0.32]); hear.rope(); await p.wait(1.3); dog.joy(0.7); me.smile = 0.7; await p.wait(1);
     // the bread that Amira packed, broken in two: the bigger half goes to the dog
+    await p.talk('night-hungry'); hear.bark(1); dog.joy(0.7); await p.wait(0.9); await p.talk('night-eat');
     s.scene.add(big, small); const mid = V((hero.at.x + dog.at.x) / 2, 0.2, hero.at.z); big.position.copy(mid).x += 0.05; small.position.copy(mid).x += 0.2; hear.paper(); await p.wait(0.9); hear.paper(); void s.over(0.6, (k) => { big.position.x = mid.x + 0.05 - k * 0.12; big.position.y = 0.2 - k * 0.02; }); await p.wait(0.7); dog.dogRest('eat'); hear.munch();
     const seat = hero.at.clone(); hero.put(x + 0.12, z + 0.25, Math.PI / 2 + 0.5); hero.hold('knees'); small.position.set(x + 0.42, 0.62, z + 0.12); stare(big.position); for (let i = 0; i < 3; i++) { await p.wait(1.3); hear.munch(); small.scale.multiplyScalar(0.8); big.scale.multiplyScalar(0.72); } big.removeFromParent(); small.removeFromParent();
     dog.dogRest('idle'); hero.face(STOVE_DOOR.x, STOVE_DOOR.z); stare(V(STOVE_DOOR.x, 0.4, STOVE_DOOR.z)); hear.puff(0.35); await p.wait(2.6); me.smile = 0; stare(null); hero.hold(null); hero.put(...s.nearFree(seat.x, seat.z), Math.PI);

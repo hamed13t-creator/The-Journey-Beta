@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { stuff, type Stuff } from './village';
 
-export type ZoneName = 'workshop' | 'lighthouse' | 'homestead' | 'cellar' | 'well' | 'bridge' | 'boat' | 'gate';
+export type ZoneName = 'workshop' | 'lighthouse' | 'homestead' | 'cellar' | 'well' | 'bridge' | 'boat';
 interface Head { step: number; meshes: { mat: Stuff; v: number; at: number; i: number; x: number; wide: boolean; cuts: Record<string, number> }[] }
 interface Shell { mat: Stuff; geo: THREE.BufferGeometry; cuts: Record<string, number>; size: number }
 const ZONES = new Map<ZoneName, Shell[]>(), LOADING = new Map<ZoneName, Promise<void>>();

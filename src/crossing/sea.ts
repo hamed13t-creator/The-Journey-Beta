@@ -48,6 +48,7 @@ export class Sea implements Set3D {
   /** The dolphin that comes along for a while. */ readonly friend = new Dolphin(); /** Water in the boat (0..1), and a knock that shakes her. */ flood = 0; jolt = 0;
 
   /** On the head of the hero, until a great wave takes it (seconds since then). */ private cap = capModel(); private lost = -1;
+  /** The light of a storm behind the clouds (1 = now). */ flash = 0;
   takeCap() { this.lost = 0; }
 
   constructor(look: Look) {
@@ -74,8 +75,9 @@ export class Sea implements Set3D {
   private set(k: number, s: number) {
     const mix = (a: string, b: string, c: string, grey: string) => { const A = new THREE.Color(a), B = new THREE.Color(b), C = new THREE.Color(c); return (k < 0.6 ? A.lerp(B, k / 0.6) : B.lerp(C, (k - 0.6) / 0.4)).lerp(new THREE.Color(grey), s); };
     this.sky.top.value = mix('#5E9CC2', '#6D7FA6', '#2E3A5C', '#27313B'); this.sky.low.value = mix('#CFE3E4', '#E9C79C', '#B8765E', '#56656E'); this.sky.glow.value = mix('#6E5A34', '#B9742F', '#8A3F22', '#12100E'); this.sky.night.value = Math.max(k * 0.6, s * 0.95);
+    if (this.flash) for (const c of [this.sky.top.value, this.sky.low.value]) c.lerp(new THREE.Color('#C6D3E4'), this.flash * 0.45);
     const u = this.water.material.uniforms; u.uDeep.value = mix('#1F5868', '#2F4F63', '#1C2F45', '#17262E'); u.uTop.value = mix('#4F97A3', '#7E8D93', '#566080', '#4C5F68'); u.uFar.value = this.sky.low.value; u.uGlow.value = this.sky.glow.value; u.uFoam.value = 1 - k * 0.5 * (1 - s); this.wake.material.uniforms.uL.value = 1 - Math.max(k * 0.45, s * 0.35);
-    this.hemi.color.copy(mix('#E8F2F5', '#E9CFB4', '#8C8FB0', '#A9BAC6')); this.hemi.groundColor.copy(mix('#5C8088', '#5F6670', '#3A3F55', '#4A5458')); this.hemi.intensity = 1.9 - k * 0.45; this.sun.color.copy(mix('#FFF3DC', '#FFB877', '#FF8A55', '#9FB8CC')); this.sun.intensity = 3 - k * 1.2 - s * 1.2;
+    this.hemi.color.copy(mix('#E8F2F5', '#E9CFB4', '#8C8FB0', '#A9BAC6')); this.hemi.groundColor.copy(mix('#5C8088', '#5F6670', '#3A3F55', '#4A5458')); this.hemi.intensity = 1.9 - k * 0.45 + this.flash * 1.4; this.sun.color.copy(mix('#FFF3DC', '#FFB877', '#FF8A55', '#9FB8CC')); this.sun.intensity = 3 - k * 1.2 - s * 1.2;
     // the sun goes west while the player steers: from high on the right, over the boat, down to the left
     this.sun.position.set(4 - k * 15, 10 - k * 6.5, 1 - k * 2); (u.uSun.value as THREE.Vector3).set(-0.75, 0.3 - k * 0.2, -0.45);
     (this.scene.fog as THREE.Fog).color.copy(this.sky.low.value); this.far.air.value.copy(this.sky.low.value).lerp(new THREE.Color('#5F7F92').lerp(new THREE.Color('#1E2830'), s), 0.35); (this.lamp.material as THREE.SpriteMaterial).opacity = Math.max(k - 0.35, s * 0.6, 0) * 1.1;
@@ -88,7 +90,7 @@ export class Sea implements Set3D {
   shape(a: number) { this.wide = a < 0.8 ? 1.35 : 1; this.camera.fov = a < 0.8 ? 52 : 42; this.camera.updateProjectionMatrix(); }
 
   update(dt: number, t: number) {
-    this.time.value = t; this.set(this.dusk, this.storm); const a = this.head * RAD, run = this.speed * dt, lift = this.rise;
+    this.time.value = t; this.flash = Math.max(0, this.flash - dt * (this.flash > 0.6 ? 7 : 1.7)); this.set(this.dusk, this.storm); const a = this.head * RAD, run = this.speed * dt, lift = this.rise;
     // what the boat cuts through
     const sx = Math.sin(a) * run, sz = -Math.cos(a) * run, u = this.water.material.uniforms, off = u.uOff.value as THREE.Vector2; off.x += sx; off.y += sz; u.uRise.value = lift; (u.uSwell.value as THREE.Vector4).set(Math.sin(this.swell.dir), -Math.cos(this.swell.dir), this.swell.far, this.swell.high);
     const x = off.x, z = off.y, high = (dx: number, dz: number) => waveAt(x + dx, z + dz, t) * lift + swellAt(this.swell, dx, dz), h = high(0, 0), hb = high(Math.sin(a) * 2, -Math.cos(a) * 2), hs = high(Math.cos(a) * 0.8, Math.sin(a) * 0.8);

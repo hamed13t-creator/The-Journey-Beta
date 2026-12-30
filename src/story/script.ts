@@ -24,7 +24,7 @@ export const SCRIPT = talks({
   'home-why': [['hero', 'Grandma, why now?'], ['tamo', 'Somebody wrote to us...', 'quiet'], ['mira', 'Adam. Bread?']],
   /* ---- the harbour ---- */
   'pier-basket': [['mira', "Bring the box home closed. And if something isn't where it should be, start at the top."], ['hero', 'At the top of what?'], ['mira', "You'll see. Did you pack a warm sweater?"]],
-  'pier-tooth': [['tamo', "Be on the beach before dark. There are rocks in the bay, and one of them lies low in the water. We called it the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
+  'pier-tooth': [['tamo', "Be on the beach before dark. There are rocks at the mouth of the bay. We called the pointed one the Tooth."], ['hero', 'I remember the Tooth.'], ['tamo', 'You remember it with a light on it.', 'quiet']],
   'pier-lantern': [['cousin', 'Take it. Before I think about it.'], ['cousin', 'And look for my marble. The blue one.', 'quiet']],
   'pier-off': [['tamo', 'Off you go, Captain.', 'warm']],
   'pier-captain': [['mind', "He hasn't called me that since I was six.", 'quiet']],
@@ -49,6 +49,8 @@ export const SCRIPT = talks({
   'night-light': [['mind', "If I don't fix that window, we'll end up in the dark.", 'quiet']],
   'night-wet': [['mind', "If we sleep here, we'll be wet by morning. Let's find a warm place.", 'worn']],
   'night-holes': [['mind', 'Three holes. He was right about the roof.', 'quiet']],
+  'night-hungry': [['hero', 'Are you hungry?', 'warm']],
+  'night-eat': [['hero', "Me too. Let's eat.", 'warm']],
   'night-photo': [['mind', 'Grandpa made that frame. It covers one side of the picture. He never measures anything wrong.', 'quiet']],
   'night-still': [['mind', 'The wind is gone.', 'quiet']],
   'night-keep': [['mind', "Let's keep you for tomorrow.", 'quiet']],
