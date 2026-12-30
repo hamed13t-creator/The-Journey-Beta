@@ -17,6 +17,8 @@ export const BEST = EAVE / 4;
 
 /** The hole: rows from the ridge (0) down to the eave, and columns. */
 export const HOLE: Record<Stage, { rows: number; cols: number }> = { helper: { rows: 3, cols: 2 }, builder: { rows: 3, cols: 3 }, engineer: { rows: 4, cols: 3 }, planner: { rows: 4, cols: 3 } };
+/** The two others are smaller. */
+export const NEXT: typeof HOLE = { helper: { rows: 2, cols: 2 }, builder: { rows: 3, cols: 2 }, engineer: { rows: 3, cols: 2 }, planner: { rows: 3, cols: 2 } };
 export const TILE_KG = 3;
 /** Tiles that lie in the hole now, in the order in which they were laid. */
 export type Laid = { row: number; col: number }[];

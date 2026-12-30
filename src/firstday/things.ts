@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HOUSE as LONG } from '../terrain/lighthouse';
 import { Mason } from '../stage/mason';
+import { zone } from '../stage/zone';
 import { BEAM, STONE } from './lever';
 import { FRONT } from './places';
 
@@ -47,7 +48,9 @@ function hewn(w: number, h: number, d: number, worn: number, seed: number): THRE
   }
   const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
 }
-/** Four new steps on both arms, or the old one that broke. */
-export function armful(what: 'boards' | 'step'): THREE.Group {
+/** What fills both arms: four new steps, the old one that broke, or the wheel for the well with its rope. */
+export type Armful = 'boards' | 'step' | 'wheel';
+export function armful(what: Armful): THREE.Group {
+  if (what === 'wheel') { const g = new THREE.Group(), w = zone('well', (p) => p === 'wheel'), c = zone('well', (p) => p === 'coil'); w.rotation.z = Math.PI / 2; w.position.set(0, 0.34, 0); c.rotation.y = 2; g.add(c, w); g.position.set(0, 0.93, 0.4); return g; }
   const m = new Mason(), n = what === 'boards' ? 4 : 1; for (let i = 0; i < n; i++) m.box('wood', -0.38 + i * 0.012, i * 0.05, -0.14 - (i % 2) * 0.012, 0.38 + (i % 3) * 0.01, i * 0.05 + 0.045, 0.14, n > 1 ? { tint: ['#F3D9A6', '#EBCB92', '#F7E1B6', '#E8C88E'][i] } : { grain: 'dark' }); const g = m.build(); g.position.set(0, 0.98, 0.42); return g;
 }

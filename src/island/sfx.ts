@@ -14,8 +14,10 @@ export const sound = { on: true };
 
 /** The one audio engine of the game, or null when the sound is off (`anyway` = to fade something out). */
 export const audio = (anyway = false): AudioContext | null => (anyway ? ctx : ac());
-function ac(): AudioContext | null {
-  if (!sound.on) return null;
+/** The same engine for the voices, which have their own switch. */
+export const engine = (): AudioContext | null => ac(true);
+function ac(always = false): AudioContext | null {
+  if (!sound.on && !always) return null;
   try {
     const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!A) return null;
@@ -25,13 +27,29 @@ function ac(): AudioContext | null {
   } catch { return null; }
 }
 
+/**
+ * Everything that is not a voice goes through one of two knobs: what lies under a scene (beds), and what happens once.
+ * While somebody speaks both go down, so that a word never fights with the rain.
+ */
+const LEVEL = { bed: 0.5, once: 0.6 }, UNDER = { bed: 0.4, once: 0.55 }, knobs: Partial<Record<keyof typeof LEVEL, GainNode>> = {}; let spoken = false;
+export function bus(a: AudioContext, kind: keyof typeof LEVEL): GainNode {
+  let g = knobs[kind]; if (!g) { g = knobs[kind] = a.createGain(); g.gain.value = LEVEL[kind] * (spoken ? UNDER[kind] : 1); g.connect(a.destination); } return g;
+}
+export function duck(on: boolean): void {
+  spoken = on; const a = ctx; if (a) for (const k of ['bed', 'once'] as const) knobs[k]?.gain.cancelScheduledValues(a.currentTime).setTargetAtTime(LEVEL[k] * (on ? UNDER[k] : 1), a.currentTime, on ? 0.12 : 0.6);
+}
+/** The world holds its breath: what lies under the scene is gone for some seconds, and comes back softly. */
+export function stillness(seconds: number, fade = 0.12): void {
+  const a = ctx, g = knobs.bed; if (!a || !g) return; const t = a.currentTime; g.gain.cancelScheduledValues(t).setTargetAtTime(0, t, fade).setTargetAtTime(LEVEL.bed * (spoken ? UNDER.bed : 1), t + seconds, 0.9);
+}
+
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', vol = 0.12, slideTo?: number) {
   const a = ac(); if (!a) return;
   const t = a.currentTime + start, o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g).connect(bus(a, 'once')); o.start(t); o.stop(t + dur + 0.02);
 }
 
 function noise(start: number, dur: number, freq: number, vol = 0.08) {
@@ -40,7 +58,7 @@ function noise(start: number, dur: number, freq: number, vol = 0.08) {
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
   src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
-  src.connect(f).connect(g).connect(a.destination); src.start(t);
+  src.connect(f).connect(g).connect(bus(a, 'once')); src.start(t);
 }
 
 export const sfx = {

@@ -4,7 +4,7 @@
  * explain the numbers. The youngest see a pile grow and a face; older explorers see the real units.
  */
 import { h } from '../game/dom';
-import type { Mentor, Who } from './mentor';
+import type { Mentor } from './mentor';
 import { sfx } from './sfx';
 
 export interface DialOpts {
@@ -24,7 +24,7 @@ export interface DialOpts {
 }
 
 /** Load, fill or stack an amount with - and +. Resolves with the amount when the child presses the go button. */
-export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<number> {
+export function dial(m: Mentor, text: string, o: DialOpts): Promise<number> {
   return new Promise((done) => {
     const st = o.step ?? 1;
     let n = o.start;
@@ -36,7 +36,7 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
       num.textContent = o.pictures ? String(n) : `${n}${o.unit ? ` ${n === 1 ? o.unit.replace(/^(\w+ch)es\b/, '$1').replace(/^(\w+)s\b/, '$1') : o.unit}` : ''}`;
       live.textContent = o.live?.(n) ?? '';
       less.toggleAttribute('disabled', n <= o.min); more.toggleAttribute('disabled', n >= o.max);
-      if (!quiet) { sfx.tap(); if (o.pictures) m.speak(String(n), who); }
+      if (!quiet) sfx.tap();
     };
     const held = (b: HTMLElement, by: number) => {                       // hold to go faster
       let t = 0;
@@ -49,7 +49,7 @@ export function dial(m: Mentor, who: Who, text: string, o: DialOpts): Promise<nu
     const more = h('button.dl-btn', { type: 'button', 'data-act': 'more', 'aria-label': 'One more' }, '+');
     held(less, -st); held(more, st);
     const go = h('button.mt-btn.go.big', { type: 'button', 'data-act': 'go', onclick: () => done(n) }, o.go);
-    m.say(who, text, [], h('div.mt-extra.col.dl', o.look ?? null, o.bare ? null : pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
+    m.ask(text, [], h('div.mt-extra.col.dl', o.look ?? null, o.bare ? null : pile, h('div.dl-row', less, num, more), o.live ? live : null, h('div.mt-btns', go)));
     set(n, true);
   });
 }

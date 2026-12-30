@@ -5,3 +5,5 @@ dist/
 *.log
 .DS_Store
 e2e/shots/
+__pycache__/
+e2e/*.tmp.mjs

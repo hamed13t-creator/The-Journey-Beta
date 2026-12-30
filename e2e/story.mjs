@@ -1,12 +1,12 @@
-// The whole of chapter one, played by a robot from the menu to the free island: other ages, other ways to arrive, other choices.
+// The whole of chapter one, played by a robot from the menu to the free island: other ages, other screens, other choices.
 // Run after `BASE=/ npm run build`: node e2e/story.mjs   (ONLY=age6,age13 PORT=4180 for a part of it, TO=opening to stop after the first morning)
 import { serve, player, ok, failures } from './lib/play.mjs';
 import { opening } from './lib/opening.mjs';
 import { days, saved } from './lib/days.mjs';
 
 const RUNS = {
-  age6: { age: 6, size: [390, 844], boat: 'safe', berth: 'pier', like: ['roof'] }, age10: { age: 10, size: [844, 390], boat: 'safe', berth: 'sand', like: ['tower', 'wait'], again: true },
-  age13: { age: 13, size: [1280, 720], boat: 'leak', berth: 'sand', like: ['both', 'take'], home: true }, age18: { age: 18, size: [390, 844], boat: 'sunk', berth: 'sand', like: ['tower', 'leave'] },
+  age6: { age: 6, size: [390, 844], like: ['the-roof'] }, age10: { age: 10, size: [844, 390], like: ['wait'], again: true },
+  age13: { age: 13, size: [1280, 720], like: ['take'] }, age18: { age: 18, size: [390, 844], like: ['door:table', 'leave'] },
 };
 const only = process.env.ONLY?.split(','), S = await serve(Number(process.env.PORT) || 4180);
 await Promise.all(Object.entries(RUNS).filter(([n]) => !only || only.includes(n)).map(async ([name, run]) => {

@@ -11,7 +11,7 @@ export class Drips {
   onDrop: (id: DripId) => void = () => {}; on = true;
   private drops: THREE.InstancedMesh; private rings: THREE.InstancedMesh; private clock: Record<string, number> = {}; private m = new THREE.Matrix4(); private flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)); private none = new THREE.Quaternion();
   constructor() {
-    const d = new THREE.SphereGeometry(0.02, 8, 6), r = new THREE.RingGeometry(0.8, 1, 24); d.userData.own = r.userData.own = true;
+    const d = new THREE.SphereGeometry(0.012, 8, 6), r = new THREE.RingGeometry(0.8, 1, 24); d.userData.own = r.userData.own = true;
     this.drops = new THREE.InstancedMesh(d, new THREE.MeshBasicMaterial({ color: '#CFE6F2', toneMapped: false, transparent: true, opacity: 0.9 }), 6); this.rings = new THREE.InstancedMesh(r, new THREE.MeshBasicMaterial({ color: '#CFE6F2', transparent: true, opacity: 0.55, depthWrite: false }), 6);
     for (const m of [this.drops, this.rings]) { m.frustumCulled = false; this.group.add(m); }
     DRIPS.forEach((q, i) => { this.clock[q.id] = i * 0.3; });
@@ -72,7 +72,8 @@ export class Flames {
 /** Soft puffs that rise and fade: steam from the kettle, smoke from wet wood, dust from the carpet. */
 export class Puffs {
   readonly points: THREE.Points; private life: Float32Array; private vel: Float32Array; private next = 0; private n: number;
-  constructor(n = 40, colour = '#E6ECEE', size = 0.55) {
+  /** `fall` = drops, not steam: they come down again (metres per second, every second). */
+  constructor(n = 40, colour = '#E6ECEE', size = 0.55, private fall = 0) {
     this.n = n; this.life = new Float32Array(n).fill(9); this.vel = new Float32Array(n * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1)); g.userData.own = true;
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uMap: { value: softRound() }, uC: { value: new THREE.Color(colour) }, uS: { value: size } },
@@ -86,7 +87,7 @@ export class Puffs {
   }
   update(dt: number) {
     const p = this.points.geometry.attributes.position as THREE.BufferAttribute; let any = false;
-    for (let i = 0; i < this.n; i++) if (this.life[i] < 1) { any = true; this.life[i] += dt / 1.6; p.setXYZ(i, p.getX(i) + this.vel[i * 3] * dt, p.getY(i) + this.vel[i * 3 + 1] * dt, p.getZ(i) + this.vel[i * 3 + 2] * dt); }
+    for (let i = 0; i < this.n; i++) if (this.life[i] < 1) { any = true; this.life[i] += dt / 1.6; this.vel[i * 3 + 1] -= this.fall * dt; p.setXYZ(i, p.getX(i) + this.vel[i * 3] * dt, p.getY(i) + this.vel[i * 3 + 1] * dt, p.getZ(i) + this.vel[i * 3 + 2] * dt); }
     this.points.visible = any; if (any) { p.needsUpdate = true; this.points.geometry.attributes.aLife.needsUpdate = true; }
   }
 }

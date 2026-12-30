@@ -1,9 +1,10 @@
 /** The ways of the first day, and the places by the lighthouse. Pure. */
-import { HOUSE as LONG } from '../terrain/lighthouse';
+import { CORE, HOUSE as LONG } from '../terrain/lighthouse';
 import { LIGHTHOUSE_AT, type Spot2 } from '../terrain/places';
 
 /** The front of the tower and the middle of its gallery, in the plan of the lighthouse (its front looks to its own south). */
-export const FRONT = LONG.d / 2 + 0.35, CORE = LONG.d / 2 + 0.35 - 2.5;
+export const FRONT = LONG.d / 2 + 0.35;
+export { CORE };
 /** From the plan of the lighthouse to the island: it was turned to the bay in the east. */
 export const out = (x: number, z: number): Spot2 => ({ x: LIGHTHOUSE_AT.x + z, z: LIGHTHOUSE_AT.z - x });
 /** In front of the tower door, and the door itself. */

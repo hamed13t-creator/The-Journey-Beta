@@ -1,32 +1,30 @@
 /** What people once built on the island: the old house, the workshop, the well, the pier, the field, the bridge and the lighthouse. Each one also tells the ground where it carries and where it stops. */
 import * as THREE from 'three';
 import { HOUSE } from '../house/plan';
+import { doorModel } from '../house/rooms';
 import { oldHouse } from '../island/homestead';
-import { BOX, M, add } from '../island/kit';
 import { ease } from '../stage/stage';
 import { Mason } from '../stage/mason';
-import { partOf, type Stuff } from '../stage/village';
+import { zone } from '../stage/zone';
+import { windowShutters } from '../repairs/workshop/shed';
+import { type Stuff } from '../stage/village';
 import { buildLighthouse, type Lighthouse } from './lighthouse';
+import { WHEEL } from '../repairs/well/rules';
 import type { Ground } from './ground';
 import { HOUSE_AT, LIGHTHOUSE_AT, PIER } from './places';
 
 const DARK = { grain: 'dark' } as const, at = (x: number, y: number, z: number, turn = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(turn));
-/** In open daylight the painted kit is too red: roofs, boards and walls that the sun has bleached. */
-const BLEACH: Record<string, [number, number, number]> = { tiles: [0.92, 1.25, 1.25], wood: [1, 1.14, 1.2], plaster: [1.1, 1.18, 1.32], stone: [1.15, 1.18, 1.25] } satisfies Partial<Record<Stuff, [number, number, number]>>;
+/** Boards and walls that the sun has bleached. */
+const BLEACH: Record<string, [number, number, number]> = { wood: [1.12, 1.12, 1.12], plaster: [1.1, 1.14, 1.22], stone: [1.12, 1.12, 1.14] } satisfies Partial<Record<Stuff, [number, number, number]>>;
 
-/** The lock of the house door: it hangs on one screw, and the wood behind it is pale where it broke. */
-function brokenLock(): THREE.Group {
-  const g = new THREE.Group(), pale = M('#A9845A'); g.position.set(0.84, 1.02, 0.07); for (const [x, y, w, t] of [[0.03, 0.04, 0.05, 0.3], [0, -0.03, 0.035, -0.25], [0.06, -0.1, 0.03, 0.12]]) add(BOX(w, 0.16, 0.02), pale, x, y, 0, g).rotation.z = t;
-  const iron = add(BOX(0.12, 0.17, 0.045), M('#3B3F42', { metalness: 0.6, roughness: 0.5 }), -0.02, -0.13, 0.04, g); iron.rotation.z = 0.75; return g;
-}
 
 export class Buildings {
-  readonly group = new THREE.Group(); readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
-  private door = partOf('door', '#C9A67E'); private ajar = 0; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
+  readonly group = new THREE.Group(); shop!: THREE.Group; readonly wellhead = new THREE.Group(); private hung = { old: zone('well', (p) => p === 'old'), ready: zone('well', (p) => p === 'ready') }; readonly light: Lighthouse = buildLighthouse(); /** From the plan of the lighthouse to the island. */ readonly lightAt = new THREE.Matrix4();
+  /** Its wood is torn and pale where the lock was. */ private door = doorModel(); private ajar = 0; private spin = 0; private bleached = new Map<THREE.Material, THREE.Material>();
 
   /** `levels` = height of the ground at the house, the workshop, the lighthouse, the field and the well. */
-  constructor(private g: Ground, levels: number[], o: { dry: boolean; lit: boolean }) {
-    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(m, levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(m, levels[4]); this.pier(m);
+  constructor(private g: Ground, levels: number[], o: { dry: boolean; lit: boolean; wet: boolean }) {
+    const m = new Mason(); this.house(levels[0], o.dry); this.workshop(levels[1]); this.lighthouse(levels[2]); this.field(m, levels[3]); this.well(levels[4]); this.hang(o.wet ? 'ready' : 'old'); this.pier(m);
     m.frame(null); this.group.add(m.build()); this.light.shine(o.lit); this.lit = o.lit;
     this.group.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) k.material = this.bleach(k.name, k.material as THREE.Material); });
   }
@@ -35,43 +33,40 @@ export class Buildings {
   private bleach(name: string, m: THREE.Material): THREE.Material { const c = BLEACH[name]; if (!c) return m; let n = this.bleached.get(m); if (!n) { n = m.clone(); (n as THREE.MeshStandardMaterial).color.multiply(new THREE.Color(...c)); this.bleached.set(m, n); } return n; }
   private solid(x: number, z: number, w: number, d: number, y: number, y1: number, turn = 0) { this.g.addWall({ x, z, w, d, turn, y, y1 }); }
 
-  /** 0 = the door of the house is shut, 1 = wide open; it moves on stiff hinges. */
-  push(k: number) { this.want = -1.45 * k; } private want = 0;
+  /** 0 = the door of the house is shut, 1 = wide open; it moves on stiff hinges, into the house. */
+  push(k: number) { this.want = 1.45 * k; } private want = 0;
   /** The same for the door of the lighthouse. */
   open(k: number, now = false) { this.gate = -1.75 * k; if (now) this.light.leaf.rotation.y = this.gate; } private gate = 0;
   tick(dt: number) {
     const leaf = this.light.leaf.rotation; leaf.y = ease(leaf.y, this.gate, 4, dt);
-    if (this.lit) { this.spin += dt; this.light.lamp.rotation.y = this.spin; } this.ajar = ease(this.ajar, this.want, 5, dt); this.door.rotation.y = this.ajar;
+    if (this.lit) { this.spin += dt; this.light.lamp.rotation.y = this.spin; this.light.mill.rotation.z = -this.spin * 7; } this.ajar = ease(this.ajar, this.want, 5, dt); this.door.rotation.y = this.ajar;
   }
 
   private house(y: number, dry: boolean) {
-    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02); this.door.scale.set(0.95, 1, 1); this.door.add(brokenLock()); h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
+    const { x, z } = HOUSE_AT, h = new THREE.Group(); h.position.set(x, y + 0.03, z); this.door.position.set(-HOUSE.w / 2 + 1.42, 0, HOUSE.d / 2 + 0.02);  h.add(dry ? oldHouse([]) : oldHouse(), this.door); this.group.add(h);
     this.solid(x, z, 10.3, 8.3, y - 2, y + 4); this.solid(x - 1.6, z + 4.45, 1.3, 0.7, y - 1, y + 0.5);
   }
-  private workshop(m: Mason, y: number) {
-    const x = -62, z = 42; m.frame(at(x, y, z)); for (const a of [-3.4, 0, 3.4]) for (const b of [-2.4, 2.4]) m.block('wood', a, -0.3, b, 0.22, 3, 0.22, DARK);
-    for (let i = 0; i < 24; i++) { m.box('wood', -3.4 + i * 0.283, 0, -2.45, -3.4 + i * 0.283 + 0.27, 2.55, -2.38); if (i < 17) for (const a of [-3.45, 3.38]) m.box('wood', a, 0, -2.4 + i * 0.283, a + 0.07, 2.55, -2.4 + i * 0.283 + 0.27); }
-    m.part('roof', 0, 2.55, 0, 0, [0.66, 0.42, 0.6]); m.box('wood', -1.4, 0.75, -2, 1.6, 0.84, -1.2, DARK); for (const a of [-1.3, 1.5]) for (const b of [-1.95, -1.25]) m.block('wood', a, 0, b, 0.1, 0.75, 0.1, DARK); m.part('crate', 2.5, 0, -1.4, 0.3, 0.8); m.part('crate', -2.6, 0, 1, 1.1, 0.7);
-    this.solid(x, z - 2.4, 7, 0.3, y - 1, y + 3); for (const s of [-1, 1]) this.solid(x + s * 3.4, z, 0.3, 5, y - 1, y + 3); this.solid(x, z - 1.6, 3, 0.9, y - 1, y + 1);
+  /** The same building as the room in which the player works (repairs/workshop/shed.ts), with its floor a step above the grass. */
+  private workshop(y: number) {
+    const x = -62, z = 42, w = (this.shop = zone('workshop')), f = y + 0.07; w.position.set(x, f, z); w.add(...windowShutters()); this.group.add(w); this.g.addDeck({ x, z: z + 0.25, w: 6.9, d: 5.4, y: f, turn: 0 });
+    for (const [a, b, c, d, h] of [[0, -2.6, 7.2, 0.4, 3], [-3.45, 0, 0.4, 5.2, 3], [3.45, 0, 0.4, 5.2, 3], [-2.85, 2.55, 1.2, 0.3, 3], [2.85, 2.55, 1.2, 0.3, 3], [0, 0.35, 3.2, 0.75, 1], [2.65, -1.5, 0.9, 0.7, 0.6], [2.85, 0.62, 0.55, 0.55, 2.4], [-2.95, 0.4, 0.6, 0.9, 2], [-3.45, 2.95, 2.1, 0.25, 2.4], [3.4, 2.8, 2.1, 0.25, 2.4], [3.9, -0.5, 0.7, 3.2, 1.1], [-3.78, 2.45, 0.6, 0.6, 1], [4.62, 3.55, 0.7, 1.3, 0.8]]) this.solid(x + a, z + b, c, d, y - 1, f + h);
   }
-  /** A ring of stones under a little roof. */
-  private well(m: Mason, y: number) {
-    const x = -10, z = 44; for (let r = 0; r < 4; r++) for (let i = 0; i < 12; i++) { m.frame(at(x, y, z, -((i + (r % 2) * 0.5) / 12) * Math.PI * 2)); m.block('stone', 0.92, r * 0.22 - 0.05, 0, 0.3, 0.21, 0.5, { tint: ['#D8CDB8', '#C9BDA6', '#E0D6C2'][(i + r) % 3] }); }
-    m.frame(at(x, y, z)); for (const s of [-1, 1]) { m.block('wood', s * 1.05, 0, 0, 0.14, 2.3, 0.14, DARK); for (let i = 0; i < 9; i++) m.beam(-1.45 + i * 0.36, 2.85, 0, -1.45 + i * 0.36, 2.15, s * 0.95, 0.34, 0.05); } m.beam(-1.1, 1.75, 0, 1.1, 1.75, 0, 0.16, 0.16); this.g.addPost({ x, z, r: 1.05 });
+  /** A ring of stones under a little roof (scripts/art/well.py). */
+  private well(y: number) {
+    const x = -10, z = 44, w = this.wellhead; w.position.set(x, y, z); this.hung.old.position.y = WHEEL; w.add(zone('well', (p) => p === 'body' || p === 'shade'), this.hung.old, this.hung.ready); this.group.add(w); this.g.addPost({ x, z, r: 0.95 }); this.g.addDeck({ x, z: z + 0.4, w: 5, d: 4.6, turn: 0, y });
+    for (const [a, b, c, d, h] of [[0, 0, 2.5, 0.3, 2.4], [1.95, -0.55, 0.65, 1.5, 0.45], [-2.15, 0.62, 0.62, 0.38, 0.42]]) this.solid(x + a, z + b, c, d, y - 1, y + h);
   }
+  /** What hangs over the well: the rusty wheel, the new one with its bucket, or nothing. */
+  hang(what: 'old' | 'ready' | null) { for (const k of ['old', 'ready'] as const) this.hung[k].visible = k === what; }
   private pier(m: Mason) {
     const { x, z, y, wide } = PIER, w = wide / 2; m.frame(at(x, y, z)); for (let i = 0; i < 52; i++) m.box('wood', -w, -0.08, i * 0.27 - 3, w, 0, i * 0.27 - 2.75);
     for (let i = 0; i < 6; i++) for (const s of [-0.95, 0.95]) m.block('wood', s, -4, i * 2.1 - 0.4, 0.2, 4.6 + (i % 2) * 0.3, 0.2, DARK); this.g.addDeck({ x, z: z + 4, w: wide, d: 14.1, turn: 0, y }); this.solid(x, z + 5, wide - 0.1, 12, -4, y - 0.02);        // nobody wades under it with the head through the boards
   }
-  /** The bridge stands from now on. */
-  /** New wood is lighter than what has stood in the rain for years. */
-  addBridge() { const m = new Mason(); this.bridge(m); m.frame(null); const b = m.build(); b.traverse((q) => { const k = q as THREE.Mesh; if (k.isMesh) { const n = (k.material as THREE.MeshStandardMaterial).clone(); n.color.multiply(new THREE.Color(2.3, 2.1, 1.75)); k.material = n; } }); this.group.add(b); return b; }
-  /** Over the stream, on the way to the forest. */
-  private bridge(m: Mason) {
-    const g = this.g, a = [46.7, 43.3], b = [56.5, 33.9], dx = b[0] - a[0], dz = b[1] - a[1], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = Math.max(g.land(a[0], a[1]), g.land(b[0], b[1])) + 0.1, turn = Math.atan2(-dz, dx), long = Math.hypot(dx, dz) + 1.4; m.frame(at(x, y, z, turn));
-    for (let i = 0; i < long / 0.3; i++) m.box('wood', -long / 2 + i * 0.3, -0.08, -1.25, -long / 2 + i * 0.3 + 0.28, 0, 1.25);
-    for (const s of [-1.15, 1.15]) { m.beam(-long / 2, -0.2, s, long / 2, -0.2, s, 0.2, 0.24); m.beam(-long / 2 + 0.3, 0.95, s, long / 2 - 0.3, 0.95, s, 0.1, 0.1); for (let i = 0; i <= 5; i++) m.block('wood', -long / 2 + 0.3 + (i * (long - 0.6)) / 5, -1.6, s, 0.13, 2.6, 0.13, DARK); }
+  /** Over the stream, on the way to the forest: timber on three feet of stone (art/bridge.bin). */
+  addBridge() {
+    const g = this.g, a = [46.7, 43.3], b = [56.5, 33.9], dx = b[0] - a[0], dz = b[1] - a[1], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = Math.max(g.land(a[0], a[1]), g.land(b[0], b[1])) + 0.1, turn = Math.atan2(-dz, dx), long = Math.hypot(dx, dz) + 1.4, o = zone('bridge'); o.position.set(x, y, z); o.rotation.y = turn; this.group.add(o);
     g.addDeck({ x, z, w: long, d: 2.5, turn, y }); for (const s of [-1, 1]) this.solid(x + Math.sin(turn) * s * 1.2, z + Math.cos(turn) * s * 1.2, long - 0.6, 0.12, y - 0.4, y + 1, turn);
+    return o;
   }
   /** The field lies fallow behind its old fence, with a gate to the west. */
   private field(m: Mason, y: number) {

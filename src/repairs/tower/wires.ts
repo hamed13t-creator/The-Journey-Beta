@@ -9,18 +9,21 @@ const NAME: Record<Port, string> = { plus: 'Battery, plus', minus: 'Battery, min
 function hang(a: Port, b: Port): string { const [x0, y0] = SPOT[a], [x1, y1] = SPOT[b], sag = 10 + Math.hypot(x1 - x0, y1 - y0) * 0.13; return `M${x0} ${y0} C${x0 + (x1 - x0) * 0.3} ${y0 + (y1 - y0) * 0.3 + sag} ${x0 + (x1 - x0) * 0.7} ${y0 + (y1 - y0) * 0.7 + sag} ${x1} ${y1}`; }
 
 export class Board {
-  readonly el: HTMLElement; wires: Wire[] = []; private from: Port | null = null; private pic = h('div.tw-pic'); private ends = new Map<Port, HTMLButtonElement>(); private go: HTMLButtonElement; private busy = false; private answer: (f: Flow) => void = () => {};
-  constructor(private parts: Part[], private coloured: boolean, label: string) {
+  readonly el: HTMLElement; private from: Port | null = null; private pic = h('div.tw-pic'); private ends = new Map<Port, HTMLButtonElement>(); private go: HTMLButtonElement; private busy = false; private answer: (f: Flow) => void = () => {};
+  private off: HTMLButtonElement;
+  constructor(private parts: Part[], private coloured: boolean, label: string, private wires: Wire[] = []) {
     const ports: Port[] = ['plus', 'minus', ...parts.flatMap((p) => [...PARTS[p]])];
     for (const p of ports) { const [x, y] = SPOT[p], b = h('button.tw-end-of', { type: 'button', 'data-port': p, 'aria-label': NAME[p], style: { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, ...(coloured ? { background: COLOURS[p] ?? '' } : {}) } }) as HTMLButtonElement; b.addEventListener('click', () => this.pick(p)); this.ends.set(p, b); }
     // a finger may also pull the wire from one end to the other
     let pulled: Port | null = null; const over = (e: PointerEvent) => (document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-port]') as HTMLElement | null)?.dataset.port as Port | undefined;
     const face = h('div.tw-board', { onpointerdown: (e: Event) => { pulled = over(e as PointerEvent) ?? null; }, onpointerup: (e: Event) => { const to = over(e as PointerEvent); if (pulled && to && to !== pulled) { this.from = pulled; this.pick(to); } pulled = null; } }, this.pic, ...this.ends.values());
-    this.go = h('button.mt-btn.go', { type: 'button', 'data-act': 'current', onclick: () => { this.lock(true); this.pickNone(); const f = flow(this.wires, parts); this.answer(f); } }, label) as HTMLButtonElement; this.el = h('div.mt-extra.col.tw-wiring', face, h('div.mt-btns', this.go)); this.draw();
+    this.go = h('button.mt-btn.go', { type: 'button', 'data-act': 'current', onclick: () => { this.lock(true); this.pickNone(); const f = flow(this.wires, parts); this.answer(f); } }, label) as HTMLButtonElement; this.off = h('button.mt-btn', { type: 'button', 'data-act': 'all-off', onclick: () => { sfx.tap(); this.wires = []; this.pickNone(); this.draw(); } }, '✂️ All wires off') as HTMLButtonElement; this.el = h('div.mt-extra.col.tw-wiring', face, h('div.mt-btns', this.off, this.go)); this.draw();
   }
-  private lock(on: boolean) { this.busy = on; this.go.disabled = on; }
+  private lock(on: boolean) { this.busy = this.go.disabled = this.off.disabled = on; }
   private pickNone() { this.from = null; for (const b of this.ends.values()) b.classList.remove('on'); }
   private pick(p: Port) { if (this.busy) return; sfx.tap(); if (this.from === null) { this.from = p; this.ends.get(p)!.classList.add('on'); return; } this.wires = wire(this.wires, this.from, p); this.pickNone(); this.draw(); }
+  /** Somebody else lays a wire. */
+  lay(w: Wire) { this.wires = [...this.wires, w]; this.draw(); }
   /** Resolves when the player closes the switch, with the way that the electricity took. */
   ask(): Promise<Flow> { this.lock(false); this.draw(); return new Promise((done) => { this.answer = done; }); }
   /** Show the way of the electricity as running dots. */
@@ -36,14 +39,4 @@ export class Board {
     if (f) { const d = f.way.slice(1).map((p, i) => { const a = f.way[i]; return this.wires.some((w) => w.includes(a) && w.includes(p)) ? hang(a, p) : `M${SPOT[a].join(' ')} L${SPOT[p].join(' ')}`; }).join(' ').replace(/ M[\d. ]+/g, ' '); const wild = f.is === 'short'; if (f.way.length > 1) s += `<path class="tw-flow${wild ? ' wild' : ''}" d="${d}" fill="none" stroke="${wild ? '#ff5a36' : '#ffe27a'}" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/>`; if (f.is === 'open') { const [x, y] = SPOT[f.way[f.way.length - 1]]; s += `<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#c4553a" stroke-width="3.5" stroke-dasharray="6 5"/>`; } }
     this.pic.replaceChildren(svg(s + '</svg>'));
   }
-}
-
-/** The battery and the nights without sun, one after the other. */
-export class Nights {
-  readonly el = h('div.tw-nights', { role: 'img', 'aria-label': 'What is left in the battery' }); constructor(host: HTMLElement) { host.append(this.el); }
-  set(left: number, nights: number, on: boolean) {
-    const moons = Array.from({ length: Math.min(9, nights) }, (_, i) => `<g transform="translate(${118 + i * 24} 24)"><path d="M6 -9 a10 10 0 1 0 6 14 a8 8 0 0 1 -6 -14 Z" fill="#ffe9a8" stroke="#14222a" stroke-width="1.6"/></g>`).join(''), c = left > 0.5 ? '#7fae5a' : left > 0.2 ? '#e0a53a' : '#c4553a';
-    this.el.replaceChildren(svg(`<svg viewBox="0 0 330 48"><rect x="8" y="9" width="78" height="30" rx="6" fill="#fff8e6" stroke="#14222a" stroke-width="3"/><rect x="86" y="18" width="7" height="12" rx="2" fill="#14222a"/><rect x="12" y="13" width="${70 * left}" height="22" rx="3" fill="${c}"/><path d="M47 9 V39" stroke="#14222a" stroke-width="2" stroke-dasharray="4 3"/>${moons}<circle cx="${132 + Math.min(9, nights) * 24}" cy="24" r="9" fill="${on ? '#ffe27a' : '#4a4640'}" stroke="#14222a" stroke-width="2"/></svg>`));
-  }
-  show(on: boolean) { this.el.classList.toggle('on', on); }
 }

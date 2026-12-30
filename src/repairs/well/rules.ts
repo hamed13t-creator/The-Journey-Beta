@@ -11,6 +11,8 @@ import type { Stage } from '../../island/placement';
 export const G = 9.81, SOUND = 343;
 /** Metres from the rim to the water; the old notebook says 4. */
 export const DEEP = 6, NOTED = 4;
+/** On the stage: the middle of the well, the radius inside, the height of the rim, and the axle of the wheel (scripts/art/well.py). */
+export const WELL = { x: 0, z: -0.9, r: 0.62, rim: 0.78 }, WHEEL = 2.2;
 /** Seconds until the splash is heard. */
 export const splashAfter = (deep: number) => Math.sqrt((2 * deep) / G) + deep / SOUND;
 /** How deep a stone has fallen after this time. */

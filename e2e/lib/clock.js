@@ -13,5 +13,5 @@
     const list = [...raf.values()]; raf.clear(); for (const f of list) f(now);
   };
   window.__step = async (ms, dt = 50) => { for (let t = 0; t < ms; t += dt) { step(dt); if (((t / dt) & 3) === 0) await new Promise((r) => real(r, 0)); else await null; } };
-  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const draw = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { if (!window.__blind || this.canvas.width < 300) draw.apply(this, a); }; }
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const draw = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { if (!window.__blind || !this.canvas.isConnected) draw.apply(this, a); }; }
 })();

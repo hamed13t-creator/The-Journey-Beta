@@ -20,8 +20,8 @@ export const plantsOf = (spots: Spot[]): THREE.Group => (NATURE ? NATURE.build(s
 /** Numbers that look random and are the same every time. */
 export const chance = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 export interface Hour { top: string; low: string; glow: string; sun: string; sunK: number; hemi: [string, string, number]; from: [number, number, number]; fog: [number, number] }
-export const MORNING: Hour = { top: '#5E95B8', low: '#D2E0E2', glow: '#6A5838', sun: '#FFE6BC', sunK: 3.4, hemi: ['#DCE9F2', '#8C8460', 1.75], from: [-7, 9, 6], fog: [26, 95] };
-export const AFTERNOON: Hour = { top: '#5F92B4', low: '#CFDEE2', glow: '#6E5330', sun: '#FFD59C', sunK: 3.5, hemi: ['#DDE2E4', '#8E7E5A', 1.6], from: [8, 7, 5], fog: [26, 95] };
+export const MORNING: Hour = { top: '#5E95B8', low: '#D2E0E2', glow: '#6A5838', sun: '#FFEBCB', sunK: 3, hemi: ['#D6E5F1', '#8C866A', 2.1], from: [-7, 9, 6], fog: [26.3, 95] };
+export const AFTERNOON: Hour = { top: '#5F92B4', low: '#CFDEE2', glow: '#6E5330', sun: '#FFDEB4', sunK: 3.1, hemi: ['#D8E0E8', '#8E8264', 1.95], from: [8, 7, 5], fog: [26.2, 95] };
 /** Another light for the same place; `hemi` = its colour, and how much is left of the light from everywhere. */
 export interface Dusk { top: string; low: string; glow: string; night: number; hemi: [string, number] }
 export const RAINY: Dusk = { top: '#2E3B48', low: '#55636E', glow: '#000000', night: 0.85, hemi: ['#8FA6BC', 0.68] };

@@ -1,11 +1,12 @@
 /**
  * Playing out on the island: walking with the pad or by tapping, the camera ring, a goal with an arrow that shows the way (a tap on it walks there),
- * one big button for what the hands do, and help when the player is quiet (first the dog runs ahead, then a thought).
+ * one big button for what the hands do, and help when the player is quiet (first the dog runs ahead, then a written hint).
  * What happens, and why, comes from the part of the story that is running.
  */
 import { h } from '../game/dom';
 import type { CrossingCtx } from '../crossing';
 import { heroIs } from '../island/mentor';
+import type { Talk } from '../story/script';
 import { sfx } from '../island/sfx';
 import { Hud, type Pin } from '../stage/hud';
 import { hear } from '../stage/sound';
@@ -15,10 +16,10 @@ import type { OpenIsland } from './island';
 import type { Spot2 } from './places';
 
 export interface RoamCtx extends CrossingCtx { age: number }
-export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; /** A building that may stand between the hero and the goal. */ block?: Box; /** A crooked way: what is left of it from any place. */ from?: (at: Spot2) => Spot2[]; reach: number; /** What the hero thinks when the player stands still for long. */ hint: string }
+export interface Goal { id: string; icon: string; /** What the player reads on top of the screen, and the name of the sign. */ text: string; sign: string; /** Where the sign floats. */ at: [number, number, number]; /** The way there; the last point is where the hero has to be. */ way: Spot2[]; /** A building that may stand between the hero and the goal. */ block?: Box; /** A crooked way: what is left of it from any place. */ from?: (at: Spot2) => Spot2[]; reach: number; /** For who can read, when the player stands still for long. */ hint: string }
 
 const HELP = [10, 21], TURN = Math.PI / 180;
-const WHY: Partial<Record<NonNullable<Stop>, [string, string]>> = { steep: ['Too steep!', 'Too steep. There must be another way up.'], high: ['Jump!', 'Too high for a step. I have to jump.'], edge: ['Careful!', 'That is a long way down.'], deep: ['Too deep!', 'The water gets deep here.'] };
+const WHY: Partial<Record<NonNullable<Stop>, string>> = { steep: 'Too steep!', high: 'Jump!', edge: 'Careful!', deep: 'Too deep!' };
 
 export class Roam {
   readonly hud: Hud; private goal: { g: Goal; el: HTMLElement; arrow: HTMLElement; far: HTMLElement; done: () => void } | null = null; private held: [number, number] = [0, 0]; protected quiet = 0; private helped = 0; private last = 0; private away = false; protected busy = true; private act: HTMLButtonElement; private offs: (() => void)[] = []; closed = false;
@@ -31,13 +32,12 @@ export class Roam {
     this.act = h('button.sc-act', { type: 'button', hidden: true }) as HTMLButtonElement; this.hud.el.append(this.act); this.hud.stage.show(isle); this.pinch(); this.hud.play(false);
     const paint = this.hud.stage.onFrame; this.hud.stage.onFrame = () => { this.tick(); paint(); };
     isle.onTap = (at) => { if (this.busy) return; this.touched(); if (this.goal && gap(at, this.goal.g.way[this.goal.g.way.length - 1]) < 2.2) this.toGoal(); else void isle.walk([at]); };
-    isle.onStop = (s) => { const w = s && WHY[s]; if (w && !this.busy) this.think(this.by(...w), 2.4); }; isle.onSplash = () => void this.back(this.by('Splash! That is too deep.', 'Splash! Out of the water, quickly.')); isle.onLand = (m) => { if (m > 7) void this.back(this.by('Ouch! That was high.', 'Ouch. That was too high for a jump.')); };
+    isle.onStop = (s) => { const w = s && WHY[s]; if (w && !this.busy) this.hint(w[0], 2.4); }; isle.onSplash = () => void this.back('Splash! That is too deep.'); isle.onLand = (m) => { if (m > 7) void this.back('Ouch! That was high.'); };
   }
 
   /* ---- words and time ---- */
-  by(short: string, full: string) { return this.ctx.easy ? short : full; }
-  say(short: string, full: string, button = '▸') { return this.hud.mentor.say('hero', this.by(short, full), [button]); }
-  think(text: string, seconds?: number) { void this.hud.mentor.note('hero', text, seconds); }
+  talk(id: Talk) { return this.hud.mentor.talk(id); }
+  hint(text: string, seconds?: number) { return this.hud.mentor.note(text, seconds); }
   wait(s: number) { return this.hud.stage.wait(s); }
   /** Seconds since the scene opened. */
   get clock() { return this.hud.stage.time; }
@@ -53,7 +53,7 @@ export class Roam {
 
   /** Signs over things: the player touches one of them. The hero stands still meanwhile; `hint` comes when nobody touches anything for a while. */
   async signs(list: Pin[], hint: string): Promise<string> {
-    const el = this.hud.el; this.hud.setPins(list); el.classList.add('choosing'); let quiet = 0, helped = false; const was = this.onTick; this.onTick = (dt) => { was(dt); if ((quiet += dt) > 8 && !helped) { helped = true; this.hud.call(true); this.think(hint); } };
+    const el = this.hud.el; this.hud.setPins(list); el.classList.add('choosing'); let quiet = 0, helped = false; const was = this.onTick; this.onTick = (dt) => { was(dt); if ((quiet += dt) > 8 && !helped) { helped = true; this.hud.call(true); this.hint(hint); } };
     const id = await new Promise<string>((done) => { this.pick = done; }); this.pick = null; this.onTick = was; el.classList.remove('choosing'); this.hud.call(false); this.hud.setPins([]); this.hud.mentor.close(); return id;
   }
   protected pick: ((id: string) => void) | null = null;
@@ -93,11 +93,11 @@ export class Roam {
   }
   private help(n: number, g: Goal) {
     this.hud.call(true); this.goal?.el.classList.add('call'); const pal = this.isle.pal, to = this.rest(g)[0];
-    if (n === 1) void pal.show(to.x, to.z).then(() => { if (this.helped && !this.closed) { hear.bark(2); pal.dog.joy(); this.hud.word('Woof!', pal.dog.at.clone().setY(pal.dog.at.y + 0.9)); } }); else this.think(g.hint);
+    if (n === 1) void pal.show(to.x, to.z).then(() => { if (this.helped && !this.closed) { hear.bark(2); pal.dog.joy(); this.hud.word('Woof!', pal.dog.at.clone().setY(pal.dog.at.y + 0.9)); } }); else this.hint(g.hint);
   }
   /** Fell into the sea or from a high rock: a blink, and the hero stands again where it was safe. */
   private async back(why: string) {
-    if (this.away || this.busy) return; this.away = true; this.free(false); this.think(why, 2.6); await this.hud.dim(true, 300); const b = this.isle.body, [x, y, z] = b.safe; b.put(x, z, y + 0.1); await this.hud.dim(false, 300); this.away = false; if (!this.closed) this.free(true);
+    if (this.away || this.busy) return; this.away = true; this.free(false); this.hint(why, 2.6); await this.hud.dim(true, 300); const b = this.isle.body, [x, y, z] = b.safe; b.put(x, z, y + 0.1); await this.hud.dim(false, 300); this.away = false; if (!this.closed) this.free(true);
   }
   /** Two fingers or the wheel: nearer and further. */
   private pinch() {

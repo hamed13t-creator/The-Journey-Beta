@@ -27,7 +27,7 @@ export function cleanFree(raw: unknown): Free {
 export const rain = (day: number) => { const s = Math.sin(day * 12.9898) * 43758.5453, r = s - Math.floor(s); return r > 0.6 ? r : 0; };
 /** Sleep: two weeks later. What was eaten is gone, what was sown has grown, and the bay had time. */
 export const sleep = (f: Free): Free => ({ ...f, day: f.day + 1, time: 0, rows: f.rows.map((r) => night(r, rain(f.day + 1))), stock: rested(f.stock), basket: { fish: 0, green: 0 } });
-/** The evening call: the wish is fulfilled, and the next one comes. */
+/** The small goal is reached, and the next one comes. */
 export const granted = (f: Free) => wish(f.wish).is(f);
 export const nextWish = (f: Free): Free => (granted(f) ? { ...f, wish: Math.min(WISHES.length - 1, f.wish + 1) } : f);
 export const once = (f: Free, id: string): Free => (f.seen.includes(id) ? f : { ...f, seen: [...f.seen, id] });

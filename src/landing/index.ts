@@ -1,137 +1,141 @@
 /**
- * The evening on the shore. The player steers into the bay, to the pier or onto the sand, with a whole boat, a leaking one,
- * or none: five ways to arrive, and every one leads to the same beach. Then a dark tower, a howl, and a door that is open.
+ * The last light. The mast is gone: the hero rows with the back to the island and cannot see what lies ahead. A dark tower,
+ * a wave and the rock behind it, two who pull a boat out of the water, a path in the rain, and a door that is open.
  */
 import * as THREE from 'three';
+import { radioBox } from '../favour/pier';
 import { loadBeasts } from '../island/beasts';
 import { loadPeople } from '../island/people';
-import type { Actor } from '../stage/actor';
-import { hear } from '../stage/sound';
+import { stillness } from '../island/sfx';
+import { Puffs } from '../house/weather';
+import { Cast } from '../stage/cast';
+import { Held } from '../stage/held';
+import { hear, ready } from '../stage/sound';
 import { loadVillage } from '../stage/village';
 import { OpenIsland } from '../terrain/island';
 import { loadIsland } from '../terrain/load';
-import { STORM } from '../terrain/mood';
-import { DOOR_AT, HOME_WAY, HOUSE_WALLS, LIGHTHOUSE_AT, PIER } from '../terrain/places';
+import { NIGHT, STORM } from '../terrain/mood';
+import { DOOR_AT, HOME_WAY, HOUSE_WALLS, LIGHTHOUSE_AT, PIER, TOOTH } from '../terrain/places';
 import { Roam, type RoamCtx } from '../terrain/roam';
-import { gap } from '../terrain/heading';
 import { Berth, SAND_X } from './boat';
-import { HIT, OVER, ROPE, pull, slack } from './rules';
 
-/** The hero stands here with the rope in the hands, and here when the great wave comes. */
-const HAUL = { x: PIER.x + 0.45, z: 103.2 }, SAFE = { x: PIER.x - 0.3, z: 98.2 };
 /** Tonight only the bay and the house are open: it gets dark. */
 const TONIGHT = { x: -30, z: 83, r: 40 };
+/** How long one stroke of the oars takes. */
+const STROKE = 2;
 
 export class Landing extends Roam {
-  private berth: Berth; private narrow = innerWidth < innerHeight * 0.8;
+  private berth: Berth; private narrow = innerWidth < innerHeight * 0.8; private lamp = new THREE.PointLight('#FFC27A', 0, 9, 1.4); private gear: Held; private cast: Cast;
   constructor(ctx: RoamCtx, isle: OpenIsland) {
-    super(ctx, isle); this.berth = new Berth(isle.sea.uLow, isle.ground); isle.hour(STORM); isle.raining = 1; isle.scene.add(this.berth.group); isle.fence = TONIGHT; isle.onFence = () => this.think(this.by('It gets dark. First the house!', 'Not that way in the dark. First we need a roof over our heads.'));
-    const fill = new THREE.PointLight('#C9D6E0', 26, 13, 1.5); fill.position.set(DOOR_AT.x + 2.4, isle.ground.land(DOOR_AT.x, DOOR_AT.z) + 2.7, DOOR_AT.z + 4.2); isle.scene.add(fill);      // the last light of the sky on the front of the house
+    super(ctx, isle); this.berth = new Berth(isle.ground); isle.hour(STORM, { ...NIGHT, wild: 1, night: 1, clouds: 0.5, fog: [30, 330] }, 0.62); isle.raining = 0.8; isle.hero.pack(true); isle.scene.add(this.berth.group, this.lamp); isle.fence = TONIGHT; isle.onFence = () => this.hint('It gets dark. First the house!'); this.gear = new Held(isle.hero, this.lamp); this.cast = new Cast(this.hud.mentor, { hero: isle.hero });
+    const fill = new THREE.PointLight('#C9D6E0', 14, 12, 1.5); fill.position.set(DOOR_AT.x + 2.4, isle.ground.land(DOOR_AT.x, DOOR_AT.z) + 2.7, DOOR_AT.z + 4.2); isle.scene.add(fill);      // the last light of the sky on the front of the house
   }
-  /** A leap from the boat to the pier. */
-  private async leap(a: Actor, x: number, z: number, y: number) {
-    const from = a.at.clone(), t0 = this.hud.stage.time; a.face(x, z); a.hold('jump'); for (;;) { const k = Math.min(1, (this.hud.stage.time - t0) / 0.62); a.at.set(from.x + (x - from.x) * k, from.y + (y - from.y) * k + Math.sin(k * Math.PI) * 0.75, from.z + (z - from.z) * k); if (k >= 1 || this.closed) break; await this.wait(0.01); } a.hold(null); hear.step('wood');
-  }
-
-  private async thunder(s = 0.35) { this.isle.lightning(); await this.wait(s); hear.thunder(); }
+  private async thunder(s = 0.35) { this.isle.lightning(); await this.wait(s); hear.thunder(); await this.wait(0.9); if (!this.closed) hear.fright(); }
+  /** For the tests: the rower's way. */
+  get state() { return { steering: this.rowing, want: 0, head: this.at.head * 57 + (this.at.x - this.lane) * 6 }; }
+  /** The robot holds the pad like this. */
+  set push(x: number) { if (!this.busy) this.isle.steer(x, 0); }
+  private rowing = false; /** Outside the bay first; after the rock it is the sand. */ private lane = -6; private at = { x: -7, z: 217, head: 0 };
   async play(): Promise<void> {
-    const { hud, ctx } = this, came = ctx.tale().boat;
-    hud.air.set({ rain: 0.5, wind: 0.75, sea: 0.9 }); await hud.dim(true, 10);
-    if (came === 'sunk') await this.swim(); else if ((await this.bay()) === 'pier') { if (came === 'leak') await this.sinks(); else await this.pier(); } else await this.sand(came === 'leak');
-    if (!this.closed) await this.tower(); if (!this.closed) await this.door();
+    const { hud } = this; ready('oar', 'breath', 'drag', 'sand', 'grass', 'thunder'); hud.air.set({ storm: 0.5, wind: 0.35, sea: 0.4 }); await hud.dim(true, 10);
+    await this.row(); if (!this.closed) await this.sand(); if (!this.closed) await this.path(); if (!this.closed) await this.door();
   }
 
-  /** The last metres are the player's too: the pier on the left, a strip of sand on the right. Nobody says that there is a choice. */
-  private async bay(): Promise<'pier' | 'sand'> {
-    const { hud, isle, berth } = this, { hero, pal, follow } = isle, o = berth.boat.obj, g = isle.ground, leak = this.ctx.tale().boat === 'leak'; let at = { x: -24.2, z: 137, head: 0 }, end: 'pier' | 'sand' | null = null;
-    pal.free = false; hero.hold('sit'); if (leak) berth.boat.hurt(1, -1, 0); isle.ride = 3.4; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; const tap = isle.onTap; isle.onTap = () => { /* nobody walks on the sea */ };
+  /** Whoever rows cannot see where the boat is going. The dog can. */
+  private async row(): Promise<void> {
+    const { hud, isle, berth, at } = this, { hero, pal, follow } = isle, o = berth.boat.obj, g = isle.ground, me = hero.adult!, L = LIGHTHOUSE_AT; let v = 0.4, phase = -1, sinks = 0, torn = false, ended = false, roll = 0, n = 0, alone = false, /** Where the blade of the oar is while the hero stands and pushes. */ pole: THREE.Vector3 | null = null; const sea = isle.rough, spray = new Puffs(60, '#E8F0EE', 1.3, 5); isle.scene.add(spray.points); sea.amp = 0.55;
+    /** The great wave has the boat: her way to the rock (east, south) and from where, how far she is gone, and how far she slides along the stone. */ let sweep: { x: number; z: number; from: THREE.Vector3; gone: number; side: number; far: number } | null = null;
+    pal.free = false; berth.bare(); hero.hold('row'); hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '🚣'; const tap = isle.onTap; isle.onTap = () => { /* nobody walks on the sea */ };
     isle.carried = (dt, time) => {
-      const w = Math.sin(time * 1.5); if (!end) { at.head = Math.max(-0.95, Math.min(0.95, at.head + (isle.tiller * 1.15 - at.head * 0.25) * dt)); at = { ...at, x: Math.max(-31, Math.min(-9, at.x + (Math.sin(at.head) * 3.4 + w * 0.35) * dt)), z: at.z - Math.cos(at.head) * 3.4 * dt }; }
-      o.position.set(at.x, 0.05 + w * 0.22 - (leak ? 0.28 : 0), at.z); o.rotation.set(Math.sin(time * 1.7) * 0.07, Math.PI - at.head, Math.sin(time * 1.35) * 0.1 - isle.tiller * 0.08, 'YXZ'); berth.boat.tiller.rotation.y = isle.tiller * 0.5; berth.seat(hero, -0.28, 0.02, -1.5); berth.seat(pal.dog, 0.05, 0.12, 1.75);
-      if (!end) { if (at.z < PIER.end - 1 && at.x < -23.7 && at.x > -28.3) end = 'pier'; else if (g.land(at.x, at.z - 1.8) > -0.32) end = 'sand'; }
+      const w = Math.sin(time * 1.5); if (phase >= 0) { phase += dt / STROKE; if (phase > 0.1 && phase < 0.5) v += dt * (torn ? 1.9 : 2.3); if (phase >= 1) phase = -1; } else if (alone) { phase = 0; hear.oar(0.9); } if (!pole) me.lead('row', phase < 0 ? 0 : phase); v *= Math.exp(-dt * 0.55); roll *= Math.exp(-dt * 1.3);
+      if (sweep) { at.x = sweep.from.x + sweep.x * sweep.gone + sweep.z * sweep.side; at.z = sweep.from.z + sweep.z * sweep.gone - sweep.x * sweep.side; }
+      else if (!ended) { at.head = THREE.MathUtils.clamp(at.head + (isle.tiller * 0.7 - at.head * 0.3) * dt, -0.7, 0.7); at.x += (Math.sin(at.head) * v + w * 0.15 + (this.lane - at.x) * 0.22) * dt; const free = torn ? 6 : 3; at.x += (THREE.MathUtils.clamp(at.x, this.lane - free, this.lane + free) - at.x) * Math.min(1, dt * 3); at.z -= Math.cos(at.head) * v * dt; }
+      // the water under the boat: in the middle, below the bow, and on the right side
+      const up = sea.sea(at.x, at.z), bow = sea.sea(at.x + Math.sin(at.head) * 1.6, at.z - Math.cos(at.head) * 1.6) - sea.sea(at.x - Math.sin(at.head) * 1.6, at.z + Math.cos(at.head) * 1.6), right = sea.sea(at.x + Math.cos(at.head), at.z + Math.sin(at.head)) - sea.sea(at.x - Math.cos(at.head), at.z - Math.sin(at.head)); sea.around(at.x, at.z); spray.update(dt);
+      if (torn) sinks = Math.min(0.26, sinks + dt * 0.012); isle.ride = 0.6;
+      o.position.set(at.x, 0.07 + w * 0.04 + up - sinks, at.z); o.rotation.set(Math.sin(time * 1.5 + 1.2) * 0.02 - Math.atan2(bow, 3.2) * 0.9 + (phase > 0.15 && phase < 0.5 ? -0.025 : 0), Math.PI - at.head, Math.sin(time * 1.35) * 0.03 - sinks * 0.5 - Math.atan2(right, 2) * 0.8 + roll * Math.sin(time * 5), 'YXZ'); berth.seat(pal.dog, 0.04, 0.13, 1.75); if (pole) { berth.seat(hero, -0.2, 0.12, -0.62, -Math.PI / 2); berth.boat.row(null); berth.boat.pole(hero, pole); } else { berth.seat(hero, 0, 0.08, 0.2, Math.PI); berth.boat.row(hero); }
+      this.cast.update(time); if (torn && !sweep) if (at.z < PIER.end + 0.6 || g.land(at.x, at.z - 1.8) > -0.32) ended = true;
     };
-    hero.at.set(at.x, 0.4, at.z); follow.yaw = 0; follow.far = 11; follow.pitch = 0.24; follow.cut(); void hud.dim(false, 1200); await this.wait(0.8); this.free(true); this.think(this.by('The bay! ⬅ ➡', `Waves as high as the boat. Hold on, ${this.ctx.dog}!`), 3); void this.wait(5).then(() => { if (!end) void this.thunder(); });
-    while (!end && !this.closed) await this.wait(0.05); this.free(false); hear.thud(); hear.bark(); await hud.dim(true, 350); isle.ride = 0; isle.onTap = tap; hud.el.classList.remove('sailing'); return end ?? 'sand';
+    this.onTick = () => { if (this.rowing) hud.setPins([{ id: 'sand', icon: '🏖️', label: 'The beach', x: SAND_X, y: 1.6, z: 101, next: true }]); };
+    hero.at.set(at.x, 0.4, at.z); follow.yaw = 0.16; follow.far = this.narrow ? 8 : 5.9; follow.pitch = 0.26; follow.cut(); void hud.dim(false, 2000); await this.wait(2.2); hud.goal('🚣', 'Row to the beach.');
+
+    /* ---- eight strokes in the dark, and what they show ---- */
+    const strokes = (until: () => boolean) => { this.rowing = true; this.free(true); return this.press('row', '🚣', 'Row', async () => { n++; phase = 0; await this.wait(STROKE * 0.12); hear.oar(0.9); if (n % 2 || torn) hear.puff(torn ? 0.8 : 0.45); me.puffed = Math.min(1, n / 9); while (phase >= 0 && phase < 0.86 && !this.closed) await this.wait(0.05); return until(); }, () => phase < 0).then(() => { this.rowing = false; this.free(false); hud.setPins([]); }); };
+    await strokes(() => n >= 3); await this.talk('row-light'); await this.wait(0.5); this.cast.stare.set('hero', new THREE.Vector3(L.x, 20, L.z));
+    void isle.film.shot({ eye: [at.x + 3.2, 1.6, at.z + 3.4], look: [L.x, this.narrow ? 17 : 15, L.z], s: 1.4, zoom: this.narrow ? 1.6 : 1.9 }); await this.wait(1.5); isle.lightning(); await this.wait(0.35); isle.lightning(); await this.wait(1.2); void this.talk('row-eleven'); hear.thunder(); await this.wait(0.8); hear.fright(); while (hud.mentor.talking) await this.wait(0.1); isle.film.release(1.2); this.cast.stare.delete('hero'); await this.wait(0.8);
+    sea.amp = 0.75; await strokes(() => at.z < 200 || this.closed);
+
+    /* ---- the wave. It comes from behind the boat, a bit higher than the others, lifts her and sets her down on the rock ---- */
+    alone = true; hud.goal(null); this.rowing = false; const wide = this.narrow ? 1.4 : 1, dx = TOOTH.x - at.x, dz = TOOTH.z - at.z, all = Math.hypot(dx, dz), sw = (sweep = { x: dx / all, z: dz / all, from: new THREE.Vector3(at.x, 0, at.z), gone: 0, side: 0, far: all - 4 }), on = (along: number, side: number, y: number): [number, number, number] => [sw.from.x + sw.x * along + sw.z * side, y, sw.from.z + sw.z * along - sw.x * side];
+    // she comes with her side to the stone, and stops where it is under her planks
+    const along = Math.atan2(sw.x, -sw.z) - 1.25, touches = (d: number, side: number) => { const [x, , z] = on(d, side, 0); for (let l = -2; l <= 2; l += 0.4) for (const w of [-0.7, 0, 0.7]) { const px = x + Math.sin(along) * l + Math.cos(along) * w, pz = z - Math.cos(along) * l + Math.sin(along) * w; if (Math.max(g.land(px, pz), g.rock(px, pz)) > -0.3) return true; } return false; };
+    for (let d = 1; d < all; d += 0.05) if (touches(d, 0)) { sw.far = d; break; } let rests = sw.far - 0.4; while (rests < sw.far + 0.8 && !touches(rests, 0.6)) rests += 0.05;
+    const run = (seconds: number, f: (k: number, dt: number) => void) => new Promise<void>((done) => { const was = this.onTick; let k = 0; this.onTick = (dt) => { was(dt); if (k >= 1) return; k = Math.min(1, k + dt / seconds); f(k, dt); if (k >= 1) { this.onTick = was; done(); } }; });
+    sea.from.set(at.x, at.z); sea.way.set(sw.x, sw.z); sea.top = -26; void isle.film.shot({ eye: on(6 * wide, 7 * wide, 2.6), look: on(-3, 0, 1.1), s: 0 }); hud.air.set({ storm: 0.5, wind: 0.5, sea: 0.8 }, 1.2); hear.swell(); isle.lightning();
+    void this.wait(1.8).then(() => { hear.bark(2); this.cast.stare.set('hero', new THREE.Vector3(...on(-14, 0, 1.6))); me.brows = 0.9; }); void this.wait(3.4).then(() => { isle.lightning(); hear.thunder(0.8); });
+    await run(5, (k) => { sea.top = -26 + 23 * k; sea.high = 1.25 * Math.min(1, k * 1.5); }); if (this.closed) return;
+    alone = false; phase = -1; hero.hold('grab'); hear.wave(0.8); void isle.film.shot({ eye: on(sw.far - 2, 8.6 * wide, 2.7), look: on(sw.far - 0.3, 0, 0.9), s: 0 }); const turned = at.head;
+    // she drifts at the pace of somebody who walks fast; the top runs on under her
+    await run(Math.max(2.2, sw.far / 2.1), (k) => { sw.gone = sw.far * k * k * (2.2 - 1.2 * k); sea.top = -3 + (sw.far + 5) * k; at.head = turned + (along - turned) * k * k * (3 - 2 * k); }); if (this.closed) return;
+
+    /* ---- the rock: her side touches, the wood scrapes along the stone, and one plank gives way ---- */
+    roll = 0.07; hear.thud(); hear.drag(); hear.whine(); for (let i = 0; i < 16; i++) spray.puff(new THREE.Vector3(...on(sw.far + 1.5, 0, 0.6)), 1.1, 3, 1.4); const over = sea.top; void run(2.6, (k) => { const e = k * (2 - k); sw.gone = sw.far + (rests - sw.far) * e; sw.side = 0.6 * e; sea.top = over + 9 * k; sea.high = 1.25 * (1 - k) ** 1.3; });
+    void isle.film.shot({ eye: on(sw.far - 3.2, 5.6 * wide, 2.1), look: on(sw.far - 0.8, 0.4, 0.7), s: 2.6 }); await this.wait(0.7); hear.drag(); await this.wait(0.5); hear.crack(); torn = true; sinks = 0.03; await this.wait(0.5); hear.pour(); hud.air.set({ sea: 0.3 }, 0.6); isle.lightning(); await this.wait(1); hear.thunder(); await this.wait(0.9); hear.fright(); await this.wait(0.6); if (this.closed) return;
+
+    /* ---- she lies at the stone. The hero stands up, and pushes her off with an oar ---- */
+    this.cast.stare.delete('hero'); me.brows = -0.5; sea.high = 0; const rest = sw.gone, [bx, , bz] = on(rest, sw.side, 0), hx = bx + Math.cos(along) * 0.2 - Math.sin(along) * 0.62, hz = bz + Math.sin(along) * 0.2 + Math.cos(along) * 0.62, tip = new THREE.Vector3(hx + sw.x * 1.2, 0.4, hz + sw.z * 1.2);
+    for (let d = 0.5; d < 2; d += 0.05) if (g.rock(hx + sw.x * d, hz + sw.z * d) > 0.4) { tip.set(hx + sw.x * d, 0.4, hz + sw.z * d); break; }
+    me.lead('pushoff', 0); hero.hold('pushoff'); pole = tip.clone(); hud.goal('🫱', 'Push off from the rock.');
+    await this.press('push-rock', '🫱', 'Push off', async () => {
+      hud.goal(null); void this.wait(0.7).then(() => { hear.creak(0.35); hear.puff(0.8); }); void this.wait(1.6).then(() => hear.drag()); void this.wait(2.4).then(() => hear.oar(0.5));
+      await run(3.4, (k) => { me.lead('pushoff', k); const e = Math.max(0, Math.min(1, (k - 0.16) / 0.84)), u = e * e * (3 - 2 * e), free = Math.max(0, (k - 0.62) / 0.38), back = 1.9 * u; sw.gone = rest - back; at.head = along - 0.12 * u; pole!.set(tip.x - sw.x * back * free, 0.4 - 0.2 * free + 0.12 * Math.sin(free * Math.PI), tip.z - sw.z * back * free); }); return true;
+    }); if (this.closed) return;
+    pole = null; sweep = null; v = 0.3; this.lane = -6; hero.hold('row'); isle.film.release(1.4); follow.yaw = 0.16; hud.air.set({ storm: 0.6, wind: 0.5, sea: 0.4 }, 2); await this.wait(1); hud.goal('🚣', 'She still floats. Row!'); const from = n; await strokes(() => n >= from + 3 || this.closed); if (this.closed) return;
+
+    /* ---- the long way through the bay, and the last metres ---- */
+    await hud.dim(true, 900); berth.wreck(); this.lane = SAND_X; sea.amp = 0.5; Object.assign(at, { x: SAND_X - 0.6, z: 125, head: 0 }); v = 0.2; await this.wait(0.3); follow.yaw = 0.16; follow.cut(); void hud.dim(false, 900); await this.wait(0.8);
+    await strokes(() => ended || this.closed); while (!ended && !this.closed) await this.wait(0.05); hud.goal(null); hear.thud(); hear.drag(); await hud.dim(true, 450); isle.ride = 0; me.lead(null); hero.hold(null); berth.boat.row(null); isle.onTap = tap; hud.el.classList.remove('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '';
   }
 
-  /* ---- the pier: a rope, two knots, and a wave ---- */
-  private async pier(): Promise<void> {
-    const { hud, isle, ctx, berth } = this, film = isle.film, hero = isle.hero, pal = isle.pal, dog = pal.dog;
-    let aboard = [true, true]; berth.coming = 0; berth.settle(); hero.hold('sit'); isle.carried = (dt, time) => { berth.update(dt, time); if (aboard[0]) berth.seat(hero, -0.28, 0.02, -1.5); if (aboard[1]) berth.seat(dog, 0.05, 0.12, 1.75); };
-    void film.shot(this.narrow ? { eye: [-28.6, 3.5, 100.2], look: [-22.8, 0.9, 112], s: 0 } : { eye: [-29.6, 2.7, 101.8], look: [-22, 1.1, 111.5], s: 0 }); void hud.dim(false, 500); await this.wait(1.2); hear.bark();
-    aboard = [true, false]; await this.leap(dog, PIER.x + 0.1, 104.6, PIER.y); dog.face(PIER.x + 3, 105); aboard = [false, false]; await this.leap(hero, HAUL.x, HAUL.z, PIER.y); isle.carried = null; isle.put(HAUL.x, HAUL.z, 0, PIER.y + 0.1); pal.put(PIER.x - 0.3, 104.9, 1.2);
-    hero.face(berth.boat.obj.position.x, berth.boat.obj.position.z); const hand = new THREE.Vector3(); this.onTick = (dt) => { hero.hand(hand); berth.update(dt, hud.stage.time); }; berth.hold(hand); pal.free = true;
+  /** Alone she is too heavy. The dog takes the rope between its teeth; a splinter cuts its paw, and it does not let go. */
+  private async sand(): Promise<void> {
+    const { hud, isle, berth } = this, film = isle.film, hero = isle.hero, me = hero.adult!, dog = isle.pal.dog, look = () => hero.face(SAND_X, berth.boat.obj.position.z); isle.carried = null; berth.beach(true);
+    const hand = new THREE.Vector3(), nose = new THREE.Vector3(); let mate = false; this.onTick = () => { hero.hand(hand); nose.set(0, 0.42, 0.3).applyMatrix4(dog.obj.matrixWorld); berth.tow(mate ? [hand, nose] : [hand]); this.cast.update(this.clock); };
+    isle.put(SAND_X - 0.7, 97.2, -0.35); isle.pal.put(SAND_X - 2.6, 96.4, 0.5); isle.pal.free = true; look(); void film.shot(this.narrow ? { eye: [-26.6, 2.6, 92.6], look: [-21.8, 0.9, 99.6], s: 0 } : { eye: [-26.8, 1.9, 93.8], look: [-21.4, 0.9, 99.2], s: 0 }); void hud.dim(false, 900); hud.goal('🪢', 'Pull her out of the water.'); await this.wait(1.2);
+    await this.press('pull-the-rope', '🪢', 'Pull', async (n) => {
+      look(); isle.pose = 'haul'; hear.rope(); await this.wait(0.55); hear.drag(); hear.puff(0.8); const up = berth.haul(mate ? 0.75 : 0.15); await this.wait(1); isle.pose = null;
+      if (n === 1) { hear.bark(1); await isle.pal.show(SAND_X + 0.7, 97); dog.face(SAND_X, 101); mate = true; } if (n === 3) { hear.whine(); isle.pal.limp = true; } return up;
+    });
+    hud.goal(null); berth.tow([]); hear.thud(); await this.wait(0.6); this.onTick = () => this.cast.update(this.clock);
 
-    // the rope: whoever pulls with the wave needs three pulls
-    const near = (k: number, s: number) => film.shot(this.narrow ? { eye: [-19.4, 3.3, 114], look: [-23.9 - k * 0.5, 1.2 + k * 0.3, 104.4], s, zoom: 1 + k * 0.45 } : { eye: [-19.9, 2.6, 112.2], look: [-24 - k * 0.3, 1.4 + k * 0.15, 103.8], s, zoom: 1.05 + k * 0.5 }); void near(0, 0);
-    let got = 0; await this.pull((n) => { got = Math.min(ROPE, got + n); berth.loose = 1 - got / ROPE; void near(got / ROPE, 1); return got >= ROPE; });
-    berth.hold(null); this.onTick = (dt) => berth.update(dt, hud.stage.time); hear.thud(); dog.joy(); hear.bark(); this.think(this.by('Tied up!', 'Tied up, with two perfect knots.'), 2.4); await this.wait(2.3);
-
-    const look = () => hero.face(berth.boat.obj.position.x, berth.boat.obj.position.z); void isle.walk([{ x: PIER.x - 0.2, z: 101 }, SAFE]).then(look); void film.shot(this.narrow ? { eye: [-29.6, 3.6, 95.6], look: [-22.9, 1.4, 106], s: 1.8 } : { eye: [-30.6, 3, 96.8], look: [-22.4, 1.3, 106], s: 1.8 }); await this.wave(look, () => { hear.crack(); hud.word('CRACK!', berth.boat.obj.position.clone().setY(2.6), { big: true, ms: 1500 }); });
-    void film.shot(this.narrow ? { eye: [-18.6, 2.9, 107.4], look: [-24.4, 0.9, 103.2], s: 0 } : { eye: [-19, 2.3, 106.6], look: [-24.6, innerHeight < 460 ? -0.9 : 0.5, 103.4], s: 0 }); await this.wait(1.2); ctx.tell({ boat: 'pier' });
-    await this.say('Oh no! Our boat is broken.', 'I tied two perfect knots. ... The knots are still perfect.');
-    await this.say('Next time: on the sand!', 'On the sand. In waves like these you put her on the sand. Page forty. I even underlined it.');
-  }
-  /** Wait for the wave, or pull against it. `done` gets how much rope came in, and says when it is enough. */
-  private async pull(done: (gain: number) => boolean, label = 'Pull the rope', stop: () => boolean = () => false): Promise<void> {
-    const { hud, isle, berth } = this; let heavy = 0, light = 0;
-    await this.press('pull-the-rope', '🪢', label, async () => {
-      const gain = pull(berth.wave), good = slack(berth.wave); isle.hero.face(berth.boat.obj.position.x, berth.boat.obj.position.z); isle.pose = 'use'; hear.rope(); const enough = done(gain); hud.word(good ? 'Hoo-ruck!' : gain > 0.3 ? 'Hnng!' : 'Uff!', isle.eyes.setY(isle.eyes.y + 0.5), { big: good, cold: !good, ms: 700 });
-      if (good) { hear.splash(); light++; } else heavy++; await this.wait(good ? 0.55 : 0.8); isle.pose = null; if (enough || stop()) return true;
-      if (heavy === 1 && !good) this.think(this.by('So heavy! The wave pulls too.', 'Heavy! That wave was stronger than me.'), 3); else if (light === 1 && good && heavy) this.think(this.by('Now it was light! The wave helped.', 'When the wave comes in, she is as light as a feather.'), 3); return false;
-    }, () => slack(berth.wave));
-  }
-  /** The dog hears it first. Then the great wave comes. */
-  private async wave(look: () => void, hit: () => void): Promise<void> {
-    const { hud, isle, berth } = this, dog = isle.pal.dog; await this.thunder(0.5); await this.wait(0.8); hear.bark(3); hud.word('Woof! Woof!', dog.at.clone().setY(dog.at.y + 0.9)); await this.wait(0.7);
-    hud.air.set({ rain: 0.6, wind: 1, sea: 1 }); berth.strike(); await this.wait(HIT); look(); hear.splash(); hear.thud(); hit(); isle.lightning(); await this.wait(0.45); hear.thunder(); await this.wait(OVER - HIT); hear.whine();
+    /* ---- both of them breathe ---- */
+    isle.pose = 'puff'; me.puffed = 1; void film.shot(this.narrow ? { eye: [-24.6, 1.7, 94.4], look: [-22.2, 0.95, 97.2], s: 2 } : { eye: [-24.8, 1.35, 94.9], look: [-21.9, 0.95, 97.2], s: 2 }); for (let i = 0; i < 3; i++) { hear.puff(1 - i * 0.2); await this.wait(1.25); }
+    void isle.pal.show(isle.body.x + 0.55, isle.body.z - 0.5); await this.wait(0.8); hero.face(dog.at.x, dog.at.z); isle.pose = 'kneel'; me.puffed = 0.6; this.cast.stare.set('hero', dog.at.clone().setY(dog.at.y + 0.4)); hear.whine(); await this.wait(1.2); me.smile = 0.5; await this.talk('land-dog'); await this.wait(1);
+    const radio = radioBox(); isle.pose = null; me.smile = 0; hero.face(-23.5, 94.2); hero.bear(radio, [0, -0.12, 0.08]); this.cast.stare.set('hero', new THREE.Vector3(-23, 1.1, 95.4)); await this.wait(1.2); hear.click(); await this.wait(0.7); await this.talk('land-radio'); hear.hiss(); await this.wait(1); stillness(2.6, 0.35); hud.air.set({ storm: 0.35, wind: 0.2, sea: 0.25 }, 1.5); await this.wait(2.8);
+    void film.shot({ eye: [-24.2, 1.75, 95.2], look: [-21.2, 1.55, 99.5], s: 2.4 }); me.brows = -0.7; hero.face(SAND_X + 1, 140); this.cast.stare.set('hero', new THREE.Vector3(-10, 1.6, 190)); await this.wait(1.4); await this.talk('land-window'); await this.wait(0.9); await hud.dim(true, 700); hero.bear(null); radio.removeFromParent(); this.cast.stare.delete('hero'); me.brows = 0; me.puffed = 0.2;
   }
 
-  /* ---- the sand: whoever pulls her up saves her ---- */
-  private async sand(leak: boolean): Promise<void> {
-    const { hud, isle, ctx, berth } = this, film = isle.film, hero = isle.hero, dog = isle.pal.dog, look = () => hero.face(SAND_X, berth.boat.obj.position.z); isle.carried = null; berth.beach('coming', true); if (leak) berth.boat.hurt(1, -1, 0);
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.32), new THREE.MeshStandardMaterial({ color: '#7A5A3A', roughness: 1 })); bag.geometry.userData.own = true; bag.position.set(SAND_X + 2, isle.ground.land(SAND_X + 2, 98.6) + 0.15, 98.6); bag.rotation.y = 0.5; isle.scene.add(bag);
-    this.onTick = (dt) => berth.update(dt, hud.stage.time); isle.put(SAND_X - 1.7, 97.6, -0.6); isle.pal.put(SAND_X - 2.6, 96.6, 0.5); isle.pal.free = true; look(); isle.follow.yaw = Math.PI * 0.8; isle.follow.cut(); hear.drag(); void hud.dim(false, 600); await this.wait(0.8);
-    this.think(leak ? this.by('On the sand! And full of water.', 'On the sand, with half the sea inside her. She did not sink. Good girl.') : this.by('On the sand!', 'Sand under the keel. We are out. Out!'), 2.8);
-    // the hands are free, and so are the feet: whoever walks away has decided too
-    let up = false, gone = false, hauls = 0; this.free(true); const left = () => gone || (gone = isle.body.z < 88 || Math.abs(isle.body.x - SAND_X) > 15); const pulled = this.pull((n) => { if (gone) return true; const a = isle.body; if (gap(a, { x: SAND_X, z: berth.boat.obj.position.z }) > 5) return false; hauls += n; up = berth.haul(n * 2.2); return up; }, 'Pull her up the beach', () => gone).then(() => { up ||= !gone; });
-    const t0 = hud.stage.time; while (!up && !left() && !this.closed && !(hauls === 0 && hud.stage.time - t0 > 40)) await this.wait(0.1); gone ||= !up; this.unpress(); void pulled; this.free(false); hud.mentor.hide();
-    void film.shot(this.narrow ? { eye: [-29, 4, 88.5], look: [-21.5, 1, 100], s: 1.6 } : { eye: [-30, 3.4, 90], look: [-21, 1, 100], s: 1.6 }); if (isle.body.z > 91) void isle.walk([{ x: SAND_X - 2.6, z: 90.5 }]).then(look);
-    const lies = leak ? 'leak' : up ? 'safe' : 'turned'; await this.wave(look, () => { if (lies !== 'safe') berth.beach(lies); if (lies === 'turned') { hear.crack(); hud.word('CRACK!', berth.boat.obj.position.clone().setY(2), { big: true, ms: 1400 }); } const from = bag.position.clone(), t = hud.stage.time, was = this.onTick; this.onTick = (dt) => { was(dt); if (up && !leak) return; const k = Math.min(1, (hud.stage.time - t) / 3); bag.position.set(from.x + k * 2, Math.max(from.y - k * 0.4, 0.05 + Math.sin(k * 20) * 0.08), from.z + k * k * 16); bag.visible = k < 1; }; });
-    ctx.tell({ boat: lies }); await this.wait(0.8);
-    if (lies === 'safe') await this.say('She is safe! Bravo, me!', 'Page forty: in high waves, pull her up on the sand. I love page forty.'); else if (lies === 'turned') await this.say('Oh no! She lies on her side.', 'On the sand, yes. Page forty. And page forty-one says: pull her up. I never read page forty-one.'); else await this.say('A hole! But she is here.', 'One rock, one hole. A hole can be closed. She is here, and so are we.');
-    void dog;
+  /** Up to the house. The dog limps ahead and waits. */
+  private async path(): Promise<void> {
+    const { hud, isle } = this, { pal, film } = isle; this.gear.take(true, false); this.lamp.intensity = 7; hear.match(); isle.put(-23.2, 95.4, 0.35); pal.put(-24.4, 93.2, 0); isle.follow.pitch = 0.14; isle.follow.far = 5.2; film.release(0.01); isle.follow.cut(); void hud.dim(false, 900); hud.air.set({ storm: 0.6, wind: 0.45, rain: 0.4 });
+    let since = 0, told = 0; const steps = [92, 79.5]; this.onTick = (dt) => {
+      this.cast.update(this.clock); this.gear.update(); if ((since += dt) > 2.6 && !this.busy) { since = 0; const to = HOME_WAY.find((p) => p.z < isle.body.z - 3) ?? HOME_WAY[HOME_WAY.length - 1]; void pal.show(to.x, to.z, 4.2); }
+      if (told < 2 && isle.body.z < steps[told] && !hud.mentor.talking) { if (++told === 1) void this.talk('path-run'); else void this.wild(); }
+    };
+    isle.buildings.push(0.2); await this.reach({ id: 'the-door', icon: '🏠', text: 'Get out of the rain. Go up to the house.', sign: 'To the door of the old house', at: [DOOR_AT.x, isle.ground.land(DOOR_AT.x, DOOR_AT.z) + 2.6, DOOR_AT.z], way: HOME_WAY, block: HOUSE_WALLS, reach: 1.7, hint: 'Up to the house!' });
+    while (hud.mentor.talking && !this.closed) await this.wait(0.1);
   }
-  /** A boat full of water does not float at a pier. */
-  private async sinks(): Promise<void> {
-    const { hud, isle, berth, ctx } = this; isle.carried = null; berth.beach('sunk', true); berth.boat.obj.visible = false; this.onTick = (dt) => berth.update(dt, hud.stage.time); isle.put(PIER.x, 101, 0, PIER.y + 0.1); isle.pal.put(PIER.x + 0.5, 99.8, 1); isle.pal.free = true; isle.hero.face(-23.8, 104);
-    void isle.film.shot({ eye: [-29.6, 3.2, 95.6], look: [-24, 1, 104], s: 0 }); void hud.dim(false, 600); await this.wait(0.8); hear.splash(); hud.word('glug glug', new THREE.Vector3(-23.6, 1, 104), { cold: true, big: true, ms: 1800 }); await this.wait(1.6); ctx.tell({ boat: 'sunk' });
-    await this.say('She sinks! Right here!', 'She was full of water, and at the pier there is nothing under her. I tied up a boat, and now I have a rope.');
-  }
-  /** Only the two of them reach the beach tonight. */
-  private async swim(): Promise<void> {
-    const { hud, isle, berth } = this; berth.beach('sunk', true); berth.boat.obj.visible = false; this.onTick = (dt) => berth.update(dt, hud.stage.time); isle.put(-19, 99.5, 0.3); isle.pal.put(-17.8, 98.8, 0.4); isle.pal.free = true; hear.splash();
-    void isle.film.shot({ eye: [-24.5, 1.9, 94.4], look: [-18.6, 0.8, 100], s: 0 }); void hud.dim(false, 900); await this.wait(1.4); hear.bark(); isle.pal.dog.joy(1); hud.word('BRRRRR!', isle.pal.dog.at.clone().setY(1.4), { cold: true, ms: 1200 }); await this.wait(0.8);
-    await this.say(`You swim better than me, ${this.ctx.dog}.`, `We are two, and we have eight arms and legs. That is enough. You swim better than me, ${this.ctx.dog}.`);
+  /** The tower howls: high and wild, with the wind. */
+  private async wild() {
+    const { isle, hud } = this, { pal } = isle; hud.air.set({ storm: 0.5, wind: 0.9 }, 1.5); await this.wait(0.8); hear.howl(); void pal.show(pal.dog.at.x, pal.dog.at.z, 9); this.cast.stare.set('hero', new THREE.Vector3(LIGHTHOUSE_AT.x, 18, LIGHTHOUSE_AT.z)); isle.hero.adult!.brows = 0.8; await this.wait(3.6); hear.whine(); await this.talk('path-howl'); this.cast.stare.delete('hero'); isle.hero.adult!.brows = 0; hud.air.set({ storm: 0.6, wind: 0.45, rain: 0.4 });
   }
 
-  /* ---- the beach ---- */
-  /** For one moment the tower stands there, and then something howls. */
-  private async tower(): Promise<void> {
-    const { hud, isle, ctx } = this, film = isle.film, hero = isle.hero, L = LIGHTHOUSE_AT;
-    if (ctx.tale().boat === 'safe') await this.say('We have our bag! But my cap is gone!', 'The bag is wet, but I have it. Only my cap swims away. There in the morning, home for dinner. That was the plan, wasn\'t it?'); else await this.say('Our bag is gone too. And my cap!', 'The bag is gone, and my cap swims away behind it. There in the morning, home for dinner. That was the plan, wasn\'t it?'); hud.word('HATCHOO!', isle.pal.dog.at.clone().setY(isle.pal.dog.at.y + 0.9)); hear.hiss(); await this.wait(0.7);
-    void film.shot({ eye: this.narrow ? [-22.4, 2.6, 95.4] : [-21.6, 2.4, 94.2], look: this.narrow ? [L.x + 6, 19, L.z - 3] : [L.x + 12, 16, L.z - 8], s: 0, zoom: this.narrow ? 1.5 : 1.7 }); hero.face(L.x, L.z); await this.wait(1.6); await this.thunder(0.25); await this.wait(0.7); isle.lightning();
-    await this.say('The lighthouse! It is dark.', 'There he is. The big light that brings everybody home. Everybody except Samy. He slept with a pot on his head.'); hud.mentor.hide();
-    hear.howl(0.9); hud.word('HOOOOOO', new THREE.Vector3(-34, 7, 82), { big: true, cold: true, ms: 2600 }); await this.wait(2.6); hear.whine();
-    await this.say(`... Come, ${ctx.dog}. To the house!`, '... Come. House. An empty stomach makes bad decisions, and I have made enough today.');
-  }
   private async door(): Promise<void> {
-    const { hud, isle } = this, hero = isle.hero, film = isle.film; isle.buildings.push(0.14); isle.put(isle.body.x, isle.body.z, 0.12, isle.body.y + 0.1); isle.follow.pitch = 0.07; film.release(1.5);
-    await this.reach({ id: 'the-door', icon: '🏠', text: 'Find the old house', sign: 'To the door of the old house', at: [DOOR_AT.x, isle.ground.land(DOOR_AT.x, DOOR_AT.z) + 2.6, DOOR_AT.z], way: HOME_WAY, block: HOUSE_WALLS, reach: 1.5, hint: this.by('Up to the house!', 'The house is up there, behind the beach.') });
-    if (this.closed) return; const y = isle.ground.land(DOOR_AT.x, DOOR_AT.z), end = HOME_WAY[HOME_WAY.length - 1]; void isle.walk([end]).then(() => hero.face(DOOR_AT.x, DOOR_AT.z)); void film.shot({ eye: [DOOR_AT.x + (this.narrow ? 1.5 : 2.5), y + 2.1, DOOR_AT.z + (this.narrow ? 4.6 : 4)], look: [DOOR_AT.x + (this.narrow ? 0.1 : 0.5), y + 1.25, DOOR_AT.z], s: 1.5 }); await this.wait(1.5); hero.face(DOOR_AT.x, DOOR_AT.z);
-    await this.press('push-the-door', '🚪', 'Push the door', async () => { isle.pose = 'use'; hear.creak(1.2); isle.buildings.push(0.5); hud.word('creeeak', new THREE.Vector3(DOOR_AT.x, y + 2.1, DOOR_AT.z + 0.4), { ms: 1100 }); await this.wait(1.2); isle.pose = null; return true; });
-    void this.thunder(0.6); await this.say('The door was open. The lock is broken!', 'It was open. The lock hangs on one screw, and the broken wood is still pale. Not grey. Pale.'); await this.say('Somebody was here!', 'That was not the wind. And it was not eleven years ago.');
-    hud.mentor.hide(); isle.buildings.push(1); hear.creak(0.8); hear.bark(); void isle.walk([{ x: DOOR_AT.x, z: DOOR_AT.z + 0.55 }]); await this.wait(0.3); await hud.dim(true, 900);
+    const { hud, isle } = this, { hero, film } = isle, me = hero.adult!, y = isle.ground.land(DOOR_AT.x, DOOR_AT.z), lock = new THREE.Vector3(DOOR_AT.x + 0.4, y + 1.1, DOOR_AT.z); let swing = true;
+    const was = this.onTick; this.onTick = (dt) => { was(dt); if (swing) isle.buildings.push(0.18 + 0.08 * Math.sin(this.clock * 1.1) + 0.03 * Math.sin(this.clock * 2.7)); }; void isle.walk([{ x: DOOR_AT.x - 0.05, z: DOOR_AT.z + 1.15 }]).then(() => hero.face(DOOR_AT.x, DOOR_AT.z)); void film.shot({ eye: [DOOR_AT.x + (this.narrow ? 1.7 : 2.6), y + 1.75, DOOR_AT.z + (this.narrow ? 4.6 : 3.6)], look: [DOOR_AT.x + 0.2, y + 1.25, DOOR_AT.z + 0.3], s: 1.6 }); hear.gate(); await this.wait(1.9);
+    me.brows = 0.9; this.cast.stare.set('hero', lock); void film.shot({ eye: [DOOR_AT.x + 1.5, y + 1.6, DOOR_AT.z + 1.9], look: [lock.x - 0.05, lock.y + 0.05, lock.z], s: 2 }); await this.wait(1.6); await this.talk('door-open'); await this.wait(0.8);
+    void film.shot({ eye: [DOOR_AT.x + 1.6, y + 1.7, DOOR_AT.z + 3], look: [DOOR_AT.x, y + 1.35, DOOR_AT.z + 0.4], s: 1.4 }); this.cast.stare.set('hero', new THREE.Vector3(DOOR_AT.x, y + 1.4, DOOR_AT.z - 4)); await this.wait(0.8); await this.talk('door-hello'); hud.air.set({ storm: 0.3, wind: 0.2, rain: 0.35 }, 1); await this.wait(2.6);
+    await this.press('push-the-door', '🚪', 'Push the door', async () => { swing = false; isle.buildings.push(0.55); hear.creak(1); await this.wait(1.1); return true; }); isle.buildings.push(1); void isle.walk([{ x: DOOR_AT.x, z: DOOR_AT.z + 0.55 }]); void this.thunder(0.7); await this.wait(0.3); await hud.dim(true, 1000);
   }
 }
 /** `onOpen` gets the running scene, so that the game can close it early. */

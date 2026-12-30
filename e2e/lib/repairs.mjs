@@ -14,12 +14,16 @@ const touch = async (T, f, a) => { const q = await T.game(`(() => { const p = wi
 export async function roof(T) {
   await T.until(`[data-do=ladder]${pins}`, 60000); await T.step(900); await T.shot('three-holes'); const n = await calls(T); await go(T, 'tiles'); await go(T, 'ladder');
   for (const out of [1.7, 0.3, 0.68]) { await T.when(() => window.__island.scene().of.set.touching === 'ladder', 90000); for (let i = 5; i > 0; i--) { await of(T, (p, [o, n]) => { const s = p.set; s.drag((s.out - o) / 5 / n); }, [out, i]); await T.step(80); } await T.step(500); await T.shot(`ladder-${out}`); await T.click('.sc-put'); if (out === 0.3) { await T.step(1500); await T.shot('too-steep'); } }
-  await T.until('.mt.on .dl [data-act=go]', 90000); await T.shot('the-hole'); for (let k = 0; k < 3; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]');
-  await T.when(() => window.__island.scene().of.set.touching === 'tiles', 60000); await T.step(1200); const { rows, cols } = await of(T, (p) => ({ rows: p.set.rows, cols: p.set.cols })), slot = (p, [r, c]) => p.set.at(r, c);
-  const lay = async (r, c) => { if (!keyboard(T)) return touch(T, slot, [r, c]); await T.game((i) => document.querySelectorAll('.sc-slots button')[i].focus(), r * cols + c); await T.p.keyboard.press('Enter'); await T.step(250); };
-  const all = async (order) => { for (const r of order) for (let c = 0; c < cols; c++) { await lay(r, c); if (await T.has('.mt.on .dl [data-act=go]')) { for (let k = 0; k < 12; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]'); await T.when(() => document.querySelector('.sc-gauge.on')); await T.step(400); await lay(r, c); } } };
-  const down = [...Array(rows).keys()]; await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700);
-  await all(down); await all(down.reverse()); await T.shot('from-the-bottom'); await T.press('.sc-put'); await T.step(1900); await T.shot('it-runs-off'); await T.when(() => window.__island.scene()?.of.set.storm && window.__island.scene().of.set.wet > 0, 60000); await T.step(3600); await T.shot('a-dry-evening'); return n;
+  const slot = (p, [r, c]) => p.set.at(r, c);
+  for (let i = 0; i < 3; i++) {
+    await T.until('.mt.on .dl [data-act=go]', 90000); await T.shot(`the-hole-${i}`); for (let k = 0; k < 3; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]');
+    await T.when(() => window.__island.scene().of.set.touching === 'tiles', 60000); await T.step(1200); const { rows, cols } = await of(T, (p) => ({ rows: p.set.rows, cols: p.set.cols }));
+    const lay = async (r, c) => { if (!keyboard(T)) return touch(T, slot, [r, c]); await T.game((k) => document.querySelectorAll('.sc-slots button')[k].focus(), r * cols + c); await T.p.keyboard.press('Enter'); await T.step(250); };
+    const all = async (order) => { for (const r of order) for (let c = 0; c < cols; c++) { await lay(r, c); if (await T.has('.mt.on .dl [data-act=go]')) { for (let k = 0; k < 12; k++) await T.game(() => document.querySelector('.mt.on .dl [data-act=more]').click()); await T.click('.mt.on .dl [data-act=go]'); await T.when(() => document.querySelector('.sc-gauge.on')); await T.step(400); await lay(r, c); } } };
+    const down = [...Array(rows).keys()]; if (!i) { await all(down); await T.shot('from-the-top'); await T.press('.sc-put'); await T.step(2300); await T.shot('it-runs-in'); await T.when(() => document.querySelector('.scene:not(.busy)')); await T.step(700); await all(down); }
+    await all(down.reverse()); await T.shot(`from-the-bottom-${i}`); await T.press('.sc-put'); await T.step(1900); await T.shot(`it-runs-off-${i}`); await T.when(() => window.__island.scene()?.of.set.touching === 'none', 60000);
+  }
+  await T.when(() => window.__island.scene()?.of.set.lying, 60000); await T.step(3600); await T.shot('after-the-roof'); return n;
 }
 /** On a computer the robot plays with the keyboard only where it can. */
 const keyboard = (T) => T.p.viewportSize().width >= 1200;
@@ -52,16 +56,18 @@ export async function stairs(T) {
     await hold(T, 'nail'); await T.shot('nailed'); await up(); await lvl(1); await T.step(1200); await T.shot('the-landing');
   return n;
 }
-/** Wires on the board: a short way, a dead end, a ring. Then a promise for dark nights, for those who count with watts. */
+/** Wires on the board: a short way, a dead end, a ring. */
 export async function layRing(T) {
-  const put = async (name, k) => { await dialTo(T, k); await T.step(300); await T.shot(name); await T.click('.mt.on .dl [data-act=go]'); }, less = async (k) => { await T.until('.mt.on .dl [data-act=go]', 60000); for (let i = 0; i < k; i++) await T.game(() => document.querySelector('.mt.on .dl [data-act=less]').click()); };
   const lay = async (...pairs) => { for (const [a, b] of pairs) for (const q of [a, b]) await T.press(`[data-port=${q}]`); }, on = async (name) => { await T.step(300); await T.click('[data-act=current]'); await T.step(900); await T.shot(name); await T.until('[data-act=current]:not(:disabled)', 60000).catch(() => {}); }, st = await of(T, (p) => p.ctx.stage);
-  await lay(['plus', 'switchA'], ['switchB', 'minus']); await on('a-short-way'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['switchB', 'minus'], ['lampB', 'minus']); if (st === 'helper') { await lay(['switchB', 'lampA']); } else { await lay(['switchB', 'fuseA']); await on('a-dead-end'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['fuseB', 'lampA']); } await T.step(300); await T.click('[data-act=current]'); await T.step(1200); await T.shot('a-ring');
-  if (st === 'engineer' || st === 'planner') { await put('five-nights', 0); await T.step(5000); await T.shot('dark'); await less(3); await put('two-nights', 0); await T.step(1500); await T.shot('two-nights-go'); }
+  await on('shuffled'); await T.when(() => document.querySelector('[data-port=plus]')); await T.press('[data-act=all-off]'); await lay(['plus', 'switchA'], ['switchB', 'minus']); await on('a-short-way'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['switchB', 'minus'], ['lampB', 'minus']); if (st === 'helper') { await lay(['switchB', 'lampA']); } else { await lay(['switchB', 'fuseA']); await on('a-dead-end'); await T.when(() => document.querySelector('[data-port=plus]')); await lay(['fuseB', 'lampA']); } await T.step(300); await T.click('[data-act=current]'); await T.step(1200); await T.shot('a-ring');
 }
 export async function well(T) {
   await T.until(`[data-do=stone]${pins}`, 60000); await T.step(700); await T.shot('the-old-well'); const n = await calls(T);
-  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope');
+  await go(T, 'stone'); await T.step(2900); await T.shot('a-stone-falls'); await go(T, 'rope'); return n;
+}
+/** With the new wheel and the rope from the workshop. */
+export async function water(T) {
+  await T.until('[data-hold=rope]', 60000); const n = await calls(T); await T.shot('the-new-wheel');
   for (const metres of [6, 9.4]) { await hold(T, 'rope', async () => (await rope(T)) >= metres); await T.shot('the-rope'); await T.click('[data-act=cut]'); await hold(T, 'down'); await T.step(2300); await T.shot('down-the-shaft'); }
   for (const b of ['tub', 'holed', 'small']) { await T.press(`[data-take=${b}]`, 60000); await hold(T, 'down'); if (b === 'tub') await T.shot('too-heavy'); if (b === 'holed') await hold(T, 'up'); }
   for (let i = 0; i < 3; i++) { if (i) await hold(T, 'down'); await hold(T, 'up'); await T.step(1100); await T.shot(`water-${i}`); }

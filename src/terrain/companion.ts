@@ -7,7 +7,7 @@ const STEP_DOWN = -0.35, HOP = 1.25;
 export class Companion {
   readonly dog = Actor.dog(); private y = 0; /** Where it runs to, instead of staying with the hero. */ private to: { x: number; z: number } | null = null; private there: (() => void) | null = null;
   /** False while something else moves it (it sits in the boat, or on the lighthouse nobody has room for a dog). */
-  free = true;
+  free = true; /** One paw hurts. */ limp = false;
   constructor(private g: Ground, private b: Body) {}
   put(x: number, z: number, heading: number) { this.dog.put(x, z, heading); this.y = this.dog.at.y = this.g.top(x, z, this.b.y + 0.5); }
   /** Run to a place, at most this far from the hero, and wait there. */
@@ -27,7 +27,7 @@ export class Companion {
     const side = b.speed > 0.8 ? 1.35 : 0, sin = Math.sin(heading), cos = Math.cos(heading), sx = b.x - cos * side, sz = b.z + sin * side;
     const room = !g.shut(b.x - cos * 0.9, b.z + sin * 0.9, b.y, 0.5) && Math.abs(g.top(sx, sz, b.y + 0.5) - b.y) < 0.7;                     // on a bridge or a ledge: behind them
     const tx = this.to ? this.to.x : room ? sx + sin * side * 0.35 : b.x - sin * side * 1.2, tz = this.to ? this.to.z : room ? sz + cos * side * 0.35 : b.z - cos * side * 1.2;
-    const dx = tx - d.at.x, dz = tz - d.at.z, far = Math.hypot(dx, dz); let v = this.to ? (far > 0.4 ? Math.min(6, 1 + far * 2) : 0) : side ? (far > 0.25 ? Math.min(6.8, far * 2.6) : 0) : far > 1.9 ? Math.min(6.4, 1 + (far - 1.6) * 1.7) : 0;
+    const dx = tx - d.at.x, dz = tz - d.at.z, far = Math.hypot(dx, dz); let v = (this.limp ? 0.55 : 1) * (this.to ? (far > 0.4 ? Math.min(6, 1 + far * 2) : 0) : side ? (far > 0.25 ? Math.min(6.8, far * 2.6) : 0) : far > 1.9 ? Math.min(6.4, 1 + (far - 1.6) * 1.7) : 0);
     if (this.to && !v) { d.face(b.x, b.z); this.there?.(); this.there = null; }
     if (Math.hypot(b.x - d.at.x, b.z - d.at.z) > 30) this.fetch(yaw);
     if (v) {
@@ -38,6 +38,6 @@ export class Companion {
       }
       if (!went) { v = 0; if (this.to) { this.there?.(); this.there = null; } }
     }
-    const y = g.top(d.at.x, d.at.z, this.y + 1.2), up = y - this.y; this.y += up * (1 - Math.exp(-(up > 0 ? 13 : 8) * dt)); d.at.y = this.y; d.drive = v; d.update(dt, time);
+    const y = g.top(d.at.x, d.at.z, this.y + 1.2), up = y - this.y; this.y += up * (1 - Math.exp(-(up > 0 ? 13 : 8) * dt)); d.at.y = this.y; d.drive = this.limp ? v * 0.8 : v; d.update(dt, time); if (this.limp && v) { const k = Math.max(0, Math.sin(time * 9)); d.at.y -= k * 0.035; d.obj.rotation.z = k * 0.09; } else d.obj.rotation.z = 0;
   }
 }

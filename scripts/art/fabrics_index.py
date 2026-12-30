@@ -1,0 +1,1 @@
+TILES = ['skin', 'jersey', 'denim', 'canvas', 'cotton', 'plaid', 'knit', 'cable', 'leather', 'oilskin', 'hair', 'straw', 'fleece', 'metal', 'sole', 'eye']                    # the order in the picture people.webp; a face is 16 (woman), 17 (man), 18, 19 (old)

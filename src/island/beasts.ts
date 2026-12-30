@@ -35,6 +35,15 @@ export function loadBeasts(): Promise<boolean> {
 }
 
 const MAT = new THREE.MeshStandardMaterial({ color: '#E4DFD6', vertexColors: true, roughness: 0.9, metalness: 0 });
+/**
+ * How the dog lies down, on top of whatever it does: it sinks to its belly, front paws ahead, hind legs folded, chin on the paws.
+ * [bone it turns around, degrees when it lies, degrees when it lies and listens, bones that go with it]
+ */
+const LIE: [number, number, number, number[]][] = [
+  [18, -78, -78, [18, 19, 36, 37]], [21, -78, -78, [21, 22, 40, 41]],
+  ...[[24, 25, 26, 34, 35], [28, 29, 30, 38, 39]].flatMap(([a, b, c, d, e]): [number, number, number, number[]][] => [[a, -44, -44, [a]], [b, 13, 13, [b]], [c, -58, -58, [c, d, e]]]),
+  [31, -80, -60, [31, 32, 33]], [5, 72, 6, [5, 6, 7]], [8, 10, -4, [8, 9, 10, 11, 12, 13, 14, 15, 16]],
+], SINK = 0.31, X = new THREE.Vector3(1, 0, 0);
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
 
 export class Beast {
@@ -68,6 +77,19 @@ export class Beast {
   /** Walk, or run when that fits the speed better (units per second), with feet that stay on the ground. */
   go(speed: number, t: number) { this.speed = speed; this.play(this.has('run') && speed > this.pace * 2.4 ? 'run' : 'walk', t); }
   private speed = 0;
+  /** Only the dog: lie down (`ears` = the head is up and it listens), or stand again. */
+  rest(down: boolean, ears = false) { this.lying = down; this.ears = ears; }
+  private lying = false; private ears = false; private low = 0; private up = 0;
+  private lie(dt: number) {
+    this.low += ((this.lying ? 1 : 0) - this.low) * Math.min(1, dt * 4); this.up += ((this.ears ? 1 : 0) - this.up) * Math.min(1, dt * 6); if (this.low < 0.002) return;
+    const was = this.list.map((b) => b.position.clone()); for (const b of this.list) b.position.y -= SINK * this.low;
+    // a bone hangs on the one before it: hip, knee, heel; neck, head
+    const under: Record<number, number> = { 25: 24, 26: 25, 29: 28, 30: 29, 8: 5 }, turned = new Map<number, THREE.Quaternion>();
+    for (const [pivot, deg, ears, bones] of LIE) {
+      const q = new THREE.Quaternion().setFromAxisAngle(X, (THREE.MathUtils.lerp(deg, ears, this.up) * this.low * Math.PI) / 180), mum = under[pivot], at = mum === undefined ? this.list[pivot].position.clone() : was[pivot].clone().sub(was[mum]).applyQuaternion(turned.get(mum)!).add(this.list[mum].position); turned.set(pivot, q);
+      for (const j of bones) { const b = this.list[j]; b.position.copy(was[j]).sub(was[pivot]).applyQuaternion(q).add(at); b.quaternion.premultiply(q); }
+    }
+  }
   pose(t: number) {
     const dt = Math.max(0, Math.min(0.1, t - this.last)); this.last = t;
     const n = this.list.length, k = this.was === this.now ? 1 : Math.min(1, (t - this.t0) / 0.2);
@@ -78,6 +100,6 @@ export class Beast {
       q.set(Q[x] * (1 - r) + Q[y] * d, Q[x + 1] * (1 - r) + Q[y + 1] * d, Q[x + 2] * (1 - r) + Q[y + 2] * d, Q[x + 3] * (1 - r) + Q[y + 3] * d).normalize();
       p.set(P[a] * (1 - r) + P[b] * r, P[a + 1] * (1 - r) + P[b + 1] * r, P[a + 2] * (1 - r) + P[b + 2] * r).multiplyScalar(RANGE);
     };
-    this.list.forEach((bone, j) => { read(A, j, qa, pa); if (B) { read(B, j, qb, pb); qa.slerp(qb, 1 - k); pa.lerp(pb, 1 - k); } bone.quaternion.copy(qa); bone.position.copy(pa); });
+    this.list.forEach((bone, j) => { read(A, j, qa, pa); if (B) { read(B, j, qb, pb); qa.slerp(qb, 1 - k); pa.lerp(pb, 1 - k); } bone.quaternion.copy(qa); bone.position.copy(pa); }); if (n === 42) this.lie(dt);
   }
 }

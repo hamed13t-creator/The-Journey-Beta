@@ -4,21 +4,24 @@ import type { Outside } from '../firstday/outside';
 import { CORE } from '../firstday/places';
 import { FarGlow, Sweep, TURNS } from '../repairs/tower/beams';
 import { hear } from '../stage/sound';
-import { ease } from '../stage/stage';
+import { ease, easeTurn } from '../stage/stage';
+import { chance } from '../stage/outdoors';
+import { starPicture } from '../memory/ball';
 import { COLUMNS } from '../terrain/columns';
 import { TOWER } from '../terrain/lighthouse';
 import { DUSK, LATE, NIGHT } from '../terrain/mood';
 import { LIE, WRECK, type PieceId } from '../terrain/wreck';
-import { moored } from './hill';
-import { NEEDS } from './mending';
+import { moored, wrecked } from './hill';
 import { IDS, putTogether } from './pieces';
 import { rub } from './rubbing';
 import { mended } from './shore';
+import { floats, offRocks } from './voyage';
 import { Wake } from './water';
+import { DOOR, MARKS, type Boat } from './wind';
 
-const DIGS = 5;
+const DIGS = 5, RAD = Math.PI / 180, GATE = MARKS[DOOR];
 export async function theOldShip(o: Outside): Promise<void> {
-  const { isle, hud, ctx } = o, { film, hero, wreck } = isle, name = ctx.dog, dog = isle.pal.dog, narrow = o.narrow, S = wreck.sign, N = wreck.face, side = new THREE.Vector3(-N.z, 0, N.x).normalize(), tie = moored(o), hide = () => hud.mentor.hide(), land = (x: number, z: number) => Math.max(0, isle.ground.land(x, z));
+  const { isle, hud, ctx } = o, { film, hero, wreck } = isle, dog = isle.pal.dog, narrow = o.narrow, S = wreck.sign, N = wreck.face, side = new THREE.Vector3(-N.z, 0, N.x).normalize(), tie = moored(o), hide = () => hud.mentor.hide(), land = (x: number, z: number) => Math.max(0, isle.ground.land(x, z));
   /** A place in front of the boards: so far away, so far to the side (metres), so high above the sand. */
   const front = (d: number, s: number, y = 0): [number, number, number] => { const x = S.x + N.x * d + side.x * s, z = S.z + N.z * d + side.z * s; return [x, land(x, z) + y, z]; };
   tie.rope.hang(tie.bow, tie.post, 0.22); isle.buildings.light.renew();
@@ -26,38 +29,52 @@ export async function theOldShip(o: Outside): Promise<void> {
   /* ---- sand ---- */
   isle.hour(LATE, DUSK, 0.3); hud.air.set({ sea: 0.6, wind: 0.25 }); const [hx, , hz] = front(1.25, 0.95), [px, , pz] = front(1.15, -0.75); isle.put(hx, hz, 0); hero.face(S.x, S.z); isle.pal.free = false; dog.put(px, pz, 0, land(px, pz)); dog.face(S.x, S.z); const wide = (s: number) => void film.shot({ eye: front(narrow ? 6.4 : 5.4, narrow ? 1.2 : 2.6, 2.1), look: [S.x, S.y + (narrow ? 0.2 : 0.35), S.z], s });
   void film.shot({ eye: front(2.5, 7.5, 3.4), look: [WRECK.x + 1.4, S.y + 0.6, WRECK.z - 4], s: 0 }); void hud.dim(false, 1200); await o.wait(1.8);
-  await o.say('From here it is only wood again.', 'From above she was a ship. Down here it is a post, a few boards and a beam in the water. A piece of a mast lies over there, thrown away like a match.'); hide(); wide(1.8); await o.wait(1.5); hear.scratch(); hear.bark(); hud.word('krsch krsch', dog.at.clone().setY(dog.at.y + 0.8), { ms: 1000 }); await o.wait(0.9);
-  await o.say(`${name} digs! There is something under the sand!`, `${name} has found something. The boards go on under the sand. Wait, I will help you.`); hide(); let k = 0;
-  await o.press('dig', '🐾', o.by('Dig!', 'Dig with both hands'), async (n) => { isle.pose = 'pick'; dog.joy(0.8); hear.scratch(); hear.drag(); hud.word(['krsch', 'krsch!', 'KRSCH', 'KRSCH!', 'KNOCK!'][n - 1] ?? 'krsch', new THREE.Vector3(S.x, S.y + 1, S.z), { ms: 800, big: n === DIGS }); const to = n / DIGS, from = k; for (let q = 0; q < 1; q += 0.08) { k = from + (to - from) * q; wreck.dug(k); await o.wait(0.05); } k = to; wreck.dug(k); if (n === DIGS) hear.thud(); isle.pose = null; return n >= DIGS; });
+  hide(); wide(1.8); await o.wait(1.5); hear.scratch(); hear.bark(); hud.word('krsch krsch', dog.at.clone().setY(dog.at.y + 0.8), { ms: 1000 }); await o.wait(0.9);
+  hide(); let k = 0;
+  await o.press('dig', '🐾', 'Dig!', async (n) => { isle.pose = 'pick'; dog.joy(0.8); hear.scratch(); hear.drag(); hud.word(['krsch', 'krsch!', 'KRSCH', 'KRSCH!', 'KNOCK!'][n - 1] ?? 'krsch', new THREE.Vector3(S.x, S.y + 1, S.z), { ms: 800, big: n === DIGS }); const to = n / DIGS, from = k; for (let q = 0; q < 1; q += 0.08) { k = from + (to - from) * q; wreck.dug(k); await o.wait(0.05); } k = to; wreck.dug(k); if (n === DIGS) hear.thud(); isle.pose = null; return n >= DIGS; });
   void film.shot({ eye: front(narrow ? 3.4 : 2.5, narrow ? 0.1 : -0.35, 1.25), look: [S.x, S.y - (narrow ? 0.1 : 0), S.z], s: 1.5 }); await o.wait(1.5);
-  await o.say('Half a ring! Where is the other half?', 'This was the back of the ship. Somebody has carved something into it, half a ring. The other half is broken off.'); await o.say('It cannot be far!', 'Boards swim. So the sea has them, or the beach has them. I look on the beach.', '🔎 ▸'); hide();
+  hide();
 
   /* ---- three pieces ---- */
-  isle.pal.free = true; isle.fence = { x: 60, z: -139, r: 15.5 }; o.stay = ['Not so far! The sea brings things to the beach.', 'Not so far. What swims ends on the beach.']; hero.face(LIE.high.x, LIE.high.z); isle.follow.yaw = Math.atan2(hero.at.x - 62, hero.at.z + 146); isle.follow.cut(); film.release(1.4);
-  const SAY: Record<PieceId, [string, string]> = { low: ['A board! With a line on it!', 'A piece of a board, half in the water. And there is a line on it that is no crack.'], middle: ['Here! The same wood!', 'The same wood, and the same old nails. It has lain here so long that a small crab lives under it. Sorry, crab.'], high: ['This one has little points!', 'And this one has two small points, side by side. Like a piece of a star.'] };
-  await o.seek((n) => o.by(`Find the boards: ${n}`, n > 1 ? `${n} pieces are missing` : 'One piece is missing'), IDS.map((id) => ({ id, icon: '🪵', label: 'A piece of a board', x: LIE[id].x, y: land(LIE[id].x, LIE[id].z) + 0.5, z: LIE[id].z })), async (id) => { hero.face(LIE[id as PieceId].x, LIE[id as PieceId].z); isle.pose = 'pick'; await o.wait(0.6); wreck.take(id as PieceId); hear.drag(); isle.pose = null; o.well(); await o.say(...SAY[id as PieceId]); hide(); });
+  isle.pal.free = true; isle.fence = { x: 60, z: -139, r: 15.5 }; o.stay = 'Not so far! The sea brings things to the beach.'; hero.face(LIE.high.x, LIE.high.z); isle.follow.yaw = Math.atan2(hero.at.x - 62, hero.at.z + 146); isle.follow.cut(); film.release(1.4);
+  await o.seek((n) => `Find the boards: ${n}`, IDS.map((id) => ({ id, icon: '🪵', label: 'A piece of a board', x: LIE[id].x, y: land(LIE[id].x, LIE[id].z) + 0.5, z: LIE[id].z })), async (id) => { hero.face(LIE[id as PieceId].x, LIE[id as PieceId].z); isle.pose = 'pick'; await o.wait(0.6); wreck.take(id as PieceId); hear.drag(); isle.pose = null; o.well(); hide(); });
   await hud.dim(true, 400); isle.put(hx, hz, 0); hero.face(S.x, S.z); isle.pal.free = false; dog.put(px, pz, 0, land(px, pz)); dog.face(S.x, S.z); void film.shot({ eye: front(narrow ? 3.4 : 2.7, narrow ? 0.1 : -0.35, 1.25), look: [S.x, S.y, S.z], s: 0 }); await hud.dim(false, 400);
-  await putTogether(hud.el, hud.mentor, { ask: o.by('Turn the pieces until they fit!', 'Three pieces, three gaps. I take one, tap it again to turn it, and then tap the gap where it belongs.'), no: o.by('No, not like that.', 'It does not fit like that. I look at the lines.'), done: o.by('It fits! The ring is closed!', 'Every crack finds its other half. The ring is closed again.'), go: 'Lean them against the post ▸', piece: 'Piece of a board', gap: 'The broken boards' }, ctx.easy); wreck.mend(); hear.drag(); hear.thud(); await o.wait(0.8);
-  await o.say('But what is in the ring?', 'There is something in the ring. But salt and sand have rubbed it away, and my eye sees almost nothing.'); await o.say('Paper and a pencil! I rub over it!', 'What the finger feels, a pencil can draw. Paper over it, the pencil laid flat, and rub.', '📄 ▸'); hide();
+  await putTogether(hud.el, { ask: 'Turn the pieces until they fit!', no: 'No, not like that.', done: 'It fits! The ring is closed!', go: 'Lean them against the post ▸', piece: 'Piece of a board', gap: 'The broken boards' }, ctx.easy); wreck.mend(); hear.drag(); hear.thud(); await o.wait(0.8);
+  hide();
 
   /* ---- the sign ---- */
-  await rub(hud.el, hud.mentor, { ask: o.by('Rub over the paper with your finger!', 'Rub over the whole paper. Where the wood is deep, it stays white.'), more: o.by('There comes something!', 'A curve. No, a ring! And something is in it.'), what: o.by('A ring, waves and a star!', 'A ring. Three waves in it. And one star above them. I know this. Where do I know this from?'), same: o.by('Our door! The same sign!', 'Our door. Under our kitchen. On a ship that is older than all of us together.'), go: 'Fold the paper ▸' }, (q) => wreck.clear(q));
-  hear.whine(); await hud.dim(true, 900);
+  await rub(hud.el, { ask: 'Rub the pencil over the paper!', more: 'There comes something!', what: 'There is something!', same: 'A ring, three waves, a star.', go: 'Fold the paper ▸' }, (q) => wreck.clear(q));
+  hear.whine(); hero.face(dog.at.x, dog.at.z); await o.talk('our-door'); await hud.dim(true, 900);
 }
 
-/** Night. The wind comes from behind, and the beam comes over the water. */
+/** Night. Black water and white noise between the rocks; only when the beam touches the star ball, everything is there for three seconds. */
+const LIT = 3, OUT: Boat = { x: 66.5, z: -152, head: 345, speed: 0 }, PACE = 2.3;
 export async function homeInTheDark(o: Outside): Promise<void> {
-  const { isle, hud, ctx } = o, { film, hero, columns } = isle, dog = isle.pal.dog, narrow = o.narrow, was = o.onTick, hide = () => hud.mentor.hide(); moored(o);
-  const head = o.at(0, TOWER.top + 1.55, CORE), sweep = new Sweep(head, 420), ball = new THREE.Vector3(COLUMNS.x, columns.floor + 3, COLUMNS.z - 2.9), answer = new FarGlow(ball, 1.7), WAY = Math.atan2(ball.x - head.x, ball.z - head.z); let shine = 0, met = 0; isle.scene.add(sweep.group, answer.group); 
-  isle.buildings.light.renew(); o.onTick = (dt) => { was(dt); sweep.update(dt); if (shine && sweep.off(WAY) < 0.05) { if (answer.bright < 0.6) met++; answer.meet(1, shine > 1); } answer.update(dt, hud.stage.time, isle.camera); };
+  const { isle, hud, ctx } = o, { film, hero, columns, follow, ground: g } = isle, dog = isle.pal.dog, was = o.onTick;
+  const head = o.at(0, TOWER.top + 1.55, CORE), sweep = new Sweep(head, 420), ball = new THREE.Vector3(COLUMNS.x, columns.floor + 3, COLUMNS.z - 2.9), answer = new FarGlow(ball, 1.7), WAY = Math.atan2(ball.x - head.x, ball.z - head.z), boat = mended(), wake = new Wake(); isle.scene.add(sweep.group, answer.group, boat.obj, wake.mesh);
+  let b: Boat = { ...OUT }, heel = 0, playing = false, lit = 0, shown = -1, stuck = 0; const glints = lights(), free = (q: Boat) => floats(g, q, true); isle.scene.add(glints);
+  o.berth.group.visible = false; wrecked(o); isle.buildings.light.renew(); isle.fence = null; isle.onTap = () => { /* nobody walks on the sea */ }; isle.pal.free = false; hud.el.classList.add('sailing'); hud.el.querySelector('.cp-walk .cp-knob')!.textContent = '⛵'; hero.hold('sit');
+  isle.carried = (dt, t) => { heel = ease(heel, Math.sin(t * 0.7) * 0.05, 2, dt); boat.obj.position.set(b.x, 0.04 + Math.sin(t * 1.6) * 0.06, b.z); boat.obj.rotation.set(Math.sin(t * 1.8) * 0.03, Math.PI - b.head * RAD, heel, 'YXZ'); boat.blow(t, 0.5); boat.tiller.rotation.y = ease(boat.tiller.rotation.y, playing ? isle.tiller * 0.5 : 0, 6, dt); boat.obj.updateMatrixWorld(); for (const [a, sx, y, sz] of [[hero, -0.3, 0.06, -1.5], [dog, 0.1, 0.13, -0.7]] as const) { a.at.copy(boat.obj.localToWorld(new THREE.Vector3(sx, y, sz))); a.heading = a.obj.rotation.y = boat.obj.rotation.y; } wake.update(b.x, b.z, b.head, Math.min(1, b.speed / 4)); isle.ride = b.speed; };
+  o.onTick = (dt) => {
+    was(dt); sweep.update(dt); lit = Math.max(0, lit - dt); if (sweep.off(WAY) < 0.05) { if (!lit) hear.hum(); lit = LIT; answer.meet(1, true); } answer.update(dt, hud.stage.time, isle.camera);
+    const k = Math.min(1, lit / 0.8), step = Math.round(k * 12); if (step !== shown) { shown = step; isle.hour(NIGHT, DUSK, k * 0.75); } glints.material.opacity = k * 0.8; glints.position.set(b.x, 0.12, b.z);
+    if (!playing) return; stuck = Math.max(0, stuck - dt); const turned = { ...b, head: (b.head + isle.tiller * 42 * dt + 360) % 360, speed: ease(b.speed, PACE, 0.8, dt) }, a = turned.head * RAD, next = { ...turned, x: b.x + Math.sin(a) * turned.speed * dt, z: b.z - Math.cos(a) * turned.speed * dt };
+    if (free(next)) b = next; else { if (!stuck) { hear.thud(); hud.word('BONK!', isle.eyes.setY(2.6), { ms: 700 }); } stuck = 1.2; b = offRocks(g, b, dt); } follow.yaw = easeTurn(follow.yaw, -b.head * RAD, 0.7, dt);
+  };
 
-  /* ---- the big light ---- */
-  isle.put(64, -141.5, 0); isle.pal.put(65.2, -141, 0); hud.air.set({ sea: 0.6, wind: 0.25 }); isle.hour(DUSK, NIGHT, 0.1); void film.shot(narrow ? { eye: [68.5, 3.2, -134.5], look: [40, 9.5, -150], s: 2.6 } : { eye: [69.5, 3, -135.5], look: [38, 8.4, -149.5], s: 2.6 }); void hud.dim(false, 1000); for (let q = 0.1; q <= 1; q += 0.02) { isle.hour(DUSK, NIGHT, Math.min(1, q)); await o.wait(0.05); } isle.hour(NIGHT); isle.buildings.light.shine(true); sweep.angle = WAY - 2.2 * TURNS * Math.PI * 2; sweep.speed = TURNS; sweep.power = 1; shine = 2; hear.hum(); for (let w = 0; !met && w < 200; w++) await o.wait(0.05); for (let i = 0; i < 9; i++) { hear.star([0, 2, 4, 5, 7, 4, 5, 6, 7][i], 1 - i * 0.05); await o.wait(0.32); } hear.bark(2); dog.joy(1); await o.wait(0.8);
-  await o.say('Our light! It finds us here too!', 'There it comes over the mountain, all the way from our tower.', '⛵ ▸'); hide(); await hud.dim(true, 700); shine = 0;
+  /* ---- between the rocks ---- */
+  isle.hour(NIGHT); isle.buildings.light.shine(true); sweep.speed = TURNS; sweep.power = 1; sweep.angle = WAY - 1.35 * TURNS * Math.PI * 2 * 2; hud.air.set({ sea: 1, wind: 0.35 }); follow.far = 11; follow.pitch = 0.42; follow.yaw = -b.head * RAD; follow.cut(); film.release(0); void hud.dim(false, 1400); await o.wait(1.2); hear.whine(); await o.wait(2.2);
+  while (!lit) await o.wait(0.05); await o.wait(LIT); o.hint('Steer from light to light!', 4.5); hud.setPins([{ id: 'mark', icon: '✨', label: 'The gap', x: GATE.x, y: 1.4, z: GATE.z, next: true }]); o.free(true); playing = true;
+  for (let t = 0; Math.hypot(b.x - GATE.x, b.z - GATE.z) > GATE.r && b.z > GATE.z - 10; t += 0.1) { await o.wait(0.1); if (t > 25 && t % 20 < 0.1) o.hint('Wait for the light, then steer!', 3); }
+  playing = false; o.free(false); hud.setPins([]); hear.bark(2); ctx.noticed('logic', true); await hud.dim(true, 900);
 
   /* ---- home ---- */
-  const boat = mended(!!NEEDS[ctx.tale().boat].hole), wake = new Wake(); isle.scene.add(boat.obj, wake.mesh); let z = 62, heel = 0; const X = -156; isle.onTap = () => { /* nobody walks on the sea */ }; hero.hold('sit'); isle.ride = 4;
-  isle.carried = (dt, t) => { z += 3.6 * dt; const x = X + Math.sin(z * 0.05) * 1.5; heel = ease(heel, Math.sin(t * 0.7) * 0.05, 2, dt); boat.obj.position.set(x, 0.04 + Math.sin(t * 1.6) * 0.06, z); boat.obj.rotation.set(Math.sin(t * 1.8) * 0.03, 0.12, heel, 'YXZ'); boat.blow(t, 0.9); boat.obj.updateMatrixWorld(); for (const [a, sx, y, sz] of [[hero, -0.3, 0.06, -1.5], [dog, 0.1, 0.13, 1.7]] as const) { a.at.copy(boat.obj.localToWorld(new THREE.Vector3(sx, y, sz))); a.heading = a.obj.rotation.y = boat.obj.rotation.y; } wake.update(x, z, 172, 0.8); };
-  hud.air.set({ sea: 0.9, wind: 0.35 }); await o.wait(0.1); void film.shot({ eye: [X - 7, 3.6, z - 9], look: narrow ? [X + 12.4, 8.5, z + 27] : [X + 7, 5, z + 26], s: 0 }); void film.shot({ eye: [X - 11, 4.4, z + 16], look: narrow ? [X + 17, 11, z + 51] : [X + 10, 7, z + 58], s: 18 }); await hud.dim(false, 900); await o.wait(1.4);
-  await o.say('It is dark, and I know the way home!', 'I learned everything about lighthouses at school. How high, how far, how many seconds. Nobody told me what it feels like.', '…'); hide(); await o.wait(1.2); await hud.dim(true, 1200); answer.dispose();
+  hud.el.classList.remove('sailing'); b = { x: -156, z: 62, head: 180, speed: 3.6 }; const tick = o.onTick; o.onTick = (dt) => { tick(dt); b = { ...b, z: b.z + b.speed * dt }; }; const narrow = o.narrow, X = b.x, z = b.z;
+  hud.air.set({ sea: 0.9, wind: 0.35 }); await o.wait(0.1); void film.shot({ eye: [X - 7, 3.6, z - 9], look: narrow ? [X + 12.4, 8.5, z + 27] : [X + 7, 5, z + 26], s: 0 }); void film.shot({ eye: [X - 11, 4.4, z + 16], look: narrow ? [X + 17, 11, z + 51] : [X + 10, 7, z + 58], s: 18 }); await hud.dim(false, 900); await o.wait(1.6);
+  hear.hiss(); await o.talk('way-home'); hear.hiss(); await o.wait(1.6); await hud.dim(true, 1200); answer.dispose();
+}
+/** Hundreds of small lights on the black water around the boat. */
+function lights(): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
+  const P: number[] = []; for (let i = 0; i < 260; i++) { const a = chance(i) * Math.PI * 2, r = 3 + Math.sqrt(chance(i + 0.4)) * 24; P.push(Math.cos(a) * r, chance(i + 0.7) * 0.1, Math.sin(a) * r); } const g = new THREE.BufferGeometry(); g.userData.own = true; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: '#FFEFC4', size: 0.22, map: starPicture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); p.frustumCulled = false; return p;
 }

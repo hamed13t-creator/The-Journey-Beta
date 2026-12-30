@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { bake, grp, add, M } from '../island/kit';
 import { chance } from '../stage/outdoors';
+import { Puffs } from '../house/weather';
 import { ease, easeTurn } from '../stage/stage';
 
 const own = <T extends THREE.BufferGeometry>(g: T): T => { g.userData.own = true; return g; }, RAD = Math.PI / 180;
@@ -34,18 +35,22 @@ export class WindSigns {
 }
 /** It swims ahead on the course that brings the boat on, and jumps out of the water again and again. */
 export class Dolphin {
+  /** The water that it throws up, and the white ring that stays for a moment. */ readonly foam = new THREE.Group(); private drops = new Puffs(70, '#F4FBFC', 0.5, 7); private ring = new THREE.Mesh(own(new THREE.RingGeometry(0.55, 1, 30).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: '#F4FBFC', transparent: true, opacity: 0, depthWrite: false }));
   readonly obj = new THREE.Group(); private body: THREE.Object3D; private way = 0; private k = 0; private far = 40; /** Does it come along? */ here = false; onJump: () => void = () => {}; onDive: (at: THREE.Vector3) => void = () => {};
   constructor() {
     const b = grp(), back = M('#5F7480', { roughness: 0.35 }), belly = M('#D5DDDC', { roughness: 0.4 }), shape = (r: [number, number][], m: THREE.Material, sy: number, y: number) => { const g = own(new THREE.LatheGeometry(r.map(([x, z]) => new THREE.Vector2(x, z)), 14)); g.rotateX(Math.PI / 2); g.scale(1, sy, 1); add(g, m, 0, y, 0, b); };
     shape([[0.001, -1.15], [0.05, -1.1], [0.1, -0.8], [0.22, -0.3], [0.29, 0.15], [0.27, 0.5], [0.2, 0.76], [0.1, 0.9], [0.07, 1.0], [0.05, 1.16], [0.001, 1.2]], back, 0.95, 0); shape([[0.001, -0.7], [0.12, -0.45], [0.235, 0.05], [0.24, 0.42], [0.16, 0.72], [0.06, 0.95], [0.04, 1.12], [0.001, 1.15]], belly, 0.85, -0.055);
     const fin = (p: number[][], x: number, y: number, z: number, turn: [number, number, number]) => { const s = new THREE.Shape(p.map(([u, v]) => new THREE.Vector2(u, v))), g = own(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false })); g.translate(0, 0, -0.015); const f = add(g, back, x, y, z, b); f.rotation.set(...turn); }, tri = [[0, 0], [0.34, 0], [0.02, 0.32]];
     fin(tri, 0, 0.2, 0.16, [0, Math.PI / 2, 0]); fin(tri, 0.18, -0.12, 0.42, [Math.PI / 2 + 0.5, 0, -0.5]); fin(tri.map(([u, v]) => [-u, v]), -0.18, -0.12, 0.42, [Math.PI / 2 + 0.5, 0, 0.5]); for (const s of [1, -1]) fin([[0, 0], [0.42 * s, -0.16], [0.02 * s, 0.24]], 0, 0, -1.02, [Math.PI / 2, 0, 0]);
-    this.body = bake(b); this.obj.add(this.body); this.obj.visible = false;
+    this.body = bake(b); this.obj.add(this.body); this.obj.visible = false; this.foam.add(this.drops.points, this.ring); this.ring.renderOrder = 4;
   }
+  private splash(n: number, up: number) { const p = this.obj.position; this.foam.position.set(0, 0, 0); this.ring.position.set(p.x, 0.12, p.z); this.ring.scale.setScalar(0.5); this.ring.material.opacity = 0.75; for (let i = 0; i < n; i++) this.drops.puff(new THREE.Vector3(p.x, 0.1, p.z), 0.35, up, 1.5); }
   /** The boat is here; it leads towards `course` (degrees from north). */
   update(dt: number, x: number, z: number, course: number) {
+    this.drops.update(dt); const m = this.ring.material; m.opacity = Math.max(0, m.opacity - dt * 0.6); this.ring.visible = m.opacity > 0; this.ring.scale.addScalar(dt * 1.6);
     this.far = ease(this.far, this.here ? 13 : 46, 0.9, dt); this.obj.visible = this.far < 40; if (!this.obj.visible) { this.way = course * RAD; return; }
     this.way = easeTurn(this.way, course * RAD, 1.3, dt); const was = this.k; this.k = (this.k + dt / 1.9) % 1; const up = Math.sin(this.k * Math.PI * 2), dive = Math.cos(this.k * Math.PI * 2); this.obj.position.set(x + Math.sin(this.way) * this.far, up * 1.15 - 0.42, z - Math.cos(this.way) * this.far); this.obj.rotation.set(-dive * 0.75, Math.PI - this.way, 0, 'YXZ');
+    if (was < 0.05 && this.k >= 0.05) this.splash(14, 2.4); if (was < 0.44 && this.k >= 0.44) this.splash(30, 3.6);
     if (this.here && was < 0.03 && this.k >= 0.03) this.onJump(); if (this.here && was < 0.5 && this.k >= 0.5) this.onDive(this.obj.position.clone().setY(0.3));
   }
 }

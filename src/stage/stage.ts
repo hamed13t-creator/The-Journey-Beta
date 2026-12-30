@@ -12,9 +12,12 @@ import { Pace, tooSlow } from '../island/quality';
 const SHARP = [2, 1.25, 0.85];
 
 /** One scene: what to draw, and what moves. */
+/** Another scene that is drawn first, as seen from the same place. */
+export interface Behind { readonly scene: THREE.Scene; readonly camera: THREE.PerspectiveCamera; follow(eye: THREE.PerspectiveCamera, dt: number, time: number): void; dispose(): void }
 export interface Set3D {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  readonly behind?: Behind | null;
   /** Seconds since the frame before, and since the stage opened. */
   update(dt: number, time: number): void;
   /** The picture has a new shape (width / height). */
@@ -47,7 +50,7 @@ export class Stage {
 
   constructor(private host: HTMLElement) {
     this.rn = new THREE.WebGLRenderer({ antialias: !look.light, powerPreference: 'low-power' });
-    this.rn.outputColorSpace = THREE.SRGBColorSpace; naturalColours(this.rn);
+    this.rn.info.autoReset = false; this.rn.outputColorSpace = THREE.SRGBColorSpace; naturalColours(this.rn);
     this.rn.shadowMap.enabled = !look.light; this.rn.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.rn.domElement; this.canvas.className = 'stage3d';
     host.prepend(this.canvas);
@@ -85,7 +88,7 @@ export class Stage {
   /** Where a thing is seen, or, when it is outside the picture, the place on its edge that is nearest to it. `room` = left free there (left, top, right, bottom). */
   within(p: THREE.Vector3, room: [number, number, number, number]): { x: number; y: number; edge: boolean } | null {
     if (!this.set) return null; const w = this.host.clientWidth, h = this.host.clientHeight, q = p.clone().applyMatrix4(this.set.camera.matrixWorldInverse), behind = q.z > -0.05, v = p.clone().project(this.set.camera);
-    const x = behind ? (q.x < 0 ? 0 : w) : ((v.x + 1) / 2) * w, y = behind ? h / 2 : ((1 - v.y) / 2) * h, X = Math.min(w - room[2], Math.max(room[0], x)), Y = Math.min(h - room[3], Math.max(room[1], y)); return { x: X, y: Y, edge: X !== x || Y !== y };
+    const x = behind ? (q.x < 0 ? 0 : w) : ((v.x + 1) / 2) * w, y = behind ? h / 2 : ((1 - v.y) / 2) * h, X = Math.min(w - room[2], Math.max(room[0], x)), Y = Math.min(h - room[3], Math.max(room[1], y)); return { x: X, y: Y, edge: behind || X !== x || Y !== y };
   }
 
   private fit() {
@@ -102,13 +105,17 @@ export class Stage {
     wind.time.value = this.t;
     set.update(dt, this.t);
     for (const w of this.timers.slice()) if (this.t >= w.at) { this.timers.splice(this.timers.indexOf(w), 1); w.done(); }
-    if (this.set === set) { this.rn.render(set.scene, set.camera); this.frames++; this.onFrame(); }
+    if (this.set === set) { this.draw(set, dt); this.frames++; this.onFrame(); }
     this.wake();
+  }
+  private draw(set: Set3D, dt: number) {
+    const r = this.rn, b = set.behind; r.info.reset(); if (b) { b.follow(set.camera, dt, this.t); r.render(b.scene, b.camera); r.autoClear = false; r.clearDepth(); }
+    r.render(set.scene, set.camera); r.autoClear = true;
   }
   /** Pictures come too slowly: fewer pixels and no shadows, unless the player asked for the full look. */
   private ease(set: Set3D) {
     if (!this.softer && !tooSlow()) return;
-    this.softer++; this.pace = new Pace(); set.scene.traverse((o) => { if (o instanceof THREE.Light) o.castShadow = false; }); this.fit();
+    this.softer++; this.pace = new Pace(); for (const s of [set.scene, set.behind?.scene]) s?.traverse((o) => { if (o instanceof THREE.Light) o.castShadow = false; }); this.fit();
   }
   info() { return { calls: this.rn.info.render.calls, tris: this.rn.info.render.triangles, frames: this.frames, light: this.softer > 0 }; }
 
