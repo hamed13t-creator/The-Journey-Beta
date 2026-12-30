@@ -42,7 +42,7 @@ export class OldRoom extends Place {
   constructor(look: Look) {
     super(normLook({ ...look, body: 'kid', top: 'tee', tc: '#E3DCC8', bottom: 'pants', bc: '#7FA0A8', hat: look.hat === 'hijab' ? 'hijab' : 'none', glasses: 'none' }), { half: { w: 5, d: 4 }, yaw: 0.34, pitch: 0.6, dist: 6.3, y: 0.7, x: [2.1, 3.1], z: [-2.3, -1.4], noDog: true }, TALL.hero);
     const s = this.scene; this.marble.geometry.userData.own = true; this.marble.visible = false;
-    this.far.position.set(-4.2, 9.8, -35.5); this.rays.position.copy(this.far.position); this.sweep.position.set(WINDOW.x + 0.35, 0.02, WINDOW.z + 1.75);
+    this.far.position.set(2, 5.5, -33); this.rays.position.set(-14, 8, 22); this.sweep.position.set(WINDOW.x + 0.35, 0.02, WINDOW.z + 1.75);
     s.add(childrensRoom(), kitchenView(), this.embers, this.marble, this.out.group, this.rain, this.far, this.rays, this.sweep, this.cousin.obj, this.mira.obj, this.lamp, this.halo, this.ball.obj, this.ball.stars, this.beam.group, this.hemi, this.moon, this.warm, this.fromBall);
     s.background = new THREE.Color('#0B1119'); s.fog = new THREE.Fog('#0B1119', 14, 44); this.out.show(0.2, false);
     this.moon.position.set(3.4, 6, -9); this.moon.castShadow = false; this.warm.castShadow = !quality.light; this.warm.shadow.mapSize.set(512, 512); this.warm.shadow.bias = -0.004;
@@ -79,22 +79,23 @@ export class OldRoom extends Place {
     this.beam.shine(at, unit(to), ROOM, this.bright * flick * 0.8, Math.hypot(...to)); this.ball.update(dt, at, this.bright, ROOM, this.camera.position);
     this.fromBall.position.set(m[0], m[1] - 0.35, m[2] + 0.2); this.fromBall.intensity = this.bright * 3.2;
     // far away the big light goes round: every seven seconds it looks into the window
-    if (this.dark) this.lastly += dt; const PERIOD = 7, before = this.round; this.round = this.dark && this.lastly > PERIOD ? PERIOD : (this.round + dt) % PERIOD; if (this.round < before && !this.dark) this.passes++; const turn = this.round / PERIOD;
-    this.rays.rotation.y = 0.22 + (turn - 0.5) * Math.PI * 2; const look = Math.max(0, Math.cos((turn - 0.5) * Math.PI * 2)) ** 24, shines = ease(this.big, this.dark && this.lastly > 1.2 ? 0 : 1, 1.6, dt); this.big = shines; this.rays.visible = shines > 0.05;
-    this.far.scale.setScalar(2.2 + look * 9 * shines); this.far.material.opacity = (0.35 + look * 0.65) * shines; (this.sweep.material as THREE.MeshBasicMaterial).opacity = (0.1 + look * 0.5) * shines;
-    this.flash = Math.max(0, this.flash - dt * 1.5); this.hemi.intensity = ease(this.hemi.intensity, (this.lamp.visible ? 1.7 + this.bright * 0.5 : DARK * 0.8) + look * 1.4 * shines, 3, dt); this.moon.intensity = (this.lamp.visible ? 0.45 : 1) + look * 2.6 * shines + this.flash * 2.4 * (0.6 + 0.4 * Math.sin(this.flash * 40));
+    if (this.dark) this.lastly += dt; const PERIOD = 7, before = this.round; this.round = this.dark && this.lastly > PERIOD ? PERIOD : (this.round + dt) % PERIOD; if (this.round < before && !this.dark) this.passes++; const turn = this.round / PERIOD - 0.5;
+    // seen from below it seems to slow down where it passes over the house: about two seconds for the whole window
+    const swing = Math.PI * 2 * turn - 0.8 * Math.sin(Math.PI * 2 * turn), look = Math.exp(-((swing / 0.17) ** 2)), shines = ease(this.big, this.dark && this.lastly > 2.2 ? 0 : 1, 1.6, dt); this.rays.rotation.set(0.05, Math.PI - 0.29 - swing, 0, 'YXZ'); this.big = shines; this.rays.visible = shines > 0.05;
+    this.far.position.x = -14 + 55 * Math.tan(Math.max(-0.6, Math.min(0.6, 0.29 + swing))); this.far.scale.setScalar(13); this.far.material.opacity = look * 0.22 * shines; (this.sweep.material as THREE.MeshBasicMaterial).opacity = 0.1 + look * 0.12 * shines;
+    this.flash = Math.max(0, this.flash - dt * 1.5); this.hemi.intensity = ease(this.hemi.intensity, (this.lamp.visible ? 1.7 + this.bright * 0.5 : DARK * 0.8) + look * 1.4 * shines, 3, dt); this.moon.intensity = (this.lamp.visible ? 0.45 : 1) + look * 1.1 * shines + this.flash * 2.4 * (0.6 + 0.4 * Math.sin(this.flash * 40));
   }
   private big = 1; /** How often the big light has looked in. */ passes = 0; /** What the scene itself does on every picture. */ after: (t: number) => void = () => {};
   dispose() { this.ball.dispose(); freeScene(this.scene); }
 }
-/** The beam of the big light, seen from far away: wide and soft like light in rain, brightest at the lamp, gone before they end. It turns around the tower. */
+/** The beam of the big light as one sees it from the north side of the house: the tower is behind us in the south-west, the light comes over the roof and runs away towards the mountains, wide and soft like light in rain, gone before it ends. It turns around the tower. */
 function farRays(): THREE.Mesh {
-  const long = 38, g = new THREE.CylinderGeometry(5.2, 0.3, long, 40, 1, true).translate(0, long / 2, 0).rotateX(Math.PI / 2); g.userData.own = true;
+  const long = 55, g = new THREE.CylinderGeometry(5.5, 0.9, long, 40, 1, true).translate(0, 28 + long / 2, 0).rotateX(Math.PI / 2); g.userData.own = true;
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying float vAt; varying vec3 vN, vP; void main() { vAt = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
     // where one looks along the skin of the cone there is little light behind it: that makes the edge soft
-    fragmentShader: 'varying float vAt; varying vec3 vN, vP; void main() { float deep = abs(dot(normalize(vN), normalize(vP))), far = 1.0 - vAt; gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * pow(deep, 2.2) * far * far * smoothstep(1.0, 7.0, -vP.z) * 0.2, 1.0); }',
+    fragmentShader: 'varying float vAt; varying vec3 vN, vP; void main() { float deep = abs(dot(normalize(vN), normalize(vP))), far = 1.0 - vAt; gl_FragColor = vec4(vec3(1.0, 0.86, 0.6) * pow(deep, 2.2) * far * smoothstep(1.0, 7.0, -vP.z) * 0.2, 1.0); }',
   }));
 }
 /** The four walls, as things nobody can walk through. */

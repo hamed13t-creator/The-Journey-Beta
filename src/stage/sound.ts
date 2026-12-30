@@ -114,6 +114,8 @@ export const hear = {
   match: () => { burst(0, 0.12, 4200, 0.05); burst(0.1, 0.5, 1800, 0.04); },
   hiss: () => burst(0, 0.9, 3800, 0.03),
   bark: (n = 1) => { for (let i = 0; i < n; i++) setTimeout(() => { if (recorded('bark', 0.32)) return; bend([[0, 430], [0.05, 640], [0.15, 300]], 'sawtooth', 0.09, 1700, 0.008); burst(0, 0.09, 900, 0.04); }, i * 260); },
+  /** Thunder, and the dog is afraid: one small bark, half swallowed, and a whine. */
+  fright: () => { if (!recorded('bark', 0.13, 0.06)) burst(0, 0.09, 900, 0.02); setTimeout(() => { if (!recorded('whine', 0.16)) bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.03, 2400, 0.06); }, 420); },
   whine: () => { if (!recorded('whine', 0.2)) bend([[0, 760], [0.22, 1020], [0.55, 690]], 'sine', 0.035, 2400, 0.06); },
   scratch: () => { for (let i = 0; i < 4; i++) burst(i * 0.13, 0.09, 1900, 0.05, 1.4); },
   /** The tower on the hill: high and wild. It climbs and falls with the gusts, and no two are the same. */
@@ -161,7 +163,7 @@ export const hear = {
 };
 
 /** What a player reads who cannot hear it, as in a film: only the sounds that matter, and never the same line again and again. */
-const READ: { [K in keyof typeof hear]?: string } = { under: 'Something howls', howl: 'A wild howl, far away', thunder: 'Thunder', bark: 'The dog barks', whine: 'The dog whines', gate: 'A door bangs', crack: 'Wood breaks', swell: 'A big wave comes', dolphin: 'A dolphin calls', horn: 'A ship\'s horn', growl: 'The dog growls' };
+const READ: { [K in keyof typeof hear]?: string } = { under: 'Something howls', howl: 'A wild howl, far away', thunder: 'Thunder', bark: 'The dog barks', whine: 'The dog whines', fright: 'The dog is afraid', gate: 'A door bangs', crack: 'Wood breaks', swell: 'A big wave comes', dolphin: 'A dolphin calls', horn: 'A ship\'s horn', growl: 'The dog growls' };
 const told = new Map<string, number>(); let show: ((text: string) => void) | null = null;
 /** Who shows the lines (null = nobody). */
 export function subtitles(to: ((text: string) => void) | null): void { show = to; told.clear(); }

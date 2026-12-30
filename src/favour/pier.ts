@@ -42,6 +42,7 @@ export class Pier extends Place {
     sun.position.set(4.5, 5.2, -5); sun.castShadow = !quality.light; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 6, bottom: -6, near: 0.5, far: 24 }); sun.shadow.normalBias = 0.03; const front = new THREE.DirectionalLight('#FFE9CC', 1.7); front.position.set(-3, 4, 7);
     s.fog = new THREE.Fog('#EBCFAC', 26, 95); s.add(skyDome(this.time, this.sky), this.water, m.build(), small, sun, front, new THREE.HemisphereLight('#DCE6EC', '#8A7A62', 1.5), this.tamo.obj, this.mira.obj, this.cousin.obj);
     this.cargo.lantern.scale.setScalar(1.5); this.hero.put(-7.4, 0.25, Math.PI / 2); this.mira.put(PLACES.mira.x, PLACES.mira.z, -Math.PI / 2); this.tamo.put(PLACES.tamo.x, PLACES.tamo.z, -Math.PI / 2 - 0.4); this.cousin.put(PLACES.samy.x - 6, PLACES.samy.z, Math.PI / 2); this.cousin.obj.visible = false;
+    for (const who of [this.hero, this.tamo, this.mira, this.cousin, dog]) who.obj.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.castShadow = true; });
     this.mira.bear(this.cargo.basket, [0, -0.34, 0.04]); this.tamo.bear(this.cargo.radio, [0, -0.1, 0.06]); this.hero.pack(true); this.camera.far = 420; this.cut();
   }
   /** What the hero has brought lies in the boat, in front of the mast. */

@@ -85,7 +85,7 @@ export async function playNight(p: HousePlay): Promise<void> {
   async function pane() {
     const wet = (k: number) => { for (let i = 0; i < k; i++) s.steam.puff(V(PANE.x + (i / k - 0.5) * 1.2, 1.2, PANE.z + 0.2), 0.2, 0.02, 0.35); }, flicker = { on: true };
     s.look({ x: PANE.x - 0.2, y: 1.2, z: -3.1, dist: 5, yaw: 0.3, pitch: 0.24, tall: { dist: 4.4 } }, 2.2); await p.wait(0.5); s.lightning(); s.hold(null); s.blow(1.15); hear.crack(); hear.thud(); storm('loud'); wet(5); stare(V(PANE.x, 1.3, PANE.z)); hero.face(PANE.x, PANE.z); me.brows = 1;
-    void (async () => { while (flicker.on) { s.lamp.power = 0.12 + Math.random() * 0.4; await p.wait(0.09 + Math.random() * 0.16); } s.lamp.power = 1; })(); await p.wait(0.9); hear.thunder(); void p.talk('night-light'); await p.wait(1.2); wet(3);
+    void (async () => { while (flicker.on) { s.lamp.power = 0.12 + Math.random() * 0.4; await p.wait(0.09 + Math.random() * 0.16); } s.lamp.power = 1; })(); await p.wait(0.9); hear.thunder(); void p.talk('night-light'); await p.wait(1.2); hear.fright(); wet(3);
     const gusts = window.setInterval(() => wet(2), 900);
     await turn(['🪟', 'Shut the window before the light goes out.'], () => [{ id: 'shut', icon: '🪟', label: 'Shut the window', x: PANE.x, y: 1.3, z: PANE.z, stand: BY_PANE, next: true }], async () => true); clearInterval(gusts);
     s.look({ x: PANE.x, y: 1.15, z: PANE.z + 0.3, dist: 3.9, yaw: 0.42, pitch: 0.18, tall: { x: PANE.x - 0.2, dist: 3.6 } }, 2.4); hero.face(PANE.x, PANE.z); hero.hold('push'); hear.creak(0.9); s.hold(0.35); await p.wait(0.7); hear.puff(0.8); s.hold(0.05); await p.wait(0.6); hear.thud(); hero.hold('use'); for (let i = 0; i < 3; i++) { hear.rope(); await p.wait(0.42); }

@@ -18,7 +18,7 @@ const hands = (T, seen) => {
       const o = window.__island.scene()?.of; if (!o) return null; const calls = o.hud?.stage?.info().calls ?? 0;
       if (o.set?.lifting) { o.set.steer(0, 1); return { calls, what: 'light' }; } if (!o.state?.steering) return { calls };
       const d = o.state.want - o.state.head; o.push = Math.abs(d) < 4 ? 0 : Math.sign(d); return { calls, what: 'steering' };
-    }); if (!s) return false; seen(s.calls); const now = await T.game(() => { const b = document.querySelector('.sc-act:is([data-do=row], [data-do=reef])'); if (!b || b.hidden || b.disabled) return null; b.click(); return b.dataset.do; });
+    }); if (!s) return false; seen(s.calls); const now = await T.game(() => { const b = document.querySelector('.sc-act:is([data-do=row], [data-do=reef], [data-do=push-rock])'); if (!b || b.hidden || b.disabled) return null; b.click(); return b.dataset.do; });
     const what = now ?? s.what; if (what && !shown.has(what)) { shown.add(what); await T.shot(what); } else if (k++ % 90 === 45) await T.shot('on-the-way');
     if (!what) return false; await T.step(250); return true;
   };

@@ -49,11 +49,11 @@ export class Crossing {
   private over(seconds: number, f: (k: number) => void): Promise<void> { return new Promise((done) => { const was = this.each; let k = 0; const mine = (dt: number) => { was(dt); if (k >= 1) return; k = Math.min(1, k + dt / seconds); f(k); if (k >= 1) done(); }; this.each = mine; }); }
   private sign(icon: string, label: string, at: () => Vector3): () => void { let on = true; const show = () => { if (on) { const p = at(), pin: Pin = { id: 'way', icon, label, x: p.x, y: p.y, z: p.z, next: true }; this.hud.setPins([pin]); } }; const was = this.each; this.each = (dt) => { was(dt); show(); }; return () => { on = false; this.hud.setPins([]); }; }
   /** Lightning behind the clouds, and its thunder: late and low while the storm is far (0), at once and loud when it is here (1). */
-  private async rumble(near: number) { this.sea.flash = 0.35 + 0.65 * near; await this.wait(1.9 - 1.5 * near); if (!this.closed) hear.thunder(0.6 + 0.4 * near); }
+  private async rumble(near: number) { this.sea.flash = 0.35 + 0.65 * near; await this.wait(1.9 - 1.5 * near); if (!this.closed) hear.thunder(0.6 + 0.4 * near); await this.wait(0.9); if (!this.closed) hear.fright(); }
   private async quiet() { while (this.hud.mentor.talking && !this.closed) await this.wait(0.15); }
 
   async play(): Promise<void> {
-    ready('sail', 'wave', 'bark', 'dolphin', 'splash', 'thunder'); await this.hud.dim(true, 10); await this.fair(); if (!this.closed) await this.turn(); if (!this.closed) await this.waves();
+    ready('sail', 'wave', 'bark', 'dolphin', 'splash', 'thunder', 'whine'); await this.hud.dim(true, 10); await this.fair(); if (!this.closed) await this.turn(); if (!this.closed) await this.waves();
   }
 
   /* ---------------------------------------------------------------- fair wind */
