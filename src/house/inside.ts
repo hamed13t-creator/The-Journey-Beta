@@ -166,7 +166,10 @@ export class Inside extends Place {
     m.position.set(at.x, 0.005, at.z); m.rotation.set(0, at.turned ? Math.PI / 2 : 0, 0);
   }
   /** Down on the mattress, on the back, with a blanket over the legs. `aside` = so far to the right, so that somebody else has a place too. */
-  lieDown(now = false, aside = 0) { const from = this.hero.at.clone(), b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI; this.hero.lie({ x: b.x + Math.cos(turn) * aside, z: b.z - Math.sin(turn) * aside, turn, high: b.high + 0.04 }, now); if (aside) this.hero.hold('sleep'); if (now) this.sleeping(true, !!aside); else { const to = this.hero.at.clone(); void this.over(0.9, (k) => { this.hero.at.lerpVectors(from, to, k * k * (3 - 2 * k)); }); void this.over(0.95, () => {}).then(() => this.sleeping(true, !!aside)); } }
+  lieDown(now = false, aside = 0) { const from = this.hero.at.clone(), b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI; this.hero.lie({ x: b.x + Math.cos(turn) * aside, z: b.z - Math.sin(turn) * aside, turn, high: b.high + 0.04 }, now); if (aside) this.hero.hold('sleep'); if (now) this.sleeping(true, !!aside); else {
+      const h = this.hero, to = h.at.clone(), hips = h.adult?.bone.pelvis, w = new V(); h.at.copy(from); const start = hips ? hips.getWorldPosition(w).y : 0;
+      // The hips stay at the height of the mattress while the legs stretch: without this the hero stands up in the air first.
+      void this.over(0.9, (k) => { const e = k * k * (3 - 2 * k), up = hips ? hips.getWorldPosition(w).y - h.at.y : 0; h.at.lerpVectors(from, to, e); if (hips) h.at.y += (start + (to.y + 0.14 - start) * e - up - h.at.y) * (1 - k ** 6); }); void this.over(0.95, () => {}).then(() => this.sleeping(true, !!aside)); } }
   /** Sitting on the mattress, the legs towards its foot; and the place for the lantern, where the right hand reaches it. */
   async sitDown(now = false) {
     const b = this.lies, turn = b.turned ? -Math.PI / 2 : Math.PI, h = this.hero, to = new V(b.x + Math.cos(turn) * 0.14, b.high + 0.12, b.z - Math.sin(turn) * 0.14); this.sleeping(false); h.lie(null, now); if (now) h.put(to.x, to.z, turn + Math.PI, to.y); h.heading = turn + Math.PI; h.hold('knees'); if (now) return;
